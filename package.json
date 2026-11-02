@@ -2,14 +2,28 @@
   "name": "voxbazaar",
   "private": true,
   "packageManager": "pnpm@10.12.1",
+  "engines": {
+    "node": ">=22",
+    "pnpm": ">=10"
+  },
   "scripts": {
-    "dev": "turbo run dev",
+    "dev": "turbo run dev --filter=!@voxbazaar/mobile",
+    "dev:mobile": "pnpm --filter @voxbazaar/mobile dev",
     "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "db:migrate": "pnpm --filter @voxbazaar/api db:migrate",
+    "db:seed": "pnpm --filter @voxbazaar/api db:seed",
     "db:setup": "pnpm --filter @voxbazaar/api db:setup"
   },
   "devDependencies": {
     "turbo": "^2.5.4",
     "typescript": "^5.8.3"
+  },
+  "pnpm": {
+    "overrides": {
+      "react": "19.1.0",
+      "react-dom": "19.1.0"
+    }
   }
 }

@@ -1,8 +1,30 @@
 {
-  "$schema": "https://turbo.build/schema.json",
+  "$schema": "https://turborepo.com/schema.json",
+  "globalPassThroughEnv": [
+    "DATABASE_URL",
+    "PORT",
+    "JWT_SECRET",
+    "PUBLIC_API_URL",
+    "WEB_URL",
+    "CORS_ORIGINS",
+    "COOKIE_*",
+    "STRIPE_*",
+    "RESEND_API_KEY",
+    "MAIL_FROM",
+    "S3_*",
+    "EXPO_PUBLIC_*"
+  ],
   "tasks": {
-    "build": { "dependsOn": ["^build"], "outputs": [".next/**", "!.next/cache/**", "dist/**"] },
+    "build": {
+      "dependsOn": ["^build"],
+      "env": ["API_URL", "NEXT_PUBLIC_*"],
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+    },
     "dev": { "cache": false, "persistent": true },
-    "test": { "cache": false }
+    "typecheck": { "outputs": [] },
+    "lint": { "outputs": [] },
+    "test": { "cache": false },
+    "db:migrate": { "cache": false },
+    "db:seed": { "cache": false }
   }
 }

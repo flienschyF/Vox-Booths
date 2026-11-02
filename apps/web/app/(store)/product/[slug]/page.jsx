@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { ProductPage } from '../../../../src/pages/Product'
+import { ProductPage } from '../../../../src/views/Product'
 import { serverGet } from '../../../../src/lib/server-api'
 
 export async function generateMetadata({ params }) {
