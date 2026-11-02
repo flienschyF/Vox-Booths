@@ -2,6 +2,12 @@
 // Shared building blocks for My Shop Dashboard pages (Overview, Products, Orders).
 import { useId, type ReactNode } from 'react'
 import { statusLabel } from '../components/ui'
+import { config } from '../config'
+
+// Without a Stripe key the API records payouts as active without a real account (development fallback).
+export const paymentsEnabled = !!config.stripePublishableKey
+/** Payout status wording that never implies a real Stripe connection where payments aren't enabled. */
+export const payoutStatusLabel = (status?: string | null) => status === 'active' && !paymentsEnabled ? 'Active (test environment)' : status === 'onboarding' ? 'Setup in progress' : statusLabel(status || 'not_connected')
 
 const TONE: Record<string, string> = {
   approved: 'bg-success-wash text-success', verified: 'bg-success-wash text-success', active: 'bg-success-wash text-success', delivered: 'bg-success-wash text-success', picked_up: 'bg-success-wash text-success', published: 'bg-success-wash text-success', in_stock: 'bg-success-wash text-success',

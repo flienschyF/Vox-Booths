@@ -9,7 +9,7 @@ import { Stars } from '../components/Reviews'
 import { config } from '../config'
 import { formatCents, formatDate } from '../lib/format'
 import { href } from '../lib/router'
-import { Panel, StatusPill } from './ui'
+import { Panel, StatusPill, payoutStatusLabel } from './ui'
 
 const SHOP_STATUS: Record<string, string> = { approved: 'Live', pending: 'Under review', rejected: 'Not approved', suspended: 'Suspended' }
 
@@ -169,7 +169,7 @@ function OverviewView({ d, welcome }: { d: any; welcome: boolean }) {
             {[
               ['Booth', <StatusPill key="b" status={shop.status} label={SHOP_STATUS[shop.status] || statusLabel(shop.status)} />, '/studio/booth'],
               ['Verification', <StatusPill key="v" status={d.verification?.status} />, '/studio/verification'],
-              ['Payouts', <StatusPill key="p" status={d.payouts?.status} />, '/studio/payouts'],
+              ['Payouts', <StatusPill key="p" status={d.payouts?.status} label={payoutStatusLabel(d.payouts?.status)} />, '/studio/payouts'],
               ['Rating', stats.ratingCount > 0 ? <span key="r" className="[&_.vb-stars]:m-0"><Stars value={stats.ratingAvg} count={stats.ratingCount} size={13} /></span> : <span key="r" className="text-sm text-muted">No reviews yet</span>, '/studio/reviews'],
             ].map(([label, value, to]: any) => <div key={label} className="flex min-h-12 items-center justify-between gap-3 border-b border-line last:border-0">
               <dt className="text-sm font-medium text-[#33465F]"><a href={href(to)} className="inline-flex min-h-11 items-center no-underline hover:text-vb-link hover:underline">{label}</a></dt><dd className="m-0">{value}</dd>

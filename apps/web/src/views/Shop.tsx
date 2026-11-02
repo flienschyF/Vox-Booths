@@ -17,7 +17,7 @@ const safeLink = (v: unknown) => { try { const u = new URL(String(v || '')); ret
 const CATEGORY_LABEL: Record<string, string> = { 'home-living': 'Home & Living', 'kitchen-dining': 'Kitchen & Dining', 'jewelry-accessories': 'Jewelry & Accessories', 'art-decor': 'Art & Decor' }
 
 /** The seller picks any brand color; darken it until white text on it meets WCAG AA (4.5:1). */
-function readableAccent(hex: string | null | undefined) {
+export function readableAccent(hex: string | null | undefined) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || '')
   let [r, g, b] = m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)) : [27, 99, 224]
   const lum = () => [r, g, b].map((c) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4 }).reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0)
