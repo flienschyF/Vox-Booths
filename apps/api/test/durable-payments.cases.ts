@@ -37,6 +37,12 @@ const transferFromBody=(init:RequestInit)=>{
     transfer_group:f.get('transfer_group'),livemode:false,reversed:false,amount_reversed:0,
     metadata:{vendor_order_id:f.get('metadata[vendor_order_id]'),operation_key:f.get('metadata[operation_key]')}}
 }
+const providerRefunds:any[]=[]
+const refundFromBody=(init:RequestInit,status='succeeded')=>{
+  const f=new URLSearchParams(String(init.body))
+  return {id:'re_fixture_'+(providerRefunds.length+1),object:'refund',status,amount:Number(f.get('amount')),payment_intent:f.get('payment_intent'),
+    metadata:{order_id:f.get('metadata[order_id]'),vendor_order_id:f.get('metadata[vendor_order_id]'),refund_key:f.get('metadata[refund_key]')}}
+}
 const response=(body:any,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}})
 async function defaultTransport(url:URL,init:RequestInit):Promise<Response>{
   if(url.pathname==='/v1/transfers' && init.method==='POST'){
@@ -48,7 +54,14 @@ async function defaultTransport(url:URL,init:RequestInit):Promise<Response>{
     return response({object:'list',data:providerTransfers,has_more:false})
   }
   if(url.pathname==='/v1/accounts/acct_fixture' && init.method==='GET')return response(accountState)
-  if(url.pathname==='/v1/refunds' && init.method==='POST')return response({id:'re_fixture',status:'succeeded'})
+  if(url.pathname==='/v1/refunds' && init.method==='POST'){
+    expect(store.inTransaction()).toBe(false)
+    const refund=refundFromBody(init);providerRefunds.push(refund);return response(refund)
+  }
+  if(url.pathname==='/v1/refunds' && init.method==='GET'){
+    expect(store.inTransaction()).toBe(false)
+    return response({object:'list',data:providerRefunds.filter(r=>r.payment_intent===url.searchParams.get('payment_intent')),has_more:false})
+  }
   throw new Error('Unexpected mocked provider URL: '+url.pathname)
 }
 let transport=defaultTransport
@@ -63,6 +76,8 @@ const {verifyStripeSignature,stripe,StripeRequestError}=await import('../src/lib
 const {createSellerTransferService}=await import('../src/lib/transfers')
 const {createStripeWebhookProcessor}=await import('../src/lib/stripe-webhooks')
 const {refundVendorOrder}=await import('../src/routes/seller')
+const {createRefundService}=await import('../src/lib/refunds')
+const {assertFulfillablePayment}=await import('../src/lib/payment-policy')
 const {handle}=await import('../src/index')
 const notify=mock(async(_id:string)=>{})
 let transfers=createSellerTransferService(store,stripe,()=>store.clock)
@@ -89,7 +104,7 @@ async function queue(){await store.transaction(async tx=>{const o=await tx.lockO
 const postCount=()=>requests.filter(r=>r.method==='POST'&&r.url.pathname==='/v1/transfers').length
 beforeEach(()=>{
   store.reset();fixtures();config.paymentSafetyEnabled=true;config.stripeSecretKey='sk_test_unit_fixture';config.stripeWebhookSecret='whsec_unit_fixture'
-  rawCalls.length=0;providerTransfers.length=0;requests.length=0;fakeFetch.mockClear();notify.mockClear();transport=defaultTransport
+  rawCalls.length=0;providerTransfers.length=0;providerRefunds.length=0;requests.length=0;fakeFetch.mockClear();notify.mockClear();transport=defaultTransport
   accountState={id:'acct_fixture',payouts_enabled:true,capabilities:{transfers:'active'},requirements:{}}
   transfers=createSellerTransferService(store,stripe,()=>store.clock)
   webhook=createStripeWebhookProcessor(store,verifyStripeSignature,notify,()=>store.clock,stripe)
@@ -480,5 +495,101 @@ describe('shared inventory transaction boundaries',()=>{
     locked.length=0;await adjustStock(tx,items,1)
     expect(locked).toEqual(['product-a','product-b']);expect([...values.values()]).toEqual([2,3])
     expect(items[0].productId).toBe('product-b')
+  })
+})
+
+describe('refund operations (seller cancellation and admin refunds)',()=>{
+  let refunds=createRefundService(store,stripe,()=>store.clock)
+  const vo=()=>store.data.vendors.get('vo-fixture'),payment=()=>store.data.orders.get('order-fixture').payment
+  const refundPosts=()=>requests.filter(r=>r.method==='POST'&&r.url.pathname==='/v1/refunds')
+  const admin=(amountCents:number)=>refunds.refund({orderId:'order-fixture',vendorOrderId:'vo-fixture',kind:'admin',amountCents,reason:'Goodwill',actor:'support@example.test'})
+  const cancel=()=>refunds.refund({orderId:'order-fixture',vendorOrderId:'vo-fixture',shopId:'shop-fixture',kind:'seller_cancel',reason:'Cancelled by seller',actor:'maker@example.test'})
+  const unshipped=()=>{fixtures('paid');Object.assign(vo(),{status:'awaiting_shipment',history:[]})}
+  const postFails=(fail:(init:RequestInit)=>Promise<Response>)=>{transport=async(url,init)=>url.pathname==='/v1/refunds'&&init.method==='POST'?fail(init):defaultTransport(url,init)}
+  beforeEach(()=>{refunds=createRefundService(store,stripe,()=>store.clock);(config as any).allowUnpaidTestOrders=false})
+
+  test('Stripe is called with no transaction open; the refund and its status are recorded together',async()=>{
+    fixtures('paid')
+    expect(await admin(160)).toMatchObject({outcome:'refunded',amountCents:160})
+    expect(vo().status).toBe('delivered');expect(vo().history.at(-1).status).toBe('partially_refunded')
+    expect(refundPosts()).toHaveLength(1);expect((refundPosts()[0].init.headers as any)['Idempotency-Key']).toStartWith('vb-refund-test-')
+    expect(store.data.refundRows[0]).toMatchObject({amount_cents:160,provider_ref:'re_fixture_1'});expect(payment().pendingRefund).toBeUndefined()
+    await admin(1000);expect(vo().status).toBe('refunded');expect(vo().history.at(-1).status).toBe('refunded')
+  })
+  test('concurrent refunds cannot exceed the refundable amount',async()=>{
+    fixtures('paid')
+    const results=await Promise.allSettled([admin(700),admin(700)])
+    expect(results.map(r=>r.status).sort()).toEqual(['fulfilled','rejected'])
+    expect((results.find(r=>r.status==='rejected') as any).reason).toMatchObject({status:409,code:'REFUND_IN_PROGRESS'})
+    await expect(admin(700)).rejects.toMatchObject({status:409,code:'REFUND_CONFLICT'})
+    expect(store.data.refunds.get('vo-fixture')).toBe(700);expect(refundPosts()).toHaveLength(1)
+  })
+  test('duplicate cancellations send one refund and restore stock once',async()=>{
+    unshipped()
+    const results=await Promise.allSettled([cancel(),cancel()])
+    expect(results.filter(r=>r.status==='fulfilled')).toHaveLength(1)
+    expect((results.find(r=>r.status==='rejected') as any).reason).toMatchObject({status:409,code:'REFUND_IN_PROGRESS'})
+    expect(await cancel()).toMatchObject({outcome:'already_cancelled'})
+    expect(vo().status).toBe('cancelled');expect(vo().history.filter((h:any)=>h.status==='cancelled')).toHaveLength(1)
+    expect(store.data.stock.get('product-fixture')).toBe(5);expect(store.data.refunds.get('vo-fixture')).toBe(1160);expect(refundPosts()).toHaveLength(1)
+  })
+  test('a cancellation is rejected for orders that have already shipped',async()=>{
+    fixtures('paid');Object.assign(vo(),{status:'shipped'})
+    await expect(cancel()).rejects.toMatchObject({status:409,code:'INVALID_TRANSITION'});expect(requests).toEqual([])
+  })
+  test('a provider timeout leaves the order active, its stock reserved and the payment flagged',async()=>{
+    unshipped();postFails(()=>Promise.reject(new Error('Fixture timeout')))
+    await expect(cancel()).rejects.toMatchObject({status:502,code:'REFUND_REQUIRES_RECONCILIATION'})
+    expect(vo().status).toBe('awaiting_shipment');expect(store.data.stock.get('product-fixture')).toBe(4);expect(store.data.refunds.size).toBe(0)
+    expect(payment()).toMatchObject({refundReconciliationRequired:true,pendingRefund:{kind:'seller_cancel',amountCents:1160}})
+    await expect(cancel()).rejects.toMatchObject({status:409});await expect(admin(10)).rejects.toMatchObject({status:409})
+    expect(refundPosts()).toHaveLength(1)
+  })
+  test('recovery settles a timed-out cancellation from the Stripe record and never sends it again',async()=>{
+    unshipped();postFails(()=>Promise.reject(new Error('Fixture timeout')))
+    await expect(cancel()).rejects.toMatchObject({code:'REFUND_REQUIRES_RECONCILIATION'})
+    expect(await refunds.recover(10)).toEqual([{orderId:'order-fixture',action:'needs_reconciliation'}])
+    expect(vo().status).toBe('awaiting_shipment')
+    // Stripe did receive the request before the timeout: its refund carries this order's key.
+    providerRefunds.push({id:'re_fixture_late',object:'refund',status:'succeeded',amount:1160,payment_intent:'pi_fixture',metadata:{refund_key:payment().pendingRefund.key}})
+    expect(await refunds.recover(10)).toEqual([{orderId:'order-fixture',action:'refunded'}])
+    expect(vo().status).toBe('cancelled');expect(store.data.stock.get('product-fixture')).toBe(5)
+    expect(store.data.refundRows).toMatchObject([{amount_cents:1160,provider_ref:'re_fixture_late'}])
+    expect(payment().pendingRefund).toBeUndefined();expect(payment().refundReconciliationRequired).toBeUndefined()
+    expect(refundPosts()).toHaveLength(1);expect(await refunds.recover(10)).toEqual([])
+  })
+  test('a definitive provider rejection releases the reservation and leaves the order unchanged',async()=>{
+    unshipped();postFails(async()=>response({error:{code:'charge_disputed',message:'fixture'}},400))
+    await expect(cancel()).rejects.toMatchObject({status:502,code:'PAYMENT_PROVIDER_ERROR'})
+    expect(vo().status).toBe('awaiting_shipment');expect(store.data.stock.get('product-fixture')).toBe(4)
+    expect(payment().pendingRefund).toBeUndefined();expect(payment().refundReconciliationRequired).toBeUndefined()
+    transport=defaultTransport;expect(await cancel()).toMatchObject({outcome:'refunded'});expect(vo().status).toBe('cancelled')
+  })
+  test('an interrupted refund is settled after its lease, never re-sent',async()=>{
+    fixtures('paid');store.failAudit=true
+    await expect(admin(300)).rejects.toThrow('Injected audit failure')
+    expect(store.data.refunds.size).toBe(0);expect(payment().pendingRefund).toBeDefined();expect(refundPosts()).toHaveLength(1)
+    await expect(admin(300)).rejects.toMatchObject({status:409,code:'REFUND_IN_PROGRESS'})
+    expect(await refunds.recover(10)).toEqual([{orderId:'order-fixture',action:'in_progress'}])
+    store.clock+=121_000
+    expect(await refunds.recover(10)).toEqual([{orderId:'order-fixture',action:'refunded'}])
+    expect(store.data.refunds.get('vo-fixture')).toBe(300);expect(vo().history.at(-1).status).toBe('partially_refunded');expect(refundPosts()).toHaveLength(1)
+  })
+  test('recovery releases a refund Stripe reports as failed',async()=>{
+    fixtures('paid');postFails(async init=>{const r=refundFromBody(init,'failed');providerRefunds.push(r);return response(r)})
+    await expect(admin(300)).rejects.toMatchObject({code:'REFUND_REQUIRES_RECONCILIATION'})
+    expect(await refunds.recover(10)).toEqual([{orderId:'order-fixture',action:'released'}])
+    expect(payment().pendingRefund).toBeUndefined();expect(payment().refundReconciliationRequired).toBeUndefined();expect(store.data.refunds.size).toBe(0)
+  })
+  test('a refund in progress blocks seller fulfilment and transfer queueing',async()=>{
+    fixtures('paid');payment().pendingRefund={key:'vb-refund-test-fixture',vendorOrderId:'vo-fixture',amountCents:100,kind:'admin',reason:'r',actor:'a',at:new Date(store.clock).toISOString()}
+    await expect(queue()).rejects.toMatchObject({status:409})
+    expect(()=>assertFulfillablePayment(payment())).toThrow('still being processed')
+  })
+  test('test-mode orders (no card charge) cancel in one transaction without calling Stripe',async()=>{
+    unshipped();(config as any).allowUnpaidTestOrders=true;store.data.orders.get('order-fixture').payment={status:'paid',provider:'none'}
+    expect(await cancel()).toMatchObject({outcome:'refunded',amountCents:1160})
+    expect(vo().status).toBe('cancelled');expect(store.data.stock.get('product-fixture')).toBe(5)
+    expect(store.data.refundRows).toMatchObject([{provider_ref:''}]);expect(requests).toEqual([])
   })
 })

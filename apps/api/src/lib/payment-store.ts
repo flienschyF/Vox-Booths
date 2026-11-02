@@ -27,14 +27,18 @@ export interface PaymentTransaction {
   receiptOutcome(id: string, outcome: 'processed' | 'ignored'): Promise<void>
   payment(orderId: string, payment: any): Promise<void>
   cancelVendorOrder(id: string, history: any[]): Promise<void>
+  setVendorStatus(id: string, status: string, history: any[]): Promise<void>
+  insertRefund(refund: RefundRow): Promise<void>
   restoreStock(items: any[]): Promise<void>
   updateAccount(id: string, status: string): Promise<boolean>
   audit(actor: string, action: string): Promise<void>
 }
+export interface RefundRow { id: string; order_id: string; vendor_order_id: string; amount_cents: number; reason: string; actor: string; provider_ref: string }
 export interface PaymentStore {
   transaction<T>(fn: (tx: PaymentTransaction) => Promise<T>): Promise<T>
   orderIdForVendor(id: string): Promise<string | null>
   recoverable(limit: number): Promise<string[]>
+  pendingRefundOrders(limit: number): Promise<string[]>
 }
 
 /** Lock order for all financial writers: parent order, vendor order(s), operation. */
@@ -69,6 +73,11 @@ export class SqlPaymentTransaction implements PaymentTransaction {
   async receiptOutcome(id: string, outcome: string) { await this.raw`update stripe_webhook_events set outcome = ${outcome} where event_id = ${id}` }
   async payment(id: string, payment: any) { await this.raw`update orders set payment = ${payment} where id = ${id}` }
   async cancelVendorOrder(id: string, history: any[]) { await this.raw`update vendor_orders set status = 'cancelled', history = ${history} where id = ${id}` }
+  async setVendorStatus(id: string, status: string, history: any[]) { await this.raw`update vendor_orders set status = ${status}, history = ${history} where id = ${id}` }
+  async insertRefund(r: RefundRow) {
+    await this.raw`insert into refunds (id, order_id, vendor_order_id, amount_cents, reason, actor, provider_ref)
+      values (${r.id}, ${r.order_id}, ${r.vendor_order_id}, ${r.amount_cents}, ${r.reason}, ${r.actor}, ${r.provider_ref})`
+  }
   async restoreStock(items: any[]) { await adjustStock(this.raw, items, 1) }
   async updateAccount(id: string, status: string) { const rows = await this.raw`update payout_accounts set status = ${status} where stripe_account_id = ${id} returning shop_id`; return rows.length > 0 }
   async audit(actor: string, action: string) { await audit(actor, action, this.raw) }
@@ -81,5 +90,9 @@ export const paymentStore: PaymentStore = {
       where state in ('pending','needs_reconciliation') or (state = 'in_flight' and lease_expires_at <= now())
       order by updated_at, vendor_order_id limit ${limit}`
     return rows.map((r: any) => r.vendor_order_id)
+  },
+  async pendingRefundOrders(limit) {
+    const rows = await sql`select id from orders where payment->'pendingRefund' is not null order by created_at limit ${limit}`
+    return rows.map((r: any) => r.id)
   },
 }

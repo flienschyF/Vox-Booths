@@ -3,7 +3,7 @@ import type { PaymentStore, PaymentTransaction, TransferOperation, WebhookReceip
 
 const empty = () => ({ orders: new Map<string, any>(), vendors: new Map<string, any>(), accounts: new Map<string, any>(),
   operations: new Map<string, TransferOperation>(), receipts: new Map<string, WebhookReceipt>(), refunds: new Map<string, number>(),
-  stock: new Map<string, number>(), audits: [] as string[] })
+  stock: new Map<string, number>(), audits: [] as string[], refundRows: [] as any[] })
 const copy = <T>(v: T): T => structuredClone(v)
 
 /** Transaction/constraint model only. It is not a PostgreSQL concurrency test. */
@@ -54,12 +54,18 @@ export class MemoryPaymentStore implements PaymentStore {
       async receiptOutcome(id,outcome) { s.data.receipts.get(id)!.outcome=outcome },
       async payment(id,payment) { s.data.orders.get(id).payment=copy(payment) },
       async cancelVendorOrder(id,history) { Object.assign(s.data.vendors.get(id),{ status:'cancelled', history:copy(history) }) },
+      async setVendorStatus(id,status,history) { Object.assign(s.data.vendors.get(id),{ status, history:copy(history) }) },
+      async insertRefund(r) {
+        if (!s.data.vendors.has(r.vendor_order_id) || !s.data.orders.has(r.order_id)) throw new Error('FK violation')
+        s.data.refunds.set(r.vendor_order_id,(s.data.refunds.get(r.vendor_order_id)||0)+r.amount_cents); s.data.refundRows.push(copy(r))
+      },
       async restoreStock(items) { for (const item of items) s.data.stock.set(item.productId,(s.data.stock.get(item.productId)||0)+item.quantity) },
       async updateAccount(id,status) { const a=[...s.data.accounts.values()].find(a=>a.stripe_account_id===id); if(!a)return false; a.status=status; return true },
       async audit(actor,action) { if(s.failAudit){s.failAudit=false;throw new Error('Injected audit failure')} s.data.audits.push(actor+':'+action) },
     }
   }
   async orderIdForVendor(id:string) { return this.data.vendors.get(id)?.order_id || null }
+  async pendingRefundOrders(limit:number) { return [...this.data.orders.values()].filter(o=>o.payment?.pendingRefund).slice(0,limit).map(o=>o.id) }
   async recoverable(limit:number) { return [...this.data.operations.values()].filter(o=>['pending','needs_reconciliation'].includes(o.state)||
     (o.state==='in_flight' && new Date(o.lease_expires_at || 0).getTime()<=this.clock)).slice(0,limit).map(o=>o.vendor_order_id) }
 }

@@ -1,13 +1,16 @@
 import { fail } from './http'
 
 // Which shop statuses may use each seller capability. Reads stay open to every status so sellers can still see
-// their shop, listings, orders and payouts. Pending shops keep the existing onboarding path (add listings, which stay
-// hidden until approval, and connect payouts), as the application email describes. Only approved shops fulfil
-// orders or receive transfers; open orders of a suspended or rejected shop are handled by Marketplace Admin.
+// their shop, listings, orders, payouts and messages. Pending shops keep the existing onboarding path (set up the
+// booth, verify, add listings, which stay hidden until approval, and connect payouts), as the application email
+// describes. Only approved shops fulfil orders or receive transfers. Rejected and suspended shops are read-only;
+// their open orders are handled by Marketplace Admin.
 export const SHOP_ACCESS = {
   read: ['approved', 'pending', 'rejected', 'suspended'],
+  shop: ['approved', 'pending'], // booth profile, shipping settings, verification
   listings: ['approved', 'pending'],
   payouts: ['approved', 'pending'],
+  communication: ['approved', 'pending'], // review replies and replies to buyer messages
   fulfillment: ['approved'],
   transfers: ['approved'],
 } as const

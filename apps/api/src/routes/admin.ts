@@ -96,9 +96,9 @@ export function adminRoutes(r: Router) {
     const max = vo.subtotal_cents + vo.shipping_cents + vo.tax_cents - done
     if (!Number.isInteger(amountCents) || amountCents < 1 || amountCents > max) invalid([{ field: 'amountCents', message: `Refund must be between $0.01 and ${formatCents(max)}` }])
     if (!String(reason || '').trim()) invalid([{ field: 'reason', message: 'Give a reason' }])
-    await refundVendorOrder(vo, amountCents, String(reason), me.email)
-    const full = amountCents === max
-    await sql`update vendor_orders set status = ${full ? 'refunded' : vo.status}, history = history || ${[{ status: full ? 'refunded' : 'partially_refunded', at: new Date().toISOString() }]}::jsonb where id = ${vo.id}`
+    // The checks above give field-level errors. The refund service re-checks the amount under the order lock and
+    // records the refund together with the refunded / partially refunded status.
+    await refundVendorOrder(vo, amountCents, String(reason).trim(), me.email)
     const order = await loadOrder(ctx.params.id)
     sendMail(order!.email, `Refund issued for ${vo.id}`, mailLayout('Refund issued', `<p>We refunded ${formatCents(amountCents)} to your original payment method. It can take 5–10 business days to appear.</p>`))
     const { _accessKey, ...rest } = order!

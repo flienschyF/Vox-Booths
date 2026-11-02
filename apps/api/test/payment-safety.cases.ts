@@ -9,6 +9,7 @@ const config = {
 const persistedOrders = new Map<string, any>()
 const persistedVendorOrders: any[] = []
 const operations: string[] = []
+const refundRows: any[] = []
 let stock = 5
 const quote = {
   shops: [{ shopId: 'shop-fixture', delivery: 'ship', processingDays: [1, 2], subtotalCents: 1000, shippingCents: 100, taxCents: 60,
@@ -33,6 +34,16 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
     const vo = persistedVendorOrders.find(v => v.id === values[0] && v.shop_id === values[1])
     const o = vo && persistedOrders.get(vo.order_id)
     result = o ? [{ ...vo, payment: o.payment, email: o.email }] : []
+  } else if (text.startsWith('update vendor_orders set status = ?, history = ? where id =')) {
+    const vo = persistedVendorOrders.find(v => v.id === values[2])
+    if (!vo) throw new Error('Unknown vendor order')
+    Object.assign(vo, { status: values[0], history: values[1] })
+  } else if (text.startsWith('select coalesce(sum(amount_cents),0) as total from refunds')) {
+    result = [{ total: refundRows.filter(r => r.vendor_order_id === values[0]).reduce((a, r) => a + r.amount_cents, 0) }]
+  } else if (text.startsWith('select * from seller_transfer_operations')) {
+    result = []
+  } else if (text.startsWith('insert into refunds')) {
+    refundRows.push({ id: values[0], order_id: values[1], vendor_order_id: values[2], amount_cents: values[3], provider_ref: values[6] })
   } else if (text.startsWith('update vendor_orders set status =')) {
     const vo = persistedVendorOrders.find(v => v.id === values[4])
     if (!vo) throw new Error('Unknown vendor order')
@@ -78,7 +89,13 @@ sql.begin = async (fn: (tx: any) => Promise<unknown>) => {
   try { return await fn(sql) } finally { release() }
 }
 sql.unsafe = () => { throw new Error('Raw SQL is forbidden in this suite') }
-const stripe = mock(async (_path: string, _params: any) => ({ id: 'pi_mocked_test', client_secret: 'mocked-client-secret' }))
+// Refunds answer like Stripe (amount and metadata echoed); tests can swap the reply to model timeouts or rejections.
+const refundReply = (params: any): any => ({ id: 're_mocked_test', object: 'refund', status: 'succeeded', amount: params.amount, metadata: params.metadata })
+let onRefund = refundReply
+const stripe = mock(async (path: string, params: any, ..._rest: any[]) => {
+  operations.push('STRIPE ' + path)
+  return path === '/refunds' ? onRefund(params) : { id: 'pi_mocked_test', client_secret: 'mocked-client-secret' }
+})
 const sendMail = mock(async () => {})
 const audit = mock(async () => {})
 const getSettings = mock(async () => ({ platformFeeRate: 0.05 }))
@@ -107,13 +124,14 @@ mock.module('../src/lib/transfers', () => ({
 globalThis.fetch = forbiddenExternal as unknown as typeof fetch
 const { handle } = await import('../src/index')
 const { signAccess } = await import('../src/lib/auth')
+const { ApiError } = await import('../src/lib/http')
 const body = { items: quote.shops[0].items, contact: { email: 'buyer@example.test', fullName: 'Fixture Buyer' },
   address: { line1: '1 Test Street', city: 'Test City', state: 'VA', zip: '22314' } }
 
 beforeEach(() => {
   Object.assign(config, { paymentSafetyEnabled: true, nodeEnv: 'test', stripeSecretKey: '', stripeWebhookSecret: '', allowUnpaidTestOrders: false })
   queuedTransfers.clear(); completedTransfers.clear();
-  persistedOrders.clear(); persistedVendorOrders.length = 0; operations.length = 0; stock = 5; transactionTail = Promise.resolve()
+  persistedOrders.clear(); persistedVendorOrders.length = 0; operations.length = 0; refundRows.length = 0; onRefund = refundReply; stock = 5; transactionTail = Promise.resolve()
   for (const fn of [stripe, sendMail, audit, getSettings, buildQuote, forbiddenExternal]) fn.mockClear()
 })
 afterEach(async () => { await Bun.sleep(0); expect(forbiddenExternal).not.toHaveBeenCalled() })
@@ -301,6 +319,65 @@ describe('seller fulfillment requires confirmed payment', () => {
     expect((await patchOrder({ status: 'cancelled' })).status).toBe(200)
     expect(stripe).not.toHaveBeenCalled(); expect(sendMail).not.toHaveBeenCalled(); expect(stock).toBe(5)
     expect(operations.some(q => q.startsWith('insert into refunds'))).toBe(false)
+  })
+
+  describe('seller cancellation commits only after the refund is confirmed', () => {
+    const paidByCard = () => {
+      Object.assign(config, { stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: 'fixture-webhook' })
+      fixture({ status: 'paid', provider: 'stripe', intentId: 'pi_mocked_test', chargeId: 'ch_mocked_test' })
+    }
+    const at = (marker: string) => operations.findIndex(q => q.startsWith(marker))
+    test('the refund is sent with no transaction open, then status, stock and refund are recorded together', async () => {
+      paidByCard()
+      const r = await patchOrder({ status: 'cancelled' })
+      expect(r.status).toBe(200); expect(r.payload.data.status).toBe('cancelled'); expect(r.payload.data.history).toHaveLength(1)
+      expect(stripe).toHaveBeenCalledTimes(1)
+      const [path, params, method, options] = stripe.mock.calls[0]!
+      expect([path, params.amount, params.payment_intent, method]).toEqual(['/refunds', 1160, 'pi_mocked_test', 'POST'])
+      expect(options.idempotencyKey).toStartWith('vb-refund-test-'); expect(params.metadata.refund_key).toBe(options.idempotencyKey)
+      // Reserve (BEGIN ... pending refund), Stripe call, then a second transaction that records everything.
+      expect(at('update orders set payment')).toBeLessThan(at('STRIPE /refunds'))
+      expect(operations.lastIndexOf('BEGIN')).toBeGreaterThan(at('STRIPE /refunds'))
+      expect(at('insert into refunds')).toBeGreaterThan(at('STRIPE /refunds')); expect(at('update products set stock')).toBeGreaterThan(at('STRIPE /refunds'))
+      expect(stock).toBe(6); expect(refundRows).toMatchObject([{ amount_cents: 1160, provider_ref: 're_mocked_test' }])
+      expect(persistedOrders.get('order-fixture').payment.pendingRefund).toBeUndefined()
+      expect(sendMail).toHaveBeenCalledTimes(1)
+    })
+    test('a refund timeout leaves the order active, stocked and blocked for review', async () => {
+      paidByCard(); onRefund = () => { throw new Error('Fixture provider timeout') }
+      const r = await patchOrder({ status: 'cancelled' })
+      expect(r.status).toBe(502); expect(r.payload.error.code).toBe('REFUND_REQUIRES_RECONCILIATION')
+      expect(persistedVendorOrders[0]).toMatchObject({ status: 'awaiting_shipment', history: [] }); expect(stock).toBe(5)
+      expect(refundRows).toEqual([]); expect(sendMail).not.toHaveBeenCalled()
+      expect(persistedOrders.get('order-fixture').payment.refundReconciliationRequired).toBe(true)
+      const ship = await patchOrder({ status: 'shipped', carrier: 'USPS', tracking: 'test-tracking' })
+      expect(ship.status).toBe(409); expect(ship.payload.error.code).toBe('PAYMENT_RECONCILIATION_REQUIRED')
+    })
+    test('a definitive provider rejection leaves the order active and retryable', async () => {
+      paidByCard(); onRefund = () => { throw Object.assign(new ApiError(502, 'PAYMENT_PROVIDER_ERROR', 'The payment provider request could not be confirmed.'), { uncertain: false }) }
+      const r = await patchOrder({ status: 'cancelled' })
+      expect(r.status).toBe(502); expect(r.payload.error.code).toBe('PAYMENT_PROVIDER_ERROR')
+      expect(persistedVendorOrders[0].status).toBe('awaiting_shipment'); expect(stock).toBe(5)
+      expect(persistedOrders.get('order-fixture').payment).not.toHaveProperty('pendingRefund')
+      onRefund = refundReply
+      expect((await patchOrder({ status: 'cancelled' })).payload.data.status).toBe('cancelled'); expect(stock).toBe(6)
+    })
+    test('simultaneous cancellation requests refund once and restore stock once', async () => {
+      // The provider replies slowly, so the second request arrives while the first refund is in flight.
+      paidByCard(); onRefund = (params: any) => new Promise(resolve => setTimeout(() => resolve(refundReply(params)), 25))
+      const replies = await Promise.all([patchOrder({ status: 'cancelled' }), patchOrder({ status: 'cancelled' })])
+      expect(replies.map(r => r.status).sort()).toEqual([200, 409])
+      expect(replies.find(r => r.status === 409)!.payload.error.code).toBe('REFUND_IN_PROGRESS')
+      expect(stripe).toHaveBeenCalledTimes(1); expect(refundRows).toHaveLength(1); expect(stock).toBe(6)
+    })
+    test('test-mode orders cancel in one transaction without calling Stripe', async () => {
+      Object.assign(config, { allowUnpaidTestOrders: true })
+      fixture({ status: 'paid', provider: 'none' })
+      const r = await patchOrder({ status: 'cancelled' })
+      expect(r.status).toBe(200); expect(r.payload.data.status).toBe('cancelled')
+      expect(stripe).not.toHaveBeenCalled(); expect(stock).toBe(6); expect(refundRows).toMatchObject([{ amount_cents: 1160, provider_ref: '' }])
+      expect(operations.filter(q => q === 'BEGIN')).toHaveLength(1)
+    })
   })
 
   test('real-payment fulfillment stays disabled until migration activation', async () => {

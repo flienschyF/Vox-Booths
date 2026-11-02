@@ -157,12 +157,28 @@ Paths, request fields and success DTOs are unchanged. Two error responses are ad
   | Action | approved | pending | rejected | suspended |
   | --- | --- | --- | --- | --- |
   | Create, edit or delete listings (`POST`/`PUT`/`DELETE /api/seller/products…`) | yes | yes (hidden until approval) | no | no |
+  | Booth profile, shipping settings, verification (`PUT /api/seller/shop`, `/shipping`, `/verification`) | yes | yes | no | no |
+  | Reply to reviews and buyer messages (`POST /api/seller/reviews/:id/reply`, `POST /api/messages/threads/:id`) | yes | yes | no | no |
   | Connect payouts (`POST /api/seller/payouts/onboarding`) | yes | yes | no | no |
   | Update orders (`PATCH /api/seller/orders/:id`, including cancellation) | yes | no | no | no |
   | Receive transfers | yes | no | no | no |
 
   A transfer already queued for a shop that is later suspended is held (not sent or failed) and resumes if the shop is approved again.
 - `POST /api/seller/payouts/onboarding` follows the same configuration rule as checkout. With both Stripe secrets set and payment safety activated it returns `{ url }` as before. In explicit local no-charge test mode (`NODE_ENV` development/test, `ALLOW_UNPAID_TEST_ORDERS=true`, both Stripe values empty) it returns `{ url: null }` as before. Any other configuration returns 503 `PAYMENTS_NOT_CONFIGURED` (or `PAYMENT_SAFETY_DISABLED`) and never marks the payout account active.
+
+## Refunds and seller cancellation
+
+Paths, request fields and success DTOs are unchanged.
+
+- A Stripe refund (admin `POST /api/admin/orders/:id/refunds`, or seller `PATCH /api/seller/orders/:id` with `status: 'cancelled'`) is reserved under the order lock, sent to Stripe with its own idempotency key while no database transaction is open, then recorded together with its status change: `refunded` / `partially_refunded` history for admin refunds; `cancelled` plus restored stock for a seller cancellation. A seller cancellation is therefore only committed once the refund is confirmed, and stock is restored exactly once.
+- One refund per order is in flight at a time. While it is, refunds, fulfilment updates and transfer queueing for that order return 409 `REFUND_IN_PROGRESS`. Admin refunds still return 422 field errors for invalid input; a refundable amount that changed under the lock returns 409 `REFUND_CONFLICT`.
+- An uncertain provider outcome returns the existing 502 `REFUND_REQUIRES_RECONCILIATION` and sets `refundReconciliationRequired`; the order is not cancelled and its stock stays reserved. A definitive provider rejection returns 502 `PAYMENT_PROVIDER_ERROR`, releases the reservation and leaves the order unchanged, so the request can be retried. `bun src/jobs/recover-refunds.ts --run` (operator command, like transfer recovery) settles uncertain refunds by looking them up at Stripe; it never sends a refund again.
+- The in-flight refund record (idempotency key, staff actor, reason) is server-only and never appears in order responses.
+- Test-mode orders (no card charge) refund and cancel in one transaction, without calling Stripe.
+
+## Listing stock integrity
+
+`PUT /api/seller/products/:id` accepts an optional `updatedAt`: the value from the listing the client loaded. When present, the save applies only if the listing hasn't changed since (for example, a sale lowered its stock); otherwise it returns 409 `PRODUCT_CHANGED` and nothing is written. Clients that omit it keep the previous behaviour. A listing removed by VoxBazaar while being edited stays removed (409 `REMOVED`), with or without `updatedAt`.
 
 ## Server configuration safety
 

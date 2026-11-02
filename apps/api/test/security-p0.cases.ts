@@ -6,7 +6,7 @@ const orders = new Map<string, any>()
 const threads = new Map<string, any>()
 const reviews: any[] = []
 const queries: { text: string; values: any[] }[] = []
-const shop = { id: 'shop-a', name: 'Maker A', owner_email: 'maker@example.test' }
+const shop = { id: 'shop-a', name: 'Maker A', owner_email: 'maker@example.test', status: 'approved' }
 const product = { id: 'product-a', shop_id: shop.id, title: 'Handmade mug', status: 'published' }
 const copy = <T>(value: T): T => structuredClone(value)
 
@@ -54,7 +54,7 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
     row.messages.push(...copy(values[0])); result = [row]
   } else if (text.startsWith('select t.*, s.name as shop_name, ou.email')) {
     const row = threads.get(values[0])
-    result = row ? [{ ...row, shop_name: shop.name, owner_email: shop.owner_email }] : []
+    result = row ? [{ ...row, shop_name: shop.name, owner_email: shop.owner_email, shop_status: shop.status }] : []
   } else if (text.startsWith('select t.*, s.name as shop_name')) {
     result = [...threads.values()].filter(t => text.includes('t.shop_id =') ? t.shop_id === values[0] :
       text.includes("messages->0->>'buyerUserId'") ? t.messages[0]?.buyerUserId === values[0] : t.buyer_email === values[0])
@@ -153,6 +153,17 @@ describe('order ownership and purchase reviews', () => {
     const good = await call('GET', '/api/orders/guest-order?key=key-guest-order')
     expect(good.status).toBe(200); expect(good.payload.data.id).toBe('guest-order')
     expect(good.payload.data._accessKey).toBeUndefined()
+  })
+  test('order responses never include an in-flight refund record (staff actor, reason or idempotency key)', async () => {
+    orders.get('buyer-order').payment = { status: 'paid', refundReconciliationRequired: true,
+      pendingRefund: { key: 'vb-refund-test-internal-key', actor: 'support@example.test', reason: 'Internal note', vendorOrderId: 'buyer-order-1', amountCents: 100 } }
+    for (const [path, user] of [['/api/orders/buyer-order', 'buyer-a'], ['/api/admin/orders', 'super_admin']] as const) {
+      const res = await call('GET', path, user)
+      expect(res.status, path).toBe(200)
+      const text = JSON.stringify(res.payload)
+      for (const secret of ['pendingRefund', 'vb-refund-test-internal-key', 'support@example.test', 'Internal note']) expect(text, path).not.toContain(secret)
+      expect(text, path).toContain('refundReconciliationRequired')
+    }
   })
   test.each(['guest-order', 'buyer-order'])('an email match cannot read %s', async id => {
     expectForbidden(await call('GET', '/api/orders/' + id, id === 'guest-order' ? 'email-claimant' : 'same-email'))

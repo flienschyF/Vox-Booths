@@ -13,7 +13,7 @@ export function createSellerTransferService(store: PaymentStore = paymentStore, 
   async function enqueue(tx: PaymentTransaction, vo: any, payment: any) {
     if (payment?.provider !== 'stripe') return
     requirePaymentSafety()
-    if (!complete(vo.status) || payment.status !== 'paid' || payment.reconciliationRequired || payment.refundReconciliationRequired)
+    if (!complete(vo.status) || payment.status !== 'paid' || payment.reconciliationRequired || payment.refundReconciliationRequired || payment.pendingRefund)
       fail(409, 'TRANSFER_REQUIRES_RECONCILIATION', 'This order needs payment review before a transfer.')
     const existing = await tx.operation(vo.id)
     if (existing) return // Never replace an operation key or frozen financial request.
@@ -55,7 +55,7 @@ export function createSellerTransferService(store: PaymentStore = paymentStore, 
         } // Held, not failed: it resumes if the shop is reinstated, or Marketplace Admin resolves the order.
         const refunds = await tx.refundTotal(id)
         const valid = complete(vo.status) && order.payment?.status === 'paid' && order.payment.provider === 'stripe' &&
-          !order.payment.reconciliationRequired && !order.payment.refundReconciliationRequired && refunds === 0 &&
+          !order.payment.reconciliationRequired && !order.payment.refundReconciliationRequired && !order.payment.pendingRefund && refunds === 0 &&
           vo.payout_cents === op.amount_cents && order.payment.chargeId === op.source_charge_id && account.stripe_account_id === op.destination_account_id
         if (!valid) {
           op.state = 'needs_reconciliation'; op.last_error_code = 'ELIGIBILITY_CHANGED'; op.lease_expires_at = null

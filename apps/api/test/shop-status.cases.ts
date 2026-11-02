@@ -5,12 +5,15 @@ const STATUSES = ['approved', 'pending', 'rejected', 'suspended'] as const
 const config: any = {}
 const users = new Map<string, any>()
 const shops = new Map<string, any>()
+const products = new Map<string, any>()
+let removeDuringSave = false
 const queries: { text: string; values: any[] }[] = []
 let transactions = 0
 
 const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
   const text = strings.join('?').replace(/\s+/g, ' ').trim()
   if (!text || text === "p.status = 'published' and s.status = 'approved'") return { fragment: text }
+  if (text.startsWith("and date_trunc('milliseconds', updated_at) =")) return { fragment: text, values }
   queries.push({ text, values })
   let result: any[]
   if (text.startsWith('select * from users where id =')) result = users.has(values[0]) ? [users.get(values[0])] : []
@@ -18,7 +21,35 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
   else if (text.startsWith('select * from products where shop_id =') || text.startsWith('select vo.*, o.contact') || text.startsWith('select vo.* from vendor_orders')) result = []
   else if (text.startsWith('select * from payout_accounts where shop_id =')) result = [{ shop_id: values[0], status: 'not_connected', stripe_account_id: null }]
   else if (text.startsWith('update payout_accounts set')) result = []
-  else if (text.startsWith('select 1 from categories')) result = [{ '?column?': 1 }]
+  else if (text.startsWith('select 1 from categories')) {
+    // Models an admin removal landing between the seller's read and write.
+    if (removeDuringSave) products.get('product-a').status = 'removed'
+    result = [{ '?column?': 1 }]
+  }
+  else if (text.startsWith('select * from products where id =')) {
+    const p = products.get(values[0]); result = p && p.shop_id === values[1] ? [p] : []
+  }
+  else if (text.startsWith('update products set title =')) {
+    // Mirrors the compare-and-set WHERE clause: id, shop, not removed, and (optionally) the version the client loaded.
+    const p = products.get(values[16]), version = values[18]
+    const fresh = !version?.fragment || Math.floor(p.updated_at.getTime()) === version.values[0].getTime()
+    if (p && p.shop_id === values[17] && p.status !== 'removed' && fresh) {
+      Object.assign(p, { title: values[0], stock: values[6], variants: values[10], status: values[15], updated_at: new Date(p.updated_at.getTime() + 1000) }); result = [p]
+    } else result = []
+  }
+  else if (text.startsWith('select status from products where id =')) result = products.has(values[0]) ? [{ status: products.get(values[0]).status }] : []
+  else if (text.startsWith('select 1 from shops where slug =')) result = []
+  else if (text.startsWith('update shops set slug =')) result = [shops.get(values.at(-1))]
+  else if (text.startsWith('update shops set shipping =') || text.startsWith('update verifications set status =')) result = []
+  else if (text.startsWith('select * from verifications where shop_id =') || text.startsWith('select r.*, p.title as product_title from reviews')) result = []
+  else if (text.startsWith('update reviews set reply =')) result = [{ id: values[1], product_id: 'product-a', shop_id: values[2], author_name: 'Buyer B.', rating: 5, body: 'Lovely', reply: values[0], created_at: '2026-11-02T00:00:00Z' }]
+  else if (text.startsWith('select t.*, s.name as shop_name, ou.email as owner_email, s.status as shop_status from threads')) {
+    const shopId = 'shop-' + String(values[0]).replace('thread-', '')
+    result = shops.has(shopId) ? [{ id: values[0], shop_id: shopId, buyer_email: 'buyer@example.test', buyer_name: 'Buyer', product_id: null, product_title: null,
+      messages: [{ from: 'buyer', body: 'Question', at: '2026-11-02T00:00:00Z', buyerUserId: 'buyer-a' }], updated_at: '2026-11-02T00:00:00Z',
+      shop_name: shops.get(shopId).name, owner_email: 'maker@example.test', shop_status: shops.get(shopId).status }] : []
+  }
+  else if (text.startsWith('update threads set messages =')) result = [{ id: values[1], shop_id: 'shop-approved', buyer_email: 'buyer@example.test', buyer_name: 'Buyer', product_id: null, product_title: null, messages: [], updated_at: '2026-11-02T00:00:00Z' }]
   else if (text.startsWith('select 1 from products where slug =')) result = []
   else if (text.startsWith('insert into products')) result = [{ id: values[0], slug: values[1], shop_id: values[2], title: values[3], status: values.at(-1), images: [], tags: [] }]
   else throw new Error(`Unexpected fixture SQL: ${text}`)
@@ -46,7 +77,7 @@ const LOCAL_TEST_MODE = { nodeEnv: 'test', allowUnpaidTestOrders: true, stripeSe
 beforeEach(() => {
   for (const k of Object.keys(config)) delete config[k]
   Object.assign(config, { jwtSecret: 'shop-status-unit-tests-only', accessTtlSec: 900, refreshTtlSec: 3600, corsOrigins: ['http://test'], webUrl: 'http://test', cookieSameSite: 'Lax', cookieSecure: false }, LOCAL_TEST_MODE)
-  users.clear(); shops.clear(); queries.length = 0; transactions = 0; audit.mockClear(); stripe.mockClear(); forbiddenExternal.mockClear()
+  users.clear(); shops.clear(); products.clear(); removeDuringSave = false; queries.length = 0; transactions = 0; audit.mockClear(); stripe.mockClear(); forbiddenExternal.mockClear()
   for (const status of [...STATUSES, 'unknown']) {
     users.set(`seller-${status}`, { id: `seller-${status}`, email: `${status}@example.test`, full_name: 'Test Maker', role: 'seller', staff_role: null, shop_id: `shop-${status}`, status: 'active' })
     shops.set(`shop-${status}`, { id: `shop-${status}`, slug: `shop-${status}`, owner_id: `seller-${status}`, name: `Shop ${status}`, status: status === 'unknown' ? undefined : status, shipping: { flatRateCents: 500 }, policies: {} })
@@ -132,5 +163,73 @@ describe('payout onboarding configuration (D1)', () => {
     const res = await call('approved', 'POST', '/api/seller/payouts/onboarding')
     expect(res).toEqual({ status: 201, json: { data: { url: 'https://connect.stripe.test/onboarding' } } })
     expect(stripe.mock.calls.map(c => c[0])).toEqual(['/accounts', '/account_links'])
+  })
+})
+
+describe('remaining shop-status restrictions (D5)', () => {
+  const writes = () => queries.filter(q => /^(update|insert|delete) /.test(q.text))
+  const actions: [string, string, string, unknown][] = [
+    ['booth profile', 'PUT', '/api/seller/shop', { tagline: 'New tagline' }],
+    ['shipping settings', 'PUT', '/api/seller/shipping', { flatRateCents: 500, freeOverCents: null, pickup: false, processingDays: [1, 3] }],
+    ['verification', 'PUT', '/api/seller/verification', { businessType: 'individual', legalName: 'Test Maker', phone: '555-010-0100', addressLine1: '1 Test St', city: 'Richmond', state: 'VA', zip: '23219', agreement: true }],
+    ['review reply', 'POST', '/api/seller/reviews/review-a/reply', { body: 'Thank you!' }],
+  ]
+  test.each(['approved', 'pending'])('a %s shop can still manage its booth, verification and replies', async (status) => {
+    for (const [label, method, path, body] of actions) expect((await call(status, method, path, body)).status, label).toBe(method === 'POST' ? 201 : 200)
+    expect((await call(status, 'POST', `/api/messages/threads/thread-${status}`, { body: 'Thanks for asking' })).status).toBe(201)
+  })
+  test.each(['rejected', 'suspended'])('a %s shop is read-only for booth, verification and replies', async (status) => {
+    for (const [label, method, path, body] of actions) {
+      const res = await call(status, method, path, body)
+      expect(res.status, label).toBe(403); expect(res.json.error.code, label).toBe('SHOP_NOT_ACTIVE')
+    }
+    const reply = await call(status, 'POST', `/api/messages/threads/thread-${status}`, { body: 'Thanks for asking' })
+    expect(reply.status).toBe(403); expect(reply.json.error.code).toBe('SHOP_NOT_ACTIVE')
+    expect(writes()).toEqual([])
+    for (const path of ['/api/seller/shipping', '/api/seller/verification', '/api/seller/reviews']) expect((await call(status, 'GET', path)).status, path).toBe(200)
+  })
+})
+
+describe('listing stock integrity (D7)', () => {
+  const row = (extra: Record<string, unknown> = {}) => ({ id: 'product-a', slug: 'mug', shop_id: 'shop-approved', title: 'Hand-thrown mug', category: 'ceramics', status: 'published',
+    price_cents: 2500, stock: 5, variants: null, images: ['https://img.example.test/mug.jpg'], tags: ['handmade'], updated_at: new Date('2026-11-03T10:00:00.123Z'), ...extra })
+  const sellOne = (p: any) => { p.stock -= 1; p.updated_at = new Date(p.updated_at.getTime() + 60_000) } // what checkout's adjustStock does
+  const load = async () => (await call('approved', 'GET', '/api/seller/products/product-a')).json.data
+  const save = (body: Record<string, unknown>) => call('approved', 'PUT', '/api/seller/products/product-a', { ...listing, ...body })
+  beforeEach(() => { products.set('product-a', row()) })
+
+  test('a save based on a stale version cannot restore stock that has since sold', async () => {
+    const loaded = await load(); sellOne(products.get('product-a'))
+    const res = await save({ stock: 5, updatedAt: loaded.updatedAt })
+    expect(res.status).toBe(409); expect(res.json.error.code).toBe('PRODUCT_CHANGED')
+    expect(products.get('product-a').stock).toBe(4)
+  })
+  test('a save based on the current version applies the seller’s stock change', async () => {
+    const loaded = await load()
+    const res = await save({ stock: 9, updatedAt: loaded.updatedAt })
+    expect(res.status).toBe(200); expect(res.json.data.stock).toBe(9); expect(products.get('product-a').stock).toBe(9)
+    expect(res.json.data.updatedAt).not.toBe(loaded.updatedAt)
+    expect((await save({ stock: 3, updatedAt: loaded.updatedAt })).status).toBe(409) // the first save moved the version on
+  })
+  test('per-option (variant) stock is protected the same way', async () => {
+    products.set('product-a', row({ stock: null, variants: { name: 'Glaze', options: [{ label: 'Blue', stock: 2 }] } }))
+    const loaded = await load(); const p = products.get('product-a')
+    p.variants.options[0].stock = 1; p.updated_at = new Date(p.updated_at.getTime() + 60_000)
+    const res = await save({ stock: undefined, variants: { name: 'Glaze', options: [{ label: 'Blue', stock: 2 }] }, updatedAt: loaded.updatedAt })
+    expect(res.status).toBe(409); expect(products.get('product-a').variants.options[0].stock).toBe(1)
+  })
+  test('an unreadable updatedAt is a validation error', async () => {
+    const res = await save({ stock: 5, updatedAt: 'yesterday-ish' })
+    expect(res.status).toBe(422); expect(res.json.error.details).toContainEqual({ field: 'updatedAt', message: 'Reload the listing and try again' })
+  })
+  test.each([['with', true], ['without', false]] as const)('a listing removed by VoxBazaar mid-edit stays removed (%s updatedAt)', async (_label, withVersion) => {
+    const loaded = await load(); removeDuringSave = true
+    const res = await save({ stock: 5, ...(withVersion ? { updatedAt: loaded.updatedAt } : {}) })
+    expect(res.status).toBe(409); expect(res.json.error.code).toBe('REMOVED'); expect(products.get('product-a').status).toBe('removed')
+  })
+  test('clients that do not send updatedAt keep the previous overwrite behaviour (web editor gap)', async () => {
+    await load(); sellOne(products.get('product-a'))
+    const res = await save({ stock: 5 })
+    expect(res.status).toBe(200); expect(products.get('product-a').stock).toBe(5)
   })
 })

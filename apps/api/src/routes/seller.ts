@@ -6,11 +6,12 @@ import { toShop, toProduct } from '../lib/catalog'
 import { env } from '../lib/env'
 import { cookie } from '../lib/http'
 import { stripe, sendMail, mailLayout } from '../lib/services'
-import { toVendorOrder, adjustStock } from './orders'
+import { toVendorOrder } from './orders'
 import { toReview } from './catalog'
 import { SqlPaymentTransaction } from '../lib/payment-store'
 import { enqueueSellerTransfer, processSellerTransfer } from '../lib/transfers'
-import { requirePaymentSafety, assertFulfillablePayment, checkoutPaymentMode } from '../lib/payment-policy'
+import { assertFulfillablePayment, checkoutPaymentMode } from '../lib/payment-policy'
+import { refundVendorOrderService } from '../lib/refunds'
 
 const cleanUrl = (v: unknown) => { const s = String(v || '').trim(); return !s || /^https:\/\/[^\s]+$/.test(s) ? s : null }
 
@@ -80,7 +81,7 @@ export function sellerRoutes(r: Router) {
   r.get('/api/seller/shop', async (ctx) => { const { shop } = await requireSeller(ctx); return toShop(shop) })
 
   r.put('/api/seller/shop', async (ctx) => {
-    const { shop, user } = await requireSeller(ctx)
+    const { shop, user } = await requireSeller(ctx, 'shop')
     const b = ctx.body || {}, details: any[] = []
     const slug = slugify(b.slug ?? shop.slug)
     if (!String(b.name ?? shop.name).trim()) details.push({ field: 'name', message: 'Shop name is required' })
@@ -138,6 +139,11 @@ export function sellerRoutes(r: Router) {
     }
     const perOptionStock = !!variants?.options.some((o: any) => o.stock != null)
     if (!b.madeToOrder && !perOptionStock && !(Number.isInteger(b.stock) && b.stock >= 0)) details.push({ field: 'stock', message: 'Enter the quantity in stock' })
+    // Optimistic concurrency (D7): a client that sends back the listing's updatedAt only saves over the version it
+    // loaded, so a sale or another edit in between can't be overwritten with stale stock. Without it the save behaves
+    // as before (the web editor doesn't send it yet).
+    const expected = base && b.updatedAt != null ? new Date(String(b.updatedAt)) : null
+    if (expected && Number.isNaN(expected.getTime())) details.push({ field: 'updatedAt', message: 'Reload the listing and try again' })
     const pd = b.processingDays
     if (pd && !(Array.isArray(pd) && pd[0] >= 1 && pd[1] >= pd[0] && pd[1] <= 60)) details.push({ field: 'processingDays', message: 'Enter a valid range in business days' })
     if (details.length) invalid(details)
@@ -153,12 +159,19 @@ export function sellerRoutes(r: Router) {
           price_cents = ${b.priceCents}, sale_price_cents = ${b.salePriceCents ?? null}, stock = ${stock}, tags = ${textArray(tags)}::text[], images = ${images},
           video_url = ${String(b.videoUrl || '')}, variants = ${variants}, personalization = ${personalization}, processing_days = ${pd || null},
           weight_oz = ${b.weightOz ?? null}, dimensions = ${String(b.dimensions || '').slice(0, 80)}, status = ${status}, updated_at = now()
-          where id = ${base.id} returning *`
+          where id = ${base.id} and shop_id = ${shop.id} and status <> 'removed'
+          ${expected ? sql`and date_trunc('milliseconds', updated_at) = ${expected}` : sql``} returning *`
       : await sql`insert into products (id, slug, shop_id, title, category, description, materials, price_cents, sale_price_cents, stock, tags, images, video_url,
           variants, personalization, processing_days, weight_oz, dimensions, status)
           values (${uid('prd')}, ${slug}, ${shop.id}, ${vals.title}, ${vals.category}, ${vals.description}, ${vals.materials}, ${b.priceCents}, ${b.salePriceCents ?? null},
             ${stock}, ${textArray(tags)}::text[], ${images}, ${String(b.videoUrl || '')}, ${variants}, ${personalization}, ${pd || null}, ${b.weightOz ?? null},
             ${String(b.dimensions || '').slice(0, 80)}, ${status}) returning *`
+    if (!row) {
+      // Nothing matched: the listing was removed by VoxBazaar, or changed since this client loaded it.
+      const [current] = await sql`select status from products where id = ${base.id}`
+      if (current?.status === 'removed') fail(409, 'REMOVED', 'This listing was removed by VoxBazaar. Contact support to appeal.')
+      fail(409, 'PRODUCT_CHANGED', 'This listing changed since you opened it, for example an item sold. Reload it to see the current stock, then save again.')
+    }
     await audit(user.email, `Product ${base ? 'updated' : 'created'}: ${title}`)
     return toProduct(row)
   }
@@ -184,6 +197,14 @@ export function sellerRoutes(r: Router) {
   r.patch('/api/seller/orders/:id', async (ctx) => {
     const { shop, user } = await requireSeller(ctx, 'fulfillment')
     const { status, carrier, tracking } = ctx.body || {}
+    if (status === 'cancelled') {
+      const [ref] = await sql`select order_id from vendor_orders where id = ${ctx.params.id} and shop_id = ${shop.id}`
+      if (!ref) notFound('Order')
+      // The shop order is cancelled and its stock restored only once the buyer's refund is confirmed (lib/refunds.ts).
+      const done = await refundVendorOrderService({ orderId: ref.order_id, vendorOrderId: ctx.params.id, shopId: shop.id, kind: 'seller_cancel', reason: 'Cancelled by seller', actor: user.email })
+      if (done.outcome === 'refunded' && done.buyerEmail) sendMail(done.buyerEmail, `Part of your order was cancelled`, mailLayout('Order cancelled', `<p>${shop.name} cancelled order ${done.vendorOrder.id}. We refunded ${formatCents(done.amountCents)} to your original payment method.</p>`))
+      return toVendorOrder(done.vendorOrder)
+    }
     const out = await sql.begin(async (tx) => {
       const [ref] = await tx`select order_id from vendor_orders where id = ${ctx.params.id} and shop_id = ${shop.id}`
       if (!ref) notFound('Order')
@@ -199,7 +220,6 @@ export function sellerRoutes(r: Router) {
         if (!(VENDOR_ORDER_FLOW[vo.status] || []).includes(status)) fail(409, 'INVALID_TRANSITION', `This order can’t be changed from ${vo.status} to ${status}.`)
         if (status === 'shipped' && !(c && t)) invalid([{ field: 'tracking', message: 'Add carrier and tracking number before marking as shipped' }])
         next = status; history = [...history, { status, at: new Date().toISOString() }]
-        if (status === 'cancelled') await adjustStock(tx, vo.items, 1)
       }
       const [row] = await tx`update vendor_orders set status = ${next}, carrier = ${c}, tracking = ${t}, history = ${history} where id = ${vo.id} returning *`
       if (next !== vo.status && ['delivered','picked_up'].includes(next)) await enqueueSellerTransfer(financial, row, vo.payment)
@@ -209,17 +229,13 @@ export function sellerRoutes(r: Router) {
     const vo = out.row
     if (out.statusChanged && status === 'shipped') sendMail(out.before.email, `Your order from ${shop.name} has shipped`, mailLayout('On its way!', `<p>${vo.carrier} tracking: <b>${vo.tracking}</b></p>`))
     if (out.statusChanged && status === 'ready_for_pickup') sendMail(out.before.email, `Ready for pickup at ${shop.name}`, mailLayout('Ready for pickup', `<p>${shop.name} will message you a pickup time and place.</p>`))
-    if (out.statusChanged && status === 'cancelled') {
-      sendMail(out.before.email, `Part of your order was cancelled`, mailLayout('Order cancelled', `<p>${shop.name} cancelled order ${vo.id}. You’ll be refunded ${formatCents(vo.subtotal_cents + vo.shipping_cents + vo.tax_cents)}.</p>`))
-      await refundVendorOrder(vo, vo.subtotal_cents + vo.shipping_cents + vo.tax_cents, 'Cancelled by seller', user.email)
-    }
     if (['delivered','picked_up'].includes(vo.status) && out.before.payment.provider === 'stripe') await processSellerTransfer(vo.id)
     return toVendorOrder(vo)
   })
 
   r.get('/api/seller/shipping', async (ctx) => (await requireSeller(ctx)).shop.shipping)
   r.put('/api/seller/shipping', async (ctx) => {
-    const { shop, user } = await requireSeller(ctx)
+    const { shop, user } = await requireSeller(ctx, 'shop')
     const b = ctx.body || {}, details: any[] = []
     if (!Number.isInteger(b.flatRateCents) || b.flatRateCents < 0 || b.flatRateCents > 100000) details.push({ field: 'flatRateCents', message: 'Enter a shipping rate' })
     if (b.freeOverCents != null && (!Number.isInteger(b.freeOverCents) || b.freeOverCents < 0)) details.push({ field: 'freeOverCents', message: 'Enter a valid amount' })
@@ -270,7 +286,7 @@ export function sellerRoutes(r: Router) {
     return { status: v?.status || 'not_started', submittedAt: v?.submitted_at, businessType: d.businessType, legalName: d.legalName, businessName: d.businessName, phone: d.phone, city: d.city, state: d.state, homeBased: d.homeBased }
   })
   r.put('/api/seller/verification', async (ctx) => {
-    const { shop, user } = await requireSeller(ctx)
+    const { shop, user } = await requireSeller(ctx, 'shop')
     const b = ctx.body || {}, details: any[] = []
     if (!['individual', 'business'].includes(b.businessType)) details.push({ field: 'businessType', message: 'Choose a business type' })
     if (!String(b.legalName || '').trim()) details.push({ field: 'legalName', message: 'Enter your legal name' })
@@ -290,7 +306,7 @@ export function sellerRoutes(r: Router) {
     return (await sql`select r.*, p.title as product_title from reviews r join products p on p.id = r.product_id where r.shop_id = ${shop.id} order by r.created_at desc`).map(toReview)
   })
   r.post('/api/seller/reviews/:id/reply', async (ctx) => {
-    const { shop } = await requireSeller(ctx)
+    const { shop } = await requireSeller(ctx, 'communication')
     const text = String(ctx.body?.body || '').trim()
     if (!text || text.length > 1000) invalid([{ field: 'body', message: 'Write a reply (max 1,000 characters)' }])
     const [row] = await sql`update reviews set reply = ${text} where id = ${ctx.params.id} and shop_id = ${shop.id} and reply is null returning *`
@@ -300,37 +316,7 @@ export function sellerRoutes(r: Router) {
 }
 
 // ---------- Money movements shared with admin ----------
-export async function refundVendorOrder(vo: any, amountCents: number, reason: string, actor: string) {
-  const result = await sql.begin(async tx => {
-    const financial = new SqlPaymentTransaction(tx)
-    const order = await financial.lockOrder(vo.order_id)
-    const vendor = await financial.lockVendorOrder(vo.id)
-    if (!order || !vendor || vendor.order_id !== order.id) notFound('Order')
-    assertFulfillablePayment(order.payment)
-    if (order.payment.refundReconciliationRequired || order.payment.reconciliationRequired) fail(409, 'REFUND_REQUIRES_RECONCILIATION', 'This payment requires reconciliation.')
-    if (order.payment.provider === 'stripe') {
-      requirePaymentSafety()
-      if (await financial.operation(vo.id)) fail(409, 'REFUND_REQUIRES_RECONCILIATION', 'Reconcile the seller transfer before refunding this order.')
-    }
-    const remaining = vendor.subtotal_cents + vendor.shipping_cents + vendor.tax_cents - await financial.refundTotal(vo.id)
-    if (!Number.isSafeInteger(amountCents) || amountCents < 1 || amountCents > remaining) fail(409, 'REFUND_CONFLICT', 'The refundable amount changed.')
-    let ref = ''
-    if (order.payment.provider === 'stripe') {
-      try {
-        const refund = await stripe('/refunds', { payment_intent: order.payment.intentId, amount: amountCents, metadata: { order_id: order.id, vendor_order_id: vendor.id } })
-        if (typeof refund?.id !== 'string' || !refund.id.startsWith('re_') || refund.status !== 'succeeded') throw { uncertain: true }
-        ref = refund.id
-      } catch (e: any) {
-        if (e?.uncertain === false) throw e
-        await financial.payment(order.id, { ...order.payment, refundReconciliationRequired: true })
-        await financial.audit(actor, `Refund ${vendor.id}: provider reconciliation required`)
-        return { uncertain: true }
-      }
-    }
-    await tx`insert into refunds (id, order_id, vendor_order_id, amount_cents, reason, actor, provider_ref)
-      values (${uid('rfd')}, ${order.id}, ${vendor.id}, ${amountCents}, ${reason}, ${actor}, ${ref})`
-    await audit(actor, `Refund ${formatCents(amountCents)} on ${vendor.id}: ${reason}`, tx)
-    return { uncertain: false }
-  })
-  if (result.uncertain) fail(502, 'REFUND_REQUIRES_RECONCILIATION', 'The refund outcome must be reconciled before another attempt.')
+/** Admin refund of one shop order; see lib/refunds.ts for the reserve, send and record steps. */
+export const refundVendorOrder = async (vo: any, amountCents: number, reason: string, actor: string) => {
+  await refundVendorOrderService({ orderId: vo.order_id, vendorOrderId: vo.id, kind: 'admin', amountCents, reason, actor })
 }

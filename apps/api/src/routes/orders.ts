@@ -6,6 +6,7 @@ import { buildQuote } from '../lib/quote'
 import { env } from '../lib/env'
 import { stripe, sendMail, mailLayout } from '../lib/services'
 import { checkoutPaymentMode } from '../lib/payment-policy'
+import { assertShopAccess } from '../lib/shop-policy'
 import { adjustStock } from '../lib/inventory'
 import { toReview } from './catalog'
 
@@ -24,13 +25,15 @@ export async function loadOrder(id: string, tx: Tx = sql) {
   const reviews = await tx`select vendor_order_id, product_id from reviews where vendor_order_id in (select id from vendor_orders where order_id = ${id})`
   return {
     id: o.id, createdAt: o.created_at, buyerId: o.buyer_id, email: o.email, contact: o.contact, address: o.address, currency: 'USD',
-    itemsCents: o.items_cents, shippingCents: o.shipping_cents, taxCents: o.tax_cents, totalCents: o.total_cents, payment: o.payment,
+    itemsCents: o.items_cents, shippingCents: o.shipping_cents, taxCents: o.tax_cents, totalCents: o.total_cents, payment: publicPayment(o.payment),
     refunds: refunds.map((r: any) => ({ id: r.id, vendorOrderId: r.vendor_order_id, amountCents: r.amount_cents, reason: r.reason, at: r.created_at })),
     vendorOrders: vos.map((v: any) => ({ ...toVendorOrder(v), reviewedProductIds: reviews.filter((x: any) => x.vendor_order_id === v.id).map((x: any) => x.product_id) })),
     _accessKey: o.access_key,
   }
 }
 const strip = (o: any) => { const { _accessKey, ...rest } = o; return rest }
+// An in-flight refund (lib/refunds.ts) holds its idempotency key, reason and staff actor; none of it is for clients.
+const publicPayment = (p: any) => { if (!p || typeof p !== 'object') return p; const { pendingRefund, ...rest } = p; return rest }
 
 export { adjustStock } from '../lib/inventory'
 
@@ -183,10 +186,11 @@ export function orderRoutes(r: Router) {
 
   r.post('/api/messages/threads/:id', async (ctx) => {
     const u = await requireUser(ctx)
-    const [t] = await sql`select t.*, s.name as shop_name, ou.email as owner_email from threads t join shops s on s.id = t.shop_id join users ou on ou.id = s.owner_id where t.id = ${ctx.params.id}`
+    const [t] = await sql`select t.*, s.name as shop_name, ou.email as owner_email, s.status as shop_status from threads t join shops s on s.id = t.shop_id join users ou on ou.id = s.owner_id where t.id = ${ctx.params.id}`
     if (!t) notFound('Conversation')
     const isSeller = u.role === 'seller' && t.shop_id === u.shopId
     if (!isSeller && t.messages?.[0]?.buyerUserId !== u.id) fail(403, 'FORBIDDEN', 'Not your conversation')
+    if (isSeller) assertShopAccess(t.shop_status, 'communication')
     const text = String(ctx.body?.body || '').trim()
     if (!text) invalid([{ field: 'body', message: 'Write a message' }])
     const [row] = await sql`update threads set messages = messages || ${[{ from: isSeller ? 'seller' : 'buyer', body: text, at: new Date().toISOString() }]}::jsonb, updated_at = now() where id = ${t.id} returning *`

@@ -25,6 +25,7 @@ export function expectedStripeLivemode() {
 export function assertFulfillablePayment(payment: any) {
   if (payment?.status !== 'paid') fail(409, 'PAYMENT_NOT_CONFIRMED', 'Payment must be confirmed before changing this order.')
   if (payment.reconciliationRequired || payment.refundReconciliationRequired) fail(409, 'PAYMENT_RECONCILIATION_REQUIRED', 'This payment requires review.')
+  if (payment.pendingRefund) fail(409, 'REFUND_IN_PROGRESS', 'A refund for this order is still being processed. Try again shortly.')
   if (payment.provider === 'stripe') { requirePaymentSafety(); return }
   if (payment.provider === 'none' && env.allowUnpaidTestOrders === true && ['development','test'].includes(env.nodeEnv)) return
   fail(409, 'PAYMENT_NOT_CONFIRMED', 'A supported confirmed payment is required.')
