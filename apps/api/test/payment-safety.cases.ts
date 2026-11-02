@@ -23,7 +23,7 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
   if (text.startsWith('select * from users where id =')) {
     result = values[0] === 'seller-fixture' ? [{ id: 'seller-fixture', email: 'seller@example.test', full_name: 'Test Maker', role: 'seller', staff_role: null, shop_id: 'shop-fixture', status: 'active' }] : []
   } else if (text.startsWith('select * from shops where id =')) {
-    result = values[0] === 'shop-fixture' ? [{ id: 'shop-fixture', owner_id: 'seller-fixture', name: 'Test shop' }] : []
+    result = values[0] === 'shop-fixture' ? [{ id: 'shop-fixture', owner_id: 'seller-fixture', name: 'Test shop', status: 'approved' }] : []
   } else if (text.startsWith('select order_id from vendor_orders')) {
     const vo = persistedVendorOrders.find(v => v.id === values[0] && (values.length < 2 || v.shop_id === values[1]))
     result = vo ? [{ order_id: vo.order_id }] : []
@@ -38,8 +38,8 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
     if (!vo) throw new Error('Unknown vendor order')
     Object.assign(vo, { status: values[0], carrier: values[1], tracking: values[2], history: values[3] })
     result = [vo]
-  } else if (text.startsWith('select * from payout_accounts')) {
-    result = [{ status: 'active', stripe_account_id: 'acct_mocked_test' }]
+  } else if (text.startsWith('select pa.*, s.status as shop_status from payout_accounts')) {
+    result = [{ status: 'active', stripe_account_id: 'acct_mocked_test', shop_status: 'approved' }]
   } else if (text.startsWith('insert into orders')) {
     const [id, buyer_id, email, access_key, contact, address, items_cents, shipping_cents, tax_cents, total_cents, payment] = values
     persistedOrders.set(id, { id, buyer_id, email, access_key, contact, address, items_cents, shipping_cents, tax_cents, total_cents, payment, created_at: '2026-11-02T00:00:00Z' })
@@ -184,7 +184,7 @@ describe('actual server environment parsing', () => {
     // Fresh process: bypass this suite's env mock and inspect only nonsecret booleans.
     const child = Bun.spawn([process.execPath, '--eval', "import { env } from './src/lib/env'; console.log(JSON.stringify({ allowed: env.allowUnpaidTestOrders }));"], {
       cwd: fileURLToPath(new URL('..', import.meta.url)),
-      env: { ...process.env, NODE_ENV: nodeEnv!, JWT_SECRET: 'configuration-test-only', STRIPE_SECRET_KEY: '', STRIPE_WEBHOOK_SECRET: '', ALLOW_UNPAID_TEST_ORDERS: setting ?? '' },
+      env: { ...process.env, NODE_ENV: nodeEnv!, JWT_SECRET: 'configuration-test-only-0123456789abcdef', STRIPE_SECRET_KEY: '', STRIPE_WEBHOOK_SECRET: '', ALLOW_UNPAID_TEST_ORDERS: setting ?? '' },
       stdout: 'pipe', stderr: 'pipe',
     })
     const [output, , code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])

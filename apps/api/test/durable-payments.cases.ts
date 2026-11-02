@@ -72,7 +72,7 @@ function fixtures(status='requires_payment'){
   store.data.orders.set('order-fixture',{id:'order-fixture',email:'buyer@example.test',total_cents:1160,payment:{provider:'stripe',intentId:'pi_fixture',status,...(status==='paid'?{chargeId:'ch_fixture'}:{})}})
   store.data.vendors.set('vo-fixture',{id:'vo-fixture',order_id:'order-fixture',shop_id:'shop-fixture',status:status==='paid'?'delivered':'awaiting_shipment',
     payout_cents:1050,subtotal_cents:1000,shipping_cents:100,tax_cents:60,history:[],items:[{productId:'product-fixture',quantity:1}]})
-  store.data.accounts.set('shop-fixture',{shop_id:'shop-fixture',status:'active',stripe_account_id:'acct_fixture'})
+  store.data.accounts.set('shop-fixture',{shop_id:'shop-fixture',status:'active',stripe_account_id:'acct_fixture',shop_status:'approved'})
   store.data.stock.set('product-fixture',4)
 }
 function event(type='payment_intent.succeeded',id='evt_fixture'){
@@ -324,6 +324,19 @@ describe('persistent seller transfer operations',()=>{
     store.data.accounts.get('shop-fixture').status='active'
     expect(await transfers.recover(10)).toEqual([{vendorOrderId:'vo-fixture',action:'succeeded'}]);expect(postCount()).toBe(1)
   })
+  test.each(['pending','rejected','suspended'])('a %s shop cannot queue a transfer',async status=>{
+    fixtures('paid');store.data.accounts.get('shop-fixture').shop_status=status
+    await expect(queue()).rejects.toMatchObject({status:403,code:'SHOP_NOT_ACTIVE'})
+    expect(store.data.operations.size).toBe(0);expect(postCount()).toBe(0)
+  })
+  test('a shop suspended after queueing holds its transfer until reinstated',async()=>{
+    fixtures('paid');await queue();store.data.accounts.get('shop-fixture').shop_status='suspended'
+    expect(await transfers.process('vo-fixture')).toMatchObject({action:'none'});expect(postCount()).toBe(0)
+    expect(store.data.operations.get('vo-fixture')).toMatchObject({state:'pending',last_error_code:'SHOP_NOT_ACTIVE'})
+    expect(await transfers.recover(10)).toEqual([{vendorOrderId:'vo-fixture',action:'none'}]);expect(postCount()).toBe(0)
+    store.data.accounts.get('shop-fixture').shop_status='approved'
+    expect(await transfers.recover(10)).toEqual([{vendorOrderId:'vo-fixture',action:'succeeded'}]);expect(postCount()).toBe(1)
+  })
   test('legacy completed orders without an operation are never automatically paid',async()=>{
     fixtures('paid');expect(await transfers.process('vo-fixture')).toMatchObject({action:'none'})
     expect(store.data.operations.size).toBe(0);expect(postCount()).toBe(0)
@@ -331,7 +344,7 @@ describe('persistent seller transfer operations',()=>{
   test('three vendors retain independent immutable keys and the shared source charge',async()=>{
     fixtures('paid');store.data.orders.get('order-fixture').total_cents=3480
     for(let i=1;i<=2;i++){
-      store.data.accounts.set('shop-'+i,{shop_id:'shop-'+i,status:'active',stripe_account_id:'acct_fixture_'+i})
+      store.data.accounts.set('shop-'+i,{shop_id:'shop-'+i,status:'active',stripe_account_id:'acct_fixture_'+i,shop_status:'approved'})
       store.data.vendors.set('vo-'+i,{...structuredClone(store.data.vendors.get('vo-fixture')),id:'vo-'+i,shop_id:'shop-'+i})
     }
     await store.transaction(async tx=>{

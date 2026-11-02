@@ -5,12 +5,12 @@ import { currentUser, requireSeller, hashPassword, publicUser, signAccess, issue
 import { toShop, toProduct } from '../lib/catalog'
 import { env } from '../lib/env'
 import { cookie } from '../lib/http'
-import { stripe, stripeEnabled, sendMail, mailLayout } from '../lib/services'
+import { stripe, sendMail, mailLayout } from '../lib/services'
 import { toVendorOrder, adjustStock } from './orders'
 import { toReview } from './catalog'
 import { SqlPaymentTransaction } from '../lib/payment-store'
 import { enqueueSellerTransfer, processSellerTransfer } from '../lib/transfers'
-import { requirePaymentSafety, assertFulfillablePayment } from '../lib/payment-policy'
+import { requirePaymentSafety, assertFulfillablePayment, checkoutPaymentMode } from '../lib/payment-policy'
 
 const cleanUrl = (v: unknown) => { const s = String(v || '').trim(); return !s || /^https:\/\/[^\s]+$/.test(s) ? s : null }
 
@@ -113,7 +113,7 @@ export function sellerRoutes(r: Router) {
   })
 
   const saveProduct = async (ctx: any, id?: string) => {
-    const { shop, user } = await requireSeller(ctx)
+    const { shop, user } = await requireSeller(ctx, 'listings')
     const b = ctx.body || {}, details: any[] = []
     const base = id ? (await sql`select * from products where id = ${id} and shop_id = ${shop.id}`)[0] : null
     if (id && !base) notFound('Product')
@@ -165,7 +165,7 @@ export function sellerRoutes(r: Router) {
   r.post('/api/seller/products', (ctx) => saveProduct(ctx))
   r.put('/api/seller/products/:id', (ctx) => saveProduct(ctx, ctx.params.id))
   r.delete('/api/seller/products/:id', async (ctx) => {
-    const { shop, user } = await requireSeller(ctx)
+    const { shop, user } = await requireSeller(ctx, 'listings')
     const [hasOrders] = await sql`select 1 from vendor_orders where shop_id = ${shop.id} and items @> ${[{ productId: ctx.params.id }]}::jsonb limit 1`
     if (hasOrders) { await sql`update products set status = 'draft' where id = ${ctx.params.id} and shop_id = ${shop.id}`; return { deleted: false, archived: true } }
     await sql`delete from products where id = ${ctx.params.id} and shop_id = ${shop.id}`
@@ -182,7 +182,7 @@ export function sellerRoutes(r: Router) {
   })
 
   r.patch('/api/seller/orders/:id', async (ctx) => {
-    const { shop, user } = await requireSeller(ctx)
+    const { shop, user } = await requireSeller(ctx, 'fulfillment')
     const { status, carrier, tracking } = ctx.body || {}
     const out = await sql.begin(async (tx) => {
       const [ref] = await tx`select order_id from vendor_orders where id = ${ctx.params.id} and shop_id = ${shop.id}`
@@ -243,13 +243,15 @@ export function sellerRoutes(r: Router) {
   })
 
   r.post('/api/seller/payouts/onboarding', async (ctx) => {
-    const { shop, user } = await requireSeller(ctx)
-    const [p] = await sql`select * from payout_accounts where shop_id = ${shop.id}`
-    if (!stripeEnabled()) {
+    const { shop, user } = await requireSeller(ctx, 'payouts')
+    // Same rule as checkout: a complete, activated Stripe setup, or the explicit local no-charge test mode.
+    // Missing or partial configuration is a 503 and never marks a payout account active.
+    if (checkoutPaymentMode() === 'none') {
       await sql`update payout_accounts set status = 'active' where shop_id = ${shop.id}`
-      await audit(user.email, 'Payout account marked active (payments not configured)')
+      await audit(user.email, 'Payout account marked active (local test mode, no Stripe)')
       return { url: null }
     }
+    const [p] = await sql`select * from payout_accounts where shop_id = ${shop.id}`
     let account = p?.stripe_account_id
     if (!account) {
       const a = await stripe('/accounts', { type: 'express', country: 'US', email: user.email, business_profile: { name: shop.name, url: `${env.webUrl}/shop/${shop.slug}` }, capabilities: { transfers: { requested: true } }, metadata: { shop_id: shop.id } })

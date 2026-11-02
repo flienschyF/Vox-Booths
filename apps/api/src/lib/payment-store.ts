@@ -43,7 +43,8 @@ export class SqlPaymentTransaction implements PaymentTransaction {
   async lockOrder(id: string) { const [r] = await this.raw`select * from orders where id = ${id} for update`; return r || null }
   async lockVendorOrder(id: string) { const [r] = await this.raw`select * from vendor_orders where id = ${id} for update`; return r || null }
   async vendorOrders(orderId: string) { return [...await this.raw`select * from vendor_orders where order_id = ${orderId} order by id for update`] }
-  async account(shopId: string) { const [r] = await this.raw`select * from payout_accounts where shop_id = ${shopId} for share`; return r || null }
+  // The shop row is share-locked too, so a suspension cannot interleave with queueing or sending a transfer.
+  async account(shopId: string) { const [r] = await this.raw`select pa.*, s.status as shop_status from payout_accounts pa join shops s on s.id = pa.shop_id where pa.shop_id = ${shopId} for share`; return r || null }
   async accountByStripe(id: string) { const [r] = await this.raw`select * from payout_accounts where stripe_account_id = ${id} for update`; return r || null }
   async refundTotal(id: string) { const [r] = await this.raw`select coalesce(sum(amount_cents),0) as total from refunds where vendor_order_id = ${id}`; return Number(r.total) }
   async operation(id: string) { const [r] = await this.raw`select * from seller_transfer_operations where vendor_order_id = ${id} for update`; return (r || null) as TransferOperation | null }

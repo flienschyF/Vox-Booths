@@ -2,6 +2,7 @@ import { fail } from './http'
 import { stripe } from './services'
 import { requirePaymentSafety, expectedStripeLivemode } from './payment-policy'
 import { paymentStore, type PaymentStore, type PaymentTransaction, type TransferOperation, type TransferState } from './payment-store'
+import { assertShopAccess, shopAllows } from './shop-policy'
 
 const LEASE_MS = 120_000
 const complete = (status: string) => status === 'delivered' || status === 'picked_up'
@@ -20,6 +21,7 @@ export function createSellerTransferService(store: PaymentStore = paymentStore, 
     const account = await tx.account(vo.shop_id)
     if (!account?.stripe_account_id || !String(account.stripe_account_id).startsWith('acct_') || !String(payment.chargeId || '').startsWith('ch_'))
       fail(409, 'PAYOUT_NOT_READY', 'Connect payouts and confirm the charge before completing this order.')
+    assertShopAccess(account.shop_status, 'transfers')
     if (!Number.isSafeInteger(vo.payout_cents) || vo.payout_cents <= 0) fail(409, 'PAYOUT_NOT_READY', 'The payout amount requires review.')
     const at = new Date(now()).toISOString()
     await tx.insertOperation({ vendor_order_id: vo.id, idempotency_key: `vb-transfer-${expectedStripeLivemode() ? 'live' : 'test'}-${crypto.randomUUID()}`,
@@ -48,6 +50,9 @@ export function createSellerTransferService(store: PaymentStore = paymentStore, 
         if (account?.status !== 'active') {
           op.last_error_code = 'CONNECT_NOT_READY'; await tx.saveOperation(op); return null
         } // Pending operation survives incomplete Connect onboarding and yields its queue position.
+        if (!shopAllows(account.shop_status, 'transfers')) {
+          op.last_error_code = 'SHOP_NOT_ACTIVE'; await tx.saveOperation(op); return null
+        } // Held, not failed: it resumes if the shop is reinstated, or Marketplace Admin resolves the order.
         const refunds = await tx.refundTotal(id)
         const valid = complete(vo.status) && order.payment?.status === 'paid' && order.payment.provider === 'stripe' &&
           !order.payment.reconciliationRequired && !order.payment.refundReconciliationRequired && refunds === 0 &&

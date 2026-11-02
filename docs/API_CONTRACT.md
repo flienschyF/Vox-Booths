@@ -146,3 +146,28 @@ Replaying a seller order status keeps the existing successful order DTO and does
 - Seller completion atomically queues a transfer operation. Repeating a completed status may resume its existing operation safely; it never creates an operation for a legacy completed order. Successful seller DTOs are unchanged. Uncertain provider outcomes may return 502 `TRANSFER_REQUIRES_RECONCILIATION` while the committed fulfillment status and operation remain available for recovery.
 - Transfer keys and provider receipts are internal and are not added to public order DTOs. Existing payment JSON may contain `reconciliationRequired`, `refundReconciliationRequired`, or `stockReleasedAt` safety flags.
 - Refund attempts against an existing transfer operation are blocked with 409 `REFUND_REQUIRES_RECONCILIATION` until the transfer/reversal is reconciled. Uncertain or pending provider refunds are held, not falsely recorded as successful refunds. Full refund allocation, reversals and a durable refund journal remain outside the two-table scope.
+
+
+## Seller shop status and payout onboarding
+
+Paths, request fields and success DTOs are unchanged. Two error responses are added:
+
+- Seller routes return 403 `SHOP_NOT_ACTIVE` when the shop's status does not allow the action. All `GET /api/seller/*` reads stay available to every status.
+
+  | Action | approved | pending | rejected | suspended |
+  | --- | --- | --- | --- | --- |
+  | Create, edit or delete listings (`POST`/`PUT`/`DELETE /api/seller/products…`) | yes | yes (hidden until approval) | no | no |
+  | Connect payouts (`POST /api/seller/payouts/onboarding`) | yes | yes | no | no |
+  | Update orders (`PATCH /api/seller/orders/:id`, including cancellation) | yes | no | no | no |
+  | Receive transfers | yes | no | no | no |
+
+  A transfer already queued for a shop that is later suspended is held (not sent or failed) and resumes if the shop is approved again.
+- `POST /api/seller/payouts/onboarding` follows the same configuration rule as checkout. With both Stripe secrets set and payment safety activated it returns `{ url }` as before. In explicit local no-charge test mode (`NODE_ENV` development/test, `ALLOW_UNPAID_TEST_ORDERS=true`, both Stripe values empty) it returns `{ url: null }` as before. Any other configuration returns 503 `PAYMENTS_NOT_CONFIGURED` (or `PAYMENT_SAFETY_DISABLED`) and never marks the payout account active.
+
+## Server configuration safety
+
+The API refuses to start with unsafe configuration. Only an explicit `NODE_ENV=development` or `NODE_ENV=test` is local; any other value, or none, is treated as deployed:
+
+- `JWT_SECRET` is required when deployed (at least 32 random characters, not a placeholder). Local environments may use the built-in development secret.
+- `CORS_ORIGINS` must list exact origins. `*` and `null` are rejected everywhere because the API allows credentials. Deployed origins must use HTTPS; with no value, no cross-origin caller is allowed.
+- Deployed refresh cookies must be `Secure` (default `SameSite=None`). `SameSite=None` always requires `COOKIE_SECURE=true`. Invalid values are errors, not silent fallbacks.
