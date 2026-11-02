@@ -1,0 +1,91 @@
+/* Single stylesheet entry.
+   The pre-Tailwind CSS lives in the `legacy` layer, below Tailwind utilities, so existing
+   screens render as before and new UI can use utilities without fighting element resets.
+   Preflight is intentionally not imported (see CLAUDE.md). */
+@layer theme, base, legacy, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "../src/index.css" layer(legacy);
+@import "../src/dashboard/dashboard.css" layer(legacy);
+@import "../src/commerce/commerce.css" layer(legacy);
+@import "../src/features/personalizedBooth.css" layer(legacy);
+@import "../src/ux/voxBazaarUX.css" layer(legacy);
+@import "../src/app.css" layer(legacy);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* VoxBazaar tokens, mapped from the existing --vb-* values. */
+@theme {
+  --breakpoint-sm: 30rem;
+
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Fraunces', Georgia, serif;
+
+  --color-vb-blue: #1B63E0;
+  --color-vb-blue-hover: #1552BC;
+  --color-vb-link: #155CBD;
+  --color-vb-wash: #E8F0FF;
+  --color-ink: #142033;
+  --color-muted: #4E5F78;
+  --color-canvas: #F4F4F4;
+  --color-surface: #FFFFFF;
+  --color-line: #DCE2EA;
+  --color-outline: #8497AA;
+  --color-photo: #EAE5DF;
+  --color-success: #0F7A4A;
+  --color-success-wash: #E3F4EC;
+  --color-warn: #8A5A00;
+  --color-warn-wash: #FFF2D6;
+  --color-danger: #B42335;
+  --color-danger-wash: #FCE8EB;
+  --color-star: #B7791F;
+}
+
+/* Shared page width: 1280px max with a 16 / 24 / 32px gutter. */
+@utility vb-shell {
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding-inline: 16px;
+  @media (width >= 48rem) { padding-inline: 24px; }
+  @media (width >= 64rem) { padding-inline: 32px; }
+}
+
+/* Native buttons without Preflight keep UA chrome; this clears it. */
+@utility btn-reset {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+
+@utility scroll-row {
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  &::-webkit-scrollbar { display: none; }
+}
+
+@layer components {
+  .vbx-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 48px; padding: 0 20px; border-radius: 12px; border: 1px solid var(--color-vb-blue);
+    background: var(--color-vb-blue); color: #fff; font-size: 15px; font-weight: 650; line-height: 1.2; cursor: pointer; text-decoration: none;
+  }
+  .vbx-btn:hover { background: var(--color-vb-blue-hover); border-color: var(--color-vb-blue-hover); }
+  .vbx-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .vbx-btn-outline {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--color-outline);
+    background: #fff; color: var(--color-ink); font-size: 14px; font-weight: 600; line-height: 1.2; cursor: pointer; text-decoration: none;
+  }
+  .vbx-btn-outline:hover { border-color: var(--color-vb-blue); color: var(--color-vb-link); }
+  .vbx-chip {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px;
+    border: 1px solid var(--color-outline); background: #fff; color: var(--color-ink); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  }
+  .vbx-chip[aria-pressed="true"] { background: var(--color-vb-wash); border-color: var(--color-vb-blue); color: #114BAB; }
+  .vbx-chip:disabled { opacity: .45; cursor: not-allowed; text-decoration: line-through; }
+}

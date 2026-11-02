@@ -53,6 +53,9 @@ Never use "Vendor Studio", "Admin Dashboard", "Create Bazaar Booth" or "Vendor O
 
 - Preserve the existing look. New UI uses Tailwind utilities mapped to the existing tokens (`--vb-blue #1B63E0`, `--vb-text #142033`, Inter body, Fraunces headings).
 - Convert a `.jsx` file to `.tsx` when it is next changed; don't mass-convert.
+- Styles: `app/globals.css` is the only stylesheet entry. Pre-Tailwind CSS sits in the `legacy` layer below Tailwind utilities (no Preflight), so utilities win over old element resets. Tokens: `vb-blue`, `ink`, `muted`, `line`, `outline`, `canvas`; helpers `vb-shell`, `btn-reset`, `scroll-row`, `.vbx-btn`, `.vbx-btn-outline`, `.vbx-chip`.
+- JS modules imported by `.tsx` have a `.d.ts` beside them (e.g. `src/lib/useResource.d.ts`); delete it when the module itself is converted.
+- Bag and saved items load from `localStorage` after mount (`useCart().ready`, `useSaved().ready`); never read browser storage during render (it causes hydration errors).
 - Must work at phone, tablet and desktop widths.
 
 ## Git
