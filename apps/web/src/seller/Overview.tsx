@@ -9,30 +9,10 @@ import { Stars } from '../components/Reviews'
 import { config } from '../config'
 import { formatCents, formatDate } from '../lib/format'
 import { href } from '../lib/router'
+import { Panel, StatusPill } from './ui'
 
-const TONE: Record<string, string> = {
-  approved: 'bg-success-wash text-success', verified: 'bg-success-wash text-success', active: 'bg-success-wash text-success', delivered: 'bg-success-wash text-success', picked_up: 'bg-success-wash text-success',
-  pending: 'bg-warn-wash text-warn', submitted: 'bg-warn-wash text-warn', not_started: 'bg-warn-wash text-warn', not_connected: 'bg-warn-wash text-warn',
-  awaiting_shipment: 'bg-vb-wash text-[#114BAB]', preparing_pickup: 'bg-vb-wash text-[#114BAB]', ready_for_pickup: 'bg-vb-wash text-[#114BAB]', shipped: 'bg-vb-wash text-[#114BAB]',
-  rejected: 'bg-danger-wash text-danger', suspended: 'bg-danger-wash text-danger', cancelled: 'bg-danger-wash text-danger', refunded: 'bg-danger-wash text-danger', partially_refunded: 'bg-warn-wash text-warn',
-}
 const SHOP_STATUS: Record<string, string> = { approved: 'Live', pending: 'Under review', rejected: 'Not approved', suspended: 'Suspended' }
 
-function StatusPill({ status, label }: { status?: string | null; label?: string }) {
-  const s = status || 'not_started'
-  return <span className={'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ' + (TONE[s] || 'bg-[#ECEFF3] text-muted')}>
-    <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />{label || statusLabel(s)}
-  </span>
-}
-
-function Panel({ title, action, children, className = '' }: { title: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
-  return <section className={'rounded-2xl border border-line bg-white p-4 md:p-5 ' + className}>
-    <div className="mb-3 flex min-h-11 items-center justify-between gap-3">
-      <h2 className="m-0 font-sans text-[16px] font-semibold tracking-normal text-ink">{title}</h2>{action}
-    </div>
-    {children}
-  </section>
-}
 const PanelLink = ({ to, children }: { to: string; children: ReactNode }) => <a href={href(to)} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-vb-link no-underline hover:underline">{children} <ArrowRight size={15} aria-hidden="true" /></a>
 
 function Stat({ label, value, detail, icon: Icon }: { label: string; value: ReactNode; detail: string; icon: ComponentType<any> }) {
