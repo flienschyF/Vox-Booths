@@ -1,99 +1,15 @@
 'use client'
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, ClipboardList, DollarSign, Flag, Package, Plus, Store, UserPlus, UserRoundCheck } from 'lucide-react'
+import { ArrowDown, ArrowUp, ClipboardList, DollarSign, Flag, Plus, Store, UserPlus } from 'lucide-react'
 import { api } from '../api'
 import { useResource, fieldErrors } from '../lib/useResource'
-import { DashBadge, DashCard, DashEmpty, DashNotice, DashStat, DashTitle, ConfirmModal } from '../dashboard/DashboardShell'
+import { DashBadge, DashCard, DashEmpty, DashStat, DashTitle, ConfirmModal } from '../dashboard/DashboardShell'
 import { Async, FieldError, FormAlert, statusLabel } from '../components/ui'
-import { Media } from '../components/Cards'
-import { dollarsToCents, formatCents, formatDate } from '../lib/format'
-import { href } from '../lib/router'
-import { US_STATES, can, STAFF_ROLE_LABEL } from '@voxbazaar/shared'
+import { formatCents, formatDate } from '../lib/format'
+import { can, STAFF_ROLE_LABEL } from '@voxbazaar/shared'
 import { useSession } from '../state/session'
-import { Stars } from '../components/Reviews'
 
-const Tabs = ({ value, onChange, options }) => <div className="vb-dash-tabs" role="tablist">{options.map(([k, l]) => <button key={k} role="tab" aria-selected={value === k} className={value === k ? 'active' : ''} onClick={() => onChange(k)}>{l}</button>)}</div>
-
-// Overview lives in ./Overview.tsx; Sellers & verification in ./Sellers.tsx.
-
-// ---------------- Orders & refunds ----------------
-export function AdminOrders() {
-  const res = useResource(() => api.admin.orders(), [])
-  const [refund, setRefund] = useState(null)
-  const [q, setQ] = useState('')
-  return <>
-    <DashTitle label="MARKETPLACE ADMIN / ORDERS" title="Orders & refunds" description="Every buyer order and its shop orders. Refunds are issued per shop order through Stripe." />
-    <div className="vb-admin-search"><label className="vb-sr-only" htmlFor="admin-order-q">Search orders</label><input id="admin-order-q" placeholder="Search by order number or email" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-    <Async resource={res}>{(list) => {
-      const shown = list.filter((o) => !q || (o.id + ' ' + o.email).toLowerCase().includes(q.toLowerCase()))
-      return shown.length ? <div className="vb-admin-list">{shown.map((o) => <article key={o.id} className="vb-dash-panel">
-        <div className="vb-dash-panel-heading"><h2>{o.id} · {formatCents(o.totalCents)}</h2><small className="vb-dash-table-sub">{formatDate(o.createdAt)} · {o.contact.fullName} · {o.email}</small></div>
-        <div className="vb-dash-table-wrap"><table className="vb-dash-table"><thead><tr><th>Shop order</th><th>Shop</th><th>Delivery</th><th>Total</th><th>Fee</th><th>Status</th><th><span className="vb-sr-only">Actions</span></th></tr></thead>
-          <tbody>{o.vendorOrders.map((v) => { const refunded = o.refunds.filter((r) => r.vendorOrderId === v.id).reduce((a, r) => a + r.amountCents, 0); return <tr key={v.id}>
-            <td>{v.id}</td><td>{v.shop.name}</td><td>{v.delivery === 'pickup' ? 'Pickup' : `Ship${v.tracking ? ` · ${v.carrier} ${v.tracking}` : ''}`}</td>
-            <td>{formatCents(v.subtotalCents + v.shippingCents + v.taxCents)}{refunded > 0 && <small className="vb-dash-table-sub"> −{formatCents(refunded)} refunded</small>}</td>
-            <td>{formatCents(v.platformFeeCents)}</td><td><DashBadge status={v.status} label={statusLabel(v.status)} /></td>
-            <td>{v.status !== 'refunded' && <button className="vb-outline-button" onClick={() => setRefund({ order: o, vo: v, max: v.subtotalCents + v.shippingCents + v.taxCents - refunded })}>Refund</button>}</td>
-          </tr> })}</tbody></table></div>
-      </article>)}</div> : <DashCard><DashEmpty title="No orders" description={q ? 'No orders match your search.' : 'Orders appear here after checkout.'} /></DashCard>
-    }}</Async>
-    {refund && <RefundModal {...refund} onClose={() => setRefund(null)} onDone={() => { setRefund(null); res.reload() }} />}
-  </>
-}
-function RefundModal({ order, vo, max, onClose, onDone }) {
-  const [amount, setAmount] = useState((max / 100).toFixed(2)), [reason, setReason] = useState(''), [error, setError] = useState(null)
-  const errs = fieldErrors(error)
-  const confirm = async () => { setError(null); try { await api.admin.refund(order.id, { vendorOrderId: vo.id, amountCents: dollarsToCents(amount), reason }); onDone() } catch (e) { setError(e) } }
-  return <ConfirmModal title={`Refund ${vo.id}`} detail={`${vo.shop.name} · up to ${formatCents(max)} can be refunded. The buyer is refunded to their original payment method.`} confirmLabel="Issue refund" danger onConfirm={confirm} onClose={onClose}>
-    <label className="vb-modal-field">Amount (USD)<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /><FieldError message={errs.amountCents} /></label>
-    <label className="vb-modal-field">Reason<select value={reason} onChange={(e) => setReason(e.target.value)}><option value="">Choose a reason</option><option>Item not received</option><option>Damaged in transit</option><option>Not as described</option><option>Seller cancelled</option><option>Goodwill</option></select><FieldError message={errs.reason} /></label>
-    {error && !Object.keys(errs).length && <FormAlert error={error} />}
-  </ConfirmModal>
-}
-
-// Listings moderation lives in ./Listings.tsx.
-
-// ---------------- Reports ----------------
-export function AdminReports() {
-  const [tab, setTab] = useState('open')
-  const res = useResource(() => api.admin.reports(), [])
-  const resolve = async (r, status) => { await api.admin.resolveReport(r.id, { status }); res.reload() }
-  return <>
-    <DashTitle label="MARKETPLACE ADMIN / REPORTS" title="Reports" description="Listings and shops reported by buyers. Aim to review within 2 business days." />
-    <Tabs value={tab} onChange={setTab} options={[['open', 'Open'], ['closed', 'Closed'], ['reviews', 'Reviews']]} />
-    {tab === 'reviews' ? <AdminReviews /> : <Async resource={res}>{(list) => {
-      const shown = list.filter((r) => (tab === 'open' ? r.status === 'open' : r.status !== 'open'))
-      return shown.length ? <div className="vb-admin-list">{shown.map((r) => <article key={r.id} className="vb-dash-panel">
-        <div className="vb-commerce-row between"><div><span className="vb-dash-overline">{r.targetType === 'product' ? 'LISTING' : 'SHOP'} · {formatDate(r.at)}</span><h3>{r.target}</h3><p className="vb-dash-body-copy"><b>{r.reason}</b>{r.details ? ` · ${r.details}` : ''}</p><small className="vb-dash-table-sub">Reported by {r.reporter}</small></div><DashBadge status={r.status} label={statusLabel(r.status)} /></div>
-        {r.status === 'open' && <div className="vb-dash-row-actions">
-          <a className="vb-outline-button" href={href(r.targetType === 'product' ? '/admin/products' : '/admin/sellers')}>Take action</a>
-          <button className="vb-button" onClick={() => resolve(r, 'resolved')}>Mark resolved</button>
-          <button className="vb-outline-button" onClick={() => resolve(r, 'dismissed')}>Dismiss</button>
-        </div>}
-      </article>)}</div> : <DashCard><DashEmpty title={tab === 'open' ? 'No open reports' : 'No closed reports'} description="Reports from buyers show up here." /></DashCard>
-    }}</Async>}
-  </>
-}
-
-function AdminReviews() {
-  const res = useResource(() => api.admin.reviews(), [])
-  const toggle = async (r) => { await api.admin.moderateReview(r.id, { status: r.status === 'removed' ? 'published' : 'removed' }); res.reload() }
-  return <Async resource={res}>{(list) => list.length ? <div className="vb-admin-list">{list.map((r) => <article key={r.id} className="vb-dash-panel">
-    <div className="vb-commerce-row between"><div className="vb-review-head"><Stars value={r.rating} label={false} /><b>{r.authorName}</b><small>{formatDate(r.createdAt)} · {r.productTitle}</small></div><DashBadge status={r.status} label={statusLabel(r.status)} /></div>
-    {r.body && <p className="vb-dash-body-copy">{r.body}</p>}
-    <div className="vb-dash-row-actions"><button className="vb-outline-button" onClick={() => toggle(r)}>{r.status === 'removed' ? 'Restore review' : 'Remove review'}</button></div>
-  </article>)}</div> : <DashCard><DashEmpty title="No reviews yet" description="Verified-purchase reviews appear here." /></DashCard>}</Async>
-}
-
-// ---------------- Audit log ----------------
-export function AdminAudit() {
-  const res = useResource(() => api.admin.audit(), [])
-  return <>
-    <DashTitle label="MARKETPLACE ADMIN / AUDIT LOG" title="Audit log" description="A record of sensitive actions: approvals, refunds, moderation and account changes." />
-    <Async resource={res}>{(list) => <DashCard><div className="vb-dash-table-wrap"><table className="vb-dash-table"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
-      <tbody>{list.map((a) => <tr key={a.id}><td>{formatDate(a.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td><td>{a.actor}</td><td>{a.action}</td></tr>)}</tbody></table></div></DashCard>}</Async>
-  </>
-}
+// Overview, Sellers & verification, Orders & refunds, Listings, Reports & reviews, Audit log and Settings live in their own .tsx files.
 
 // ---------------- Users & staff ----------------
 export function AdminUsers() {
@@ -188,52 +104,5 @@ export function AdminFinance() {
           <tbody>{f.byShop.map((x) => <tr key={x.shopId}><td>{x.name}</td><td>{x.orders}</td><td>{formatCents(x.salesCents)}</td><td>{formatCents(x.feesCents)}</td><td>{formatCents(x.payoutCents)}</td></tr>)}</tbody></table></div></DashCard>
       </div>
     </>}</Async>
-  </>
-}
-
-// ---------------- Settings ----------------
-export function AdminSettings() {
-  const res = useResource(() => api.admin.settings(), [])
-  return <Async resource={res}>{(st) => <SettingsForm initial={st} />}</Async>
-}
-function SettingsForm({ initial }) {
-  const [f, setF] = useState({ fee: String(+(initial.platformFeeRate * 100).toFixed(2)), quota: String(initial.foundingQuota), banner: initial.homeBanner, featuredProducts: initial.featuredProductIds.join(', ') })
-  const [state, setState] = useState({ busy: false, error: null, saved: false })
-  const errs = fieldErrors(state.error)
-  const setB = (k, v) => setF((x) => ({ ...x, banner: { ...x.banner, [k]: v } }))
-  const save = async (e) => {
-    e.preventDefault(); setState({ busy: true, error: null, saved: false })
-    try {
-      await api.admin.saveSettings({ platformFeeRate: Number(f.fee) / 100, foundingQuota: Number.parseInt(f.quota, 10), homeBanner: f.banner, featuredProductIds: f.featuredProducts.split(',').map((x) => x.trim()).filter(Boolean) })
-      setState({ busy: false, error: null, saved: true })
-    } catch (error) { setState({ busy: false, error, saved: false }) }
-  }
-  return <>
-    <DashTitle label="MARKETPLACE ADMIN / SETTINGS" title="Marketplace settings" description="Changes apply to new orders and sign-ups immediately." />
-    {state.saved && <DashNotice tone="success">Settings saved.</DashNotice>}
-    {state.error && !Object.keys(errs).length && <FormAlert error={state.error} />}
-    <form className="vb-dash-form" onSubmit={save} noValidate>
-      <DashCard title="Fees & programs">
-        <div className="vb-dash-form-columns">
-          <label>Platform fee (% of item price)<input inputMode="decimal" value={f.fee} onChange={(e) => setF((x) => ({ ...x, fee: e.target.value }))} /><FieldError message={errs.platformFeeRate} /></label>
-          <label>Founding Makers quota<input inputMode="numeric" value={f.quota} onChange={(e) => setF((x) => ({ ...x, quota: e.target.value }))} /><FieldError message={errs.foundingQuota} /></label>
-        </div>
-        <p className="vb-dash-body-copy">Existing orders keep the fee they were placed with.</p>
-      </DashCard>
-      <DashCard title="Home page banner">
-        <label className="vb-check-row"><input type="checkbox" checked={!!f.banner.enabled} onChange={(e) => setB('enabled', e.target.checked)} /> Show a banner at the top of the home page</label>
-        <div className="vb-dash-form-columns">
-          <label>Title<input value={f.banner.title} maxLength={80} onChange={(e) => setB('title', e.target.value)} placeholder="Holiday Market is open" /></label>
-          <label>Text<input value={f.banner.body} maxLength={140} onChange={(e) => setB('body', e.target.value)} placeholder="Gifts from makers near you" /></label>
-          <label>Link text<input value={f.banner.linkText} maxLength={30} onChange={(e) => setB('linkText', e.target.value)} placeholder="Shop gifts" /></label>
-          <label>Link (path)<input value={f.banner.linkUrl} onChange={(e) => setB('linkUrl', e.target.value)} placeholder="/products?tags=personalized" /></label>
-        </div>
-      </DashCard>
-      <DashCard title="Featured on home">
-        <p className="vb-dash-body-copy">Feature shops from <a href={href('/admin/sellers')}>Sellers</a> (“Feature on home”). For products, paste product IDs (from Listings), comma-separated; leave empty to show newest arrivals.</p>
-        <label>Featured product IDs<input value={f.featuredProducts} onChange={(e) => setF((x) => ({ ...x, featuredProducts: e.target.value }))} placeholder="prd_001, prd_014" /></label>
-      </DashCard>
-      <div className="vb-dash-form-actions"><button className="vb-button" type="submit" disabled={state.busy}>{state.busy ? 'Saving…' : 'Save settings'}</button></div>
-    </form>
   </>
 }

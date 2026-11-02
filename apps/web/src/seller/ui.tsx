@@ -10,6 +10,7 @@ export const paymentsEnabled = !!config.stripePublishableKey
 export const payoutStatusLabel = (status?: string | null) => status === 'active' && !paymentsEnabled ? 'Active (test environment)' : status === 'onboarding' ? 'Setup in progress' : statusLabel(status || 'not_connected')
 
 const TONE: Record<string, string> = {
+  paid: 'bg-success-wash text-success', resolved: 'bg-success-wash text-success', requires_payment: 'bg-warn-wash text-warn', open: 'bg-warn-wash text-warn', failed: 'bg-danger-wash text-danger',
   approved: 'bg-success-wash text-success', verified: 'bg-success-wash text-success', active: 'bg-success-wash text-success', delivered: 'bg-success-wash text-success', picked_up: 'bg-success-wash text-success', published: 'bg-success-wash text-success', in_stock: 'bg-success-wash text-success',
   pending: 'bg-warn-wash text-warn', submitted: 'bg-warn-wash text-warn', not_started: 'bg-warn-wash text-warn', not_connected: 'bg-warn-wash text-warn', partially_refunded: 'bg-warn-wash text-warn', low_stock: 'bg-warn-wash text-warn',
   awaiting_shipment: 'bg-vb-wash text-[#114BAB]', preparing_pickup: 'bg-vb-wash text-[#114BAB]', ready_for_pickup: 'bg-vb-wash text-[#114BAB]', shipped: 'bg-vb-wash text-[#114BAB]', made_to_order: 'bg-vb-wash text-[#114BAB]',

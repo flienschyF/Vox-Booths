@@ -96,7 +96,7 @@ export function AdminProducts() {
   </div>
 }
 
-function ModerateDialog({ p, status, onClose, onDone }: { p: any; status: 'removed' | 'published'; onClose: () => void; onDone: (msg: string) => void }) {
+export function ModerateDialog({ p, status, onClose, onDone }: { p: any; status: 'removed' | 'published'; onClose: () => void; onDone: (msg: string) => void }) {
   const [reason, setReason] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState<any>(null)
   const removing = status === 'removed'
   const errs = fieldErrors(error)

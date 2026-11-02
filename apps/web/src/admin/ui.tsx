@@ -1,7 +1,39 @@
 'use client'
 // Marketplace Admin dialogs: keyboard-trapped, close on Esc, return focus to the control that opened them.
-import { useEffect, useRef, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Lock, Search, X } from 'lucide-react'
+import { can } from '@voxbazaar/shared'
+import { useSession } from '../state/session'
+import { href } from '../lib/router'
+import { Panel } from '../seller/ui'
+
+/** Sections a role can't use show a short explanation instead of calling an API that would answer 403. The API still enforces access. */
+export function RequirePermission({ perm, section, children }: { perm: string; section: string; children: ReactNode }) {
+  const { user } = useSession()
+  if (can(user, perm as any)) return <>{children}</>
+  return <Panel><div className="flex flex-col items-start gap-3 py-4">
+    <Lock size={22} aria-hidden="true" className="text-muted" />
+    <h1 className="m-0 font-sans text-xl font-bold tracking-normal text-ink">{section} isn’t part of your role</h1>
+    <p className="m-0 max-w-[36rem] text-sm text-muted">Ask a Super Admin if you need access. You can still use the sections in the menu.</p>
+    <a href={href('/admin')} className="vbx-btn-outline no-underline">Back to overview</a>
+  </div></Panel>
+}
+
+export function SearchField({ label, value, onChange, placeholder, className = '' }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; className?: string }) {
+  return <label className={'flex h-11 items-center gap-2 rounded-xl border border-outline bg-white px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue ' + className}>
+    <Search size={17} aria-hidden="true" className="shrink-0 text-muted" /><span className="sr-only">{label}</span>
+    <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="h-full min-w-0 flex-1 border-0 bg-transparent text-[16px] outline-none md:text-[15px]" />
+  </label>
+}
+
+/** Success message that takes focus after an action, because the row that opened the dialog may have moved or closed. */
+export function useAnnounce() {
+  const [notice, setNotice] = useState('')
+  const ref = useRef<HTMLParagraphElement>(null)
+  const announce = (msg: string) => { setNotice(msg); setTimeout(() => ref.current?.focus(), 60) }
+  const node = <p ref={ref} tabIndex={-1} role="status" className={'m-0 rounded-xl bg-success-wash px-4 py-3 text-sm font-semibold text-success outline-offset-2 ' + (notice ? '' : 'sr-only')}>{notice}</p>
+  return [node, announce] as const
+}
 
 // Open dialogs, innermost last: only the top one reacts to Esc and traps Tab.
 const stack: object[] = []
