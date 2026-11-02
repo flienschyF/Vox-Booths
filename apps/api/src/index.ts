@@ -1,0 +1,47 @@
+import { Router, ApiError, json, corsHeaders, parseCookies, type Ctx } from './lib/http'
+import { env } from './lib/env'
+import { authRoutes } from './routes/auth'
+import { catalogRoutes } from './routes/catalog'
+import { orderRoutes } from './routes/orders'
+import { sellerRoutes } from './routes/seller'
+import { adminRoutes } from './routes/admin'
+import { miscRoutes } from './routes/misc'
+
+export const router = new Router()
+for (const register of [authRoutes, catalogRoutes, orderRoutes, sellerRoutes, adminRoutes, miscRoutes]) register(router)
+
+export async function handle(req: Request, server?: { requestIP(r: Request): { address: string } | null }): Promise<Response> {
+  const url = new URL(req.url)
+  const cors = corsHeaders(req.headers.get('origin'))
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
+  const hit = router.match(req.method, url.pathname)
+  if (!hit) return json(404, { error: { code: 'NOT_FOUND', message: 'Route not found' } }, cors)
+  if (hit === 'method') return json(405, { error: { code: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' } }, cors)
+  const ctx: Ctx = { req, url, params: hit.params, query: url.searchParams, body: undefined, ip: server?.requestIP(req)?.address || req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local', cookies: parseCookies(req.headers.get('cookie')), setCookie: [] }
+  try {
+    if (!['GET', 'HEAD'].includes(req.method)) {
+      const type = req.headers.get('content-type') || ''
+      if (url.pathname === '/api/webhooks/stripe') ctx.body = await req.text()
+      else if (type.includes('multipart/form-data')) ctx.body = await req.formData()
+      else if (type.includes('application/json')) { const t = await req.text(); ctx.body = t ? JSON.parse(t) : {} }
+      else ctx.body = {}
+    }
+    const result: any = await hit.handler(ctx)
+    if (result instanceof Response) return result
+    const headers = new Headers(cors)
+    for (const c of ctx.setCookie) headers.append('Set-Cookie', c)
+    headers.set('Content-Type', 'application/json; charset=utf-8')
+    const payload = result?.__envelope ? { data: result.data, meta: result.meta } : { data: result }
+    return new Response(JSON.stringify(payload), { status: req.method === 'POST' && !url.pathname.startsWith('/api/auth') && !url.pathname.startsWith('/api/checkout') ? 201 : 200, headers })
+  } catch (e: any) {
+    if (e instanceof SyntaxError) return json(400, { error: { code: 'BAD_JSON', message: 'Invalid JSON body' } }, cors)
+    if (e instanceof ApiError) return json(e.status, { error: { code: e.code, message: e.message, ...(e.details ? { details: e.details } : {}) } }, cors)
+    console.error(`[error] ${req.method} ${url.pathname}`, e)
+    return json(500, { error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' } }, cors)
+  }
+}
+
+if (import.meta.main) {
+  const server = Bun.serve({ port: env.port, maxRequestBodySize: 110 * 1024 * 1024, fetch: (req, srv) => handle(req, srv) })
+  console.log(`VoxBazaar API listening on ${server.url}`)
+}

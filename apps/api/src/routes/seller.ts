@@ -1,0 +1,309 @@
+import { US_STATES, slugify, isEmail, isStrongPassword, isZip, RESERVED_SLUGS, VENDOR_ORDER_FLOW, OPEN_VENDOR_STATUSES, formatCents } from '@voxbazaar/shared'
+import { Router, fail, invalid, notFound } from '../lib/http'
+import { sql, uid, audit, textArray, getSettings } from '../lib/db'
+import { currentUser, requireSeller, hashPassword, publicUser, signAccess, issueRefresh } from '../lib/auth'
+import { toShop, toProduct } from '../lib/catalog'
+import { env } from '../lib/env'
+import { cookie } from '../lib/http'
+import { stripe, stripeEnabled, sendMail, mailLayout } from '../lib/services'
+import { toVendorOrder, adjustStock } from './orders'
+import { toReview } from './catalog'
+
+const cleanUrl = (v: unknown) => { const s = String(v || '').trim(); return !s || /^https:\/\/[^\s]+$/.test(s) ? s : null }
+
+export function sellerRoutes(r: Router) {
+  r.post('/api/seller/applications', async (ctx) => {
+    const { shopName, fullName, email, password, category, state, city } = ctx.body || {}
+    const details: any[] = [], name = String(shopName || '').trim(), slug = slugify(name)
+    if (name.length < 3) details.push({ field: 'shopName', message: 'Shop name must be at least 3 characters' })
+    if (RESERVED_SLUGS.includes(slug)) details.push({ field: 'shopName', message: 'Choose a different shop name' })
+    else if ((await sql`select 1 from shops where slug = ${slug}`).length) details.push({ field: 'shopName', message: 'This shop name is already taken' })
+    if (!category) details.push({ field: 'category', message: 'Choose what you make' })
+    if (!US_STATES[state]) details.push({ field: 'state', message: 'VoxBazaar is open to US-based sellers at launch' })
+    if (!String(city || '').trim()) details.push({ field: 'city', message: 'Enter your city' })
+    let user = await currentUser(ctx)
+    const e = String(email || '').trim().toLowerCase()
+    if (!user) {
+      if (!String(fullName || '').trim()) details.push({ field: 'fullName', message: 'Enter your name' })
+      if (!isEmail(e)) details.push({ field: 'email', message: 'Enter a valid email' })
+      else if ((await sql`select 1 from users where email = ${e}`).length) details.push({ field: 'email', message: 'An account with this email exists. Sign in first.' })
+      if (!isStrongPassword(password)) details.push({ field: 'password', message: 'At least 8 characters with a letter and a number' })
+    } else if (user.role !== 'buyer') details.push({ field: 'email', message: 'This account already has a shop or staff role.' })
+    if (details.length) invalid(details)
+    const settings = await getSettings()
+    const out = await sql.begin(async (tx) => {
+      let userId = user?.id
+      if (!userId) { userId = uid('usr'); await tx`insert into users (id, email, password_hash, full_name) values (${userId}, ${e}, ${await hashPassword(password)}, ${String(fullName).trim()})` }
+      const [{ n }] = await tx`select count(*)::int as n from shops where founding`
+      const shopId = uid('shp')
+      await tx`insert into shops (id, slug, owner_id, name, category, city, state, founding) values (${shopId}, ${slug}, ${userId}, ${name}, ${category}, ${String(city).trim()}, ${state}, ${n < settings.foundingQuota})`
+      await tx`insert into verifications (shop_id) values (${shopId})`
+      await tx`insert into payout_accounts (shop_id) values (${shopId})`
+      const [u] = await tx`update users set role = 'seller', shop_id = ${shopId} where id = ${userId} returning *`
+      await audit(u.email, `Seller application: ${name}`, tx)
+      return u
+    })
+    sendMail(out.email, 'Your VoxBazaar shop is being set up', mailLayout('Welcome, maker!', `<p>${name} is under review. Meanwhile, verify your identity, connect payouts and add products in <a href="${env.webUrl}/studio">My Shop Dashboard</a>.</p>`))
+    const mobile = ctx.body?.client === 'mobile'
+    const refreshToken = await issueRefresh(out.id)
+    if (!mobile) ctx.setCookie.push(cookie('vb_refresh', refreshToken, env.refreshTtlSec))
+    return { user: publicUser(out), accessToken: await signAccess(out.id), ...(mobile ? { refreshToken } : {}) }
+  })
+
+  r.get('/api/seller/dashboard', async (ctx) => {
+    const { shop } = await requireSeller(ctx)
+    const vos = await sql`select vo.*, o.created_at as order_created from vendor_orders vo join orders o on o.id = vo.order_id
+      where vo.shop_id = ${shop.id} and o.payment->>'status' = 'paid' order by vo.created_at desc`
+    const products = await sql`select * from products where shop_id = ${shop.id}`
+    const [verification] = await sql`select status from verifications where shop_id = ${shop.id}`
+    const [payout] = await sql`select status from payout_accounts where shop_id = ${shop.id}`
+    const [{ unread }] = await sql`select count(*)::int as unread from threads where shop_id = ${shop.id} and messages->-1->>'from' = 'buyer'`
+    const [rating] = await sql`select round(avg(rating)::numeric,1) as avg, count(*)::int as n from reviews where shop_id = ${shop.id} and status = 'published'`
+    const live = vos.filter((v: any) => !['cancelled', 'refunded'].includes(v.status))
+    const lowStock = products.flatMap((p: any) => {
+      const opts = p.variants?.options?.filter((o: any) => o.stock != null && o.stock <= 3) || []
+      if (opts.length) return opts.map((o: any) => ({ id: p.id, title: `${p.title} (${o.label})`, stock: o.stock }))
+      return p.stock != null && p.stock <= 3 ? [{ id: p.id, title: p.title, stock: p.stock }] : []
+    })
+    return {
+      shop: toShop(shop), verification: verification || { status: 'not_started' }, payouts: { status: payout?.status || 'not_connected' },
+      stats: { products: products.length, published: products.filter((p: any) => p.status === 'published').length, openOrders: vos.filter((v: any) => OPEN_VENDOR_STATUSES.includes(v.status)).length,
+        salesCents: live.reduce((a: number, v: any) => a + v.subtotal_cents, 0), payoutCents: live.reduce((a: number, v: any) => a + v.payout_cents, 0),
+        ratingAvg: rating.avg != null ? Number(rating.avg) : null, ratingCount: rating.n },
+      lowStock, recentOrders: vos.slice(0, 5).map((v: any) => toVendorOrder(v)), unreadThreads: unread,
+    }
+  })
+
+  r.get('/api/seller/shop', async (ctx) => { const { shop } = await requireSeller(ctx); return toShop(shop) })
+
+  r.put('/api/seller/shop', async (ctx) => {
+    const { shop, user } = await requireSeller(ctx)
+    const b = ctx.body || {}, details: any[] = []
+    const slug = slugify(b.slug ?? shop.slug)
+    if (!String(b.name ?? shop.name).trim()) details.push({ field: 'name', message: 'Shop name is required' })
+    if (slug.length < 3 || slug.length > 50) details.push({ field: 'slug', message: 'Shop URL must be 3–50 characters' })
+    if (RESERVED_SLUGS.includes(slug)) details.push({ field: 'slug', message: 'This shop URL is reserved' })
+    else if ((await sql`select 1 from shops where slug = ${slug} and id <> ${shop.id}`).length) details.push({ field: 'slug', message: 'This shop URL is already taken' })
+    if (b.state && !US_STATES[b.state]) details.push({ field: 'state', message: 'Choose a US state' })
+    if (b.brandColor && !/^#[0-9a-fA-F]{6}$/.test(b.brandColor)) details.push({ field: 'brandColor', message: 'Use a hex color like #1B63E0' })
+    const instagram = cleanUrl(b.instagram ?? shop.instagram), website = cleanUrl(b.website ?? shop.website)
+    if (instagram === null) details.push({ field: 'instagram', message: 'Use a full https:// link' })
+    if (website === null) details.push({ field: 'website', message: 'Use a full https:// link' })
+    if (details.length) invalid(details)
+    const v = (k: string, col: string) => (b[k] !== undefined ? String(b[k]).slice(0, k === 'story' ? 1400 : 300) : shop[col])
+    const [s] = await sql`update shops set slug = ${slug}, name = ${v('name', 'name').trim()}, tagline = ${v('tagline', 'tagline')}, story = ${v('story', 'story')},
+      category = ${v('category', 'category')}, city = ${v('city', 'city')}, state = ${b.state || shop.state}, brand_color = ${b.brandColor || shop.brand_color},
+      logo = ${v('logo', 'logo')}, cover = ${v('cover', 'cover')}, instagram = ${instagram}, website = ${website},
+      policies = ${{ ...shop.policies, ...(b.policies || {}) }} where id = ${shop.id} returning *`
+    await audit(user.email, `Shop profile updated: ${s.name}`)
+    return toShop(s)
+  })
+
+  r.get('/api/seller/products', async (ctx) => {
+    const { shop } = await requireSeller(ctx)
+    return (await sql`select * from products where shop_id = ${shop.id} order by created_at desc`).map(toProduct)
+  })
+  r.get('/api/seller/products/:id', async (ctx) => {
+    const { shop } = await requireSeller(ctx)
+    const [p] = await sql`select * from products where id = ${ctx.params.id} and shop_id = ${shop.id}`
+    return p ? toProduct(p) : notFound('Product')
+  })
+
+  const saveProduct = async (ctx: any, id?: string) => {
+    const { shop, user } = await requireSeller(ctx)
+    const b = ctx.body || {}, details: any[] = []
+    const base = id ? (await sql`select * from products where id = ${id} and shop_id = ${shop.id}`)[0] : null
+    if (id && !base) notFound('Product')
+    if (base?.status === 'removed') fail(409, 'REMOVED', 'This listing was removed by VoxBazaar. Contact support to appeal.')
+    const title = String(b.title || '').trim()
+    if (!title || title.length > 140) details.push({ field: 'title', message: 'Title is required (max 140 characters)' })
+    if (!(await sql`select 1 from categories where slug = ${String(b.category || '')} and active`).length) details.push({ field: 'category', message: 'Choose a category' })
+    if (!Number.isInteger(b.priceCents) || b.priceCents < 100 || b.priceCents > 10_000_000) details.push({ field: 'priceCents', message: 'Price must be between $1.00 and $100,000' })
+    if (b.salePriceCents != null && (!Number.isInteger(b.salePriceCents) || b.salePriceCents >= b.priceCents || b.salePriceCents < 100)) details.push({ field: 'salePriceCents', message: 'Sale price must be lower than the regular price' })
+    const images = (Array.isArray(b.images) ? b.images : []).filter((x: unknown) => typeof x === 'string' && /^https?:\/\//.test(x)).slice(0, 8)
+    if (!images.length) details.push({ field: 'images', message: 'Add at least one photo' })
+    let variants = null
+    if (b.variants?.options?.length) {
+      const opts = b.variants.options.filter((o: any) => String(o.label || '').trim()).map((o: any) => ({
+        label: String(o.label).trim().slice(0, 40),
+        ...(o.priceCents != null && o.priceCents !== '' ? { priceCents: Number(o.priceCents) } : {}),
+        ...(o.stock != null && o.stock !== '' && !b.madeToOrder ? { stock: Math.max(0, Math.floor(Number(o.stock))) } : {}),
+      }))
+      if (new Set(opts.map((o: any) => o.label)).size !== opts.length) details.push({ field: 'variants', message: 'Option names must be unique' })
+      if (opts.some((o: any) => o.priceCents != null && (!Number.isInteger(o.priceCents) || o.priceCents < 100))) details.push({ field: 'variants', message: 'Option prices must be at least $1.00' })
+      if (opts.length) variants = { name: String(b.variants.name || 'Option').trim().slice(0, 30), options: opts }
+    }
+    const perOptionStock = !!variants?.options.some((o: any) => o.stock != null)
+    if (!b.madeToOrder && !perOptionStock && !(Number.isInteger(b.stock) && b.stock >= 0)) details.push({ field: 'stock', message: 'Enter the quantity in stock' })
+    const pd = b.processingDays
+    if (pd && !(Array.isArray(pd) && pd[0] >= 1 && pd[1] >= pd[0] && pd[1] <= 60)) details.push({ field: 'processingDays', message: 'Enter a valid range in business days' })
+    if (details.length) invalid(details)
+    const personalization = b.personalization ? { label: String(b.personalization.label || 'Personalization').slice(0, 120), maxLength: Math.max(1, Math.min(200, Number(b.personalization.maxLength) || 20)), required: !!b.personalization.required } : null
+    const tags = ['handmade', b.madeToOrder && 'made-to-order', b.vintage && 'vintage', personalization && 'personalized'].filter(Boolean) as string[]
+    const stock = b.madeToOrder || perOptionStock ? null : b.stock
+    const status = b.status === 'published' ? 'published' : 'draft'
+    let slug = base?.slug
+    if (!slug) { slug = slugify(title) || 'item'; if ((await sql`select 1 from products where slug = ${slug}`).length) slug += '-' + Math.random().toString(36).slice(2, 6) }
+    const vals = { title, category: b.category, description: String(b.description || '').slice(0, 5000), materials: String(b.materials || '').slice(0, 300) }
+    const [row] = base
+      ? await sql`update products set title = ${vals.title}, category = ${vals.category}, description = ${vals.description}, materials = ${vals.materials},
+          price_cents = ${b.priceCents}, sale_price_cents = ${b.salePriceCents ?? null}, stock = ${stock}, tags = ${textArray(tags)}::text[], images = ${images},
+          video_url = ${String(b.videoUrl || '')}, variants = ${variants}, personalization = ${personalization}, processing_days = ${pd || null},
+          weight_oz = ${b.weightOz ?? null}, dimensions = ${String(b.dimensions || '').slice(0, 80)}, status = ${status}, updated_at = now()
+          where id = ${base.id} returning *`
+      : await sql`insert into products (id, slug, shop_id, title, category, description, materials, price_cents, sale_price_cents, stock, tags, images, video_url,
+          variants, personalization, processing_days, weight_oz, dimensions, status)
+          values (${uid('prd')}, ${slug}, ${shop.id}, ${vals.title}, ${vals.category}, ${vals.description}, ${vals.materials}, ${b.priceCents}, ${b.salePriceCents ?? null},
+            ${stock}, ${textArray(tags)}::text[], ${images}, ${String(b.videoUrl || '')}, ${variants}, ${personalization}, ${pd || null}, ${b.weightOz ?? null},
+            ${String(b.dimensions || '').slice(0, 80)}, ${status}) returning *`
+    await audit(user.email, `Product ${base ? 'updated' : 'created'}: ${title}`)
+    return toProduct(row)
+  }
+  r.post('/api/seller/products', (ctx) => saveProduct(ctx))
+  r.put('/api/seller/products/:id', (ctx) => saveProduct(ctx, ctx.params.id))
+  r.delete('/api/seller/products/:id', async (ctx) => {
+    const { shop, user } = await requireSeller(ctx)
+    const [hasOrders] = await sql`select 1 from vendor_orders where shop_id = ${shop.id} and items @> ${[{ productId: ctx.params.id }]}::jsonb limit 1`
+    if (hasOrders) { await sql`update products set status = 'draft' where id = ${ctx.params.id} and shop_id = ${shop.id}`; return { deleted: false, archived: true } }
+    await sql`delete from products where id = ${ctx.params.id} and shop_id = ${shop.id}`
+    await audit(user.email, `Product deleted: ${ctx.params.id}`)
+    return { deleted: true }
+  })
+
+  r.get('/api/seller/orders', async (ctx) => {
+    const { shop } = await requireSeller(ctx)
+    const rows = await sql`select vo.*, o.contact, o.email, o.address, o.created_at as order_created from vendor_orders vo join orders o on o.id = vo.order_id
+      where vo.shop_id = ${shop.id} and o.payment->>'status' = 'paid' order by vo.created_at desc`
+    return rows.map((v: any) => ({ ...toVendorOrder(v), buyer: { name: v.contact.fullName, email: v.email, phone: v.contact.phone },
+      shipTo: v.delivery === 'ship' && v.address?.line1 ? { name: v.contact.fullName, ...v.address } : null }))
+  })
+
+  r.patch('/api/seller/orders/:id', async (ctx) => {
+    const { shop, user } = await requireSeller(ctx)
+    const { status, carrier, tracking } = ctx.body || {}
+    const out = await sql.begin(async (tx) => {
+      const [vo] = await tx`select vo.*, o.payment, o.email from vendor_orders vo join orders o on o.id = vo.order_id where vo.id = ${ctx.params.id} and vo.shop_id = ${shop.id} for update of vo`
+      if (!vo) notFound('Order')
+      let next = vo.status, history = vo.history
+      const c = carrier !== undefined ? String(carrier).slice(0, 20) : vo.carrier, t = tracking !== undefined ? String(tracking).trim().slice(0, 60) : vo.tracking
+      if (status && status !== vo.status) {
+        if (!(VENDOR_ORDER_FLOW[vo.status] || []).includes(status)) fail(409, 'INVALID_TRANSITION', `This order can’t be changed from ${vo.status} to ${status}.`)
+        if (status === 'shipped' && !(c && t)) invalid([{ field: 'tracking', message: 'Add carrier and tracking number before marking as shipped' }])
+        next = status; history = [...history, { status, at: new Date().toISOString() }]
+        if (status === 'cancelled') await adjustStock(tx, vo.items, 1)
+      }
+      const [row] = await tx`update vendor_orders set status = ${next}, carrier = ${c}, tracking = ${t}, history = ${history} where id = ${vo.id} returning *`
+      return { row, before: vo }
+    })
+    const vo = out.row
+    if (status === 'shipped') sendMail(out.before.email, `Your order from ${shop.name} has shipped`, mailLayout('On its way!', `<p>${vo.carrier} tracking: <b>${vo.tracking}</b></p>`))
+    if (status === 'ready_for_pickup') sendMail(out.before.email, `Ready for pickup at ${shop.name}`, mailLayout('Ready for pickup', `<p>${shop.name} will message you a pickup time and place.</p>`))
+    if (status === 'cancelled') {
+      sendMail(out.before.email, `Part of your order was cancelled`, mailLayout('Order cancelled', `<p>${shop.name} cancelled order ${vo.id}. You’ll be refunded ${formatCents(vo.subtotal_cents + vo.shipping_cents + vo.tax_cents)}.</p>`))
+      await refundVendorOrder(vo, vo.subtotal_cents + vo.shipping_cents + vo.tax_cents, 'Cancelled by seller', user.email)
+    }
+    if (status === 'delivered' || status === 'picked_up') await transferPayout(vo)
+    await audit(user.email, `Order ${vo.id} → ${vo.status}${vo.tracking ? ` (${vo.carrier} ${vo.tracking})` : ''}`)
+    return toVendorOrder(vo)
+  })
+
+  r.get('/api/seller/shipping', async (ctx) => (await requireSeller(ctx)).shop.shipping)
+  r.put('/api/seller/shipping', async (ctx) => {
+    const { shop, user } = await requireSeller(ctx)
+    const b = ctx.body || {}, details: any[] = []
+    if (!Number.isInteger(b.flatRateCents) || b.flatRateCents < 0 || b.flatRateCents > 100000) details.push({ field: 'flatRateCents', message: 'Enter a shipping rate' })
+    if (b.freeOverCents != null && (!Number.isInteger(b.freeOverCents) || b.freeOverCents < 0)) details.push({ field: 'freeOverCents', message: 'Enter a valid amount' })
+    const [a, z] = b.processingDays || []
+    if (!(a >= 1 && z >= a && z <= 60)) details.push({ field: 'processingDays', message: 'Enter a valid processing range' })
+    if (details.length) invalid(details)
+    const shipping = { flatRateCents: b.flatRateCents, freeOverCents: b.freeOverCents ?? null, pickup: !!b.pickup, processingDays: [a, z] }
+    await sql`update shops set shipping = ${shipping} where id = ${shop.id}`
+    await audit(user.email, 'Shipping settings updated')
+    return shipping
+  })
+
+  r.get('/api/seller/payouts', async (ctx) => {
+    const { shop } = await requireSeller(ctx)
+    const [p] = await sql`select * from payout_accounts where shop_id = ${shop.id}`
+    const settings = await getSettings()
+    const vos = await sql`select vo.* from vendor_orders vo join orders o on o.id = vo.order_id where vo.shop_id = ${shop.id} and o.payment->>'status' = 'paid' order by vo.created_at desc`
+    const sum = (f: (v: any) => boolean) => vos.filter(f).reduce((a: number, v: any) => a + v.payout_cents, 0)
+    return { status: p?.status || 'not_connected', availableCents: sum((v) => ['delivered', 'picked_up'].includes(v.status)), pendingCents: sum((v) => ['awaiting_shipment', 'shipped', 'preparing_pickup', 'ready_for_pickup'].includes(v.status)),
+      feeRate: settings.platformFeeRate, orders: vos.map((v: any) => ({ id: v.id, status: v.status, subtotalCents: v.subtotal_cents, shippingCents: v.shipping_cents, platformFeeCents: v.platform_fee_cents, payoutCents: v.payout_cents })) }
+  })
+
+  r.post('/api/seller/payouts/onboarding', async (ctx) => {
+    const { shop, user } = await requireSeller(ctx)
+    const [p] = await sql`select * from payout_accounts where shop_id = ${shop.id}`
+    if (!stripeEnabled()) {
+      await sql`update payout_accounts set status = 'active' where shop_id = ${shop.id}`
+      await audit(user.email, 'Payout account marked active (payments not configured)')
+      return { url: null }
+    }
+    let account = p?.stripe_account_id
+    if (!account) {
+      const a = await stripe('/accounts', { type: 'express', country: 'US', email: user.email, business_profile: { name: shop.name, url: `${env.webUrl}/shop/${shop.slug}` }, capabilities: { transfers: { requested: true } }, metadata: { shop_id: shop.id } })
+      account = a.id
+      await sql`update payout_accounts set stripe_account_id = ${account}, status = 'onboarding' where shop_id = ${shop.id}`
+    }
+    const link = await stripe('/account_links', { account, type: 'account_onboarding', refresh_url: `${env.webUrl}/studio/payouts?refresh=1`, return_url: `${env.webUrl}/studio/payouts?return=1` })
+    return { url: link.url }
+  })
+
+  r.get('/api/seller/verification', async (ctx) => {
+    const { shop } = await requireSeller(ctx)
+    const [v] = await sql`select * from verifications where shop_id = ${shop.id}`
+    const d = v?.data || {}
+    // Address is never echoed back in full; only city/state for confirmation.
+    return { status: v?.status || 'not_started', submittedAt: v?.submitted_at, businessType: d.businessType, legalName: d.legalName, businessName: d.businessName, phone: d.phone, city: d.city, state: d.state, homeBased: d.homeBased }
+  })
+  r.put('/api/seller/verification', async (ctx) => {
+    const { shop, user } = await requireSeller(ctx)
+    const b = ctx.body || {}, details: any[] = []
+    if (!['individual', 'business'].includes(b.businessType)) details.push({ field: 'businessType', message: 'Choose a business type' })
+    if (!String(b.legalName || '').trim()) details.push({ field: 'legalName', message: 'Enter your legal name' })
+    if (!/^[\d\s()+-]{10,}$/.test(b.phone || '')) details.push({ field: 'phone', message: 'Enter a valid phone number' })
+    if (!String(b.addressLine1 || '').trim() || !String(b.city || '').trim() || !US_STATES[b.state] || !isZip(b.zip)) details.push({ field: 'address', message: 'Enter your full US business address' })
+    if (!b.agreement) details.push({ field: 'agreement', message: 'Accept the seller agreement' })
+    if (details.length) invalid(details)
+    const data = { businessType: b.businessType, legalName: String(b.legalName).trim(), businessName: String(b.businessName || '').trim(), phone: String(b.phone).trim(),
+      addressLine1: String(b.addressLine1).trim(), city: String(b.city).trim(), state: b.state, zip: String(b.zip).trim(), homeBased: !!b.homeBased, agreementAcceptedAt: new Date().toISOString() }
+    await sql`update verifications set status = 'submitted', data = ${data}, submitted_at = now() where shop_id = ${shop.id}`
+    await audit(user.email, `Verification submitted: ${shop.name}`)
+    return { status: 'submitted', submittedAt: new Date().toISOString(), businessType: data.businessType, legalName: data.legalName, businessName: data.businessName, phone: data.phone, city: data.city, state: data.state, homeBased: data.homeBased }
+  })
+
+  r.get('/api/seller/reviews', async (ctx) => {
+    const { shop } = await requireSeller(ctx)
+    return (await sql`select r.*, p.title as product_title from reviews r join products p on p.id = r.product_id where r.shop_id = ${shop.id} order by r.created_at desc`).map(toReview)
+  })
+  r.post('/api/seller/reviews/:id/reply', async (ctx) => {
+    const { shop } = await requireSeller(ctx)
+    const text = String(ctx.body?.body || '').trim()
+    if (!text || text.length > 1000) invalid([{ field: 'body', message: 'Write a reply (max 1,000 characters)' }])
+    const [row] = await sql`update reviews set reply = ${text} where id = ${ctx.params.id} and shop_id = ${shop.id} and reply is null returning *`
+    if (!row) fail(409, 'ALREADY_REPLIED', 'You can reply to a review once.')
+    return toReview(row)
+  })
+}
+
+// ---------- Money movements shared with admin ----------
+export async function refundVendorOrder(vo: any, amountCents: number, reason: string, actor: string) {
+  const [o] = await sql`select * from orders where id = ${vo.order_id}`
+  let ref = ''
+  if (o.payment?.provider === 'stripe' && o.payment?.intentId && stripeEnabled()) {
+    const refund = await stripe('/refunds', { payment_intent: o.payment.intentId, amount: amountCents, metadata: { order_id: o.id, vendor_order_id: vo.id } })
+    ref = refund.id
+  }
+  await sql`insert into refunds (id, order_id, vendor_order_id, amount_cents, reason, actor, provider_ref) values (${uid('rfd')}, ${o.id}, ${vo.id}, ${amountCents}, ${reason}, ${actor}, ${ref})`
+  await audit(actor, `Refund ${formatCents(amountCents)} on ${vo.id}: ${reason}`)
+}
+
+async function transferPayout(vo: any) {
+  if (!stripeEnabled()) return
+  const [p] = await sql`select * from payout_accounts where shop_id = ${vo.shop_id}`
+  const [o] = await sql`select payment from orders where id = ${vo.order_id}`
+  if (p?.status !== 'active' || !p.stripe_account_id || !o.payment?.chargeId) return
+  const t = await stripe('/transfers', { amount: vo.payout_cents, currency: 'usd', destination: p.stripe_account_id, transfer_group: vo.order_id, source_transaction: o.payment.chargeId, metadata: { vendor_order_id: vo.id } })
+  await audit('system', `Payout ${formatCents(vo.payout_cents)} for ${vo.id} → ${t.id}`)
+}

@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "VoxBazaar",
+    "slug": "voxbazaar",
+    "scheme": "voxbazaar",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": { "bundleIdentifier": "com.voxlumedia.voxbazaar", "supportsTablet": true },
+    "android": {
+      "package": "com.voxlumedia.voxbazaar",
+      "adaptiveIcon": { "backgroundColor": "#1B63E0" },
+      "permissions": ["CAMERA"]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      ["expo-image-picker", { "photosPermission": "VoxBazaar uses your photos so you can add product pictures.", "cameraPermission": "VoxBazaar uses the camera so you can photograph your products." }],
+      ["@stripe/stripe-react-native", { "merchantIdentifier": "merchant.com.voxlumedia.voxbazaar", "enableGooglePay": true }]
+    ],
+    "experiments": { "typedRoutes": false }
+  }
+}

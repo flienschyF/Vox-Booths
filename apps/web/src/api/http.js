@@ -1,0 +1,94 @@
+// Remote implementation of the VoxBazaar API contract (see docs/API_CONTRACT.md).
+// The local adapter in ./local implements exactly the same functions.
+import { http, request, tokenStore } from './client'
+
+const withToken = (data) => { if (data?.accessToken) tokenStore.set(data.accessToken); return data }
+
+export const httpApi = {
+  mode: 'remote',
+  auth: {
+    me: () => http.get('/api/auth/me'),
+    restore: async () => {
+      try { await request('POST', '/api/auth/refresh', { auth: false }).then((r) => withToken(r.data)); return await http.get('/api/auth/me') }
+      catch { return null }
+    },
+    login: (body) => http.post('/api/auth/login', body, { auth: false }).then(withToken).then((d) => d.user),
+    register: (body) => http.post('/api/auth/register', body, { auth: false }).then(withToken).then((d) => d.user),
+    logout: () => http.post('/api/auth/logout').finally(() => tokenStore.set(null)),
+    requestPasswordReset: (email) => http.post('/api/auth/password-reset', { email }, { auth: false }),
+    confirmPasswordReset: (body) => http.post('/api/auth/password-reset/confirm', body, { auth: false }),
+  },
+  catalog: {
+    categories: () => http.get('/api/categories'),
+    products: (query) => http.list('/api/products', { query }).then((r) => ({ items: r.data, total: r.meta?.total ?? r.data.length })),
+    product: (slug) => http.get('/api/products/' + encodeURIComponent(slug)),
+    shops: (query) => http.get('/api/shops', { query }),
+    shop: (slug) => http.get('/api/shops/' + encodeURIComponent(slug)),
+    home: () => http.get('/api/home'),
+  },
+  checkout: {
+    quote: (body) => http.post('/api/checkout/quote', body),
+  },
+  orders: {
+    create: (body) => http.post('/api/orders', body),
+    get: (id, key) => http.get('/api/orders/' + encodeURIComponent(id), { query: { key } }),
+    list: () => http.get('/api/orders'),
+  },
+  reviews: {
+    create: (body) => http.post('/api/reviews', body),
+  },
+  messages: {
+    send: (body) => http.post('/api/messages', body),
+    threads: () => http.get('/api/messages/threads'),
+    reply: (threadId, body) => http.post(`/api/messages/threads/${threadId}`, { body }),
+  },
+  seller: {
+    apply: (body) => http.post('/api/seller/applications', body),
+    dashboard: () => http.get('/api/seller/dashboard'),
+    shop: () => http.get('/api/seller/shop'),
+    updateShop: (body) => http.put('/api/seller/shop', body),
+    products: () => http.get('/api/seller/products'),
+    product: (id) => http.get('/api/seller/products/' + id),
+    saveProduct: (body) => (body.id ? http.put('/api/seller/products/' + body.id, body) : http.post('/api/seller/products', body)),
+    deleteProduct: (id) => http.del('/api/seller/products/' + id),
+    orders: () => http.get('/api/seller/orders'),
+    updateOrder: (id, body) => http.patch('/api/seller/orders/' + id, body),
+    shipping: () => http.get('/api/seller/shipping'),
+    updateShipping: (body) => http.put('/api/seller/shipping', body),
+    payouts: () => http.get('/api/seller/payouts'),
+    startPayoutOnboarding: () => http.post('/api/seller/payouts/onboarding'),
+    verification: () => http.get('/api/seller/verification'),
+    submitVerification: (body) => http.put('/api/seller/verification', body),
+    reviews: () => http.get('/api/seller/reviews'),
+    replyReview: (id, body) => http.post(`/api/seller/reviews/${id}/reply`, { body }),
+  },
+  admin: {
+    stats: () => http.get('/api/admin/stats'),
+    sellers: (query) => http.get('/api/admin/sellers', { query }),
+    reviewSeller: (id, body) => http.patch('/api/admin/sellers/' + id, body),
+    products: (query) => http.get('/api/admin/products', { query }),
+    moderateProduct: (id, body) => http.patch('/api/admin/products/' + id, body),
+    orders: (query) => http.get('/api/admin/orders', { query }),
+    refund: (orderId, body) => http.post(`/api/admin/orders/${orderId}/refunds`, body),
+    reports: () => http.get('/api/admin/reports'),
+    resolveReport: (id, body) => http.patch('/api/admin/reports/' + id, body),
+    audit: () => http.get('/api/admin/audit'),
+    reviews: () => http.get('/api/admin/reviews'),
+    moderateReview: (id, body) => http.patch('/api/admin/reviews/' + id, body),
+    users: (query) => http.get('/api/admin/users', { query }),
+    updateUser: (id, body) => http.patch('/api/admin/users/' + id, body),
+    addStaff: (body) => http.post('/api/admin/staff', body),
+    categories: () => http.get('/api/admin/categories'),
+    addCategory: (body) => http.post('/api/admin/categories', body),
+    updateCategory: (slug, body) => http.patch('/api/admin/categories/' + slug, body),
+    finance: (query) => http.get('/api/admin/finance', { query }),
+    settings: () => http.get('/api/admin/settings'),
+    saveSettings: (body) => http.put('/api/admin/settings', body),
+  },
+  reports: {
+    create: (body) => http.post('/api/reports', body),
+  },
+  media: {
+    upload: (file) => { const f = new FormData(); f.append('file', file); return http.post('/api/media', f) },
+  },
+}

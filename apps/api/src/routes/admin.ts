@@ -1,0 +1,264 @@
+import { isEmail, isStrongPassword, slugify, formatCents, STAFF_ROLE_LABEL } from '@voxbazaar/shared'
+import { Router, fail, invalid, notFound } from '../lib/http'
+import { sql, uid, audit, getSettings, DEFAULT_SETTINGS } from '../lib/db'
+import { requirePermission, hashPassword, publicUser } from '../lib/auth'
+import { toShop, toProduct, shopSummary } from '../lib/catalog'
+import { sendMail, mailLayout } from '../lib/services'
+import { env } from '../lib/env'
+import { loadOrder } from './orders'
+import { refundVendorOrder } from './seller'
+import { toReview } from './catalog'
+
+export function adminRoutes(r: Router) {
+  r.get('/api/admin/stats', async (ctx) => {
+    await requirePermission(ctx, 'stats:read')
+    const [o] = await sql`select count(*)::int as orders, coalesce(sum(items_cents),0)::int as gmv from orders where payment->>'status' = 'paid'`
+    const [f] = await sql`select coalesce(sum(vo.platform_fee_cents),0)::int as fees from vendor_orders vo join orders o on o.id = vo.order_id where o.payment->>'status' = 'paid' and vo.status not in ('cancelled','refunded')`
+    const [s] = await sql`select count(*) filter (where status = 'approved')::int as sellers, count(*) filter (where status = 'pending')::int as pending from shops`
+    const [p] = await sql`select count(*)::int as n from products p join shops s on s.id = p.shop_id where p.status = 'published' and s.status = 'approved'`
+    const [rep] = await sql`select count(*)::int as n from reports where status = 'open'`
+    const [u] = await sql`select count(*)::int as n from users where role = 'buyer'`
+    const recent = await sql`select id from orders order by created_at desc limit 5`
+    return { sellers: s.sellers, pendingSellers: s.pending, products: p.n, orders: o.orders, gmvCents: o.gmv, feesCents: f.fees, openReports: rep.n, buyers: u.n,
+      recentOrders: await Promise.all(recent.map(async (x: any) => { const { _accessKey, ...rest } = (await loadOrder(x.id))!; return rest })) }
+  })
+
+  // ---------- Sellers & verification ----------
+  r.get('/api/admin/sellers', async (ctx) => {
+    await requirePermission(ctx, 'sellers:read')
+    const status = ctx.query.get('status'), q = (ctx.query.get('q') || '').trim()
+    const rows = await sql`select s.*, v.status as verification_status, v.data as verification_data, pa.status as payout_status, u.email as owner_email, u.full_name as owner_name
+      from shops s join users u on u.id = s.owner_id left join verifications v on v.shop_id = s.id left join payout_accounts pa on pa.shop_id = s.id
+      where true ${status ? sql`and s.status = ${status}` : sql``} ${q ? sql`and (s.name ilike ${'%' + q + '%'} or u.email ilike ${'%' + q + '%'})` : sql``}
+      order by s.created_at desc`
+    return rows.map((s: any) => ({ ...toShop(s), owner: { email: s.owner_email, fullName: s.owner_name },
+      verificationDetail: { status: s.verification_status, businessType: s.verification_data?.businessType, businessName: s.verification_data?.businessName, legalName: s.verification_data?.legalName,
+        phone: s.verification_data?.phone, city: s.verification_data?.city, state: s.verification_data?.state }, payoutStatus: s.payout_status }))
+  })
+  r.patch('/api/admin/sellers/:id', async (ctx) => {
+    const me = await requirePermission(ctx, 'sellers:review')
+    const { status, reason = '', featured } = ctx.body || {}
+    const [s] = await sql`select s.*, u.email as owner_email from shops s join users u on u.id = s.owner_id where s.id = ${ctx.params.id}`
+    if (!s) notFound('Shop')
+    if (featured !== undefined) { await sql`update shops set featured = ${!!featured} where id = ${s.id}`; await audit(me.email, `Shop ${s.name} featured=${!!featured}`) }
+    if (status) {
+      if (!['approved', 'rejected', 'suspended', 'pending'].includes(status)) invalid([{ field: 'status', message: 'Invalid status' }])
+      if (['rejected', 'suspended'].includes(status) && !String(reason).trim()) invalid([{ field: 'reason', message: 'Give a reason the seller will see' }])
+      await sql`update shops set status = ${status}, status_reason = ${String(reason).trim()} where id = ${s.id}`
+      if (status === 'approved') await sql`update verifications set status = 'verified' where shop_id = ${s.id} and status = 'submitted'`
+      await audit(me.email, `Seller ${s.name} → ${status}${reason ? ` (${reason})` : ''}`)
+      const msg = { approved: `Your booth is live at ${env.webUrl}/shop/${s.slug}.`, rejected: `Your application was not approved: ${reason}`, suspended: `Your shop has been suspended: ${reason}`, pending: 'Your shop is back under review.' }[status as string]
+      sendMail(s.owner_email, `VoxBazaar: ${s.name} ${status}`, mailLayout(`Shop ${status}`, `<p>${msg}</p>`))
+    }
+    const [row] = await sql`select * from shops where id = ${s.id}`
+    return toShop(row)
+  })
+
+  // ---------- Listings ----------
+  r.get('/api/admin/products', async (ctx) => {
+    await requirePermission(ctx, 'products:moderate')
+    const status = ctx.query.get('status'), q = (ctx.query.get('q') || '').trim()
+    const rows = await sql`select p.*, s.slug as s_slug, s.name as s_name, s.city as s_city, s.state as s_state, s.logo as s_logo, s.brand_color as s_brand_color, s.founding as s_founding, s.shipping as s_shipping
+      from products p join shops s on s.id = p.shop_id where true ${status ? sql`and p.status = ${status}` : sql``}
+      ${q ? sql`and (p.title ilike ${'%' + q + '%'} or s.name ilike ${'%' + q + '%'})` : sql``} order by p.updated_at desc limit 500`
+    return rows.map((p: any) => ({ ...toProduct(p), shop: shopSummary({ id: p.shop_id, slug: p.s_slug, name: p.s_name, city: p.s_city, state: p.s_state, logo: p.s_logo, brand_color: p.s_brand_color, founding: p.s_founding, shipping: p.s_shipping }) }))
+  })
+  r.patch('/api/admin/products/:id', async (ctx) => {
+    const me = await requirePermission(ctx, 'products:moderate')
+    const { status, reason = '', featured } = ctx.body || {}
+    const [p] = await sql`select p.*, u.email as owner_email from products p join shops s on s.id = p.shop_id join users u on u.id = s.owner_id where p.id = ${ctx.params.id}`
+    if (!p) notFound('Product')
+    if (featured !== undefined) await sql`update products set featured = ${!!featured} where id = ${p.id}`
+    if (status) {
+      if (!['published', 'removed'].includes(status)) invalid([{ field: 'status', message: 'Invalid status' }])
+      if (status === 'removed' && !String(reason).trim()) invalid([{ field: 'reason', message: 'Give a reason the seller will see' }])
+      await sql`update products set status = ${status}, moderation_reason = ${String(reason)} where id = ${p.id}`
+      if (status === 'removed') sendMail(p.owner_email, `Listing removed: ${p.title}`, mailLayout('A listing was removed', `<p>“${p.title}” was removed: ${reason}. Reply to this email to appeal.</p>`))
+    }
+    await audit(me.email, `Product ${p.title} → ${status || 'updated'}${reason ? ` (${reason})` : ''}`)
+    const [row] = await sql`select * from products where id = ${p.id}`
+    return toProduct(row)
+  })
+
+  // ---------- Orders & refunds ----------
+  r.get('/api/admin/orders', async (ctx) => {
+    await requirePermission(ctx, 'orders:read')
+    const q = (ctx.query.get('q') || '').trim()
+    const ids = await sql`select id from orders where true ${q ? sql`and (id ilike ${'%' + q + '%'} or email ilike ${'%' + q + '%'})` : sql``} order by created_at desc limit 200`
+    return Promise.all(ids.map(async (x: any) => { const { _accessKey, ...rest } = (await loadOrder(x.id))!; return rest }))
+  })
+  r.post('/api/admin/orders/:id/refunds', async (ctx) => {
+    const me = await requirePermission(ctx, 'orders:refund')
+    const { vendorOrderId, amountCents, reason } = ctx.body || {}
+    const [vo] = await sql`select * from vendor_orders where id = ${String(vendorOrderId || '')} and order_id = ${ctx.params.id}`
+    if (!vo) notFound('Shop order')
+    const [{ done }] = await sql`select coalesce(sum(amount_cents),0)::int as done from refunds where vendor_order_id = ${vo.id}`
+    const max = vo.subtotal_cents + vo.shipping_cents + vo.tax_cents - done
+    if (!Number.isInteger(amountCents) || amountCents < 1 || amountCents > max) invalid([{ field: 'amountCents', message: `Refund must be between $0.01 and ${formatCents(max)}` }])
+    if (!String(reason || '').trim()) invalid([{ field: 'reason', message: 'Give a reason' }])
+    await refundVendorOrder(vo, amountCents, String(reason), me.email)
+    const full = amountCents === max
+    await sql`update vendor_orders set status = ${full ? 'refunded' : vo.status}, history = history || ${[{ status: full ? 'refunded' : 'partially_refunded', at: new Date().toISOString() }]}::jsonb where id = ${vo.id}`
+    const order = await loadOrder(ctx.params.id)
+    sendMail(order!.email, `Refund issued for ${vo.id}`, mailLayout('Refund issued', `<p>We refunded ${formatCents(amountCents)} to your original payment method. It can take 5–10 business days to appear.</p>`))
+    const { _accessKey, ...rest } = order!
+    return rest
+  })
+
+  // ---------- Reports & reviews ----------
+  r.get('/api/admin/reports', async (ctx) => {
+    await requirePermission(ctx, 'reports:manage')
+    return (await sql`select * from reports order by created_at desc limit 500`).map((x: any) => ({ id: x.id, targetType: x.target_type, targetId: x.target_id, target: x.target, reason: x.reason, details: x.details, reporter: x.reporter, status: x.status, note: x.note, at: x.created_at }))
+  })
+  r.patch('/api/admin/reports/:id', async (ctx) => {
+    const me = await requirePermission(ctx, 'reports:manage')
+    const { status, note = '' } = ctx.body || {}
+    if (!['resolved', 'dismissed', 'open'].includes(status)) invalid([{ field: 'status', message: 'Invalid status' }])
+    const [x] = await sql`update reports set status = ${status}, note = ${String(note)} where id = ${ctx.params.id} returning *`
+    if (!x) notFound('Report')
+    await audit(me.email, `Report ${x.id} (${x.target}) → ${status}`)
+    return { id: x.id, status: x.status }
+  })
+  r.get('/api/admin/reviews', async (ctx) => {
+    await requirePermission(ctx, 'reports:manage')
+    return (await sql`select r.*, p.title as product_title from reviews r join products p on p.id = r.product_id order by r.created_at desc limit 300`).map((x: any) => ({ ...toReview(x), status: x.status }))
+  })
+  r.patch('/api/admin/reviews/:id', async (ctx) => {
+    const me = await requirePermission(ctx, 'reports:manage')
+    const status = ctx.body?.status
+    if (!['published', 'removed'].includes(status)) invalid([{ field: 'status', message: 'Invalid status' }])
+    const [x] = await sql`update reviews set status = ${status} where id = ${ctx.params.id} returning *`
+    if (!x) notFound('Review')
+    await audit(me.email, `Review ${x.id} → ${status}`)
+    return { ...toReview(x), status: x.status }
+  })
+
+  // ---------- Users & staff ----------
+  r.get('/api/admin/users', async (ctx) => {
+    await requirePermission(ctx, 'users:manage')
+    const q = (ctx.query.get('q') || '').trim(), role = ctx.query.get('role')
+    const rows = await sql`select u.*, s.name as shop_name, (select count(*) from orders o where o.buyer_id = u.id or o.email = u.email)::int as order_count
+      from users u left join shops s on s.id = u.shop_id where true ${role ? sql`and u.role = ${role}` : sql``}
+      ${q ? sql`and (u.email ilike ${'%' + q + '%'} or u.full_name ilike ${'%' + q + '%'})` : sql``} order by u.created_at desc limit 300`
+    return rows.map((u: any) => ({ ...publicUser(u), shopName: u.shop_name, orderCount: u.order_count, createdAt: u.created_at }))
+  })
+  r.patch('/api/admin/users/:id', async (ctx) => {
+    const me = await requirePermission(ctx, 'users:manage')
+    const { status, staffRole } = ctx.body || {}
+    const [u] = await sql`select * from users where id = ${ctx.params.id}`
+    if (!u) notFound('User')
+    if (u.id === me.id) fail(409, 'SELF_CHANGE', 'You cannot change your own account here.')
+    const touchesStaff = u.role === 'admin' || staffRole !== undefined
+    if (touchesStaff) await requirePermission(ctx, 'staff:manage')
+    if (u.staff_role === 'super_admin' && (status === 'disabled' || (staffRole !== undefined && staffRole !== 'super_admin'))) {
+      const [{ n }] = await sql`select count(*)::int as n from users where staff_role = 'super_admin' and status = 'active'`
+      if (n <= 1) fail(409, 'LAST_SUPER_ADMIN', 'Keep at least one active Super Admin.')
+    }
+    if (status !== undefined) {
+      if (!['active', 'disabled'].includes(status)) invalid([{ field: 'status', message: 'Invalid status' }])
+      await sql`update users set status = ${status} where id = ${u.id}`
+      if (status === 'disabled') await sql`update refresh_tokens set revoked_at = now() where user_id = ${u.id} and revoked_at is null`
+    }
+    if (staffRole !== undefined) {
+      if (staffRole === null) { if (u.role === 'admin') await sql`update users set role = 'buyer', staff_role = null where id = ${u.id}` }
+      else if (!['super_admin', 'support', 'moderator'].includes(staffRole)) invalid([{ field: 'staffRole', message: 'Invalid staff role' }])
+      else if (u.role === 'seller') fail(409, 'IS_SELLER', 'Seller accounts cannot be staff. Use a separate email.')
+      else await sql`update users set role = 'admin', staff_role = ${staffRole} where id = ${u.id}`
+    }
+    await audit(me.email, `User ${u.email}: ${status ? `status ${status}` : ''}${staffRole !== undefined ? ` staff ${staffRole || 'removed'}` : ''}`)
+    const [row] = await sql`select * from users where id = ${u.id}`
+    return publicUser(row)
+  })
+  r.post('/api/admin/staff', async (ctx) => {
+    const me = await requirePermission(ctx, 'staff:manage')
+    const { email, fullName, staffRole, password } = ctx.body || {}
+    const e = String(email || '').trim().toLowerCase(), details: any[] = []
+    if (!isEmail(e)) details.push({ field: 'email', message: 'Enter a valid email' })
+    if (!['super_admin', 'support', 'moderator'].includes(staffRole)) details.push({ field: 'staffRole', message: 'Choose a role' })
+    const [existing] = await sql`select * from users where email = ${e}`
+    if (existing?.role === 'seller') details.push({ field: 'email', message: 'This email belongs to a seller. Use a separate staff email.' })
+    if (!existing) {
+      if (!String(fullName || '').trim()) details.push({ field: 'fullName', message: 'Enter a name' })
+      if (!isStrongPassword(password)) details.push({ field: 'password', message: 'Temporary password: 8+ characters with a letter and a number' })
+    }
+    if (details.length) invalid(details)
+    const [u] = existing
+      ? await sql`update users set role = 'admin', staff_role = ${staffRole}, status = 'active' where id = ${existing.id} returning *`
+      : await sql`insert into users (id, email, password_hash, full_name, role, staff_role) values (${uid('usr')}, ${e}, ${await hashPassword(password)}, ${String(fullName).trim()}, 'admin', ${staffRole}) returning *`
+    await audit(me.email, `Staff added: ${e} as ${STAFF_ROLE_LABEL[staffRole as 'support']}`)
+    sendMail(e, 'You were added to VoxBazaar Marketplace Admin', mailLayout('Welcome to the team', `<p>You now have ${STAFF_ROLE_LABEL[staffRole as 'support']} access. Sign in at <a href="${env.webUrl}/login">${env.webUrl}/login</a>${existing ? '' : ' with the temporary password you were given, then change it'}.</p>`))
+    return publicUser(u)
+  })
+
+  // ---------- Categories ----------
+  r.get('/api/admin/categories', async (ctx) => {
+    await requirePermission(ctx, 'categories:manage')
+    return (await sql`select c.*, (select count(*) from products p where p.category = c.slug)::int as product_count from categories c order by position, name`)
+      .map((c: any) => ({ slug: c.slug, name: c.name, image: c.image, position: c.position, active: c.active, productCount: c.product_count }))
+  })
+  r.post('/api/admin/categories', async (ctx) => {
+    const me = await requirePermission(ctx, 'categories:manage')
+    const name = String(ctx.body?.name || '').trim(), slug = slugify(ctx.body?.slug || name)
+    if (!name || !slug) invalid([{ field: 'name', message: 'Enter a category name' }])
+    if (/food|edible|snack|bakery/i.test(name)) invalid([{ field: 'name', message: 'Food categories are not accepted at launch (see Prohibited Items).' }])
+    if ((await sql`select 1 from categories where slug = ${slug}`).length) invalid([{ field: 'name', message: 'This category already exists' }])
+    const [{ n }] = await sql`select coalesce(max(position), -1)::int + 1 as n from categories`
+    await sql`insert into categories (slug, name, image, position) values (${slug}, ${name}, ${String(ctx.body?.image || '')}, ${n})`
+    await audit(me.email, `Category added: ${name}`)
+    return { slug, name, image: String(ctx.body?.image || ''), position: n, active: true, productCount: 0 }
+  })
+  r.patch('/api/admin/categories/:slug', async (ctx) => {
+    const me = await requirePermission(ctx, 'categories:manage')
+    const [c] = await sql`select * from categories where slug = ${ctx.params.slug}`
+    if (!c) notFound('Category')
+    const b = ctx.body || {}
+    const [row] = await sql`update categories set name = ${b.name !== undefined ? String(b.name).trim() || c.name : c.name}, image = ${b.image ?? c.image},
+      position = ${Number.isInteger(b.position) ? b.position : c.position}, active = ${b.active ?? c.active} where slug = ${c.slug} returning *`
+    await audit(me.email, `Category updated: ${row.name}`)
+    return { slug: row.slug, name: row.name, image: row.image, position: row.position, active: row.active }
+  })
+
+  // ---------- Finance ----------
+  r.get('/api/admin/finance', async (ctx) => {
+    await requirePermission(ctx, 'finance:read')
+    const from = ctx.query.get('from') || '2000-01-01', to = ctx.query.get('to') || '2100-01-01'
+    const [t] = await sql`select coalesce(sum(vo.subtotal_cents),0)::int as gmv, coalesce(sum(vo.shipping_cents),0)::int as shipping, coalesce(sum(vo.tax_cents),0)::int as tax,
+        coalesce(sum(vo.platform_fee_cents) filter (where vo.status not in ('cancelled','refunded')),0)::int as fees,
+        coalesce(sum(vo.payout_cents) filter (where vo.status in ('delivered','picked_up')),0)::int as payable,
+        coalesce(sum(vo.payout_cents) filter (where vo.status in ('awaiting_shipment','shipped','preparing_pickup','ready_for_pickup')),0)::int as pending,
+        count(distinct o.id)::int as orders
+      from vendor_orders vo join orders o on o.id = vo.order_id where o.payment->>'status' = 'paid' and o.created_at >= ${from} and o.created_at < ${to}::date + 1`
+    const [rf] = await sql`select coalesce(sum(amount_cents),0)::int as refunds from refunds where created_at >= ${from} and created_at < ${to}::date + 1`
+    const byShop = await sql`select s.id, s.name, count(*)::int as orders, sum(vo.subtotal_cents)::int as sales, sum(vo.platform_fee_cents)::int as fees, sum(vo.payout_cents)::int as payout
+      from vendor_orders vo join orders o on o.id = vo.order_id join shops s on s.id = vo.shop_id
+      where o.payment->>'status' = 'paid' and vo.status not in ('cancelled','refunded') and o.created_at >= ${from} and o.created_at < ${to}::date + 1
+      group by s.id, s.name order by sales desc`
+    const byMonth = await sql`select to_char(date_trunc('month', o.created_at), 'YYYY-MM') as month, sum(vo.subtotal_cents)::int as sales, sum(vo.platform_fee_cents)::int as fees
+      from vendor_orders vo join orders o on o.id = vo.order_id where o.payment->>'status' = 'paid' and vo.status not in ('cancelled','refunded')
+      and o.created_at >= ${from} and o.created_at < ${to}::date + 1 group by 1 order by 1`
+    return { gmvCents: t.gmv, shippingCents: t.shipping, taxCents: t.tax, feesCents: t.fees, payableCents: t.payable, pendingPayoutCents: t.pending, refundsCents: rf.refunds, orders: t.orders,
+      byShop: byShop.map((x: any) => ({ shopId: x.id, name: x.name, orders: x.orders, salesCents: x.sales, feesCents: x.fees, payoutCents: x.payout })),
+      byMonth: byMonth.map((x: any) => ({ month: x.month, salesCents: x.sales, feesCents: x.fees })) }
+  })
+
+  // ---------- Settings ----------
+  r.get('/api/admin/settings', async (ctx) => { await requirePermission(ctx, 'settings:manage'); return getSettings() })
+  r.put('/api/admin/settings', async (ctx) => {
+    const me = await requirePermission(ctx, 'settings:manage')
+    const b = ctx.body || {}, details: any[] = []
+    if (b.platformFeeRate !== undefined && !(typeof b.platformFeeRate === 'number' && b.platformFeeRate >= 0 && b.platformFeeRate <= 0.3)) details.push({ field: 'platformFeeRate', message: 'Fee must be between 0% and 30%' })
+    if (b.foundingQuota !== undefined && !(Number.isInteger(b.foundingQuota) && b.foundingQuota >= 0)) details.push({ field: 'foundingQuota', message: 'Enter a whole number' })
+    if (details.length) invalid(details)
+    for (const key of Object.keys(DEFAULT_SETTINGS)) {
+      if (b[key] === undefined) continue
+      await sql`insert into settings (key, value) values (${key}, ${JSON.stringify(b[key])}::text::jsonb) on conflict (key) do update set value = excluded.value`
+    }
+    await audit(me.email, `Settings updated: ${Object.keys(b).join(', ')}`)
+    return getSettings()
+  })
+
+  r.get('/api/admin/audit', async (ctx) => {
+    await requirePermission(ctx, 'audit:read')
+    return (await sql`select * from audit_log order by id desc limit 500`).map((a: any) => ({ id: String(a.id), at: a.at, actor: a.actor, action: a.action }))
+  })
+}

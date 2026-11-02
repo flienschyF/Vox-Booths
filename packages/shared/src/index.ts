@@ -1,0 +1,105 @@
+// @voxbazaar/shared — constants, types, permissions and formatting used by
+// apps/api, apps/web and apps/mobile. Keep this package dependency-free.
+
+export const US_STATES: Record<string, string> = {
+  AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware',
+  DC: 'Washington, DC', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas',
+  KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi',
+  MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York',
+  NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island',
+  SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington',
+  WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming',
+}
+
+export type Role = 'buyer' | 'seller' | 'admin'
+export type StaffRole = 'super_admin' | 'support' | 'moderator'
+
+/** Admin permissions. The API enforces these; apps use them only to hide menus. */
+export const PERMISSIONS = {
+  'stats:read': ['super_admin', 'support', 'moderator'],
+  'sellers:read': ['super_admin', 'moderator', 'support'],
+  'sellers:review': ['super_admin', 'moderator'],
+  'products:moderate': ['super_admin', 'moderator'],
+  'reports:manage': ['super_admin', 'moderator'],
+  'orders:read': ['super_admin', 'support'],
+  'orders:refund': ['super_admin', 'support'],
+  'users:manage': ['super_admin', 'support'],
+  'staff:manage': ['super_admin'],
+  'categories:manage': ['super_admin'],
+  'finance:read': ['super_admin'],
+  'settings:manage': ['super_admin'],
+  'audit:read': ['super_admin'],
+} as const satisfies Record<string, readonly StaffRole[]>
+
+export type Permission = keyof typeof PERMISSIONS
+export const can = (user: { role?: string; staffRole?: string | null } | null | undefined, permission: Permission): boolean =>
+  !!user && user.role === 'admin' && !!user.staffRole && (PERMISSIONS[permission] as readonly string[]).includes(user.staffRole)
+
+export const STAFF_ROLE_LABEL: Record<StaffRole, string> = { super_admin: 'Super Admin', support: 'Support', moderator: 'Moderator' }
+
+export const VENDOR_ORDER_FLOW: Record<string, string[]> = {
+  awaiting_shipment: ['shipped', 'cancelled'],
+  shipped: ['delivered'],
+  preparing_pickup: ['ready_for_pickup', 'cancelled'],
+  ready_for_pickup: ['picked_up'],
+}
+export const OPEN_VENDOR_STATUSES = ['awaiting_shipment', 'preparing_pickup', 'ready_for_pickup']
+export const COMPLETED_VENDOR_STATUSES = ['delivered', 'picked_up']
+
+export const STATUS_LABEL: Record<string, string> = {
+  awaiting_shipment: 'Awaiting shipment', shipped: 'Shipped', delivered: 'Delivered', preparing_pickup: 'Preparing for pickup',
+  ready_for_pickup: 'Ready for pickup', picked_up: 'Picked up', cancelled: 'Cancelled', refunded: 'Refunded', partially_refunded: 'Partially refunded',
+  pending: 'Pending review', approved: 'Approved', rejected: 'Rejected', suspended: 'Suspended', published: 'Published', draft: 'Draft',
+  removed: 'Removed', not_started: 'Not started', submitted: 'Submitted', verified: 'Verified', not_connected: 'Not connected',
+  onboarding: 'Onboarding', active: 'Active', disabled: 'Disabled', open: 'Open', resolved: 'Resolved', dismissed: 'Dismissed',
+  paid: 'Paid', requires_payment: 'Awaiting payment', failed: 'Payment failed',
+}
+export const statusLabel = (s?: string | null) => (s ? STATUS_LABEL[s] || s : '')
+
+export const formatCents = (cents: number | null | undefined) =>
+  cents == null ? '' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100)
+export const dollarsToCents = (v: string | number) => Math.round(Number(String(v).replace(/[$,\s]/g, '')) * 100)
+export const centsToDollars = (c: number) => (c / 100).toFixed(2)
+
+export const slugify = (s: string) =>
+  String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)
+
+export const isEmail = (s: unknown) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s || '').trim())
+export const isZip = (s: unknown) => /^\d{5}(-\d{4})?$/.test(String(s || '').trim())
+export const isStrongPassword = (s: unknown) => /^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(String(s || ''))
+
+export const RESERVED_SLUGS = ['admin', 'login', 'register', 'account', 'products', 'product', 'shop', 'api', 'checkout', 'cart', 'help', 'studio', 'sell', 'makers', 'local', 'orders', 'search']
+
+export const PRODUCT_TAGS = ['personalized', 'made-to-order', 'free-shipping', 'pickup', 'on-sale', 'vintage', 'in-stock'] as const
+
+/** Business-day date math used for “Estimated arrival” labels. */
+export function addBusinessDays(date: Date, days: number) {
+  const d = new Date(date)
+  let left = days
+  while (left > 0) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w !== 0 && w !== 6) left-- }
+  return d
+}
+export const processingLabel = (range?: number[] | null) => (range ? (range[0] === range[1] ? `${range[0]} business days` : `${range[0]}–${range[1]} business days`) : '')
+export function arrivalWindow(processing: number[], transit: number[] = [2, 5], from = new Date()) {
+  const f = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return `${f(addBusinessDays(from, processing[0] + transit[0]))}–${f(addBusinessDays(from, processing[1] + transit[1]))}`
+}
+
+// ---------- Core entity types (API response shapes) ----------
+export interface User { id: string; email: string; fullName: string; role: Role; staffRole: StaffRole | null; shopId: string | null; status: 'active' | 'disabled' }
+export interface ShippingProfile { flatRateCents: number; freeOverCents: number | null; pickup: boolean; processingDays: [number, number] }
+export interface VariantOption { label: string; priceCents?: number; stock?: number | null }
+export interface Variants { name: string; options: VariantOption[] }
+export interface Personalization { label: string; maxLength: number; required: boolean }
+export interface ShopSummary { id: string; slug: string; name: string; city: string; state: string; logo: string; brandColor: string; founding: boolean; verified: boolean; pickup: boolean; ratingAvg: number | null; ratingCount: number }
+export interface Product {
+  id: string; slug: string; shopId: string; title: string; category: string; description: string; materials: string
+  priceCents: number; salePriceCents: number | null; stock: number | null; tags: string[]; images: string[]; videoUrl: string
+  variants: Variants | null; personalization: Personalization | null; processingDays: [number, number] | null
+  weightOz: number | null; dimensions: string; status: 'published' | 'draft' | 'removed'; ratingAvg: number | null; ratingCount: number
+  fromPriceCents?: number; hasPriceRange?: boolean; freeShipping?: boolean; shop?: ShopSummary; createdAt: string
+}
+export interface Review { id: string; productId: string; productTitle?: string; shopId: string; authorName: string; rating: number; body: string; reply: string | null; createdAt: string }
+
+export const formatDate = (iso?: string | Date | null, opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' }) =>
+  iso ? new Date(iso).toLocaleDateString('en-US', opts) : ''

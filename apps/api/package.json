@@ -1,0 +1,23 @@
+{
+  "name": "@voxbazaar/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "start": "bun src/index.ts",
+    "db:migrate": "bun db/migrate.ts",
+    "db:seed": "bun db/seed.ts",
+    "db:setup": "bun db/migrate.ts && bun db/seed.ts",
+    "db:reset": "bun db/seed.ts --reset",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@voxbazaar/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.17",
+    "typescript": "^5.8.3"
+  }
+}
