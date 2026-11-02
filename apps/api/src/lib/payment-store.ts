@@ -1,0 +1,84 @@
+import { sql, audit, type Tx } from './db'
+import { adjustStock } from './inventory'
+
+export type TransferState = 'pending' | 'in_flight' | 'succeeded' | 'failed' | 'needs_reconciliation'
+export interface TransferOperation {
+  vendor_order_id: string; idempotency_key: string; amount_cents: number; currency: string
+  destination_account_id: string; source_charge_id: string; stripe_transfer_id: string | null
+  state: TransferState; attempt_count: number; lease_expires_at: string | Date | null
+  last_error_code: string | null; created_at: string | Date; updated_at: string | Date; completed_at: string | Date | null
+}
+export interface WebhookReceipt {
+  event_id: string; event_type: string; object_id: string; stripe_account_id: string | null
+  livemode: boolean; payload_sha256: string; outcome: 'processed' | 'ignored'
+}
+export interface PaymentTransaction {
+  lockOrder(id: string): Promise<any | null>
+  lockVendorOrder(id: string): Promise<any | null>
+  vendorOrders(orderId: string): Promise<any[]>
+  account(shopId: string): Promise<any | null>
+  accountByStripe(id: string): Promise<any | null>
+  refundTotal(vendorOrderId: string): Promise<number>
+  operation(id: string): Promise<TransferOperation | null>
+  insertOperation(operation: TransferOperation): Promise<void>
+  saveOperation(operation: TransferOperation, expectedAttempt?: number): Promise<boolean>
+  insertReceipt(receipt: WebhookReceipt): Promise<boolean>
+  receipt(id: string): Promise<WebhookReceipt | null>
+  receiptOutcome(id: string, outcome: 'processed' | 'ignored'): Promise<void>
+  payment(orderId: string, payment: any): Promise<void>
+  cancelVendorOrder(id: string, history: any[]): Promise<void>
+  restoreStock(items: any[]): Promise<void>
+  updateAccount(id: string, status: string): Promise<boolean>
+  audit(actor: string, action: string): Promise<void>
+}
+export interface PaymentStore {
+  transaction<T>(fn: (tx: PaymentTransaction) => Promise<T>): Promise<T>
+  orderIdForVendor(id: string): Promise<string | null>
+  recoverable(limit: number): Promise<string[]>
+}
+
+/** Lock order for all financial writers: parent order, vendor order(s), operation. */
+export class SqlPaymentTransaction implements PaymentTransaction {
+  constructor(private raw: Tx) {}
+  async lockOrder(id: string) { const [r] = await this.raw`select * from orders where id = ${id} for update`; return r || null }
+  async lockVendorOrder(id: string) { const [r] = await this.raw`select * from vendor_orders where id = ${id} for update`; return r || null }
+  async vendorOrders(orderId: string) { return [...await this.raw`select * from vendor_orders where order_id = ${orderId} order by id for update`] }
+  async account(shopId: string) { const [r] = await this.raw`select * from payout_accounts where shop_id = ${shopId} for share`; return r || null }
+  async accountByStripe(id: string) { const [r] = await this.raw`select * from payout_accounts where stripe_account_id = ${id} for update`; return r || null }
+  async refundTotal(id: string) { const [r] = await this.raw`select coalesce(sum(amount_cents),0) as total from refunds where vendor_order_id = ${id}`; return Number(r.total) }
+  async operation(id: string) { const [r] = await this.raw`select * from seller_transfer_operations where vendor_order_id = ${id} for update`; return (r || null) as TransferOperation | null }
+  async insertOperation(o: TransferOperation) {
+    await this.raw`insert into seller_transfer_operations (vendor_order_id, idempotency_key, amount_cents, currency, destination_account_id, source_charge_id)
+      values (${o.vendor_order_id}, ${o.idempotency_key}, ${o.amount_cents}, ${o.currency}, ${o.destination_account_id}, ${o.source_charge_id})`
+  }
+  async saveOperation(o: TransferOperation, expectedAttempt?: number) {
+    const condition = expectedAttempt === undefined ? this.raw`` : this.raw`and attempt_count = ${expectedAttempt} and state = 'in_flight'`
+    const rows = await this.raw`update seller_transfer_operations set state = ${o.state}, attempt_count = ${o.attempt_count},
+      lease_expires_at = ${o.lease_expires_at}, last_error_code = ${o.last_error_code}, stripe_transfer_id = ${o.stripe_transfer_id},
+      completed_at = ${o.completed_at}, updated_at = now() where vendor_order_id = ${o.vendor_order_id} ${condition} returning vendor_order_id`
+    return rows.length === 1
+  }
+  async insertReceipt(r: WebhookReceipt) {
+    const rows = await this.raw`insert into stripe_webhook_events (event_id, event_type, object_id, stripe_account_id, livemode, payload_sha256, outcome)
+      values (${r.event_id}, ${r.event_type}, ${r.object_id}, ${r.stripe_account_id}, ${r.livemode}, ${r.payload_sha256}, ${r.outcome})
+      on conflict (event_id) do nothing returning event_id`
+    return rows.length === 1
+  }
+  async receipt(id: string) { const [r] = await this.raw`select * from stripe_webhook_events where event_id = ${id}`; return (r || null) as WebhookReceipt | null }
+  async receiptOutcome(id: string, outcome: string) { await this.raw`update stripe_webhook_events set outcome = ${outcome} where event_id = ${id}` }
+  async payment(id: string, payment: any) { await this.raw`update orders set payment = ${payment} where id = ${id}` }
+  async cancelVendorOrder(id: string, history: any[]) { await this.raw`update vendor_orders set status = 'cancelled', history = ${history} where id = ${id}` }
+  async restoreStock(items: any[]) { await adjustStock(this.raw, items, 1) }
+  async updateAccount(id: string, status: string) { const rows = await this.raw`update payout_accounts set status = ${status} where stripe_account_id = ${id} returning shop_id`; return rows.length > 0 }
+  async audit(actor: string, action: string) { await audit(actor, action, this.raw) }
+}
+export const paymentStore: PaymentStore = {
+  transaction: fn => sql.begin(tx => fn(new SqlPaymentTransaction(tx))),
+  async orderIdForVendor(id) { const [r] = await sql`select order_id from vendor_orders where id = ${id}`; return r?.order_id || null },
+  async recoverable(limit) {
+    const rows = await sql`select vendor_order_id from seller_transfer_operations
+      where state in ('pending','needs_reconciliation') or (state = 'in_flight' and lease_expires_at <= now())
+      order by updated_at, vendor_order_id limit ${limit}`
+    return rows.map((r: any) => r.vendor_order_id)
+  },
+}

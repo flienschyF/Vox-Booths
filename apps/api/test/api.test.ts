@@ -6,6 +6,7 @@ import { $ } from 'bun'
 let handle: (req: Request) => Promise<Response>
 beforeAll(async () => {
   if (!process.env.DATABASE_URL?.includes('test')) throw new Error('Set DATABASE_URL to a *test* database; it will be reset.')
+  process.env.ALLOW_UNPAID_TEST_ORDERS = 'true' // Explicit opt-in for this suite's no-charge test fixtures.
   await $`bun ${import.meta.dir}/../db/seed.ts --reset`.quiet()
   handle = (await import('../src/index')).handle
 })

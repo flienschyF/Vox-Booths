@@ -8,6 +8,9 @@ import { cookie } from '../lib/http'
 import { stripe, stripeEnabled, sendMail, mailLayout } from '../lib/services'
 import { toVendorOrder, adjustStock } from './orders'
 import { toReview } from './catalog'
+import { SqlPaymentTransaction } from '../lib/payment-store'
+import { enqueueSellerTransfer, processSellerTransfer } from '../lib/transfers'
+import { requirePaymentSafety, assertFulfillablePayment } from '../lib/payment-policy'
 
 const cleanUrl = (v: unknown) => { const s = String(v || '').trim(); return !s || /^https:\/\/[^\s]+$/.test(s) ? s : null }
 
@@ -182,8 +185,14 @@ export function sellerRoutes(r: Router) {
     const { shop, user } = await requireSeller(ctx)
     const { status, carrier, tracking } = ctx.body || {}
     const out = await sql.begin(async (tx) => {
-      const [vo] = await tx`select vo.*, o.payment, o.email from vendor_orders vo join orders o on o.id = vo.order_id where vo.id = ${ctx.params.id} and vo.shop_id = ${shop.id} for update of vo`
-      if (!vo) notFound('Order')
+      const [ref] = await tx`select order_id from vendor_orders where id = ${ctx.params.id} and shop_id = ${shop.id}`
+      if (!ref) notFound('Order')
+      const financial = new SqlPaymentTransaction(tx)
+      const parent = await financial.lockOrder(ref.order_id)
+      const vendor = await financial.lockVendorOrder(ctx.params.id)
+      if (!parent || !vendor || vendor.shop_id !== shop.id || vendor.order_id !== parent.id) notFound('Order')
+      const vo = { ...vendor, payment: parent.payment, email: parent.email }
+      assertFulfillablePayment(vo.payment)
       let next = vo.status, history = vo.history
       const c = carrier !== undefined ? String(carrier).slice(0, 20) : vo.carrier, t = tracking !== undefined ? String(tracking).trim().slice(0, 60) : vo.tracking
       if (status && status !== vo.status) {
@@ -193,17 +202,18 @@ export function sellerRoutes(r: Router) {
         if (status === 'cancelled') await adjustStock(tx, vo.items, 1)
       }
       const [row] = await tx`update vendor_orders set status = ${next}, carrier = ${c}, tracking = ${t}, history = ${history} where id = ${vo.id} returning *`
-      return { row, before: vo }
+      if (next !== vo.status && ['delivered','picked_up'].includes(next)) await enqueueSellerTransfer(financial, row, vo.payment)
+      await audit(user.email, `Order ${row.id} -> ${row.status}`, tx)
+      return { row, before: vo, statusChanged: next !== vo.status }
     })
     const vo = out.row
-    if (status === 'shipped') sendMail(out.before.email, `Your order from ${shop.name} has shipped`, mailLayout('On its way!', `<p>${vo.carrier} tracking: <b>${vo.tracking}</b></p>`))
-    if (status === 'ready_for_pickup') sendMail(out.before.email, `Ready for pickup at ${shop.name}`, mailLayout('Ready for pickup', `<p>${shop.name} will message you a pickup time and place.</p>`))
-    if (status === 'cancelled') {
+    if (out.statusChanged && status === 'shipped') sendMail(out.before.email, `Your order from ${shop.name} has shipped`, mailLayout('On its way!', `<p>${vo.carrier} tracking: <b>${vo.tracking}</b></p>`))
+    if (out.statusChanged && status === 'ready_for_pickup') sendMail(out.before.email, `Ready for pickup at ${shop.name}`, mailLayout('Ready for pickup', `<p>${shop.name} will message you a pickup time and place.</p>`))
+    if (out.statusChanged && status === 'cancelled') {
       sendMail(out.before.email, `Part of your order was cancelled`, mailLayout('Order cancelled', `<p>${shop.name} cancelled order ${vo.id}. You’ll be refunded ${formatCents(vo.subtotal_cents + vo.shipping_cents + vo.tax_cents)}.</p>`))
       await refundVendorOrder(vo, vo.subtotal_cents + vo.shipping_cents + vo.tax_cents, 'Cancelled by seller', user.email)
     }
-    if (status === 'delivered' || status === 'picked_up') await transferPayout(vo)
-    await audit(user.email, `Order ${vo.id} → ${vo.status}${vo.tracking ? ` (${vo.carrier} ${vo.tracking})` : ''}`)
+    if (['delivered','picked_up'].includes(vo.status) && out.before.payment.provider === 'stripe') await processSellerTransfer(vo.id)
     return toVendorOrder(vo)
   })
 
@@ -289,21 +299,36 @@ export function sellerRoutes(r: Router) {
 
 // ---------- Money movements shared with admin ----------
 export async function refundVendorOrder(vo: any, amountCents: number, reason: string, actor: string) {
-  const [o] = await sql`select * from orders where id = ${vo.order_id}`
-  let ref = ''
-  if (o.payment?.provider === 'stripe' && o.payment?.intentId && stripeEnabled()) {
-    const refund = await stripe('/refunds', { payment_intent: o.payment.intentId, amount: amountCents, metadata: { order_id: o.id, vendor_order_id: vo.id } })
-    ref = refund.id
-  }
-  await sql`insert into refunds (id, order_id, vendor_order_id, amount_cents, reason, actor, provider_ref) values (${uid('rfd')}, ${o.id}, ${vo.id}, ${amountCents}, ${reason}, ${actor}, ${ref})`
-  await audit(actor, `Refund ${formatCents(amountCents)} on ${vo.id}: ${reason}`)
-}
-
-async function transferPayout(vo: any) {
-  if (!stripeEnabled()) return
-  const [p] = await sql`select * from payout_accounts where shop_id = ${vo.shop_id}`
-  const [o] = await sql`select payment from orders where id = ${vo.order_id}`
-  if (p?.status !== 'active' || !p.stripe_account_id || !o.payment?.chargeId) return
-  const t = await stripe('/transfers', { amount: vo.payout_cents, currency: 'usd', destination: p.stripe_account_id, transfer_group: vo.order_id, source_transaction: o.payment.chargeId, metadata: { vendor_order_id: vo.id } })
-  await audit('system', `Payout ${formatCents(vo.payout_cents)} for ${vo.id} → ${t.id}`)
+  const result = await sql.begin(async tx => {
+    const financial = new SqlPaymentTransaction(tx)
+    const order = await financial.lockOrder(vo.order_id)
+    const vendor = await financial.lockVendorOrder(vo.id)
+    if (!order || !vendor || vendor.order_id !== order.id) notFound('Order')
+    assertFulfillablePayment(order.payment)
+    if (order.payment.refundReconciliationRequired || order.payment.reconciliationRequired) fail(409, 'REFUND_REQUIRES_RECONCILIATION', 'This payment requires reconciliation.')
+    if (order.payment.provider === 'stripe') {
+      requirePaymentSafety()
+      if (await financial.operation(vo.id)) fail(409, 'REFUND_REQUIRES_RECONCILIATION', 'Reconcile the seller transfer before refunding this order.')
+    }
+    const remaining = vendor.subtotal_cents + vendor.shipping_cents + vendor.tax_cents - await financial.refundTotal(vo.id)
+    if (!Number.isSafeInteger(amountCents) || amountCents < 1 || amountCents > remaining) fail(409, 'REFUND_CONFLICT', 'The refundable amount changed.')
+    let ref = ''
+    if (order.payment.provider === 'stripe') {
+      try {
+        const refund = await stripe('/refunds', { payment_intent: order.payment.intentId, amount: amountCents, metadata: { order_id: order.id, vendor_order_id: vendor.id } })
+        if (typeof refund?.id !== 'string' || !refund.id.startsWith('re_') || refund.status !== 'succeeded') throw { uncertain: true }
+        ref = refund.id
+      } catch (e: any) {
+        if (e?.uncertain === false) throw e
+        await financial.payment(order.id, { ...order.payment, refundReconciliationRequired: true })
+        await financial.audit(actor, `Refund ${vendor.id}: provider reconciliation required`)
+        return { uncertain: true }
+      }
+    }
+    await tx`insert into refunds (id, order_id, vendor_order_id, amount_cents, reason, actor, provider_ref)
+      values (${uid('rfd')}, ${order.id}, ${vendor.id}, ${amountCents}, ${reason}, ${actor}, ${ref})`
+    await audit(actor, `Refund ${formatCents(amountCents)} on ${vendor.id}: ${reason}`, tx)
+    return { uncertain: false }
+  })
+  if (result.uncertain) fail(502, 'REFUND_REQUIRES_RECONCILIATION', 'The refund outcome must be reconciled before another attempt.')
 }

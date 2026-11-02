@@ -113,3 +113,36 @@ Order is marked paid by the **Stripe webhook** (`payment_intent.succeeded`), not
 | POST | `/api/webhooks/stripe` | Stripe events (signature verified) |
 
 Order responses include `vendorOrders[].reviewedProductIds`. `POST /api/orders` returns `{ order, accessKey, payment: { mode: 'stripe', clientSecret } | { mode: 'none' } }`; guests open `/orders/:id?key=<accessKey>`.
+
+
+## P0 authorization and privacy rules
+
+Paths, request fields, response DTOs, and success/error envelopes remain unchanged.
+
+- Order and purchase-review ownership uses the authenticated buyer ID or the existing order access key. Contact email is not proof of ownership. Account order lists contain only orders bound to that account's buyer ID; guest orders remain available through their access-key links.
+- Staff access to another buyer's order requires `orders:read`, including through `GET /api/orders/:id`. Staff may still access their own purchases or an order for which they possess a valid access key.
+- `GET /api/admin/stats` retains its existing fields. `recentOrders` is an empty array for staff without `orders:read`; authorized support and super admins keep the existing order DTOs.
+- A guest `POST /api/messages` creates a fresh thread containing only the submitted message. Supplying the same email does not retrieve or append to an existing conversation.
+- New signed-in conversations are bound to the authenticated user ID using server-only `buyerUserId` metadata on the first message in the existing JSON column. Clients cannot supply this binding; it is omitted from every message response. Buyer list/reply/reuse operations check that binding. Sellers retain access only to conversations in their own shop.
+- Legacy or guest conversations without an authenticated buyer binding are not exposed or assigned to an account by email. The shop's seller can still read/reply. Secure guest-history recovery or legacy account linking needs a separately approved ownership-verification flow; this patch performs no backfill.
+- Product-linked messages accept only published products belonging to the selected shop (404 otherwise).
+
+
+## Payment configuration safety
+
+`POST /api/orders` returns the existing `503 PAYMENTS_NOT_CONFIGURED` error envelope before any checkout side effects when Stripe configuration is missing or incomplete. Both the server secret and webhook signing secret are required. Quote endpoints remain available. A configured checkout keeps the existing `{ order, accessKey, payment: { mode: 'stripe', clientSecret } }` DTO and remains `requires_payment` until webhook confirmation.
+
+The existing no-charge `payment: { mode: 'none' }` DTO is available only when the server explicitly enables `ALLOW_UNPAID_TEST_ORDERS=true`, `NODE_ENV` is `development` or `test`, and both Stripe values are empty. Requests cannot enable this mode. It is unavailable in staging/production.
+
+Seller order mutations return `409 PAYMENT_NOT_CONFIRMED` until the parent order has `payment.status: 'paid'`. This applies to fulfillment, tracking edits, cancellation, and repeated/no-op updates. The parent and vendor order are locked together before checking payment or changing state. Authorized paid-order responses and tracking/transition validation retain their existing contract.
+
+Replaying a seller order status keeps the existing successful order DTO and does not create another transfer operation, cancellation refund, stock release or status notification. Completion inserts a durable transfer operation atomically with the transition; replays may resume only that existing operation through the guarded recovery path described below. Previously completed legacy orders are not automatically paid.
+
+
+## Durable payment safety activation and behavior
+
+- Stripe checkout, webhooks, real-payment fulfillment and recovery require server-only `PAYMENT_SAFETY_ENABLED=true` after separate migration/grant verification; otherwise the existing error envelope returns 503 `PAYMENT_SAFETY_DISABLED`. Clients cannot enable it. Explicit local no-charge test mode remains available under its existing restrictions; legacy no-charge records cannot enable production fulfillment.
+- Webhook success remains `{ data: { received: true } }` with the existing 201 response. Only signed, correctly linked, amount/currency/environment-matching events can pay an order. Duplicate receipts do not repeat financial/database effects. A failed attempt does not cancel an order or restore stock. Late success after cancellation/release is held for reconciliation, not fulfillment.
+- Seller completion atomically queues a transfer operation. Repeating a completed status may resume its existing operation safely; it never creates an operation for a legacy completed order. Successful seller DTOs are unchanged. Uncertain provider outcomes may return 502 `TRANSFER_REQUIRES_RECONCILIATION` while the committed fulfillment status and operation remain available for recovery.
+- Transfer keys and provider receipts are internal and are not added to public order DTOs. Existing payment JSON may contain `reconciliationRequired`, `refundReconciliationRequired`, or `stockReleasedAt` safety flags.
+- Refund attempts against an existing transfer operation are blocked with 409 `REFUND_REQUIRES_RECONCILIATION` until the transfer/reversal is reconciled. Uncertain or pending provider refunds are held, not falsely recorded as successful refunds. Full refund allocation, reversals and a durable refund journal remain outside the two-table scope.
