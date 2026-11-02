@@ -13,6 +13,8 @@ import { enqueueSellerTransfer, processSellerTransfer } from '../lib/transfers'
 import { assertFulfillablePayment, checkoutPaymentMode } from '../lib/payment-policy'
 import { refundVendorOrderService } from '../lib/refunds'
 
+// The updatedAt format this API returns (Date.toISOString), required on product updates.
+const API_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 const cleanUrl = (v: unknown) => { const s = String(v || '').trim(); return !s || /^https:\/\/[^\s]+$/.test(s) ? s : null }
 
 export function sellerRoutes(r: Router) {
@@ -139,11 +141,10 @@ export function sellerRoutes(r: Router) {
     }
     const perOptionStock = !!variants?.options.some((o: any) => o.stock != null)
     if (!b.madeToOrder && !perOptionStock && !(Number.isInteger(b.stock) && b.stock >= 0)) details.push({ field: 'stock', message: 'Enter the quantity in stock' })
-    // Optimistic concurrency (D7): a client that sends back the listing's updatedAt only saves over the version it
-    // loaded, so a sale or another edit in between can't be overwritten with stale stock. Without it the save behaves
-    // as before (the web editor doesn't send it yet).
-    const expected = base && b.updatedAt != null ? new Date(String(b.updatedAt)) : null
-    if (expected && Number.isNaN(expected.getTime())) details.push({ field: 'updatedAt', message: 'Reload the listing and try again' })
+    // Optimistic concurrency (D7): every update must send back the updatedAt of the listing it was based on, exactly as
+    // this API returned it, so a sale or another edit in between can never be overwritten with stale stock.
+    const expected = base && typeof b.updatedAt === 'string' && API_TIMESTAMP.test(b.updatedAt) ? new Date(b.updatedAt) : null
+    if (base && (!expected || Number.isNaN(expected.getTime()))) details.push({ field: 'updatedAt', message: 'Reload the listing, then save again. Updates must include the listing’s updatedAt.' })
     const pd = b.processingDays
     if (pd && !(Array.isArray(pd) && pd[0] >= 1 && pd[1] >= pd[0] && pd[1] <= 60)) details.push({ field: 'processingDays', message: 'Enter a valid range in business days' })
     if (details.length) invalid(details)
@@ -160,7 +161,7 @@ export function sellerRoutes(r: Router) {
           video_url = ${String(b.videoUrl || '')}, variants = ${variants}, personalization = ${personalization}, processing_days = ${pd || null},
           weight_oz = ${b.weightOz ?? null}, dimensions = ${String(b.dimensions || '').slice(0, 80)}, status = ${status}, updated_at = now()
           where id = ${base.id} and shop_id = ${shop.id} and status <> 'removed'
-          ${expected ? sql`and date_trunc('milliseconds', updated_at) = ${expected}` : sql``} returning *`
+          and date_trunc('milliseconds', updated_at) = ${expected} returning *`
       : await sql`insert into products (id, slug, shop_id, title, category, description, materials, price_cents, sale_price_cents, stock, tags, images, video_url,
           variants, personalization, processing_days, weight_oz, dimensions, status)
           values (${uid('prd')}, ${slug}, ${shop.id}, ${vals.title}, ${vals.category}, ${vals.description}, ${vals.materials}, ${b.priceCents}, ${b.salePriceCents ?? null},

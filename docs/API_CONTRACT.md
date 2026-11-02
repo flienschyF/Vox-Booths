@@ -178,7 +178,16 @@ Paths, request fields and success DTOs are unchanged.
 
 ## Listing stock integrity
 
-`PUT /api/seller/products/:id` accepts an optional `updatedAt`: the value from the listing the client loaded. When present, the save applies only if the listing hasn't changed since (for example, a sale lowered its stock); otherwise it returns 409 `PRODUCT_CHANGED` and nothing is written. Clients that omit it keep the previous behaviour. A listing removed by VoxBazaar while being edited stays removed (409 `REMOVED`), with or without `updatedAt`.
+`PUT /api/seller/products/:id` **requires** `updatedAt`: the listing's `updatedAt` exactly as this API returned it when the client loaded the listing (ISO 8601 with milliseconds, for example `2026-11-03T10:00:00.123Z`).
+
+- Missing, or in any other format: 422 `VALIDATION_ERROR` with `details: [{ field: 'updatedAt', … }]`, and nothing is written.
+- The listing changed since it was loaded (a sale lowered its stock, or another save landed first): 409 `PRODUCT_CHANGED`, and nothing is written. Reload the listing and save again.
+- The version is compared inside the same `UPDATE` that writes the listing, so a save can't slip in between the check and the write.
+- A successful save returns the listing with its new `updatedAt`; send that value with the next save.
+- A listing removed by VoxBazaar stays removed (409 `REMOVED`), including when the removal lands while the seller is editing.
+- `POST /api/seller/products` (create) does not take `updatedAt`.
+
+Clients: the web product editor sends it from `feature/ui-ux-redesign` 7c04ba0. The mobile app sends it because it saves the loaded listing with its changes applied. The pre-redesign web editor (`apps/web/src/seller/SellerPages.jsx`, still present on this backend branch) does not send it, and its edit saves now return 422.
 
 ## Server configuration safety
 

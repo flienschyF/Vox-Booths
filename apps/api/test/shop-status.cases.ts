@@ -13,7 +13,6 @@ let transactions = 0
 const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
   const text = strings.join('?').replace(/\s+/g, ' ').trim()
   if (!text || text === "p.status = 'published' and s.status = 'approved'") return { fragment: text }
-  if (text.startsWith("and date_trunc('milliseconds', updated_at) =")) return { fragment: text, values }
   queries.push({ text, values })
   let result: any[]
   if (text.startsWith('select * from users where id =')) result = users.has(values[0]) ? [users.get(values[0])] : []
@@ -30,10 +29,10 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
     const p = products.get(values[0]); result = p && p.shop_id === values[1] ? [p] : []
   }
   else if (text.startsWith('update products set title =')) {
-    // Mirrors the compare-and-set WHERE clause: id, shop, not removed, and (optionally) the version the client loaded.
-    const p = products.get(values[16]), version = values[18]
-    const fresh = !version?.fragment || Math.floor(p.updated_at.getTime()) === version.values[0].getTime()
-    if (p && p.shop_id === values[17] && p.status !== 'removed' && fresh) {
+    // Mirrors the compare-and-set WHERE clause: id, shop, not removed, and the version the client loaded.
+    const p = products.get(values[16]), version: Date = values[18]
+    if (!(version instanceof Date)) throw new Error('The update must always compare a version')
+    if (p && p.shop_id === values[17] && p.status !== 'removed' && p.updated_at.getTime() === version.getTime()) {
       Object.assign(p, { title: values[0], stock: values[6], variants: values[10], status: values[15], updated_at: new Date(p.updated_at.getTime() + 1000) }); result = [p]
     } else result = []
   }
@@ -218,18 +217,44 @@ describe('listing stock integrity (D7)', () => {
     const res = await save({ stock: undefined, variants: { name: 'Glaze', options: [{ label: 'Blue', stock: 2 }] }, updatedAt: loaded.updatedAt })
     expect(res.status).toBe(409); expect(products.get('product-a').variants.options[0].stock).toBe(1)
   })
-  test('an unreadable updatedAt is a validation error', async () => {
-    const res = await save({ stock: 5, updatedAt: 'yesterday-ish' })
-    expect(res.status).toBe(422); expect(res.json.error.details).toContainEqual({ field: 'updatedAt', message: 'Reload the listing and try again' })
-  })
-  test.each([['with', true], ['without', false]] as const)('a listing removed by VoxBazaar mid-edit stays removed (%s updatedAt)', async (_label, withVersion) => {
-    const loaded = await load(); removeDuringSave = true
-    const res = await save({ stock: 5, ...(withVersion ? { updatedAt: loaded.updatedAt } : {}) })
-    expect(res.status).toBe(409); expect(res.json.error.code).toBe('REMOVED'); expect(products.get('product-a').status).toBe('removed')
-  })
-  test('clients that do not send updatedAt keep the previous overwrite behaviour (web editor gap)', async () => {
+  const versionError = { field: 'updatedAt', message: 'Reload the listing, then save again. Updates must include the listing’s updatedAt.' }
+  test('an update without updatedAt is rejected and writes nothing', async () => {
     await load(); sellOne(products.get('product-a'))
     const res = await save({ stock: 5 })
-    expect(res.status).toBe(200); expect(products.get('product-a').stock).toBe(5)
+    expect(res.status).toBe(422); expect(res.json.error.code).toBe('VALIDATION_ERROR'); expect(res.json.error.details).toContainEqual(versionError)
+    expect(products.get('product-a').stock).toBe(4); expect(queries.some(q => q.text.startsWith('update products'))).toBe(false)
+  })
+  test.each([['free text', 'yesterday-ish'], ['a date only', '2026-11-03'], ['seconds precision', '2026-11-03T10:00:00Z'], ['a number', 1793700000123], ['null', null], ['an object', { at: 'x' }]])(
+    'an updatedAt given as %s is rejected', async (_label, updatedAt) => {
+      const res = await save({ stock: 5, updatedAt })
+      expect(res.status).toBe(422); expect(res.json.error.details).toContainEqual(versionError)
+      expect(queries.some(q => q.text.startsWith('update products'))).toBe(false)
+    })
+  test('concurrent saves from the same loaded version: one applies, the other gets 409', async () => {
+    const loaded = await load()
+    const [a, b] = await Promise.all([save({ stock: 7, updatedAt: loaded.updatedAt }), save({ stock: 2, updatedAt: loaded.updatedAt })])
+    expect([a.status, b.status].sort()).toEqual([200, 409])
+    expect(products.get('product-a').stock).toBe(a.status === 200 ? 7 : 2)
+  })
+  test('every update compares the version inside the UPDATE itself', async () => {
+    const loaded = await load()
+    expect((await save({ stock: 6, updatedAt: loaded.updatedAt })).status).toBe(200)
+    const update = queries.find(q => q.text.startsWith('update products'))!
+    expect(update.text).toContain("and date_trunc('milliseconds', updated_at) = ?")
+    expect(update.values.at(-1)).toEqual(new Date(loaded.updatedAt))
+  })
+  test('a listing removed by VoxBazaar mid-edit stays removed', async () => {
+    const loaded = await load(); removeDuringSave = true
+    const res = await save({ stock: 5, updatedAt: loaded.updatedAt })
+    expect(res.status).toBe(409); expect(res.json.error.code).toBe('REMOVED'); expect(products.get('product-a').status).toBe('removed')
+  })
+  test('a listing already removed keeps its moderation error before any version check', async () => {
+    products.get('product-a').status = 'removed'
+    const res = await save({ stock: 5 })
+    expect(res.status).toBe(409); expect(res.json.error.code).toBe('REMOVED')
+  })
+  test('creating a listing needs no updatedAt', async () => {
+    const res = await call('approved', 'POST', '/api/seller/products', listing)
+    expect(res.status).toBe(201); expect(queries.some(q => q.text.startsWith('insert into products'))).toBe(true)
   })
 })
