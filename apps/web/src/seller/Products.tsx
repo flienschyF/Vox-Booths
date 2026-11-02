@@ -118,6 +118,8 @@ type Form = {
   id?: string; title: string; category: string; description: string; materials: string; price: string; salePrice: string; madeToOrder: boolean; vintage: boolean; stock: string
   images: string[]; videoUrl: string; procMin: string | number; procMax: string | number; hasVariants: boolean; variantName: string; variantOptions: Option[]
   hasPers: boolean; persLabel: string; persMax: string; persRequired: boolean; weightOz: string | number; dimensions: string; status: string; slug?: string
+  // The listing version this form was loaded from, sent back unchanged so the API can refuse a save over newer data (D7).
+  updatedAt?: string
 }
 const emptyProduct: Form = { title: '', category: '', description: '', materials: '', price: '', salePrice: '', madeToOrder: false, vintage: false, stock: '1', images: [], videoUrl: '',
   procMin: '', procMax: '', hasVariants: false, variantName: 'Size', variantOptions: [{ label: '', price: '', stock: '' }], hasPers: false, persLabel: '', persMax: '20', persRequired: true,
@@ -128,14 +130,18 @@ const toForm = (p: any): Form => ({ ...emptyProduct, id: p.id, slug: p.slug, tit
   images: p.images, videoUrl: p.videoUrl || '', procMin: p.processingDays?.[0] ?? '', procMax: p.processingDays?.[1] ?? '', hasVariants: !!p.variants, variantName: p.variants?.name || 'Size',
   variantOptions: p.variants?.options.map((o: any) => ({ label: o.label, price: o.priceCents ? centsToDollars(o.priceCents) : '', stock: o.stock != null ? String(o.stock) : '' })) || [{ label: '', price: '', stock: '' }],
   hasPers: !!p.personalization, persLabel: p.personalization?.label || '', persMax: String(p.personalization?.maxLength || 20), persRequired: p.personalization?.required ?? true,
-  weightOz: p.weightOz ?? '', dimensions: p.dimensions || '', status: p.status })
+  weightOz: p.weightOz ?? '', dimensions: p.dimensions || '', status: p.status, updatedAt: p.updatedAt })
+
+// Edit saves that would risk overwriting newer stock: a stale version (from the API) or no version to check against.
+const VERSION_CONFLICTS = ['PRODUCT_CHANGED', 'VERSION_MISSING']
 
 export function SellerProductEditor({ id }: { id?: string }) {
   const res = useResource<any>(() => (id ? api.seller.product(id) : Promise.resolve(null)), [id])
-  return <Async resource={res}>{(p) => <ProductForm key={id || 'new'} initial={p ? toForm(p) : emptyProduct} />}</Async>
+  // Keyed by version too, so loading the latest listing after a conflict starts the form from fresh values.
+  return <Async resource={res}>{(p) => <ProductForm key={(id || 'new') + ':' + (p?.updatedAt || '')} initial={p ? toForm(p) : emptyProduct} onReload={res.reload} />}</Async>
 }
 
-function ProductForm({ initial }: { initial: Form }) {
+function ProductForm({ initial, onReload }: { initial: Form; onReload: () => void }) {
   const [f, setF] = useState<Form>(initial)
   const cats = useResource<any[]>(() => api.catalog.categories(), [])
   // A new product redirects to its edit page with ?saved=1 so the confirmation survives the remount.
@@ -153,10 +159,18 @@ function ProductForm({ initial }: { initial: Form }) {
     setUploading(field); setState((s) => ({ ...s, error: null }))
     try { const { url } = await api.media.upload(file); field === 'images' ? set('images', [...f.images, url].slice(0, 8)) : set('videoUrl', url) } catch (e) { setState((s) => ({ ...s, error: e })) } finally { setUploading('') }
   }
+  const fail = (error: any) => {
+    setState({ busy: false, error, saved: false })
+    setTimeout(() => (formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') || document.getElementById('editor-alert'))?.focus(), 30)
+  }
+  const reloadLatest = () => { navigate('/studio/products/' + f.id, { replace: true }); onReload() }
   const submit = async (e?: FormEvent) => {
-    e?.preventDefault(); setState({ busy: true, error: null, saved: false })
+    e?.preventDefault()
+    // Never send an edit without the loaded version: the API would save it without checking for newer stock.
+    if (f.id && !f.updatedAt) return fail({ code: 'VERSION_MISSING', message: 'This listing’s version is missing, so your changes can’t be checked against newer data.' })
+    setState({ busy: true, error: null, saved: false })
     const body = {
-      id: f.id, title: f.title, category: f.category, description: f.description, materials: f.materials, priceCents: dollarsToCents(f.price),
+      id: f.id, ...(f.id ? { updatedAt: f.updatedAt } : {}), title: f.title, category: f.category, description: f.description, materials: f.materials, priceCents: dollarsToCents(f.price),
       salePriceCents: f.salePrice === '' ? null : dollarsToCents(f.salePrice), madeToOrder: f.madeToOrder, vintage: f.vintage, stock: f.madeToOrder ? null : Number.parseInt(f.stock, 10),
       images: f.images, videoUrl: f.videoUrl, processingDays: f.procMin && f.procMax ? [Number(f.procMin), Number(f.procMax)] : null,
       variants: f.hasVariants ? { name: f.variantName.trim() || 'Option', options: f.variantOptions.filter((o) => o.label.trim()).map((o) => ({ label: o.label.trim(), ...(o.price !== '' ? { priceCents: dollarsToCents(o.price) } : {}), ...(o.stock !== '' && !f.madeToOrder ? { stock: Number.parseInt(o.stock, 10) } : {}) })) } : null,
@@ -166,11 +180,9 @@ function ProductForm({ initial }: { initial: Form }) {
     try {
       const saved = await api.seller.saveProduct(body)
       setState({ busy: false, error: null, saved: true })
+      // The saved listing carries its new version, which the next save sends back.
       if (!f.id) navigate('/studio/products/' + saved.id + '?saved=1', { replace: true }); else setF(toForm(saved))
-    } catch (error) {
-      setState({ busy: false, error, saved: false })
-      setTimeout(() => (formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') || document.getElementById('editor-alert'))?.focus(), 30)
-    }
+    } catch (error) { fail(error) }
   }
   const saveLabel = state.busy ? 'Saving…' : f.id ? 'Save changes' : f.status === 'published' ? 'Publish product' : 'Save draft'
   const textarea = inputClass.replace('h-12', 'min-h-28') + ' resize-y py-3'
@@ -184,7 +196,12 @@ function ProductForm({ initial }: { initial: Form }) {
         <button className="vbx-btn hidden lg:inline-flex" type="submit" disabled={state.busy || !!uploading}>{saveLabel}</button>
       </>} />
     {state.saved && <div role="status" className="rounded-xl bg-success-wash px-4 py-3 text-sm font-semibold text-success">Product saved.</div>}
-    {state.error && <div id="editor-alert" tabIndex={-1}><FormAlert error={Object.keys(errs).length ? { message: 'Please fix the highlighted fields.' } : state.error} /></div>}
+    {state.error && VERSION_CONFLICTS.includes(state.error.code) ? <div id="editor-alert" tabIndex={-1} role="alert" className="rounded-xl border border-warn bg-warn-wash px-4 py-3 text-sm text-ink">
+      <b className="block">{state.error.code === 'PRODUCT_CHANGED' ? 'This listing changed since you opened it' : 'This listing needs to be reloaded'}</b>
+      <p className="m-0 mt-1 text-[#33465F]">{state.error.code === 'PRODUCT_CHANGED' ? 'Something updated it in the meantime, for example an item sold, so saving now could overwrite the current stock.' : state.error.message} Your changes on this page haven’t been saved. Load the latest version, then make your changes again.</p>
+      <button type="button" className="vbx-btn-outline mt-3 min-h-11" onClick={reloadLatest}>Load latest version</button>
+    </div>
+      : state.error && <div id="editor-alert" tabIndex={-1}><FormAlert error={Object.keys(errs).length ? { message: 'Please fix the highlighted fields.' } : state.error} /></div>}
 
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
       <div className="flex min-w-0 flex-col gap-5 max-lg:contents">
