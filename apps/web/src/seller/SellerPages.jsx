@@ -12,45 +12,7 @@ import { centsToDollars, dollarsToCents, formatCents, formatDate, processingLabe
 import { href, navigate } from '../lib/router'
 import { US_STATES } from '@voxbazaar/shared'
 
-// ---------------- Overview ----------------
-export function SellerOverview({ params }) {
-  const res = useResource(() => api.seller.dashboard(), [])
-  return <Async resource={res}>{(d) => {
-    const steps = [
-      { done: !!d.shop.story && !!d.shop.logo, label: 'Personalize your booth', url: '/studio/booth' },
-      { done: d.verification?.status === 'verified' || d.verification?.status === 'submitted', label: 'Verify your identity', url: '/studio/verification' },
-      { done: d.payouts?.status === 'active', label: 'Connect payouts', url: '/studio/payouts' },
-      { done: d.stats.published > 0, label: 'Publish your first product', url: '/studio/products/new' },
-    ]
-    return <>
-      <DashTitle label="MY SHOP DASHBOARD" title={d.shop.name} description={`voxbazaar.com/shop/${d.shop.slug} · ${d.shop.city}, ${d.shop.state}`}
-        actions={<><a className="vb-outline-button" href={href('/shop/' + d.shop.slug)}><ExternalLink size={16} /> View booth</a><a className="vb-button" href={href('/studio/products/new')}><Plus size={17} /> Add product</a></>} />
-      {params.get('welcome') && <DashNotice tone="success">Welcome to VoxBazaar! Finish the steps below and your booth will go live after review.</DashNotice>}
-      {d.shop.status === 'pending' && <DashNotice>Your shop is under review. You can set everything up now; buyers will see it once it’s approved.</DashNotice>}
-      {['rejected', 'suspended'].includes(d.shop.status) && <DashNotice tone="danger">Your shop is {d.shop.status}. {d.shop.statusReason}</DashNotice>}
-      {steps.some((s) => !s.done) && <DashCard title="Get your booth ready"><ol className="vb-setup-steps">{steps.map((s) => <li key={s.label} className={s.done ? 'done' : ''}><CheckCircle2 size={18} /><a href={href(s.url)}>{s.label}</a></li>)}</ol></DashCard>}
-      <div className="vb-dash-stats">
-        <DashStat label="Sales" value={formatCents(d.stats.salesCents)} detail="Items sold, before fees" icon={DollarSign} />
-        <DashStat label="Your earnings" value={formatCents(d.stats.payoutCents)} detail="After platform fee" icon={CreditCard} />
-        <DashStat label="Open orders" value={d.stats.openOrders} detail="Need shipping or pickup" icon={ClipboardList} />
-        <DashStat label="Products" value={`${d.stats.published}/${d.stats.products}`} detail="Published / total" icon={Package} />
-      </div>
-      <div className="vb-dash-columns">
-        <DashCard title="Recent orders" extra={<a className="vb-dash-inline-link" href={href('/studio/orders')}>All orders</a>}>
-          {d.recentOrders.length ? <div className="vb-dash-feed">{d.recentOrders.map((o) => <div key={o.id} className="vb-dash-project-row"><span><b>{o.id}</b><small>{formatDate(o.createdAt)} · {o.items.length} {o.items.length === 1 ? 'item' : 'items'} · {o.delivery === 'pickup' ? 'Pickup' : 'Ship'}</small></span><DashBadge status={o.status} label={statusLabel(o.status)} /></div>)}</div>
-            : <DashEmpty title="No orders yet" description="Share your booth link to get your first sale." />}
-        </DashCard>
-        <DashCard title="Needs attention">
-          <div className="vb-dash-feed">
-            {d.unreadThreads > 0 && <a className="vb-dash-project-row" href={href('/studio/messages')}><span><b><MessageCircle size={15} /> {d.unreadThreads} buyer {d.unreadThreads === 1 ? 'question' : 'questions'}</b><small>Reply within 2 business days</small></span></a>}
-            {d.lowStock.map((p) => <a key={p.id} className="vb-dash-project-row" href={href('/studio/products/' + p.id)}><span><b><AlertTriangle size={15} /> {p.title}</b><small>{p.stock === 0 ? 'Sold out' : `Only ${p.stock} left`}</small></span></a>)}
-            {!d.unreadThreads && !d.lowStock.length && <p className="vb-dash-body-copy">You’re all caught up.</p>}
-          </div>
-        </DashCard>
-      </div>
-    </>
-  }}</Async>
-}
+// Overview lives in ./Overview.tsx.
 
 // ---------------- Products ----------------
 export function SellerProducts() {
