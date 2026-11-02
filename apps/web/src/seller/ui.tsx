@@ -32,10 +32,10 @@ export function Panel({ title, action, children, className = '', id }: { title?:
   </section>
 }
 
-export function PageHeader({ title, description, actions, meta }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; meta?: ReactNode }) {
+export function PageHeader({ title, description, actions, meta, overline = 'My Shop Dashboard' }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; meta?: ReactNode; overline?: ReactNode }) {
   return <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
     <div className="min-w-0">
-      <p className="m-0 mb-1.5 text-[11px] font-bold uppercase tracking-[.13em] text-vb-blue">My Shop Dashboard</p>
+      <p className="m-0 mb-1.5 text-[11px] font-bold uppercase tracking-[.13em] text-vb-blue">{overline}</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2"><h1 className="m-0 font-sans text-[26px] font-bold leading-tight tracking-[-.02em] text-ink md:text-[30px]">{title}</h1>{meta}</div>
       {description && <p className="m-0 mt-1.5 max-w-[46rem] text-sm leading-relaxed text-muted">{description}</p>}
     </div>

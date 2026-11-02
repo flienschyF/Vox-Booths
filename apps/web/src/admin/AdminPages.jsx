@@ -14,77 +14,7 @@ import { Stars } from '../components/Reviews'
 
 const Tabs = ({ value, onChange, options }) => <div className="vb-dash-tabs" role="tablist">{options.map(([k, l]) => <button key={k} role="tab" aria-selected={value === k} className={value === k ? 'active' : ''} onClick={() => onChange(k)}>{l}</button>)}</div>
 
-// ---------------- Overview ----------------
-export function AdminOverview() {
-  const res = useResource(() => api.admin.stats(), [])
-  const { user } = useSession()
-  return <Async resource={res}>{(s) => <>
-    <DashTitle label="MARKETPLACE ADMIN" title="Marketplace overview" description="Sellers, orders and trust & safety at a glance." />
-    <div className="vb-dash-stats">
-      <DashStat label="Gross merchandise value" value={formatCents(s.gmvCents)} detail={`${s.orders} ${s.orders === 1 ? 'order' : 'orders'}`} icon={DollarSign} />
-      <DashStat label="Platform fees" value={formatCents(s.feesCents)} detail="Earned on item sales" icon={ClipboardList} />
-      <DashStat label="Active sellers" value={s.sellers} detail={`${s.pendingSellers} awaiting review`} icon={Store} />
-      <DashStat label="Live listings" value={s.products} detail={`${s.openReports} open reports`} icon={Package} />
-    </div>
-    <div className="vb-dash-columns">
-      <DashCard title="Recent orders" extra={can(user, 'orders:read') && <a className="vb-dash-inline-link" href={href('/admin/orders')}>All orders</a>}>
-        {s.recentOrders.length ? <div className="vb-dash-feed">{s.recentOrders.map((o) => <div key={o.id} className="vb-dash-project-row"><span><b>{o.id} · {formatCents(o.totalCents)}</b><small>{formatDate(o.createdAt)} · {o.vendorOrders.length} {o.vendorOrders.length === 1 ? 'shop' : 'shops'} · {o.email}</small></span></div>)}</div>
-          : <DashEmpty title="No orders yet" description="Orders appear here as soon as buyers check out." />}
-      </DashCard>
-      <DashCard title="To review">
-        <div className="vb-dash-feed">
-          <a className="vb-dash-project-row" href={href('/admin/sellers')}><span><b><UserRoundCheck size={15} /> {s.pendingSellers} seller {s.pendingSellers === 1 ? 'application' : 'applications'}</b><small>Verify identity and approve booths</small></span></a>
-          <a className="vb-dash-project-row" href={href('/admin/reports')}><span><b><Flag size={15} /> {s.openReports} open {s.openReports === 1 ? 'report' : 'reports'}</b><small>Listings and shops flagged by buyers</small></span></a>
-        </div>
-      </DashCard>
-    </div>
-  </>}</Async>
-}
-
-// ---------------- Sellers & verification ----------------
-export function AdminSellers() {
-  const { user } = useSession()
-  const canReview = can(user, 'sellers:review')
-  const [tab, setTab] = useState('pending')
-  const res = useResource(() => api.admin.sellers(tab === 'all' ? {} : { status: tab }), [tab])
-  const [action, setAction] = useState(null)
-  return <>
-    <DashTitle label="MARKETPLACE ADMIN / SELLERS" title="Sellers & verification" description="Approve new booths, review verification details and suspend shops that break policy." />
-    <Tabs value={tab} onChange={setTab} options={[['pending', 'Awaiting review'], ['approved', 'Approved'], ['suspended', 'Suspended'], ['rejected', 'Rejected'], ['all', 'All']]} />
-    <Async resource={res}>{(list) => list.length ? <div className="vb-admin-list">{list.map((s) => <article key={s.id} className="vb-dash-panel vb-admin-seller">
-      <div className="vb-admin-seller-head">
-        <Media className="vb-dash-thumbnail" src={s.logo} alt="" />
-        <div><h3><a href={href('/shop/' + s.slug)}>{s.name}</a></h3><small>{s.category} · {s.city}, {US_STATES[s.state] || s.state} · {s.owner?.fullName} ({s.owner?.email})</small></div>
-        <DashBadge status={s.status} label={statusLabel(s.status)} />
-      </div>
-      <dl className="vb-admin-facts">
-        <div><dt>Verification</dt><dd><DashBadge status={s.verificationDetail?.status} label={statusLabel(s.verificationDetail?.status || 'not_started')} /></dd></div>
-        <div><dt>Seller type</dt><dd>{s.verificationDetail?.businessType === 'business' ? `Business${s.verificationDetail.businessName ? ` · ${s.verificationDetail.businessName}` : ''}` : s.verificationDetail?.businessType ? 'Individual' : '—'}</dd></div>
-        <div><dt>Legal name</dt><dd>{s.verificationDetail?.legalName || '—'}</dd></div>
-        <div><dt>Payouts</dt><dd>{statusLabel(s.payoutStatus || 'not_connected')}</dd></div>
-        <div><dt>Founding Maker</dt><dd>{s.founding ? 'Yes' : 'No'}</dd></div>
-      </dl>
-      {s.statusReason && <p className="vb-dash-body-copy">Reason on file: {s.statusReason}</p>}
-      {canReview && <div className="vb-dash-row-actions">
-        {s.status !== 'approved' && <button className="vb-button" onClick={() => setAction({ shop: s, status: 'approved' })}>Approve</button>}
-        {s.status === 'pending' && <button className="vb-outline-button" onClick={() => setAction({ shop: s, status: 'rejected' })}>Reject</button>}
-        {s.status === 'approved' && <button className="vb-outline-button" onClick={() => setAction({ shop: s, status: 'suspended' })}>Suspend</button>}
-        {s.status === 'approved' && <button className="vb-outline-button" onClick={async () => { await api.admin.reviewSeller(s.id, { featured: !s.featured }); res.reload() }}>{s.featured ? 'Unfeature' : 'Feature on home'}</button>}
-      </div>}
-    </article>)}</div> : <DashCard><DashEmpty title="No sellers here" description="Nothing in this list right now." /></DashCard>}</Async>
-    {action && <ReviewModal action={action} onClose={() => setAction(null)} onDone={() => { setAction(null); res.reload() }} />}
-  </>
-}
-function ReviewModal({ action, onClose, onDone }) {
-  const [reason, setReason] = useState(''), [error, setError] = useState(null)
-  const needsReason = action.status !== 'approved'
-  const verb = { approved: 'Approve', rejected: 'Reject', suspended: 'Suspend' }[action.status]
-  const confirm = async () => { setError(null); try { await api.admin.reviewSeller(action.shop.id, { status: action.status, reason }); onDone() } catch (e) { setError(e) } }
-  return <ConfirmModal title={`${verb} ${action.shop.name}?`} detail={needsReason ? 'The seller will see this reason by email and in their dashboard.' : 'The booth and its published listings go live immediately. Submitted verification is marked verified.'} confirmLabel={verb} danger={needsReason} onConfirm={confirm} onClose={onClose}>
-    {needsReason && <label className="vb-modal-field">Reason<textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} /><FieldError message={fieldErrors(error).reason} /></label>}
-    {error && !fieldErrors(error).reason && <FormAlert error={error} />}
-  </ConfirmModal>
-}
+// Overview lives in ./Overview.tsx; Sellers & verification in ./Sellers.tsx.
 
 // ---------------- Orders & refunds ----------------
 export function AdminOrders() {
@@ -121,39 +51,7 @@ function RefundModal({ order, vo, max, onClose, onDone }) {
   </ConfirmModal>
 }
 
-// ---------------- Listings moderation ----------------
-export function AdminProducts() {
-  const [tab, setTab] = useState('published')
-  const res = useResource(() => api.admin.products(tab === 'all' ? {} : { status: tab }), [tab])
-  const [target, setTarget] = useState(null)
-  const [q, setQ] = useState('')
-  return <>
-    <DashTitle label="MARKETPLACE ADMIN / LISTINGS" title="Listings" description="Remove listings that break the Prohibited Items Policy or restore them after review." />
-    <Tabs value={tab} onChange={setTab} options={[['published', 'Published'], ['removed', 'Removed'], ['draft', 'Drafts'], ['all', 'All']]} />
-    <div className="vb-admin-search"><label className="vb-sr-only" htmlFor="admin-prod-q">Search listings</label><input id="admin-prod-q" placeholder="Search by title or shop" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-    <Async resource={res}>{(list) => {
-      const shown = list.filter((p) => !q || (p.title + ' ' + p.shop.name).toLowerCase().includes(q.toLowerCase()))
-      return shown.length ? <DashCard title={`${shown.length} listings`}><div className="vb-dash-table-wrap"><table className="vb-dash-table"><thead><tr><th>Listing</th><th>Shop</th><th>Price</th><th>Status</th><th><span className="vb-sr-only">Actions</span></th></tr></thead>
-        <tbody>{shown.map((p) => <tr key={p.id}>
-          <td><div className="vb-dash-product-cell"><Media className="vb-dash-thumbnail" src={p.images[0]} alt="" /><span><b>{p.status === 'published' ? <a href={href('/product/' + p.slug)}>{p.title}</a> : p.title}</b><small className="vb-dash-table-sub">{p.id}{p.moderationReason ? ` · ${p.moderationReason}` : ''}</small></span></div></td>
-          <td>{p.shop.name}</td><td>{formatCents(p.salePriceCents ?? p.priceCents)}</td><td><DashBadge status={p.status} label={statusLabel(p.status)} /></td>
-          <td>{p.status === 'published' ? <button className="vb-outline-button" onClick={() => setTarget({ p, status: 'removed' })}>Remove</button> : p.status === 'removed' ? <button className="vb-outline-button" onClick={() => setTarget({ p, status: 'published' })}>Restore</button> : null}</td>
-        </tr>)}</tbody></table></div></DashCard> : <DashCard><DashEmpty title="No listings" description="Nothing matches this view." /></DashCard>
-    }}</Async>
-    {target && <ModerateModal {...target} onClose={() => setTarget(null)} onDone={() => { setTarget(null); res.reload() }} />}
-  </>
-}
-function ModerateModal({ p, status, onClose, onDone }) {
-  const [reason, setReason] = useState(''), [error, setError] = useState(null)
-  const confirm = async () => {
-    if (status === 'removed' && !reason) return setError({ message: 'Choose a reason the seller will see.' })
-    try { await api.admin.moderateProduct(p.id, { status, reason }); onDone() } catch (e) { setError(e) }
-  }
-  return <ConfirmModal title={`${status === 'removed' ? 'Remove' : 'Restore'} “${p.title}”?`} detail={status === 'removed' ? 'The listing is hidden from buyers and the seller is notified.' : 'The listing becomes visible in the marketplace again.'} confirmLabel={status === 'removed' ? 'Remove listing' : 'Restore listing'} danger={status === 'removed'} onConfirm={confirm} onClose={onClose}>
-    {status === 'removed' && <label className="vb-modal-field">Reason<select value={reason} onChange={(e) => setReason(e.target.value)}><option value="">Choose a reason</option><option>Prohibited item</option><option>Intellectual property complaint</option><option>Food product (not accepted at launch)</option><option>Misleading description</option><option>Not handmade, vintage or independent</option></select></label>}
-    {error && <FormAlert error={error} />}
-  </ConfirmModal>
-}
+// Listings moderation lives in ./Listings.tsx.
 
 // ---------------- Reports ----------------
 export function AdminReports() {

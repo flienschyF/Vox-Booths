@@ -40,6 +40,14 @@ export const adminNavigation: NavItem[] = [
   { label: 'Audit log', url: '/admin/audit', icon: ScrollText, perm: 'audit:read' },
 ]
 
+// Admin sidebar groups; each item still needs its own permission, and empty groups are hidden.
+const ADMIN_GROUPS: [string, string[]][] = [
+  ['Marketplace', ['/admin']],
+  ['Sellers & catalog', ['/admin/sellers', '/admin/products', '/admin/reports', '/admin/categories']],
+  ['Orders & money', ['/admin/orders', '/admin/finance']],
+  ['Administration', ['/admin/users', '/admin/settings', '/admin/audit']],
+]
+
 function Sidebar({ name, groups, isActive, onNavigate, onClose }: { name: string; groups: NavGroup[]; isActive: (url: string) => boolean; onNavigate?: () => void; onClose?: () => void }) {
   const { user, logout } = useSession()
   const staff = user?.staffRole ? (STAFF_ROLE_LABEL as Record<string, string>)[user.staffRole] : null
@@ -76,7 +84,9 @@ export function DashboardShell({ admin = false, pathname, children }: { admin?: 
   const { user } = useSession()
   const menuButton = useRef<HTMLButtonElement>(null)
   const drawer = useRef<HTMLDivElement>(null)
-  const groups: NavGroup[] = admin ? [{ title: 'Workspace', items: adminNavigation.filter((n) => can(user, n.perm as any)) }] : sellerNavigation
+  const groups: NavGroup[] = admin
+    ? ADMIN_GROUPS.map(([title, urls]) => ({ title, items: adminNavigation.filter((n) => urls.includes(n.url) && can(user, n.perm as any)) })).filter((g) => g.items.length)
+    : sellerNavigation
   const name = admin ? 'Marketplace Admin' : 'My Shop Dashboard'
   const isActive = (url: string) => (url === '/studio' || url === '/admin' ? pathname === url : pathname.startsWith(url))
   const current = groups.flatMap((g) => g.items).find((n) => isActive(n.url))
