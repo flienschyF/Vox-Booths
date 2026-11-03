@@ -54,8 +54,9 @@ export const parseCookies = (h: string | null) =>
 export const cookie = (name: string, value: string, maxAgeSec: number) =>
   `${name}=${encodeURIComponent(value)}; Path=/api/auth; HttpOnly; SameSite=${env.cookieSameSite}; Max-Age=${maxAgeSec}${env.cookieSecure ? '; Secure' : ''}`
 
+// Credentials are always allowed, so only exact configured origins are reflected (env.ts rejects '*').
 export function corsHeaders(origin: string | null): Record<string, string> {
-  const allowed = origin && (env.corsOrigins.includes('*') || env.corsOrigins.includes(origin))
+  const allowed = origin && env.corsOrigins.includes(origin)
   return allowed
     ? { 'Access-Control-Allow-Origin': origin!, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', Vary: 'Origin' }
     : {}

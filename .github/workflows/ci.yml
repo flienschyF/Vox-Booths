@@ -25,7 +25,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      # CI-only throwaway database; the API tests refuse to run unless the name contains "test".
+      # CI-only throwaway service. DB integration is skipped by default; it requires a separately
+      # provisioned/verified local target, migration history, seed credentials and explicit approval.
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/voxbazaar_test
     steps:
       - uses: actions/checkout@v4

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "0001",
+    "name": "0001_backend_baseline.sql",
+    "sha256": "357dbe96d9fdebbfdc15406f41083dcc5be95203c119859930adec42281a0ba8"
+  },
+  {
+    "id": "0002",
+    "name": "0002_payment_safety.sql",
+    "sha256": "0367379ea9fb4be3cbec8a5f5799e60cc8e438e1307e8f60314276a5d92f2835"
+  },
+  {
+    "id": "0003",
+    "name": "0003_integrity_indexes.sql",
+    "sha256": "40c6362c15821c593716981f5a15f37ba6a0413bec92054e9e7017007745e7dd"
+  },
+  {
+    "id": "0004",
+    "name": "0004_runtime_privileges.sql",
+    "sha256": "c881c6c63068de69b7b039718433bbe72187aaa95c9e049073a4bbb334b3be96"
+  }
+]

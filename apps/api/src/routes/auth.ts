@@ -29,7 +29,7 @@ export function authRoutes(r: Router) {
   r.post('/api/auth/register', async (ctx) => {
     limit(ctx, 'register')
     const { fullName, email, password } = ctx.body || {}
-    const e = String(email || '').trim().toLowerCase(), details = []
+    const e = String(email || '').trim().toLowerCase(), details: { field: string; message: string }[] = []
     if (!String(fullName || '').trim()) details.push({ field: 'fullName', message: 'Enter your name' })
     if (!isEmail(e)) details.push({ field: 'email', message: 'Enter a valid email address' })
     if (!isStrongPassword(password)) details.push({ field: 'password', message: 'At least 8 characters with a letter and a number' })

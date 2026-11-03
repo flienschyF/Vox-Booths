@@ -113,3 +113,86 @@ Order is marked paid by the **Stripe webhook** (`payment_intent.succeeded`), not
 | POST | `/api/webhooks/stripe` | Stripe events (signature verified) |
 
 Order responses include `vendorOrders[].reviewedProductIds`. `POST /api/orders` returns `{ order, accessKey, payment: { mode: 'stripe', clientSecret } | { mode: 'none' } }`; guests open `/orders/:id?key=<accessKey>`.
+
+
+## P0 authorization and privacy rules
+
+Paths, request fields, response DTOs, and success/error envelopes remain unchanged.
+
+- Order and purchase-review ownership uses the authenticated buyer ID or the existing order access key. Contact email is not proof of ownership. Account order lists contain only orders bound to that account's buyer ID; guest orders remain available through their access-key links.
+- Staff access to another buyer's order requires `orders:read`, including through `GET /api/orders/:id`. Staff may still access their own purchases or an order for which they possess a valid access key.
+- `GET /api/admin/stats` retains its existing fields. `recentOrders` is an empty array for staff without `orders:read`; authorized support and super admins keep the existing order DTOs.
+- A guest `POST /api/messages` creates a fresh thread containing only the submitted message. Supplying the same email does not retrieve or append to an existing conversation.
+- New signed-in conversations are bound to the authenticated user ID using server-only `buyerUserId` metadata on the first message in the existing JSON column. Clients cannot supply this binding; it is omitted from every message response. Buyer list/reply/reuse operations check that binding. Sellers retain access only to conversations in their own shop.
+- Legacy or guest conversations without an authenticated buyer binding are not exposed or assigned to an account by email. The shop's seller can still read/reply. Secure guest-history recovery or legacy account linking needs a separately approved ownership-verification flow; this patch performs no backfill.
+- Product-linked messages accept only published products belonging to the selected shop (404 otherwise).
+
+
+## Payment configuration safety
+
+`POST /api/orders` returns the existing `503 PAYMENTS_NOT_CONFIGURED` error envelope before any checkout side effects when Stripe configuration is missing or incomplete. Both the server secret and webhook signing secret are required. Quote endpoints remain available. A configured checkout keeps the existing `{ order, accessKey, payment: { mode: 'stripe', clientSecret } }` DTO and remains `requires_payment` until webhook confirmation.
+
+The existing no-charge `payment: { mode: 'none' }` DTO is available only when the server explicitly enables `ALLOW_UNPAID_TEST_ORDERS=true`, `NODE_ENV` is `development` or `test`, and both Stripe values are empty. Requests cannot enable this mode. It is unavailable in staging/production.
+
+Seller order mutations return `409 PAYMENT_NOT_CONFIRMED` until the parent order has `payment.status: 'paid'`. This applies to fulfillment, tracking edits, cancellation, and repeated/no-op updates. The parent and vendor order are locked together before checking payment or changing state. Authorized paid-order responses and tracking/transition validation retain their existing contract.
+
+Replaying a seller order status keeps the existing successful order DTO and does not create another transfer operation, cancellation refund, stock release or status notification. Completion inserts a durable transfer operation atomically with the transition; replays may resume only that existing operation through the guarded recovery path described below. Previously completed legacy orders are not automatically paid.
+
+
+## Durable payment safety activation and behavior
+
+- Stripe checkout, webhooks, real-payment fulfillment and recovery require server-only `PAYMENT_SAFETY_ENABLED=true` after separate migration/grant verification; otherwise the existing error envelope returns 503 `PAYMENT_SAFETY_DISABLED`. Clients cannot enable it. Explicit local no-charge test mode remains available under its existing restrictions; legacy no-charge records cannot enable production fulfillment.
+- Webhook success remains `{ data: { received: true } }` with the existing 201 response. Only signed, correctly linked, amount/currency/environment-matching events can pay an order. Duplicate receipts do not repeat financial/database effects. A failed attempt does not cancel an order or restore stock. Late success after cancellation/release is held for reconciliation, not fulfillment.
+- Seller completion atomically queues a transfer operation. Repeating a completed status may resume its existing operation safely; it never creates an operation for a legacy completed order. Successful seller DTOs are unchanged. Uncertain provider outcomes may return 502 `TRANSFER_REQUIRES_RECONCILIATION` while the committed fulfillment status and operation remain available for recovery.
+- Transfer keys and provider receipts are internal and are not added to public order DTOs. Existing payment JSON may contain `reconciliationRequired`, `refundReconciliationRequired`, or `stockReleasedAt` safety flags.
+- Refund attempts against an existing transfer operation are blocked with 409 `REFUND_REQUIRES_RECONCILIATION` until the transfer/reversal is reconciled. Uncertain or pending provider refunds are held, not falsely recorded as successful refunds. Full refund allocation, reversals and a durable refund journal remain outside the two-table scope.
+
+
+## Seller shop status and payout onboarding
+
+Paths, request fields and success DTOs are unchanged. Two error responses are added:
+
+- Seller routes return 403 `SHOP_NOT_ACTIVE` when the shop's status does not allow the action. All `GET /api/seller/*` reads stay available to every status.
+
+  | Action | approved | pending | rejected | suspended |
+  | --- | --- | --- | --- | --- |
+  | Create, edit or delete listings (`POST`/`PUT`/`DELETE /api/seller/products…`) | yes | yes (hidden until approval) | no | no |
+  | Booth profile, shipping settings, verification (`PUT /api/seller/shop`, `/shipping`, `/verification`) | yes | yes | no | no |
+  | Reply to reviews and buyer messages (`POST /api/seller/reviews/:id/reply`, `POST /api/messages/threads/:id`) | yes | yes | no | no |
+  | Connect payouts (`POST /api/seller/payouts/onboarding`) | yes | yes | no | no |
+  | Update orders (`PATCH /api/seller/orders/:id`, including cancellation) | yes | no | no | no |
+  | Receive transfers | yes | no | no | no |
+
+  A transfer already queued for a shop that is later suspended is held (not sent or failed) and resumes if the shop is approved again.
+- `POST /api/seller/payouts/onboarding` follows the same configuration rule as checkout. With both Stripe secrets set and payment safety activated it returns `{ url }` as before. In explicit local no-charge test mode (`NODE_ENV` development/test, `ALLOW_UNPAID_TEST_ORDERS=true`, both Stripe values empty) it returns `{ url: null }` as before. Any other configuration returns 503 `PAYMENTS_NOT_CONFIGURED` (or `PAYMENT_SAFETY_DISABLED`) and never marks the payout account active.
+
+## Refunds and seller cancellation
+
+Paths, request fields and success DTOs are unchanged.
+
+- A Stripe refund (admin `POST /api/admin/orders/:id/refunds`, or seller `PATCH /api/seller/orders/:id` with `status: 'cancelled'`) is reserved under the order lock, sent to Stripe with its own idempotency key while no database transaction is open, then recorded together with its status change: `refunded` / `partially_refunded` history for admin refunds; `cancelled` plus restored stock for a seller cancellation. A seller cancellation is therefore only committed once the refund is confirmed, and stock is restored exactly once.
+- One refund per order is in flight at a time. While it is, refunds, fulfilment updates and transfer queueing for that order return 409 `REFUND_IN_PROGRESS`. Admin refunds still return 422 field errors for invalid input; a refundable amount that changed under the lock returns 409 `REFUND_CONFLICT`.
+- An uncertain provider outcome returns the existing 502 `REFUND_REQUIRES_RECONCILIATION` and sets `refundReconciliationRequired`; the order is not cancelled and its stock stays reserved. A definitive provider rejection returns 502 `PAYMENT_PROVIDER_ERROR`, releases the reservation and leaves the order unchanged, so the request can be retried. `bun src/jobs/recover-refunds.ts --run` (operator command, like transfer recovery) settles uncertain refunds by looking them up at Stripe; it never sends a refund again.
+- The in-flight refund record (idempotency key, staff actor, reason) is server-only and never appears in order responses.
+- Test-mode orders (no card charge) refund and cancel in one transaction, without calling Stripe.
+
+## Listing stock integrity
+
+`PUT /api/seller/products/:id` **requires** `updatedAt`: the listing's `updatedAt` exactly as this API returned it when the client loaded the listing (ISO 8601 with milliseconds, for example `2026-11-03T10:00:00.123Z`).
+
+- Missing, or in any other format: 422 `VALIDATION_ERROR` with `details: [{ field: 'updatedAt', … }]`, and nothing is written.
+- The listing changed since it was loaded (a sale lowered its stock, or another save landed first): 409 `PRODUCT_CHANGED`, and nothing is written. Reload the listing and save again.
+- The version is compared inside the same `UPDATE` that writes the listing, so a save can't slip in between the check and the write.
+- A successful save returns the listing with its new `updatedAt`; send that value with the next save.
+- A listing removed by VoxBazaar stays removed (409 `REMOVED`), including when the removal lands while the seller is editing.
+- `POST /api/seller/products` (create) does not take `updatedAt`.
+
+Clients: the web product editor sends it from `feature/ui-ux-redesign` 7c04ba0. The mobile app sends it because it saves the loaded listing with its changes applied. The pre-redesign web editor (`apps/web/src/seller/SellerPages.jsx`, still present on this backend branch) does not send it, and its edit saves now return 422.
+
+## Server configuration safety
+
+The API refuses to start with unsafe configuration. Only an explicit `NODE_ENV=development` or `NODE_ENV=test` is local; any other value, or none, is treated as deployed:
+
+- `JWT_SECRET` is required when deployed (at least 32 random characters, not a placeholder). Local environments may use the built-in development secret.
+- `CORS_ORIGINS` must list exact origins. `*` and `null` are rejected everywhere because the API allows credentials. Deployed origins must use HTTPS; with no value, no cross-origin caller is allowed.
+- Deployed refresh cookies must be `Secure` (default `SameSite=None`). `SameSite=None` always requires `COOKIE_SECURE=true`. Invalid values are errors, not silent fallbacks.

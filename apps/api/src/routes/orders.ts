@@ -1,10 +1,13 @@
-import { isEmail, isZip, US_STATES, formatCents, COMPLETED_VENDOR_STATUSES } from '@voxbazaar/shared'
+import { isEmail, isZip, US_STATES, formatCents, COMPLETED_VENDOR_STATUSES, can } from '@voxbazaar/shared'
 import { Router, fail, invalid, notFound, type Ctx } from '../lib/http'
 import { sql, uid, audit, getSettings, type Tx } from '../lib/db'
 import { currentUser, requireUser } from '../lib/auth'
 import { buildQuote } from '../lib/quote'
 import { env } from '../lib/env'
-import { stripe, stripeEnabled, sendMail, mailLayout } from '../lib/services'
+import { stripe, sendMail, mailLayout } from '../lib/services'
+import { checkoutPaymentMode } from '../lib/payment-policy'
+import { assertShopAccess } from '../lib/shop-policy'
+import { adjustStock } from '../lib/inventory'
 import { toReview } from './catalog'
 
 export const toVendorOrder = (v: any, shop?: any) => ({
@@ -22,32 +25,17 @@ export async function loadOrder(id: string, tx: Tx = sql) {
   const reviews = await tx`select vendor_order_id, product_id from reviews where vendor_order_id in (select id from vendor_orders where order_id = ${id})`
   return {
     id: o.id, createdAt: o.created_at, buyerId: o.buyer_id, email: o.email, contact: o.contact, address: o.address, currency: 'USD',
-    itemsCents: o.items_cents, shippingCents: o.shipping_cents, taxCents: o.tax_cents, totalCents: o.total_cents, payment: o.payment,
+    itemsCents: o.items_cents, shippingCents: o.shipping_cents, taxCents: o.tax_cents, totalCents: o.total_cents, payment: publicPayment(o.payment),
     refunds: refunds.map((r: any) => ({ id: r.id, vendorOrderId: r.vendor_order_id, amountCents: r.amount_cents, reason: r.reason, at: r.created_at })),
     vendorOrders: vos.map((v: any) => ({ ...toVendorOrder(v), reviewedProductIds: reviews.filter((x: any) => x.vendor_order_id === v.id).map((x: any) => x.product_id) })),
     _accessKey: o.access_key,
   }
 }
 const strip = (o: any) => { const { _accessKey, ...rest } = o; return rest }
+// An in-flight refund (lib/refunds.ts) holds its idempotency key, reason and staff actor; none of it is for clients.
+const publicPayment = (p: any) => { if (!p || typeof p !== 'object') return p; const { pendingRefund, ...rest } = p; return rest }
 
-/** Applies (sign = -1) or restores (sign = +1) stock for every line of the given vendor orders. */
-export async function adjustStock(tx: Tx, items: any[], sign: 1 | -1) {
-  for (const l of items) {
-    const [p] = await tx`select id, stock, variants from products where id = ${l.productId} for update`
-    if (!p) continue
-    const opt = p.variants?.options?.find((o: any) => o.label === l.variant)
-    if (opt && opt.stock != null) {
-      const next = opt.stock + sign * l.quantity
-      if (next < 0) fail(409, 'CONFLICT', `“${l.title}” just sold out.`)
-      const variants = { ...p.variants, options: p.variants.options.map((o: any) => (o.label === l.variant ? { ...o, stock: next } : o)) }
-      await tx`update products set variants = ${variants}, updated_at = now() where id = ${p.id}`
-    } else if (p.stock != null) {
-      const next = p.stock + sign * l.quantity
-      if (next < 0) fail(409, 'CONFLICT', `“${l.title}” just sold out.`)
-      await tx`update products set stock = ${next}, updated_at = now() where id = ${p.id}`
-    }
-  }
-}
+export { adjustStock } from '../lib/inventory'
 
 export async function notifyPaid(orderId: string) {
   const o = await loadOrder(orderId)
@@ -63,9 +51,8 @@ export async function notifyPaid(orderId: string) {
 
 async function canSeeOrder(ctx: Ctx, o: any) {
   const u = await currentUser(ctx)
-  if (u?.role === 'admin') return true
+  if (can(u, 'orders:read')) return true
   if (o.buyerId && u?.id === o.buyerId) return true
-  if (u && u.email === o.email) return true
   return !!ctx.query.get('key') && ctx.query.get('key') === o._accessKey
 }
 
@@ -73,6 +60,7 @@ export function orderRoutes(r: Router) {
   r.post('/api/checkout/quote', async (ctx) => buildQuote(ctx.body || {}))
 
   r.post('/api/orders', async (ctx) => {
+    const paymentMode = checkoutPaymentMode()
     const { items = [], contact = {}, address = {}, delivery = {} } = ctx.body || {}
     const user = await currentUser(ctx)
     const details: any[] = []
@@ -95,7 +83,7 @@ export function orderRoutes(r: Router) {
       if (details.length) invalid(details)
 
       const id = 'VB-' + Date.now().toString(36).toUpperCase().slice(-6) + Math.random().toString(36).slice(2, 4).toUpperCase()
-      const paid = !stripeEnabled()
+      const paid = paymentMode === 'none'
       const payment = paid ? { status: 'paid', provider: 'none', paidAt: new Date().toISOString() } : { status: 'requires_payment', provider: 'stripe' }
       const addr = needsAddress
         ? { line1: String(address.line1).trim(), line2: String(address.line2 || '').trim(), city: String(address.city).trim(), state: address.state, zip: String(address.zip).trim() }
@@ -121,7 +109,7 @@ export function orderRoutes(r: Router) {
       const pi = await stripe('/payment_intents', {
         amount: result.total, currency: 'usd', receipt_email: email, transfer_group: result.id,
         automatic_payment_methods: { enabled: true }, metadata: { order_id: result.id },
-      })
+      }, 'POST', { idempotencyKey: `vb-order-${result.id}-payment-v1` })
       const [o] = await sql`select payment from orders where id = ${result.id}`
       await sql`update orders set payment = ${{ ...o.payment, intentId: pi.id }} where id = ${result.id}`
       paymentOut = { mode: 'stripe', clientSecret: pi.client_secret }
@@ -139,7 +127,7 @@ export function orderRoutes(r: Router) {
 
   r.get('/api/orders', async (ctx) => {
     const u = await requireUser(ctx)
-    const ids = await sql`select id from orders where buyer_id = ${u.id} or email = ${u.email} order by created_at desc limit 100`
+    const ids = await sql`select id from orders where buyer_id = ${u.id} order by created_at desc limit 100`
     return Promise.all(ids.map(async (x: any) => strip(await loadOrder(x.id))))
   })
 
@@ -149,7 +137,7 @@ export function orderRoutes(r: Router) {
     const [vo] = await sql`select vo.*, o.buyer_id, o.email, o.access_key, o.contact from vendor_orders vo join orders o on o.id = vo.order_id where vo.id = ${String(vendorOrderId || '')}`
     if (!vo) notFound('Order')
     const u = await currentUser(ctx)
-    const owns = (u && (u.id === vo.buyer_id || u.email === vo.email)) || (key && key === vo.access_key)
+    const owns = (u && u.id === vo.buyer_id) || (key && key === vo.access_key)
     if (!owns) fail(403, 'FORBIDDEN', 'Only the buyer can review this order.')
     if (!COMPLETED_VENDOR_STATUSES.includes(vo.status)) fail(409, 'NOT_DELIVERED', 'You can review this item once it has been delivered or picked up.')
     if (!vo.items.some((i: any) => i.productId === productId)) invalid([{ field: 'productId', message: 'This item is not part of the order' }])
@@ -175,12 +163,15 @@ export function orderRoutes(r: Router) {
     if (!isEmail(from)) invalid([{ field: 'email', message: 'Enter your email so the maker can reply' }])
     const [s] = await sql`select s.id, s.name, u.email as owner_email from shops s join users u on u.id = s.owner_id where s.id = ${shopId} and s.status = 'approved'`
     if (!s) notFound('Shop')
-    const [p] = productId ? await sql`select id, title from products where id = ${productId}` : [null]
+    const [p] = productId ? await sql`select id, title from products where id = ${productId} and shop_id = ${shopId} and status = 'published'` : [null]
+    if (productId && !p) notFound('Product')
     const msg = { from: 'buyer', body: text, at: new Date().toISOString() }
-    let [t] = await sql`select * from threads where shop_id = ${shopId} and buyer_email = ${from} and product_id is not distinct from ${p?.id || null}`
+    // Email is a contact address, never proof of ownership. Guests always start a new thread.
+    // The first message holds a server-only account binding; legacy threads fail closed.
+    let [t] = u ? await sql`select * from threads where shop_id = ${shopId} and messages->0->>'buyerUserId' = ${u.id} and product_id is not distinct from ${p?.id || null}` : []
     if (t) [t] = await sql`update threads set messages = messages || ${[msg]}::jsonb, updated_at = now() where id = ${t.id} returning *`
     else [t] = await sql`insert into threads (id, shop_id, buyer_email, buyer_name, product_id, product_title, messages)
-      values (${uid('thr')}, ${shopId}, ${from}, ${u?.fullName || from}, ${p?.id || null}, ${p?.title || null}, ${[msg]}) returning *`
+      values (${uid('thr')}, ${shopId}, ${from}, ${u?.fullName || from}, ${p?.id || null}, ${p?.title || null}, ${[{ ...msg, ...(u ? { buyerUserId: u.id } : {}) }]}) returning *`
     sendMail(s.owner_email, `New question from a buyer`, mailLayout('A buyer sent you a message', `<p>${text.slice(0, 400)}</p><p><a href="${env.webUrl}/studio/messages">Reply in My Shop Dashboard</a></p>`))
     return toThread(t, s.name)
   })
@@ -189,16 +180,17 @@ export function orderRoutes(r: Router) {
     const u = await requireUser(ctx)
     const rows = u.role === 'seller'
       ? await sql`select t.*, s.name as shop_name from threads t join shops s on s.id = t.shop_id where t.shop_id = ${u.shopId} order by t.updated_at desc`
-      : await sql`select t.*, s.name as shop_name from threads t join shops s on s.id = t.shop_id where t.buyer_email = ${u.email} order by t.updated_at desc`
+      : await sql`select t.*, s.name as shop_name from threads t join shops s on s.id = t.shop_id where t.messages->0->>'buyerUserId' = ${u.id} order by t.updated_at desc`
     return rows.map((t: any) => toThread(t, t.shop_name))
   })
 
   r.post('/api/messages/threads/:id', async (ctx) => {
     const u = await requireUser(ctx)
-    const [t] = await sql`select t.*, s.name as shop_name, ou.email as owner_email from threads t join shops s on s.id = t.shop_id join users ou on ou.id = s.owner_id where t.id = ${ctx.params.id}`
+    const [t] = await sql`select t.*, s.name as shop_name, ou.email as owner_email, s.status as shop_status from threads t join shops s on s.id = t.shop_id join users ou on ou.id = s.owner_id where t.id = ${ctx.params.id}`
     if (!t) notFound('Conversation')
     const isSeller = u.role === 'seller' && t.shop_id === u.shopId
-    if (!isSeller && t.buyer_email !== u.email) fail(403, 'FORBIDDEN', 'Not your conversation')
+    if (!isSeller && t.messages?.[0]?.buyerUserId !== u.id) fail(403, 'FORBIDDEN', 'Not your conversation')
+    if (isSeller) assertShopAccess(t.shop_status, 'communication')
     const text = String(ctx.body?.body || '').trim()
     if (!text) invalid([{ field: 'body', message: 'Write a message' }])
     const [row] = await sql`update threads set messages = messages || ${[{ from: isSeller ? 'seller' : 'buyer', body: text, at: new Date().toISOString() }]}::jsonb, updated_at = now() where id = ${t.id} returning *`
@@ -207,4 +199,4 @@ export function orderRoutes(r: Router) {
   })
 }
 
-const toThread = (t: any, shopName: string) => ({ id: t.id, shopId: t.shop_id, shopName, buyerEmail: t.buyer_email, buyerName: t.buyer_name, productId: t.product_id, productTitle: t.product_title, messages: t.messages, updatedAt: t.updated_at })
+const toThread = (t: any, shopName: string) => ({ id: t.id, shopId: t.shop_id, shopName, buyerEmail: t.buyer_email, buyerName: t.buyer_name, productId: t.product_id, productTitle: t.product_title, messages: t.messages.map(({ buyerUserId, ...message }: any) => message), updatedAt: t.updated_at })

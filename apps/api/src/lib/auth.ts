@@ -4,6 +4,7 @@ import { can, type Permission } from '@voxbazaar/shared'
 import { env } from './env'
 import { sql, uid } from './db'
 import { fail, type Ctx } from './http'
+import { assertShopAccess, type ShopAccess } from './shop-policy'
 
 const enc = new TextEncoder()
 const b64url = (buf: ArrayBuffer | Uint8Array | string) =>
@@ -68,11 +69,13 @@ export async function requireUser(ctx: Ctx) {
   if (!u) fail(401, 'UNAUTHENTICATED', 'Please sign in to continue.')
   return u!
 }
-export async function requireSeller(ctx: Ctx) {
+/** `access` names the capability the route uses; the shop's status must allow it (lib/shop-policy.ts). */
+export async function requireSeller(ctx: Ctx, access: ShopAccess = 'read') {
   const u = await requireUser(ctx)
   if (u.role !== 'seller' || !u.shopId) fail(403, 'FORBIDDEN', 'This area is for sellers.')
   const [shop] = await sql`select * from shops where id = ${u.shopId}`
   if (!shop) fail(404, 'NOT_FOUND', 'Shop not found')
+  assertShopAccess(shop.status, access)
   return { user: u, shop }
 }
 export async function requirePermission(ctx: Ctx, permission: Permission) {

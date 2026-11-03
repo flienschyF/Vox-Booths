@@ -1,26 +1,74 @@
-const e = process.env
+import { loadDatabaseConfig } from './database-config'
 const list = (v?: string) => (v || '').split(',').map((s) => s.trim()).filter(Boolean)
 
-export const env = {
-  port: Number(e.PORT || 4000),
-  nodeEnv: e.NODE_ENV || 'development',
-  databaseUrl: e.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/voxbazaar',
-  publicUrl: (e.PUBLIC_API_URL || `http://localhost:${e.PORT || 4000}`).replace(/\/$/, ''),
-  webUrl: (e.WEB_URL || 'http://localhost:3000').replace(/\/$/, ''),
-  corsOrigins: list(e.CORS_ORIGINS || 'http://localhost:3000,http://localhost:8081'),
-  jwtSecret: e.JWT_SECRET || 'dev-only-change-me-dev-only-change-me',
-  accessTtlSec: 15 * 60,
-  refreshTtlSec: 30 * 24 * 3600,
-  cookieSecure: (e.COOKIE_SECURE ?? (e.NODE_ENV === 'production' ? 'true' : 'false')) === 'true',
-  cookieSameSite: e.COOKIE_SAMESITE || (e.NODE_ENV === 'production' ? 'None' : 'Lax'),
-  stripeSecretKey: e.STRIPE_SECRET_KEY || '',
-  stripeWebhookSecret: e.STRIPE_WEBHOOK_SECRET || '',
-  resendApiKey: e.RESEND_API_KEY || '',
-  mailFrom: e.MAIL_FROM || 'VoxBazaar <orders@voxbazaar.com>',
-  s3: { bucket: e.S3_BUCKET || '', endpoint: e.S3_ENDPOINT || '', accessKeyId: e.S3_ACCESS_KEY_ID || '', secretAccessKey: e.S3_SECRET_ACCESS_KEY || '', publicBaseUrl: (e.S3_PUBLIC_BASE_URL || '').replace(/\/$/, '') },
+// Only an explicit NODE_ENV of development or test counts as local. Anything else, including an unset
+// NODE_ENV, is treated as a deployed environment (staging, preview, production) and must be configured safely.
+const LOCAL_ENVS = ['development', 'test']
+const DEV_JWT_SECRET = 'dev-only-change-me-dev-only-change-me'
+const LOCAL_ORIGINS = 'http://localhost:3000,http://localhost:8081'
+const SAME_SITE: Record<string, 'Lax' | 'Strict' | 'None'> = { lax: 'Lax', strict: 'Strict', none: 'None' }
+
+/** Reads configuration and fails closed on unsafe values. Error messages name settings, never their values. */
+export function loadEnv(e: Record<string, string | undefined> = process.env) {
+  const nodeEnv = e.NODE_ENV?.trim() || 'unset'
+  const local = LOCAL_ENVS.includes(nodeEnv)
+  const problems: string[] = []
+  const where = local ? '' : ` (NODE_ENV=${nodeEnv}; use NODE_ENV=development for local work)`
+
+  // Access tokens are HS256: a guessable or published secret lets anyone sign a token for any user.
+  let jwtSecret = e.JWT_SECRET?.trim() || ''
+  if (!jwtSecret) {
+    if (local) jwtSecret = DEV_JWT_SECRET
+    else problems.push(`JWT_SECRET is required${where}`)
+  } else if (!local && (jwtSecret.length < 32 || /^dev-only|change-?me/i.test(jwtSecret))) {
+    problems.push(`JWT_SECRET must be a random value of at least 32 characters, not a placeholder${where}`)
+  }
+
+  // Every allowed origin may call the API with the refresh cookie, so origins must be exact and, when deployed, HTTPS.
+  const corsOrigins = list(e.CORS_ORIGINS ?? (local ? LOCAL_ORIGINS : ''))
+  for (const origin of corsOrigins) {
+    if (origin === '*' || origin === 'null') { problems.push(`CORS_ORIGINS cannot contain "${origin}" because the API allows credentials`); continue }
+    let url: URL | null = null
+    try { url = new URL(origin) } catch { /* reported below */ }
+    if (!url || !['http:', 'https:'].includes(url.protocol) || url.origin !== origin) problems.push('CORS_ORIGINS entries must be exact origins like https://shop.example.com (no path or trailing slash)')
+    else if (!local && url.protocol !== 'https:') problems.push(`CORS_ORIGINS must use https outside local development${where}`)
+  }
+
+  const secureRaw = e.COOKIE_SECURE?.trim().toLowerCase()
+  if (secureRaw && !['true', 'false'].includes(secureRaw)) problems.push('COOKIE_SECURE must be true or false')
+  const cookieSecure = secureRaw ? secureRaw === 'true' : !local
+  if (!local && !cookieSecure) problems.push(`COOKIE_SECURE must be true outside local development${where}`)
+  const sameSiteRaw = e.COOKIE_SAMESITE?.trim()
+  const cookieSameSite = sameSiteRaw ? SAME_SITE[sameSiteRaw.toLowerCase()] : local ? 'Lax' : 'None'
+  if (!cookieSameSite) problems.push('COOKIE_SAMESITE must be Lax, Strict or None')
+  else if (cookieSameSite === 'None' && !cookieSecure) problems.push('COOKIE_SAMESITE=None requires COOKIE_SECURE=true')
+
+  if (problems.length) throw new Error('Unsafe API configuration:\n- ' + [...new Set(problems)].join('\n- '))
+
+  const database = loadDatabaseConfig(e)
+  const config = {
+    port: Number(e.PORT || 4000),
+    nodeEnv,
+    databaseUrl: database.url,
+    database,
+    publicUrl: (e.PUBLIC_API_URL || `http://localhost:${e.PORT || 4000}`).replace(/\/$/, ''),
+    webUrl: (e.WEB_URL || 'http://localhost:3000').replace(/\/$/, ''),
+    corsOrigins,
+    jwtSecret,
+    accessTtlSec: 15 * 60,
+    refreshTtlSec: 30 * 24 * 3600,
+    cookieSecure,
+    cookieSameSite: cookieSameSite!,
+    stripeSecretKey: e.STRIPE_SECRET_KEY || '',
+    stripeWebhookSecret: e.STRIPE_WEBHOOK_SECRET || '',
+    paymentSafetyEnabled: e.PAYMENT_SAFETY_ENABLED === 'true',
+    allowUnpaidTestOrders: local && e.ALLOW_UNPAID_TEST_ORDERS === 'true',
+    resendApiKey: e.RESEND_API_KEY || '',
+    mailFrom: e.MAIL_FROM || 'VoxBazaar <orders@voxbazaar.com>',
+    s3: { bucket: e.S3_BUCKET || '', endpoint: e.S3_ENDPOINT || '', accessKeyId: e.S3_ACCESS_KEY_ID || '', secretAccessKey: e.S3_SECRET_ACCESS_KEY || '', publicBaseUrl: (e.S3_PUBLIC_BASE_URL || '').replace(/\/$/, '') },
+  }
+  if (!local && (!config.stripeSecretKey.trim() || !config.stripeWebhookSecret.trim())) console.warn('[warn] Stripe credentials are incomplete: checkout and payout onboarding are disabled.')
+  return config
 }
 
-if (env.nodeEnv === 'production') {
-  if (env.jwtSecret.startsWith('dev-only')) throw new Error('JWT_SECRET must be set in production')
-  if (!env.stripeSecretKey) console.warn('[warn] STRIPE_SECRET_KEY is empty: orders will be recorded without payment (staging only).')
-}
+export const env = loadEnv()

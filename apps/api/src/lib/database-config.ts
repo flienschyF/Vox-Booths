@@ -1,0 +1,55 @@
+// Pure configuration: importing this module never opens a database connection.
+export type DatabaseEnvironment = Record<string, string | undefined>
+export interface DatabaseConfig {
+  url: string; schema: 'public' | 'voxbazaar'; max: number; idleTimeout: number
+  connectionTimeout: number; tls: 'disable' | 'verify-full'; caFile?: string
+  mode: 'direct' | 'session'; hostname: string; purpose: 'runtime' | 'migration'
+}
+export const isLocalEnvironment = (value: string | undefined) => value === 'development' || value === 'test'
+export const isLoopback = (host: string) => ['localhost', '127.0.0.1', '[::1]'].includes(host.toLowerCase())
+const invalid = (setting: string): never => { throw new Error('Unsafe database configuration: ' + setting) }
+const integer = (value: string | undefined, fallback: number, max: number, name: string) => {
+  if (value === undefined || value === '') return fallback
+  if (!/^[1-9]\d*$/.test(value) || Number(value) > max) return invalid(name + ' must be an integer within 1..' + max)
+  return Number(value)
+}
+export function parseDatabaseUrl(value: string, setting = 'DATABASE_URL'): URL {
+  let url: URL
+  try { url = new URL(value) } catch { return invalid(setting + ' must be a PostgreSQL URL') }
+  if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname || !url.username || !url.pathname.slice(1) || url.hash)
+    return invalid(setting + ' must be a PostgreSQL URL with a user and database')
+  try { decodeURIComponent(url.username); decodeURIComponent(url.pathname.slice(1)) } catch { return invalid(setting + ' contains invalid encoding') }
+  // URL startup/options parameters could override roles, TLS, host, or search_path.
+  for (const key of url.searchParams.keys()) if (key !== 'sslmode') return invalid(setting + ' contains unsupported connection parameters')
+  if (url.searchParams.getAll('sslmode').length > 1) return invalid(setting + ' has duplicate sslmode')
+  return url
+}
+export function loadDatabaseConfig(e: DatabaseEnvironment, purpose: 'runtime' | 'migration' = 'runtime'): DatabaseConfig {
+  const local = isLocalEnvironment(e.NODE_ENV)
+  const setting = purpose === 'migration' ? 'MIGRATION_DATABASE_URL' : 'DATABASE_URL'
+  const value = e[setting]?.trim() || (local && purpose === 'runtime' ? 'postgres://postgres:postgres@localhost:5432/voxbazaar' : '')
+  if (!value) return invalid(setting + ' is required')
+  const url = parseDatabaseUrl(value, setting), loopback = isLoopback(url.hostname)
+  const mode = e.DATABASE_CONNECTION_MODE || 'direct'
+  if (!['direct', 'session'].includes(mode) || url.port === '6543') return invalid('use a direct connection or Session Pooler; transaction pooling is unsupported')
+  const schema = e.DATABASE_SCHEMA || (local && loopback && purpose === 'runtime' ? 'public' : 'voxbazaar')
+  if (schema !== 'voxbazaar' && !(schema === 'public' && local && loopback && purpose === 'runtime')) return invalid('DATABASE_SCHEMA must be voxbazaar (public is legacy local runtime only)')
+  const tls = e.DATABASE_SSL_MODE || url.searchParams.get('sslmode') || (local && loopback ? 'disable' : 'verify-full')
+  if (!['disable', 'verify-full'].includes(tls) || (tls === 'disable' && !(local && loopback))) return invalid('DATABASE_SSL_MODE must verify TLS outside local loopback')
+  if (url.searchParams.has('sslmode') && url.searchParams.get('sslmode') !== tls) return invalid('conflicting TLS configuration')
+  if (e.DATABASE_SSL_CA_FILE && tls === 'disable') return invalid('DATABASE_SSL_CA_FILE requires TLS')
+  const username = decodeURIComponent(url.username)
+  if (!local || !loopback || purpose === 'migration') {
+    const role = purpose === 'migration' ? 'vb_migrator' : 'vb_app'
+    if (!new RegExp('^' + role + '(\\.[a-zA-Z0-9_-]+)?$').test(username)) return invalid(setting + ' must use the dedicated ' + role + ' role')
+  }
+  if (purpose === 'runtime' && e.MIGRATION_DATABASE_URL?.trim() === value) return invalid('runtime and migration URLs must be separate')
+  url.search = ''
+  return {
+    url: url.toString(), schema, tls: tls as DatabaseConfig['tls'], hostname: url.hostname, mode: mode as DatabaseConfig['mode'], purpose,
+    max: purpose === 'migration' ? 1 : integer(e.DATABASE_POOL_MAX, 4, 20, 'DATABASE_POOL_MAX'),
+    idleTimeout: integer(e.DATABASE_IDLE_TIMEOUT_SECONDS, 30, 300, 'DATABASE_IDLE_TIMEOUT_SECONDS'),
+    connectionTimeout: integer(e.DATABASE_CONNECT_TIMEOUT_SECONDS, 10, 60, 'DATABASE_CONNECT_TIMEOUT_SECONDS'),
+    caFile: e.DATABASE_SSL_CA_FILE || undefined,
+  }
+}

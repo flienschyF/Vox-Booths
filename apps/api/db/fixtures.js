@@ -147,11 +147,8 @@ export const PRODUCTS = [
     personalization: { label: 'Initials, up to 3 letters', maxLength: 3, required: false } }),
 ]
 
-export const SEED_USERS = [
-  { id: 'usr_admin', email: 'admin@voxbazaar.dev', password: 'Admin12345', fullName: 'Marketplace Admin', role: 'admin' },
-  { id: 'usr_buyer', email: 'buyer@voxbazaar.dev', password: 'Buyer12345', fullName: 'Jamie Buyer', role: 'buyer' },
-  ...SHOPS.map((s) => ({ id: s.ownerId, email: s.slug + '@voxbazaar.dev', password: 'Seller12345', fullName: s.name + ' owner', role: 'seller', shopId: s.id })),
-]
+// Account credentials are generated at approved local seed time by seed-accounts.ts.
+export const SEED_USERS = []
 
 // Demonstration tax rates for the local adapter only. Production tax comes from the
 // backend tax service (e.g. Stripe Tax); never trust a client-side rate.

@@ -1,12 +1,24 @@
 // End-to-end API tests against a real Postgres database.
-// Run: DATABASE_URL=postgres://.../voxbazaar_test bun test   (the database is reset first)
+// Separately approved LOCAL disposable targets only. Skipped by default; never resets/seeds/migrates.
 import { describe, test, expect, beforeAll } from 'bun:test'
-import { $ } from 'bun'
+import { assertLocalDatabaseWrite } from '../db/safety'
+import { loadMigrations, pendingMigrations } from '../db/migration-plan'
+import { isAbsolute, relative, resolve } from 'node:path'
+
+describe.skipIf(process.env.RUN_DATABASE_INTEGRATION !== 'true')('Explicitly approved local PostgreSQL integration', () => {
+let seedAccounts: {id:string;email:string;password:string}[] = []
 
 let handle: (req: Request) => Promise<Response>
 beforeAll(async () => {
-  if (!process.env.DATABASE_URL?.includes('test')) throw new Error('Set DATABASE_URL to a *test* database; it will be reset.')
-  await $`bun ${import.meta.dir}/../db/seed.ts --reset`.quiet()
+  assertLocalDatabaseWrite(process.env, 'integration')
+  const file = process.env.SEED_CREDENTIALS_FILE || ''
+  const rel = relative(resolve(import.meta.dir, '../../..'), resolve(file))
+  if (!isAbsolute(file) || (!rel.startsWith('..') && !isAbsolute(rel))) throw new Error('A private seed credentials file outside the repository is required')
+  seedAccounts = await Bun.file(file).json()
+  process.env.ALLOW_UNPAID_TEST_ORDERS = 'true' // Explicit opt-in for this suite's no-charge test fixtures.
+  const { sql } = await import('../src/lib/db')
+  const history = await sql`select id, name, sha256 from voxbazaar.schema_migrations order by id`
+  if (pendingMigrations(await loadMigrations(), [...history]).length) throw new Error('Integration requires pre-applied verified migrations')
   handle = (await import('../src/index')).handle
 })
 
@@ -20,6 +32,7 @@ async function call(method: string, path: string, body?: any, token?: string, ex
   const json: any = await res.json()
   return { status: res.status, data: json.data, meta: json.meta, error: json.error, cookie: res.headers.get('set-cookie') }
 }
+const loginFixture = async (id: string) => { const user = seedAccounts.find(u => u.id === id); if (!user) throw new Error('Missing synthetic account'); return login(user.email, user.password) }
 const login = async (email: string, password: string) => { const r = await call('POST', '/api/auth/login', { email, password }); expect(r.status).toBe(200); return r.data.accessToken as string }
 
 const state: any = {}
@@ -122,7 +135,7 @@ describe('checkout', () => {
 
 describe('seller', () => {
   test('dashboard, ship with tracking, deliver, reviews', async () => {
-    const t = await login('blue-ridge-clayworks@voxbazaar.dev', 'Seller12345')
+    const t = await loginFixture('usr_seller_blueridge')
     state.seller = t
     const dash = await call('GET', '/api/seller/dashboard', undefined, t)
     expect(dash.data.stats.openOrders).toBe(1)
@@ -144,7 +157,7 @@ describe('seller', () => {
     expect(p.data.reviews.length).toBe(1)
     expect((await call('POST', `/api/seller/reviews/${rev.data.id}/reply`, { body: 'Thank you!' }, t)).data.reply).toBe('Thank you!')
     // other seller cannot touch this order
-    const other = await login('lone-star-leather@voxbazaar.dev', 'Seller12345')
+    const other = await loginFixture('usr_seller_lonestar')
     expect((await call('PATCH', `/api/seller/orders/${vo.id}`, { status: 'shipped' }, other)).status).toBe(404)
     // buyers cannot reach seller endpoints
     expect((await call('GET', '/api/seller/dashboard', undefined, state.jane)).status).toBe(403)
@@ -193,9 +206,9 @@ describe('seller', () => {
 
 describe('admin', () => {
   test('permissions per staff role', async () => {
-    state.admin = await login('admin@voxbazaar.dev', 'Admin12345')
-    state.support = await login('support@voxbazaar.dev', 'Support12345')
-    state.mod = await login('moderator@voxbazaar.dev', 'Moderator12345')
+    state.admin = await loginFixture('usr_super_admin')
+    state.support = await loginFixture('usr_support')
+    state.mod = await loginFixture('usr_moderator')
     expect((await call('GET', '/api/admin/stats', undefined, state.mod)).status).toBe(200)
     expect((await call('GET', '/api/admin/orders', undefined, state.mod)).status).toBe(403)
     expect((await call('GET', '/api/admin/sellers', undefined, state.support)).status).toBe(200)
@@ -241,7 +254,7 @@ describe('admin', () => {
     await call('PATCH', `/api/admin/users/${jane.id}`, { status: 'active' }, state.support)
     const staff = await call('POST', '/api/admin/staff', { email: 'ops@voxbazaar.dev', fullName: 'Ops Lead', staffRole: 'support', password: 'Opsteam2026' }, state.admin)
     expect(staff.data.staffRole).toBe('support')
-    expect((await call('POST', '/api/admin/staff', { email: 'blue-ridge-clayworks@voxbazaar.dev', staffRole: 'support' }, state.admin)).status).toBe(422)
+    expect((await call('POST', '/api/admin/staff', { email: seedAccounts.find(u => u.id === 'usr_seller_blueridge')!.email, staffRole: 'support' }, state.admin)).status).toBe(422)
     const me = (await call('GET', '/api/auth/me', undefined, state.admin)).data
     expect((await call('PATCH', `/api/admin/users/${me.id}`, { status: 'disabled' }, state.admin)).status).toBe(409)
     // categories
@@ -279,4 +292,6 @@ describe('admin', () => {
     const bad = new FormData(); bad.append('file', new File(['x'], 'a.exe', { type: 'application/octet-stream' }))
     expect((await call('POST', '/api/media', bad, state.seller)).status).toBe(422)
   })
+})
+
 })

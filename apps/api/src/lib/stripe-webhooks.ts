@@ -1,0 +1,102 @@
+import { fail } from './http'
+import { stripe, verifyStripeSignature } from './services'
+import { expectedStripeLivemode, requirePaymentSafety } from './payment-policy'
+import { paymentStore, type PaymentStore, type WebhookReceipt } from './payment-store'
+import { notifyPaid } from '../routes/orders'
+
+const canonical = (v: any): any => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object'
+  ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v
+const idOf = (v: any) => typeof v === 'string' ? v : v?.id
+
+export function createStripeWebhookProcessor(store: PaymentStore = paymentStore, verify = verifyStripeSignature, notify = notifyPaid, now = () => Date.now(), request = stripe) {
+  return async (raw: string, signature: string | null) => {
+    requirePaymentSafety()
+    if (!await verify(raw, signature)) fail(400, 'BAD_SIGNATURE', 'Invalid signature')
+    const event = JSON.parse(raw), obj = event.data?.object
+    if (typeof event.id !== 'string' || !event.id.startsWith('evt_') || event.id.length > 255 || typeof event.type !== 'string' ||
+        typeof obj?.id !== 'string' || obj.id.length > 255 || typeof event.livemode !== 'boolean') fail(400, 'INVALID_STRIPE_EVENT', 'Invalid Stripe event')
+    if (event.livemode !== expectedStripeLivemode()) fail(400, 'STRIPE_MODE_MISMATCH', 'Event environment does not match payment configuration.')
+    const paymentEvent = ['payment_intent.succeeded', 'payment_intent.payment_failed', 'payment_intent.canceled'].includes(event.type)
+    if (paymentEvent && event.account != null) fail(400, 'STRIPE_ACCOUNT_MISMATCH', 'Expected a platform payment event.')
+    if (event.type === 'account.updated' && event.account != null && event.account !== obj.id) fail(400, 'STRIPE_ACCOUNT_MISMATCH', 'Account event identity does not match.')
+    const hash = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(canonical(event))))).toString('hex')
+    const receipt: WebhookReceipt = { event_id: event.id, event_type: event.type, object_id: obj.id,
+      stripe_account_id: event.account || null, livemode: event.livemode, payload_sha256: hash, outcome: 'processed' }
+    const paidOrder = await store.transaction(async tx => {
+      if (!await tx.insertReceipt(receipt)) {
+        const prior = await tx.receipt(event.id)
+        if (!prior || prior.payload_sha256 !== hash) fail(409, 'STRIPE_EVENT_CONFLICT', 'Event identity requires review.')
+        return null
+      }
+      if (paymentEvent) {
+        const orderId = obj.metadata?.order_id
+        if (typeof orderId !== 'string' || !obj.id.startsWith('pi_')) fail(400, 'INVALID_STRIPE_EVENT', 'Payment identity is missing.')
+        const order = await tx.lockOrder(orderId)
+        if (!order || !order.payment?.intentId) fail(503, 'PAYMENT_NOT_LINKED', 'Payment is not linked yet; retry this event.')
+        if (order.payment.provider !== 'stripe' || order.payment.intentId !== obj.id || obj.amount !== order.total_cents ||
+            !Number.isSafeInteger(obj.amount) || obj.currency !== 'usd') fail(409, 'PAYMENT_EVENT_MISMATCH', 'Payment details do not match the order.')
+        const payment = order.payment
+        if (event.type === 'payment_intent.succeeded') {
+          const chargeId = idOf(obj.latest_charge)
+          if (obj.status !== 'succeeded' || obj.amount_received !== order.total_cents || typeof chargeId !== 'string' || !chargeId.startsWith('ch_'))
+            fail(409, 'PAYMENT_EVENT_MISMATCH', 'Payment confirmation is incomplete.')
+          if (payment.status === 'paid') {
+            if (payment.chargeId !== chargeId) fail(409, 'PAYMENT_EVENT_MISMATCH', 'Charge identity requires review.')
+            await tx.receiptOutcome(event.id, 'ignored'); return null
+          }
+          if (payment.status === 'failed' || payment.stockReleasedAt || payment.reconciliationRequired) {
+            await tx.payment(order.id, { ...payment, reconciliationRequired: true, chargeId })
+            await tx.audit('stripe', `Late payment for ${order.id}: inventory/payment reconciliation required`)
+            return null
+          }
+          const vos = await tx.vendorOrders(order.id)
+          if (!vos.length || vos.some(v => !['awaiting_shipment','preparing_pickup'].includes(v.status))) {
+            await tx.payment(order.id, { ...payment, reconciliationRequired: true, chargeId })
+            await tx.audit('stripe', `Payment ${order.id}: fulfillment state requires reconciliation`); return null
+          }
+          await tx.payment(order.id, { ...payment, status: 'paid', paidAt: new Date(now()).toISOString(), chargeId })
+          await tx.audit('stripe', `Order ${order.id} paid`)
+          return order.id as string
+        }
+        if (event.type === 'payment_intent.payment_failed') {
+          // Failure of one payment attempt is not cancellation of the PaymentIntent.
+          await tx.receiptOutcome(event.id, 'ignored'); return null
+        }
+        if (obj.status !== 'canceled') fail(409, 'PAYMENT_EVENT_MISMATCH', 'Cancellation is not terminal.')
+        if (payment.status === 'paid' || payment.status === 'failed' || payment.stockReleasedAt) {
+          await tx.receiptOutcome(event.id, 'ignored'); return null
+        }
+        const vos = await tx.vendorOrders(order.id)
+        const unsafe = vos.some(v => !['awaiting_shipment','preparing_pickup','cancelled'].includes(v.status))
+        if (unsafe) {
+          await tx.payment(order.id, { ...payment, status: 'failed', reconciliationRequired: true })
+          await tx.audit('stripe', `Cancellation ${order.id}: fulfillment reconciliation required`); return null
+        }
+        const active = vos.filter(v => v.status !== 'cancelled')
+        await tx.restoreStock(active.flatMap(v => v.items))
+        const at = new Date(now()).toISOString()
+        for (const vo of active) await tx.cancelVendorOrder(vo.id, [...vo.history, { status: 'cancelled', at }])
+        await tx.payment(order.id, { ...payment, status: 'failed', stockReleasedAt: at })
+        await tx.audit('stripe', `Order ${order.id} canceled; inventory released`)
+      } else if (event.type === 'account.updated') {
+        if (!obj.id.startsWith('acct_')) fail(400, 'INVALID_STRIPE_EVENT', 'Invalid connected account')
+        const account = await tx.accountByStripe(obj.id)
+        if (!account) {
+          if (obj.metadata?.shop_id) fail(503, 'ACCOUNT_NOT_LINKED', 'Connected account is not linked yet; retry this event.')
+          await tx.receiptOutcome(event.id, 'ignored'); return null
+        }
+        // A bounded read under the account row lock prevents stale/reordered snapshots
+        // from re-enabling an account that Stripe has since disabled.
+        const current = await request(`/accounts/${obj.id}`, {}, 'GET')
+        if (current?.id !== obj.id || typeof current.payouts_enabled !== 'boolean') fail(502, 'INVALID_PROVIDER_RESPONSE', 'Account state could not be verified.')
+        const status = current.payouts_enabled && current.capabilities?.transfers === 'active' && !current.requirements?.disabled_reason ? 'active' : 'onboarding'
+        await tx.updateAccount(obj.id, status)
+      } else await tx.receiptOutcome(event.id, 'ignored')
+      return null
+    })
+    // Receipt/business commit precedes best-effort email. A notification outbox is out of scope.
+    if (paidOrder) { try { await notify(paidOrder) } catch { console.error('[payments] paid-order notification failed after commit') } }
+    return { received: true }
+  }
+}
+export const processStripeWebhook = createStripeWebhookProcessor()
