@@ -202,7 +202,7 @@ describe('actual server environment parsing', () => {
     // Fresh process: bypass this suite's env mock and inspect only nonsecret booleans.
     const child = Bun.spawn([process.execPath, '--eval', "import { env } from './src/lib/env'; console.log(JSON.stringify({ allowed: env.allowUnpaidTestOrders }));"], {
       cwd: fileURLToPath(new URL('..', import.meta.url)),
-      env: { ...process.env, NODE_ENV: nodeEnv!, JWT_SECRET: 'configuration-test-only-0123456789abcdef', STRIPE_SECRET_KEY: '', STRIPE_WEBHOOK_SECRET: '', ALLOW_UNPAID_TEST_ORDERS: setting ?? '' },
+      env: { ...process.env, NODE_ENV: nodeEnv!, DATABASE_URL: 'postgres://vb_app:synthetic@db.example.test/postgres', DATABASE_SCHEMA: 'voxbazaar', DATABASE_SSL_MODE: 'verify-full', JWT_SECRET: 'configuration-test-only-0123456789abcdef', STRIPE_SECRET_KEY: '', STRIPE_WEBHOOK_SECRET: '', ALLOW_UNPAID_TEST_ORDERS: setting ?? '' },
       stdout: 'pipe', stderr: 'pipe',
     })
     const [output, , code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])

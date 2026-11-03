@@ -128,7 +128,7 @@ export function sellerRoutes(r: Router) {
     if (b.salePriceCents != null && (!Number.isInteger(b.salePriceCents) || b.salePriceCents >= b.priceCents || b.salePriceCents < 100)) details.push({ field: 'salePriceCents', message: 'Sale price must be lower than the regular price' })
     const images = (Array.isArray(b.images) ? b.images : []).filter((x: unknown) => typeof x === 'string' && /^https?:\/\//.test(x)).slice(0, 8)
     if (!images.length) details.push({ field: 'images', message: 'Add at least one photo' })
-    let variants = null
+    let variants: { name: string; options: { label: string; priceCents?: number; stock?: number }[] } | null = null
     if (b.variants?.options?.length) {
       const opts = b.variants.options.filter((o: any) => String(o.label || '').trim()).map((o: any) => ({
         label: String(o.label).trim().slice(0, 40),

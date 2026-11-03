@@ -1,3 +1,4 @@
+import { loadDatabaseConfig } from './database-config'
 const list = (v?: string) => (v || '').split(',').map((s) => s.trim()).filter(Boolean)
 
 // Only an explicit NODE_ENV of development or test counts as local. Anything else, including an unset
@@ -44,10 +45,12 @@ export function loadEnv(e: Record<string, string | undefined> = process.env) {
 
   if (problems.length) throw new Error('Unsafe API configuration:\n- ' + [...new Set(problems)].join('\n- '))
 
+  const database = loadDatabaseConfig(e)
   const config = {
     port: Number(e.PORT || 4000),
     nodeEnv,
-    databaseUrl: e.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/voxbazaar',
+    databaseUrl: database.url,
+    database,
     publicUrl: (e.PUBLIC_API_URL || `http://localhost:${e.PORT || 4000}`).replace(/\/$/, ''),
     webUrl: (e.WEB_URL || 'http://localhost:3000').replace(/\/$/, ''),
     corsOrigins,

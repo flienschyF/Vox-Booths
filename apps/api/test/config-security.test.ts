@@ -4,7 +4,7 @@ import { cookie, corsHeaders } from '../src/lib/http'
 
 // Pure configuration checks: no database, network or module mocks. `bun test` runs with NODE_ENV=test.
 const SECRET = 'unit-test-jwt-secret-0123456789abcdef'
-const deployed = (nodeEnv: string, extra: Record<string, string> = {}) => ({ NODE_ENV: nodeEnv, JWT_SECRET: SECRET, ...extra })
+const deployed = (nodeEnv: string, extra: Record<string, string> = {}) => ({ NODE_ENV: nodeEnv, JWT_SECRET: SECRET, DATABASE_URL: 'postgres://vb_app:synthetic@db.example.test/postgres', ...extra })
 const message = (fn: () => unknown) => { try { fn() } catch (e: any) { return String(e.message) } return '' }
 
 describe('JWT secret', () => {
@@ -16,7 +16,7 @@ describe('JWT secret', () => {
   })
   test('an unset NODE_ENV is treated as deployed, not as development', () => {
     expect(() => loadEnv({})).toThrow('JWT_SECRET is required')
-    expect(loadEnv({ JWT_SECRET: SECRET }).nodeEnv).toBe('unset')
+    expect(loadEnv({ DATABASE_URL: 'postgres://vb_app:synthetic@db.example.test/postgres', JWT_SECRET: SECRET }).nodeEnv).toBe('unset')
   })
   test.each(['dev-only-change-me-dev-only-change-me', 'please-change-me-before-production-0001', 'too-short-secret'])('production rejects the weak secret %s', (secret) => {
     expect(() => loadEnv({ NODE_ENV: 'production', JWT_SECRET: secret })).toThrow('at least 32 characters')
@@ -81,7 +81,7 @@ describe('test-only payment override', () => {
     expect(loadEnv(deployed(nodeEnv, { ALLOW_UNPAID_TEST_ORDERS: 'true' })).allowUnpaidTestOrders).toBe(false)
   })
   test('an unset NODE_ENV cannot enable it either; explicit development can', () => {
-    expect(loadEnv({ JWT_SECRET: SECRET, ALLOW_UNPAID_TEST_ORDERS: 'true' }).allowUnpaidTestOrders).toBe(false)
+    expect(loadEnv({ DATABASE_URL: 'postgres://vb_app:synthetic@db.example.test/postgres', JWT_SECRET: SECRET, ALLOW_UNPAID_TEST_ORDERS: 'true' }).allowUnpaidTestOrders).toBe(false)
     expect(loadEnv({ NODE_ENV: 'development', ALLOW_UNPAID_TEST_ORDERS: 'true' }).allowUnpaidTestOrders).toBe(true)
   })
 })
