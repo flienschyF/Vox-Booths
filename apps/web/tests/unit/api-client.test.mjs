@@ -1,0 +1,94 @@
+// Unit tests for the API client's session handling (src/api/client.js, src/api/http.js). No browser, no network:
+// fetch is replaced with a scripted fake. Mirrors the API's rule that refresh tokens are single-use.
+import { afterEach, beforeEach, describe, test } from 'node:test'
+import assert from 'node:assert/strict'
+
+const { request, refreshSession, tokenStore, ApiError } = await import('../../src/api/client.js')
+const { httpApi } = await import('../../src/api/http.js')
+
+const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const realFetch = globalThis.fetch, realNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+let calls
+/** Fake API: refresh takes a moment and rotates the token; protected calls need the current token. */
+function fakeApi({ refreshOk = true } = {}) {
+  let token = 'token-1'
+  calls = { refresh: 0, paths: [] }
+  globalThis.fetch = async (url, init = {}) => {
+    const path = new URL(url, 'http://localhost').pathname // the client calls same-site paths, as in the browser
+    calls.paths.push(`${init.method} ${path}`)
+    if (path === '/api/auth/refresh') {
+      calls.refresh++; await sleep(20)
+      if (!refreshOk) return json(401, { error: { code: 'UNAUTHENTICATED', message: 'Session expired' } })
+      token = `token-${calls.refresh + 1}`
+      return json(200, { data: { accessToken: token, user: { id: 'u1' } } })
+    }
+    if (path === '/api/auth/login') return json(401, { error: { code: 'INVALID_CREDENTIALS', message: 'Email or password is incorrect.' } })
+    return init.headers?.Authorization === `Bearer ${token}` ? json(200, { data: { path }, meta: {} }) : json(401, { error: { code: 'UNAUTHENTICATED', message: 'Please sign in to continue.' } })
+  }
+}
+beforeEach(() => tokenStore.set('expired-token'))
+afterEach(() => { globalThis.fetch = realFetch; if (realNavigator) Object.defineProperty(globalThis, 'navigator', realNavigator) })
+
+describe('session refresh (unit)', () => {
+  test('requests that hit 401 together share one refresh, then both retry with the new token', async () => {
+    fakeApi()
+    const [a, b] = await Promise.all([request('GET', '/api/seller/orders'), request('GET', '/api/seller/products')])
+    assert.deepEqual([a.data.path, b.data.path], ['/api/seller/orders', '/api/seller/products'])
+    assert.equal(calls.refresh, 1)
+    assert.equal(tokenStore.get(), 'token-2')
+  })
+
+  test('a failed refresh signs the user out once and surfaces the 401', async () => {
+    fakeApi({ refreshOk: false })
+    let lost = 0; const off = tokenStore.onAuthLost(() => lost++)
+    await assert.rejects(request('GET', '/api/orders'), (e) => e instanceof ApiError && e.status === 401 && e.code === 'UNAUTHENTICATED')
+    off()
+    assert.equal(lost, 1); assert.equal(tokenStore.get(), null); assert.equal(calls.refresh, 1)
+  })
+
+  test('refreshes are serialized across tabs with the Web Locks API', async () => {
+    fakeApi()
+    const names = []
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks: { request: (name, fn) => { names.push(name); return fn() } } } })
+    assert.equal(await refreshSession(), true)
+    assert.deepEqual(names, ['voxbazaar-auth-refresh'])
+  })
+
+  test('without Web Locks the refresh still runs (older browsers)', async () => {
+    fakeApi()
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {} })
+    assert.equal(await refreshSession(), true); assert.equal(calls.refresh, 1)
+  })
+
+  test('session restore shares the refresh with a request retrying at the same time', async () => {
+    fakeApi()
+    const [user, retried] = await Promise.all([httpApi.auth.restore(), request('GET', '/api/seller/dashboard')])
+    assert.equal(calls.refresh, 1, 'one refresh for both')
+    assert.equal(user.path, '/api/auth/me'); assert.equal(retried.data.path, '/api/seller/dashboard')
+  })
+
+  test('session restore returns no user when there is no session', async () => {
+    fakeApi({ refreshOk: false })
+    assert.equal(await httpApi.auth.restore(), null)
+    assert.ok(!calls.paths.includes('GET /api/auth/me'), 'no /me call without a session')
+  })
+
+  test('a wrong password does not trigger a refresh', async () => {
+    fakeApi()
+    await assert.rejects(httpApi.auth.login({ email: 'a@example.com', password: 'x' }), (e) => e.status === 401 && e.code === 'INVALID_CREDENTIALS')
+    assert.equal(calls.refresh, 0)
+  })
+})
+
+describe('error envelope (unit)', () => {
+  test('API errors keep their status, code, message and field details', async () => {
+    tokenStore.set(null)
+    globalThis.fetch = async () => json(422, { error: { code: 'VALIDATION_ERROR', message: 'Please check the highlighted fields.', details: [{ field: 'updatedAt', message: 'Reload the listing, then save again.' }] } })
+    await assert.rejects(request('PUT', '/api/seller/products/p1', { body: {} }), (e) => e.status === 422 && e.code === 'VALIDATION_ERROR' && e.details[0].field === 'updatedAt')
+  })
+  test('a network failure becomes NETWORK_ERROR with a plain message', async () => {
+    globalThis.fetch = async () => { throw new TypeError('fetch failed') }
+    await assert.rejects(request('GET', '/api/home', { auth: false }), (e) => e.status === 0 && e.code === 'NETWORK_ERROR' && /could not reach VoxBazaar/.test(e.message))
+  })
+})

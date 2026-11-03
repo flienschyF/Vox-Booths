@@ -1,0 +1,41 @@
+{
+  "note": "Response and request fields of the committed backend (fix/backend-security-p0 @ 695db7d), reviewed by hand from the mappers named in `source`. Re-check when the backend contract changes.",
+  "ref": "695db7d",
+  "responses": {
+    "user": { "source": "lib/auth.ts publicUser", "fields": ["id", "email", "fullName", "role", "staffRole", "shopId", "status"] },
+    "session": { "source": "routes/auth.ts session() (login, register)", "fields": ["user", "accessToken"] },
+    "refresh": { "source": "routes/auth.ts POST /api/auth/refresh", "fields": ["accessToken", "user"] },
+    "shopSummary": { "source": "lib/catalog.ts shopSummary", "fields": ["id", "slug", "name", "city", "state", "logo", "brandColor", "founding", "verified", "pickup", "ratingAvg", "ratingCount"] },
+    "publicShop": { "source": "lib/catalog.ts publicShop (toShop minus ownerId, statusReason)", "fields": ["id", "slug", "name", "tagline", "story", "category", "city", "state", "stateName", "brandColor", "logo", "cover", "instagram", "website", "status", "founding", "featured", "shipping", "policies", "verified", "ratingAvg", "ratingCount"] },
+    "sellerShop": { "source": "lib/catalog.ts toShop (GET/PUT /api/seller/shop)", "fields": ["id", "slug", "ownerId", "name", "tagline", "story", "category", "city", "state", "stateName", "brandColor", "logo", "cover", "instagram", "website", "status", "statusReason", "founding", "featured", "shipping", "policies", "verified", "ratingAvg", "ratingCount", "createdAt"] },
+    "product": { "source": "lib/catalog.ts toProduct (seller products)", "fields": ["id", "slug", "shopId", "title", "category", "description", "materials", "priceCents", "salePriceCents", "stock", "tags", "images", "videoUrl", "variants", "personalization", "processingDays", "weightOz", "dimensions", "status", "moderationReason", "featured", "ratingAvg", "ratingCount", "createdAt", "updatedAt"] },
+    "listing": { "source": "lib/catalog.ts toListing (GET /api/products)", "fields": ["id", "slug", "shopId", "title", "category", "priceCents", "salePriceCents", "stock", "tags", "images", "variants", "status", "ratingAvg", "ratingCount", "createdAt", "fromPriceCents", "hasPriceRange", "freeShipping", "shop"] },
+    "productPage": { "source": "routes/catalog.ts GET /api/products/:slug", "fields": ["product", "shop", "more", "similar", "reviews"] },
+    "shopPage": { "source": "routes/catalog.ts GET /api/shops/:slug", "fields": ["shop", "products", "reviews"] },
+    "home": { "source": "routes/catalog.ts GET /api/home", "fields": ["banner", "featuredShops", "featuredProducts", "states"] },
+    "quote": { "source": "lib/quote.ts buildQuote", "fields": ["shops", "errors", "itemsCents", "shippingCents", "taxCents", "totalCents", "taxEstimated", "taxRegion"] },
+    "vendorOrder": { "source": "routes/orders.ts toVendorOrder", "fields": ["id", "orderId", "shopId", "shop", "items", "delivery", "processingDays", "subtotalCents", "shippingCents", "taxCents", "platformFeeCents", "payoutCents", "status", "carrier", "tracking", "history", "createdAt"] },
+    "sellerOrder": { "source": "routes/seller.ts GET /api/seller/orders (toVendorOrder + buyer, shipTo)", "fields": ["id", "orderId", "shopId", "items", "delivery", "processingDays", "subtotalCents", "shippingCents", "taxCents", "platformFeeCents", "payoutCents", "status", "carrier", "tracking", "history", "createdAt", "buyer", "shipTo"] },
+    "order": { "source": "routes/orders.ts loadOrder (minus _accessKey; payment without pendingRefund)", "fields": ["id", "createdAt", "buyerId", "email", "contact", "address", "currency", "itemsCents", "shippingCents", "taxCents", "totalCents", "payment", "refunds", "vendorOrders"] },
+    "refund": { "source": "routes/orders.ts loadOrder refunds", "fields": ["id", "vendorOrderId", "amountCents", "reason", "at"] },
+    "payouts": { "source": "routes/seller.ts GET /api/seller/payouts", "fields": ["status", "availableCents", "pendingCents", "feeRate", "orders"] },
+    "dashboard": { "source": "routes/seller.ts GET /api/seller/dashboard", "fields": ["shop", "verification", "payouts", "stats", "lowStock", "recentOrders", "unreadThreads"] },
+    "adminStats": { "source": "routes/admin.ts GET /api/admin/stats", "fields": ["sellers", "pendingSellers", "products", "orders", "gmvCents", "feesCents", "openReports", "buyers", "recentOrders"] },
+    "adminSeller": { "source": "routes/admin.ts GET /api/admin/sellers", "fields": ["id", "slug", "name", "city", "state", "status", "statusReason", "featured", "createdAt", "owner", "verificationDetail", "payoutStatus"] },
+    "adminProduct": { "source": "routes/admin.ts GET /api/admin/products", "fields": ["id", "slug", "title", "category", "priceCents", "status", "moderationReason", "images", "updatedAt", "shop"] },
+    "report": { "source": "routes/admin.ts GET /api/admin/reports", "fields": ["id", "targetType", "targetId", "target", "reason", "details", "reporter", "status", "note", "at"] },
+    "adminReview": { "source": "routes/admin.ts GET /api/admin/reviews (toReview + status)", "fields": ["id", "productId", "productTitle", "shopId", "authorName", "rating", "body", "reply", "createdAt", "status"] },
+    "auditEntry": { "source": "routes/admin.ts GET /api/admin/audit", "fields": ["id", "at", "actor", "action"] },
+    "settings": { "source": "lib/db.ts DEFAULT_SETTINGS (GET/PUT /api/admin/settings)", "fields": ["platformFeeRate", "foundingQuota", "homeBanner", "featuredShopIds", "featuredProductIds", "fallbackTaxRates"] },
+    "adminUser": { "source": "routes/admin.ts GET /api/admin/users", "fields": ["id", "email", "fullName", "role", "staffRole", "shopId", "status", "shopName", "orderCount", "createdAt"] }
+  },
+  "requests": {
+    "productUpdate": { "source": "routes/seller.ts saveProduct (PUT requires updatedAt)", "required": ["title", "category", "priceCents", "images", "updatedAt"] },
+    "productCreate": { "source": "routes/seller.ts saveProduct (POST)", "required": ["title", "category", "priceCents", "images"], "forbidden": ["updatedAt"] },
+    "adminRefund": { "source": "routes/admin.ts POST /api/admin/orders/:id/refunds", "required": ["vendorOrderId", "amountCents", "reason"] },
+    "sellerOrderUpdate": { "source": "routes/seller.ts PATCH /api/seller/orders/:id", "allowed": ["status", "carrier", "tracking"] },
+    "settingsSave": { "source": "routes/admin.ts PUT /api/admin/settings", "allowed": ["platformFeeRate", "foundingQuota", "homeBanner", "featuredShopIds", "featuredProductIds", "fallbackTaxRates"] },
+    "reportResolve": { "source": "routes/admin.ts PATCH /api/admin/reports/:id", "allowed": ["status", "note"] }
+  },
+  "clientOnlyCodes": ["VERSION_MISSING", "NETWORK_ERROR"]
+}

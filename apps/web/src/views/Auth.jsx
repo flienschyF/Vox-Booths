@@ -5,6 +5,7 @@ import { api } from '../api'
 import { fieldErrors } from '../lib/useResource'
 import { config } from '../config'
 import { href, navigate } from '../lib/router'
+import { safeNextPath } from '../lib/safeNext'
 
 function AuthLayout({ title, subtitle, children }) {
   return <main className="vx-auth-page" id="main">
@@ -33,8 +34,7 @@ function Field({ label, id, error, ...props }) {
   return <div className="vx-field"><label htmlFor={id}>{label}</label><input id={id} className="vx-input" aria-invalid={!!error} aria-describedby={error ? id + '-err' : undefined} {...props} />{error && <small className="vx-error-inline" id={id + '-err'}>{error}</small>}</div>
 }
 
-// Only paths on this site: '//host' and '/\host' would send the user to another site after signing in.
-const nextPath = (params) => { const n = params?.get('next'); return n && /^\/(?![\/\\])/.test(n) && !/[\u0000-\u001f]/.test(n) ? n : null }
+const nextPath = safeNextPath
 
 export function LoginPage({ params }) {
   const { login } = useSession()
