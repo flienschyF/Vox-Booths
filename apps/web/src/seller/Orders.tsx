@@ -7,6 +7,7 @@ import { MapPin, PenLine, Settings2, Truck } from 'lucide-react'
 import { api } from '../api'
 import { useResource, fieldErrors } from '../lib/useResource'
 import { Async, FormAlert, statusLabel } from '../components/ui'
+import { SELLER_ORDER_ERRORS, explainError } from '../lib/apiErrors'
 import { Media } from '../components/Cards'
 import { addBusinessDays, formatCents, formatDate, processingLabel } from '../lib/format'
 import { href } from '../lib/router'
@@ -43,7 +44,7 @@ export function SellerOrders() {
         </div>
         <p role="status" className={'m-0 rounded-xl bg-success-wash px-4 py-3 text-sm font-semibold text-success ' + (notice ? '' : 'sr-only')}>{notice}</p>
         {shown.length
-          ? <div className="flex flex-col gap-4">{shown.map((o) => <OrderCard key={o.id} order={o} onChange={(u, label) => { res.setData((l) => (l || []).map((x) => (x.id === u.id ? { ...x, ...u } : x))); setNotice(label) }} />)}</div>
+          ? <div className="flex flex-col gap-4">{shown.map((o) => <OrderCard key={o.id} order={o} onSettled={(label) => { res.reload(); setNotice(label) }} onChange={(u, label) => { res.setData((l) => (l || []).map((x) => (x.id === u.id ? { ...x, ...u } : x))); setNotice(label) }} />)}</div>
           : <Panel><div className="py-8 text-center">
             <Truck size={26} aria-hidden="true" className="mx-auto text-vb-blue" />
             <p className="m-0 mt-2 font-semibold text-ink">{filter === 'open' ? 'Nothing to fulfill right now' : 'No orders here yet'}</p>
@@ -54,7 +55,7 @@ export function SellerOrders() {
   </div>
 }
 
-function OrderCard({ order: o, onChange }: { order: any; onChange: (u: any, notice: string) => void }) {
+function OrderCard({ order: o, onChange, onSettled }: { order: any; onChange: (u: any, notice: string) => void; onSettled: (notice: string) => void }) {
   const [carrier, setCarrier] = useState(o.carrier || ''), [tracking, setTracking] = useState(o.tracking || '')
   const [state, setState] = useState<{ busy: boolean; error: any }>({ busy: false, error: null })
   const [confirmCancel, setConfirmCancel] = useState(false)
@@ -67,8 +68,16 @@ function OrderCard({ order: o, onChange }: { order: any; onChange: (u: any, noti
     try {
       const u = await api.seller.updateOrder(o.id, { status, carrier, tracking })
       setState({ busy: false, error: null })
-      onChange(u, status ? `${o.id} is now ${statusLabel(status).toLowerCase()}.${EMAILED.has(status) ? ' The buyer was emailed.' : ''}` : `Tracking for ${o.id} updated.`)
-    } catch (error) { setState({ busy: false, error }) }
+      onChange(u, status === 'cancelled' ? `${o.id} is cancelled. The buyer was refunded and emailed.`
+        : status ? `${o.id} is now ${statusLabel(status).toLowerCase()}.${EMAILED.has(status) ? ' The buyer was emailed.' : ''}` : `Tracking for ${o.id} updated.`)
+    } catch (error: any) {
+      // A 502 here means the status change was saved but the seller transfer still needs to be confirmed with Stripe.
+      if (status && error?.code === 'TRANSFER_REQUIRES_RECONCILIATION' && error.status === 502) {
+        setState({ busy: false, error: null })
+        return onSettled(`${o.id} is now ${statusLabel(status).toLowerCase()}. Your payout for it still needs to be confirmed with Stripe; VoxBazaar will take care of it.`)
+      }
+      setState({ busy: false, error: explainError(error, SELLER_ORDER_ERRORS) })
+    }
   }
   const actions = NEXT[o.status] || []
   const canTrack = !pickup && ['awaiting_shipment', 'shipped'].includes(o.status)
@@ -144,7 +153,7 @@ function CancelDialog({ id, onKeep, onCancel }: { id: string; onKeep: () => void
   return <div className="fixed inset-0 z-50 grid place-items-center bg-[#0B1730]/45 p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onKeep() }}>
     <section role="alertdialog" aria-modal="true" aria-labelledby={`cancel-${id}`} aria-describedby={`cancel-${id}-d`} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-[0_20px_50px_rgba(16,36,72,.25)]">
       <h2 id={`cancel-${id}`} className="m-0 font-sans text-lg font-bold tracking-normal text-ink">Cancel order {id}?</h2>
-      <p id={`cancel-${id}-d`} className="m-0 mt-2 text-sm leading-relaxed text-muted">The buyer is notified by email and the items go back into your stock. This can’t be undone.</p>
+      <p id={`cancel-${id}-d`} className="m-0 mt-2 text-sm leading-relaxed text-muted">The buyer is refunded in full and notified by email, and the items go back into your stock. If the refund can’t be confirmed, the order stays open. This can’t be undone.</p>
       <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button ref={keep} type="button" className="vbx-btn-outline min-h-12" onClick={onKeep}>Keep order</button>
         <button type="button" className="vbx-btn border-danger bg-danger hover:border-danger hover:bg-[#951c2c]" onClick={onCancel}>Cancel order</button>

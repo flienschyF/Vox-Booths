@@ -33,7 +33,8 @@ function Field({ label, id, error, ...props }) {
   return <div className="vx-field"><label htmlFor={id}>{label}</label><input id={id} className="vx-input" aria-invalid={!!error} aria-describedby={error ? id + '-err' : undefined} {...props} />{error && <small className="vx-error-inline" id={id + '-err'}>{error}</small>}</div>
 }
 
-const nextPath = (params) => { const n = params?.get('next'); return n && n.startsWith('/') ? n : null }
+// Only paths on this site: '//host' and '/\host' would send the user to another site after signing in.
+const nextPath = (params) => { const n = params?.get('next'); return n && /^\/(?![\/\\])/.test(n) && !/[\u0000-\u001f]/.test(n) ? n : null }
 
 export function LoginPage({ params }) {
   const { login } = useSession()
@@ -57,8 +58,9 @@ export function LoginPage({ params }) {
       </div>
       <button className="vx-button vx-button-primary" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
     </form>
-    <p className="vx-auth-switch">New to VoxBazaar? <a href={href('/register' + (nextPath(params) ? '?next=' + nextPath(params) : ''))}>Create an account</a></p>
-    {config.showDevAccounts && <p className="vx-demo-note">Staging accounts: buyer@voxbazaar.dev / Buyer12345 · blue-ridge-clayworks@voxbazaar.dev / Seller12345 · admin@voxbazaar.dev / Admin12345 · support@voxbazaar.dev / Support12345 · moderator@voxbazaar.dev / Moderator12345</p>}
+    <p className="vx-auth-switch">New to VoxBazaar? <a href={href('/register' + (nextPath(params) ? '?next=' + encodeURIComponent(nextPath(params)) : ''))}>Create an account</a></p>
+    {/* Inline NODE_ENV check so production bundles drop this note and its passwords entirely. */}
+    {process.env.NODE_ENV !== 'production' && config.showDevAccounts && <p className="vx-demo-note">Staging accounts: buyer@voxbazaar.dev / Buyer12345 · blue-ridge-clayworks@voxbazaar.dev / Seller12345 · admin@voxbazaar.dev / Admin12345 · support@voxbazaar.dev / Support12345 · moderator@voxbazaar.dev / Moderator12345</p>}
   </AuthLayout>
 }
 

@@ -9,6 +9,7 @@ import { Async, FormAlert, statusLabel } from '../components/ui'
 import { formatCents } from '../lib/format'
 import { useRoute } from '../lib/router'
 import { PageHeader, Panel, StatusPill, paymentsEnabled, payoutStatusLabel } from './ui'
+import { PAYOUT_SETUP_ERRORS, explainError } from '../lib/apiErrors'
 
 
 const STATUS_COPY: Record<string, { label: string; tone: string; body: string }> = {
@@ -23,12 +24,12 @@ export function SellerPayouts() {
   const [busy, setBusy] = useState(false), [error, setError] = useState<any>(null)
   const connect = async () => {
     setBusy(true); setError(null)
-    try { const { url } = await api.seller.startPayoutOnboarding(); if (url) window.location.href = url; else res.reload() } catch (e) { setError(e) } finally { setBusy(false) }
+    try { const { url } = await api.seller.startPayoutOnboarding(); if (url) window.location.href = url; else res.reload() } catch (e) { setError(explainError(e, PAYOUT_SETUP_ERRORS)) } finally { setBusy(false) }
   }
   return <div className="flex flex-col gap-5">
     <PageHeader title="Payouts" description="Buyers pay VoxBazaar once at checkout. Your share of each order is paid to your bank through Stripe Connect. VoxBazaar never sees your bank details." />
     {!paymentsEnabled && <div className="flex items-start gap-2.5 rounded-xl bg-warn-wash px-4 py-3 text-sm leading-relaxed text-warn" role="note">
-      <AlertTriangle size={18} aria-hidden="true" className="mt-0.5 shrink-0" /><span><b>Payments aren’t enabled in this environment.</b> Setting up payouts here records a test status only. No Stripe account or bank is connected and no money moves.</span></div>}
+      <AlertTriangle size={18} aria-hidden="true" className="mt-0.5 shrink-0" /><span><b>Payments aren’t enabled in this environment.</b> In local testing, setting up payouts records a test status only; elsewhere payout setup stays unavailable until payments are switched on. No Stripe account or bank is connected and no money moves.</span></div>}
     {params.get('return') === '1' && <div role="status" className="rounded-xl bg-vb-wash px-4 py-3 text-sm text-[#114BAB]">Welcome back from Stripe. It can take a few minutes for Stripe to confirm your details; refresh this page to see the latest status.</div>}
     {params.get('refresh') === '1' && <div role="status" className="rounded-xl bg-warn-wash px-4 py-3 text-sm text-warn">Your Stripe setup link expired. Choose “Continue setup” to get a new one.</div>}
     {error && <FormAlert error={error} />}

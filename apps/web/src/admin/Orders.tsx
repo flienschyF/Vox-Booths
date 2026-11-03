@@ -14,6 +14,7 @@ import { dollarsToCents, formatCents, formatDate } from '../lib/format'
 import { href } from '../lib/router'
 import { Field, MoneyInput, PageHeader, Panel, StatusPill, inputClass } from '../seller/ui'
 import { ConfirmDialog, RequirePermission, SearchField, SidePanel } from './ui'
+import { ADMIN_REFUND_ERRORS, explainError } from '../lib/apiErrors'
 
 const REASONS = ['Item not received', 'Damaged in transit', 'Not as described', 'Seller cancelled', 'Goodwill']
 const FILTERS: [string, string, (o: any) => boolean][] = [
@@ -188,11 +189,11 @@ function OrderPanel({ order: o, canRefund, onClose, onRefunded }: { order: any; 
         <p className="m-0 mt-3 text-xs leading-relaxed text-muted">Sellers cancel unshipped shop orders from My Shop Dashboard, which refunds the buyer in full. {canRefund ? 'Use Refund for anything else.' : 'Your role can view orders but not issue refunds.'}</p>
       </section>
     </div>
-    {refund && <RefundDialog order={o} vo={refund.v} max={refund.remaining} onClose={() => setRefund(null)} onDone={(text) => { setRefund(null); setMsg(text); onRefunded(); setTimeout(() => msgRef.current?.focus(), 60) }} />}
+    {refund && <RefundDialog order={o} vo={refund.v} max={refund.remaining} onFlagged={onRefunded} onClose={() => setRefund(null)} onDone={(text) => { setRefund(null); setMsg(text); onRefunded(); setTimeout(() => msgRef.current?.focus(), 60) }} />}
   </SidePanel>
 }
 
-function RefundDialog({ order, vo, max, onClose, onDone }: { order: any; vo: any; max: number; onClose: () => void; onDone: (msg: string) => void }) {
+function RefundDialog({ order, vo, max, onClose, onDone, onFlagged }: { order: any; vo: any; max: number; onClose: () => void; onDone: (msg: string) => void; onFlagged: () => void }) {
   const [amount, setAmount] = useState((max / 100).toFixed(2)), [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false), [error, setError] = useState<any>(null)
   const errs = fieldErrors(error)
@@ -204,7 +205,10 @@ function RefundDialog({ order, vo, max, onClose, onDone }: { order: any; vo: any
     try {
       await api.admin.refund(order.id, { vendorOrderId: vo.id, amountCents: cents, reason })
       onDone(`${stripe ? 'Refunded' : 'Recorded a refund of'} ${formatCents(cents)} on ${vo.id}. The buyer was emailed.`)
-    } catch (e) { setError(e); setBusy(false) }
+    } catch (e: any) {
+      setError(explainError(e, ADMIN_REFUND_ERRORS)); setBusy(false)
+      if (e?.code === 'REFUND_REQUIRES_RECONCILIATION') onFlagged() // the order is now flagged; show that behind the dialog
+    }
   }
   return <ConfirmDialog title={`Refund ${vo.shop?.name}?`} onClose={onClose}
     actions={<><button type="button" className="vbx-btn-outline min-h-12" onClick={onClose} data-autofocus>Cancel</button>

@@ -6,6 +6,7 @@ import { api } from '../api'
 import { config } from '../config'
 import { PageIntro } from '../components/Layout'
 import { EmptyState, ErrorState, FieldError, FormAlert, LoadingBlock, statusLabel } from '../components/ui'
+import { CHECKOUT_ERRORS, explainError } from '../lib/apiErrors'
 import { StarInput } from '../components/Reviews'
 import { useCart } from '../state/cart'
 import { useSession } from '../state/session'
@@ -91,7 +92,7 @@ export function CheckoutPage() {
       if (payment?.clientSecret) { setPending({ order, clientSecret: payment.clientSecret, accessKey }); setStatus({ busy: false, error: null }); window.scrollTo({ top: 0 }); return }
       navigate(`/orders/${encodeURIComponent(order.id)}?placed=1&key=${encodeURIComponent(accessKey)}`)
     } catch (err) {
-      setStatus({ busy: false, error: err })
+      setStatus({ busy: false, error: explainError(err, CHECKOUT_ERRORS) })
       setTimeout(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 50)
     }
   }

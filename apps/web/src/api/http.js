@@ -1,6 +1,6 @@
 // Remote implementation of the VoxBazaar API contract (see docs/API_CONTRACT.md).
 // The local adapter in ./local implements exactly the same functions.
-import { http, request, tokenStore } from './client'
+import { http, refreshSession, tokenStore } from './client'
 
 const withToken = (data) => { if (data?.accessToken) tokenStore.set(data.accessToken); return data }
 
@@ -9,7 +9,8 @@ export const httpApi = {
   auth: {
     me: () => http.get('/api/auth/me'),
     restore: async () => {
-      try { await request('POST', '/api/auth/refresh', { auth: false }).then((r) => withToken(r.data)); return await http.get('/api/auth/me') }
+      // Uses the shared refresh, so restoring a session never races another refresh of the same single-use token.
+      try { return (await refreshSession()) ? await http.get('/api/auth/me') : null }
       catch { return null }
     },
     login: (body) => http.post('/api/auth/login', body, { auth: false }).then(withToken).then((d) => d.user),
