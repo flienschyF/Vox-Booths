@@ -1,11 +1,11 @@
 // Regenerates backend-routes.generated.json from a COMMITTED backend revision (read-only `git show`; it never reads a
 // worktree, so uncommitted backend work can't leak into the contract).
-// Usage (from apps/web):  node tests/contract/extract-backend-contract.mjs [git-ref]   default ref: 695db7d
+// Usage (from apps/web):  node tests/contract/extract-backend-contract.mjs [git-ref]   default ref: 95cfbf4
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const ref = process.argv[2] || '695db7d'
+const ref = process.argv[2] || '95cfbf4'
 const show = (path) => execFileSync('git', ['show', `${ref}:apps/api/src/${path}`], { encoding: 'utf8' })
 const routeFiles = ['auth', 'catalog', 'orders', 'seller', 'admin', 'misc'].map((f) => `routes/${f}.ts`)
 const sources = [...routeFiles, 'index.ts', 'lib/http.ts', 'lib/auth.ts', 'lib/services.ts', 'lib/payment-policy.ts', 'lib/transfers.ts',

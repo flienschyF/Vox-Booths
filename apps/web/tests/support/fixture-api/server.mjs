@@ -1,6 +1,6 @@
 // TEST FIXTURE ONLY: this is not the VoxBazaar API.
 // An in-memory HTTP server that answers the web app's /api/* calls with synthetic data, in the response shapes of the
-// committed backend (fix/backend-security-p0 @ 695db7d; tests/contract checks the shapes). It lets the browser tests drive
+// committed backend (fix/backend-security-p0 @ 95cfbf4; tests/contract checks the shapes). It lets the browser tests drive
 // the real production build of apps/web without a database, Stripe or any network service. It listens on loopback only.
 //
 // It models the API's rules that matter to the UI (sessions with single-use refresh tokens, order ownership, listing
@@ -275,7 +275,7 @@ export function startFixtureApi({ port = 4000 } = {}) {
       return send(ok(adminProducts().find((p) => p.id === am[2]) || {}))
     }
 
-    // ---- My Shop Dashboard writes (rules mirror routes/seller.ts at 695db7d) ----
+    // ---- My Shop Dashboard writes (rules mirror routes/seller.ts at 95cfbf4) ----
     if (key === 'PUT /api/seller/shipping') {
       const details = [], [a, z] = body.processingDays || []
       if (!Number.isInteger(body.flatRateCents) || body.flatRateCents < 0 || body.flatRateCents > 100000) details.push({ field: 'flatRateCents', message: 'Enter a shipping rate' })
@@ -306,7 +306,7 @@ export function startFixtureApi({ port = 4000 } = {}) {
         if (pm[2] && !prev) return send(err(404, 'NOT_FOUND', 'Product not found'))
         const details = [!String(body.title || '').trim() && { field: 'title', message: 'Title is required (max 140 characters)' }, !body.category && { field: 'category', message: 'Choose a category' },
           !(Number.isInteger(body.priceCents) && body.priceCents >= 100) && { field: 'priceCents', message: 'Price must be between $1.00 and $100,000' }].filter(Boolean)
-        // Like the API at 695db7d: updates must carry the version they were based on (ISO 8601 with milliseconds).
+        // Like the API at 95cfbf4: updates must carry the version they were based on (ISO 8601 with milliseconds).
         if (pm[2] && !(typeof body.updatedAt === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(body.updatedAt))) details.push({ field: 'updatedAt', message: 'Reload the listing, then save again. Updates must include the listing’s updatedAt.' })
         if (details.length) return send(invalid(details))
         if (pm[2] && body.updatedAt !== versionOf(prev)) return send(err(409, 'PRODUCT_CHANGED', 'This listing changed since you opened it, for example an item sold. Reload it to see the current stock, then save again.'))

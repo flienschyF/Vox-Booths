@@ -1,4 +1,4 @@
-// Contract checks against the COMMITTED backend (snapshot of fix/backend-security-p0 @ 695db7d in this folder).
+// Contract checks against the COMMITTED backend (snapshot of fix/backend-security-p0 @ 95cfbf4 in this folder).
 // No browser, no real backend: these check the web client and the test fixture against the backend's routes, error
 // codes and DTO fields. They do not prove the running API behaves this way; tests/integration does that.
 import { after, before, describe, test } from 'node:test'

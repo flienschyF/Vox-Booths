@@ -1,5 +1,5 @@
 // TEST FIXTURE ONLY: synthetic Marketplace Admin data (orders, refunds, reports, reviews, audit, settings) for the
-// mock-backed frontend tests. Write rules mirror apps/api/src/routes/admin.ts at 695db7d. Never used by the app.
+// mock-backed frontend tests. Write rules mirror apps/api/src/routes/admin.ts at 95cfbf4. Never used by the app.
 let state = null
 const money = (c) => '$' + (c / 100).toFixed(2)
 const shop = (id, slug, name, city, st) => ({ id, slug, name, city, state: st, logo: null })

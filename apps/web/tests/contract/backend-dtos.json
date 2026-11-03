@@ -1,6 +1,6 @@
 {
-  "note": "Response and request fields of the committed backend (fix/backend-security-p0 @ 695db7d), reviewed by hand from the mappers named in `source`. Re-check when the backend contract changes.",
-  "ref": "695db7d",
+  "note": "Response and request fields of the committed backend (fix/backend-security-p0 @ 95cfbf4), reviewed by hand from the mappers named in `source`. Re-check when the backend contract changes.",
+  "ref": "95cfbf4",
   "responses": {
     "user": { "source": "lib/auth.ts publicUser", "fields": ["id", "email", "fullName", "role", "staffRole", "shopId", "status"] },
     "session": { "source": "routes/auth.ts session() (login, register)", "fields": ["user", "accessToken"] },
