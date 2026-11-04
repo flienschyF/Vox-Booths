@@ -3,6 +3,7 @@ import { Router, fail, invalid, notFound } from '../lib/http'
 import { sql, uid, audit } from '../lib/db'
 import { currentUser, requireUser } from '../lib/auth'
 import { storeFile, UPLOAD_DIR } from '../lib/services'
+import { isSafeMediaName, resolveUploadFile } from '../lib/media-path'
 import { processStripeWebhook } from '../lib/stripe-webhooks'
 
 const IMAGE = /^image\/(jpeg|png|webp)$/, VIDEO = /^video\/(mp4|webm)$/
@@ -37,8 +38,9 @@ export function miscRoutes(r: Router) {
   })
 
   r.get('/uploads/:name', async (ctx) => {
-    const name = ctx.params.name.replace(/[^a-zA-Z0-9_.-]/g, '')
-    const file = Bun.file(UPLOAD_DIR + name)
+    const name = ctx.params.name
+    if (!isSafeMediaName(name)) notFound('File')
+    const file = Bun.file(resolveUploadFile(UPLOAD_DIR, name))
     if (!(await file.exists())) notFound('File')
     return new Response(file, { headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } })
   })

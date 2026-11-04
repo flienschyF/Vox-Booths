@@ -1,7 +1,7 @@
 // Payment requests fail closed and use bounded timeouts. Email and media retain
 // their existing local-development fallbacks.
 import { S3Client } from 'bun'
-import { mkdir } from 'node:fs/promises'
+import { uploadDirectoryFromUrl, localMediaName, writeLocalMedia } from './media-path'
 import { env } from './env'
 import { fail, ApiError } from './http'
 
@@ -75,15 +75,14 @@ export const mailLayout = (title: string, body: string) =>
 
 // ---------------- Media storage (S3 / Cloudflare R2, or local disk) ----------------
 const s3 = env.s3.bucket ? new S3Client({ bucket: env.s3.bucket, endpoint: env.s3.endpoint || undefined, accessKeyId: env.s3.accessKeyId, secretAccessKey: env.s3.secretAccessKey }) : null
-export const UPLOAD_DIR = new URL('../../uploads/', import.meta.url).pathname
+export const UPLOAD_DIR = uploadDirectoryFromUrl(new URL('../../uploads/', import.meta.url))
 
 export async function storeFile(file: File, keyName: string) {
+  const local = localMediaName(keyName)
   if (s3) {
     await s3.write(keyName, file, { type: file.type })
     return `${env.s3.publicBaseUrl}/${keyName}`
   }
-  await mkdir(UPLOAD_DIR, { recursive: true })
-  const local = keyName.replace(/\//g, '_')
-  await Bun.write(UPLOAD_DIR + local, file)
+  await writeLocalMedia(UPLOAD_DIR, local, file)
   return `${env.publicUrl}/uploads/${local}`
 }

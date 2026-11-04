@@ -1,5 +1,5 @@
 // Local synthetic seed only. No resets, migrations, remote targets or fixed passwords.
-import { assertLocalDatabaseWrite, rejectReset } from './safety'
+import { assertLocalDatabaseWrite, verifyDisposableConnection, rejectReset } from './safety'
 import { prepareSeedAccounts, type SeedAccount } from './seed-accounts'
 import { loadDatabaseConfig } from '../src/lib/database-config'
 import { loadMigrations, pendingMigrations } from './migration-plan'
@@ -8,7 +8,7 @@ import { open } from 'node:fs/promises'
 import { assertPrivateCredentialsFile } from './credentials-file'
 
 export async function seedLocal(e = process.env, accounts?: SeedAccount[]): Promise<SeedAccount[]> {
-  assertLocalDatabaseWrite(e, 'seed') // Must run before importing any DB/auth module.
+  const target = assertLocalDatabaseWrite(e, 'seed') // Must run before importing any DB/auth module.
   const config = loadDatabaseConfig(e)
   accounts ??= prepareSeedAccounts()
   const migrations = await loadMigrations()
@@ -17,6 +17,7 @@ export async function seedLocal(e = process.env, accounts?: SeedAccount[]): Prom
   const textArray = (a: string[]) => '{' + a.map(s => '"' + String(s).replace(/["\\]/g, '') + '"').join(',') + '}'
   try {
   await sql.begin(async tx => {
+    await verifyDisposableConnection(tx, target)
     await tx`select pg_catalog.pg_advisory_xact_lock(198616, 3002)`
     const history = await tx`select id, name, sha256 from voxbazaar.schema_migrations order by id`
     if (pendingMigrations(migrations, [...history]).length) throw new Error('Seed requires the complete verified migration history')

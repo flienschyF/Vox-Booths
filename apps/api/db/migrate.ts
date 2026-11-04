@@ -1,4 +1,5 @@
 import { loadMigrations, executeMigrations } from './migration-plan'
+import { assertLocalDatabaseWrite, verifyDisposableConnection } from './safety'
 import { loadDatabaseConfig } from '../src/lib/database-config'
 
 export async function main(args = process.argv.slice(2), e = process.env) {
@@ -11,11 +12,13 @@ export async function main(args = process.argv.slice(2), e = process.env) {
     return
   }
   if (!args.includes('--confirm-reviewed-migrations')) throw new Error('Explicit reviewed-migration confirmation is required')
+  const target = assertLocalDatabaseWrite(e, 'migration')
   const config = loadDatabaseConfig(e, 'migration')
   const { createDatabaseClient } = await import('../src/lib/database-client')
   const { migrationDriver } = await import('./migration-driver')
   const client = createDatabaseClient(config)
   try {
+    await verifyDisposableConnection(client, target)
     const applied = await executeMigrations(migrationDriver(client), migrations)
     console.log(applied.length ? 'Applied: ' + applied.join(', ') : 'Verified checksums; no pending migrations.')
   } finally { await client.close({ timeout: 5 }) }
