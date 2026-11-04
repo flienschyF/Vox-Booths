@@ -65,10 +65,9 @@ describe('private PostgreSQL connection configuration', () => {
 })
 
 describe('seed/integration guards before any database import', () => {
-  test('exact reviewed loopback target and action approval are required', () => {
-    expect(assertLocalDatabaseWrite(local,'seed')).toEqual({database:'vb_disposable_42'})
-    expect(() => assertLocalDatabaseWrite(local,'integration')).toThrow('approval'.toUpperCase())
-    expect(assertLocalDatabaseWrite({...local,LOCAL_DATABASE_WRITE_APPROVAL:'integration:vb_disposable_42'},'integration')).toEqual({database:'vb_disposable_42'})
+  test('legacy URL/action approval alone no longer authorizes writes', () => {
+    expect(() => assertLocalDatabaseWrite(local,'seed')).toThrow('Disposable PostgreSQL')
+    expect(() => assertLocalDatabaseWrite({...local,LOCAL_DATABASE_WRITE_APPROVAL:'integration:vb_disposable_42'},'integration')).toThrow()
   })
   test.each([
     {NODE_ENV:'production'}, {NODE_ENV:'staging'}, {NODE_ENV:undefined},
@@ -89,7 +88,7 @@ describe('seed/integration guards before any database import', () => {
   test('remote seed and reset commands fail before client import', async () => {
     await expect(seedMain(['--reset'],local)).rejects.toThrow('resets are disabled')
     await expect(seedMain(['--apply'],deployed)).rejects.toThrow()
-    await expect(seedMain(['--apply'],local)).rejects.toThrow('credentials-file')
+    await expect(seedMain(['--apply'],local)).rejects.toThrow('Disposable PostgreSQL')
   })
   test('synthetic accounts use independent random passwords and preserve catalog owner IDs', () => {
     const first = prepareSeedAccounts(), second = prepareSeedAccounts()

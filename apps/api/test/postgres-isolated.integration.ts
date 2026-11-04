@@ -1,0 +1,602 @@
+// Explicit operator-only REAL PostgreSQL checks. Never discovered by the default offline test suite.
+// Run only against a newly initialized private cluster with a matching control/PID/system identifier.
+import { SQL } from 'bun'
+import { readFileSync, writeFileSync, realpathSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { dirname, join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { randomBytes } from 'node:crypto'
+import assert from 'node:assert/strict'
+import { loadMigrations, executeMigrations, digest } from '../db/migration-plan'
+import { migrationDriver, MIGRATION_LOCK } from '../db/migration-driver'
+import { loadDatabaseConfig } from '../src/lib/database-config'
+import { createDatabaseClient } from '../src/lib/database-client'
+
+if (!import.meta.main || !process.argv.includes('--run')) {
+  console.log('Explicit isolated PostgreSQL runner: --run --control-file=<private controller file>. Never use an existing application database.')
+  process.exit(0)
+}
+const controlPath = process.argv.find(a => a.startsWith('--control-file='))?.slice('--control-file='.length)
+if (!controlPath) throw new Error('A private control file is required')
+const c = JSON.parse(readFileSync(controlPath, 'utf8'))
+const normalized = (p: string) => realpathSync(p).replace(/\\/g, '/').toLowerCase()
+assert.match(c.run, /^[a-f0-9]{32}$/)
+assert.equal(c.host, '::1')
+assert.equal(c.port, 55432)
+assert.equal(c.database, 'vb_isolated_' + c.run.slice(0,12))
+assert.equal(normalized(dirname(c.root)), normalized(tmpdir()))
+assert.equal(normalized(c.data), normalized(join(c.root,'cluster')))
+assert.equal(readFileSync(join(c.root,'isolation-marker.txt'),'utf8').trim(), c.run)
+const pid = readFileSync(join(c.data,'postmaster.pid'),'utf8').split(/\r?\n/)
+assert.equal(Number(pid[0]), c.pid)
+assert.equal(Number(pid[3]), c.port)
+const listeners = execFileSync('netstat',['-ano','-p','tcpv6'],{encoding:'utf8'})
+assert(listeners.split(/\r?\n/).some(l => l.includes('[::1]:'+c.port) && Number(l.trim().split(/\s+/).at(-1)) === c.pid), 'Private listener PID mismatch')
+const nativeMetadata = execFileSync(join(c.bin,'pg_controldata.exe'),['-D',c.data],{encoding:'utf8',env:{...process.env,LC_ALL:'C',LANG:'C'}})
+assert.equal(nativeMetadata.match(/Database system identifier:\s*(\d+)/)?.[1], c.systemIdentifier)
+
+const recheck = process.argv.includes('--recheck')
+const postflight = process.argv.includes('--postflight')
+const results: {name:string;status:'PASS'|'FAIL'|'SKIP'|'RISK';detail?:string;code?:string}[] = []
+const secrets: string[] = [c.adminPassword,c.migratorPassword,c.appPassword,c.operatorPassword].filter(Boolean)
+const redact = (input: unknown) => {
+  let s=String(input)
+  for(const value of secrets) s=s.split(value).join('[REDACTED]')
+  return s.replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,'[REDACTED_TOKEN]').slice(0,1200)
+}
+async function check(name:string,fn:()=>Promise<void>) {
+  try { await fn();results.push({name,status:'PASS'});console.log('PASS '+name);return true }
+  catch(e:any) {results.push({name,status:'FAIL',detail:redact(e?.message||e),code:String(e?.code||'')});console.log('FAIL '+name+' '+redact(e?.message||e));return false}
+}
+const skip = (name:string,detail:string) => { results.push({name,status:'SKIP',detail});console.log('SKIP '+name+': '+detail) }
+const password = () => {const p='Vb7!'+randomBytes(25).toString('base64url');secrets.push(p);return p}
+const literal = (value:string) => "'" + value.replace(/'/g,"''") + "'"
+const sqlName = (value:string) => {assert.match(value,/^[a-z][a-z0-9_]*$/);return '"'+value+'"'}
+const uri = (user:string,pass:string,db=c.database) => 'postgres://'+encodeURIComponent(user)+':'+encodeURIComponent(pass)+'@[::1]:'+c.port+'/'+db
+const pools: SQL[] = []
+const rawClient = (user:string,pass:string,db:string) => {
+  const client=new SQL({hostname:'::1',port:c.port,username:user,password:pass,database:db,tls:false,max:2,connectionTimeout:5,idleTimeout:2})
+  pools.push(client);return client
+}
+const configuredClient = (role:'runtime'|'migration') => {
+  const client=createDatabaseClient(loadDatabaseConfig({NODE_ENV:'test',DATABASE_SCHEMA:'voxbazaar',DATABASE_SSL_MODE:'disable',
+    DATABASE_URL:uri('vb_app',c.appPassword),MIGRATION_DATABASE_URL:uri('vb_migrator',c.migratorPassword)},role))
+  pools.push(client);return client
+}
+const admin=rawClient(c.adminUser,c.adminPassword,'postgres')
+let target: SQL, app: SQL, migrator: SQL
+let schemaReady=false
+const migrations=await loadMigrations()
+const root=resolve(import.meta.dir,'../../..')
+const bootstrap=join(root,'apps/api/db/bootstrap/roles.sql')
+function psql(user:string,pass:string,db:string,file:string) {
+  const r=spawnSync(join(c.bin,'psql.exe'),['-X','-h','::1','-p',String(c.port),'-U',user,'-d',db,'-v','ON_ERROR_STOP=1','-f',file],{
+    encoding:'utf8',env:{SystemRoot:process.env.SystemRoot,PATH:process.env.PATH,TEMP:process.env.TEMP,TMP:process.env.TMP,
+      PGSSLMODE:'disable',PGCONNECT_TIMEOUT:'5',PGPASSWORD:pass,LC_ALL:'C',LANG:'C'},
+  })
+  if(r.status!==0)throw new Error('psql bootstrap exit '+r.status+': '+redact(r.stderr||r.error))
+}
+async function denied(fn:()=>Promise<unknown>) {
+  try {await fn()} catch(e:any) {assert.equal(e.errno,'42501',redact(e.message));return}
+  throw new Error('Expected PostgreSQL insufficient_privilege')
+}
+async function permissionChecks() {
+  await check('All private tables and sequences are owned by vb_owner; RLS is not accidentally enabled',async()=>{
+    const rows=await target`select c.relname,pg_get_userbyid(c.relowner) as owner,c.relrowsecurity as rls
+      from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='voxbazaar' and c.relkind in ('r','S')`
+    assert.equal(rows.filter((r:any)=>r.relname!=='audit_log_id_seq').length,18)
+    for(const row of rows){assert.equal(row.owner,'vb_owner');assert.equal(row.rls,false)}
+  })
+  await check('Effective vb_app grants have no schema/database CREATE, TEMP or owner membership',async()=>{
+    const [r]=await target`select pg_has_role('vb_app','vb_owner','MEMBER') as owner,
+      pg_has_role('vb_app','vb_migrator','MEMBER') as migrator,
+      has_database_privilege('vb_app',current_database(),'CREATE') as db_create,
+      has_database_privilege('vb_app',current_database(),'TEMP') as temp,
+      exists(select 1 from pg_namespace n where has_schema_privilege('vb_app',n.oid,'CREATE')) as schema_create`
+    for(const value of Object.values(r))assert.equal(value,false)
+  })
+  for(const role of ['anon','authenticated','service_role','authenticator'])await check(role+' cannot read private application records',async()=>{
+    await denied(()=>target.begin(async tx=>{await tx.unsafe('SET LOCAL ROLE '+sqlName(role));await tx.unsafe('SELECT * FROM voxbazaar.users')}))
+  })
+  const deniedQueries=[
+    ['CREATE in private schema','CREATE TABLE voxbazaar.forbidden_probe (id integer)'],
+    ['CREATE in public schema','CREATE TABLE public.forbidden_probe (id integer)'],
+    ['CREATE TEMP table','CREATE TEMP TABLE forbidden_probe (id integer)'],
+    ['TRUNCATE history','TRUNCATE voxbazaar.schema_migrations'],
+    ['DROP history','DROP TABLE voxbazaar.schema_migrations'],
+    ['ALTER history','ALTER TABLE voxbazaar.schema_migrations ADD COLUMN forbidden integer'],
+    ['INSERT history',"INSERT INTO voxbazaar.schema_migrations(id,name,sha256) VALUES ('9998','forbidden','"+'0'.repeat(64)+"')"],
+    ['UPDATE history',"UPDATE voxbazaar.schema_migrations SET name='forbidden' WHERE false"],
+    ['DELETE history','DELETE FROM voxbazaar.schema_migrations WHERE false'],
+    ['UPDATE audit','UPDATE voxbazaar.audit_log SET actor=actor WHERE false'],
+    ['DELETE audit','DELETE FROM voxbazaar.audit_log WHERE false'],
+    ['UPDATE refunds','UPDATE voxbazaar.refunds SET reason=reason WHERE false'],
+    ['DELETE refunds','DELETE FROM voxbazaar.refunds WHERE false'],
+    ['UPDATE transfer amount','UPDATE voxbazaar.seller_transfer_operations SET amount_cents=1 WHERE false'],
+    ['UPDATE transfer key',"UPDATE voxbazaar.seller_transfer_operations SET idempotency_key='forbidden' WHERE false"],
+    ['UPDATE webhook identity',"UPDATE voxbazaar.stripe_webhook_events SET event_id='evt_forbidden' WHERE false"],
+  ]
+  for(const [label,statement]of deniedQueries)await check('Runtime denied: '+label,async()=>{
+    await denied(()=>app.begin(async tx=>{await tx.unsafe(statement!);throw new Error('Unexpected privilege; rolling back test probe')}))
+  })
+  await check('Runtime can append audit using its sequence and update allowed financial columns',async()=>{
+    const before=(await app`select id from audit_log where action='ACL audit insertion'`).length
+    await app`insert into audit_log(actor,action) values ('isolated-test','ACL audit insertion')`
+    await app`update seller_transfer_operations set state=state,attempt_count=attempt_count,lease_expires_at=lease_expires_at,
+      last_error_code=last_error_code,stripe_transfer_id=stripe_transfer_id,completed_at=completed_at,updated_at=updated_at where false`
+    await app`update stripe_webhook_events set outcome=outcome where false`
+    assert.equal((await app`select id from audit_log where action='ACL audit insertion'`).length,before+1)
+  })
+}
+async function main() {
+  // No SQL connection is constructed before the native PID/path/system-identifier checks above.
+  const [provenance]=await admin`select current_user as role,current_database() as database,inet_server_addr()::text as host,inet_server_port() as port,
+    current_setting('server_version_num')::int as version,current_setting('data_directory') as data,
+    (select system_identifier::text from pg_control_system()) as system_id`
+  assert.equal(provenance.role,c.adminUser);assert.equal(provenance.database,'postgres')
+  assert(['::1','::1/128'].includes(provenance.host), 'Unexpected server address');assert.equal(provenance.port,c.port);assert.equal(provenance.system_id,c.systemIdentifier)
+  assert(provenance.version>=160000&&provenance.version<170000);assert.equal(normalized(provenance.data),normalized(c.data))
+  results.push({name:'Native and SQL server provenance matches the fresh PostgreSQL 16 cluster',status:'PASS'})
+  if(postflight) {
+    target=rawClient(c.adminUser,c.adminPassword,c.database)
+    const roles=await target`select rolname,rolcanlogin,rolinherit,rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls
+      from pg_roles where rolname in ('vb_owner','vb_migrator','vb_app') order by rolname`
+    const [membership]=await target`select pg_has_role('vb_bootstrap_operator','vb_owner','MEMBER') as operator_owner,
+      pg_has_role('vb_migrator','vb_owner','MEMBER') as migrator_owner,pg_has_role('vb_app','vb_owner','MEMBER') as app_owner`
+    // PG16 creates a bootstrap-superuser-granted ADMIN-only edge for a non-superuser creator.
+    // Zero membership is not a valid expectation. This is NOT risk acceptance: prove and report
+    // the ability to regrant owner access, and keep that policy decision explicit.
+    await check('Role attributes and intended runtime/migrator separation match the bootstrap',async()=>{
+      assert.equal(membership.migrator_owner,true);assert.equal(membership.app_owner,false)
+      assert.equal(roles.length,3)
+      for(const row of roles){assert.equal(row.rolcanlogin,row.rolname!=='vb_owner');assert.equal(row.rolinherit,false)
+        for(const flag of ['rolsuper','rolcreatedb','rolcreaterole','rolreplication','rolbypassrls'])assert.equal(row[flag],false)}
+    })
+    const [authority]=await target`select pg_has_role('vb_bootstrap_operator','vb_owner','USAGE') as inherits_owner,
+      pg_has_role('vb_bootstrap_operator','vb_owner','SET') as can_set_owner,
+      has_schema_privilege('vb_bootstrap_operator','voxbazaar','CREATE') as owner_schema_create`
+    const creatorGrants=await target`select parent.rolname as granted_role,member.rolname as member,grantor.rolname as grantor,
+      grantor.oid::int as grantor_oid,m.admin_option,m.inherit_option,m.set_option from pg_auth_members m join pg_roles parent on parent.oid=m.roleid
+      join pg_roles member on member.oid=m.member join pg_roles grantor on grantor.oid=m.grantor
+      where parent.rolname='vb_owner' and member.rolname='vb_bootstrap_operator'`
+    await check('Bootstrap owner membership exactly matches the PG16 automatic creator ADMIN grant',async()=>{
+      assert.equal(membership.operator_owner,true)
+      assert.equal(creatorGrants.length,1)
+      const grant=creatorGrants[0]!
+      assert.equal(grant.grantor,c.adminUser);assert.equal(grant.grantor_oid,10)
+      assert.equal(grant.admin_option,true);assert.equal(grant.inherit_option,false);assert.equal(grant.set_option,false)
+    })
+    const operator=rawClient('vb_bootstrap_operator',c.operatorPassword,c.database)
+    await check('Retained creator ADMIN grant does not automatically inherit or SET owner privileges',async()=>{
+      assert.equal(authority.inherits_owner,false);assert.equal(authority.can_set_owner,false);assert.equal(authority.owner_schema_create,false)
+      await denied(()=>operator.begin(async tx=>{await tx.unsafe('SET LOCAL ROLE vb_owner')}))
+    })
+    const riskVerified=await check('Explicit security-risk probe: creator can regrant owner SET authority, then roll back',async()=>{
+      await assert.rejects(()=>operator.begin(async tx=>{
+        await tx.unsafe('GRANT vb_owner TO vb_bootstrap_operator WITH SET TRUE, INHERIT FALSE')
+        const [access]=await tx`select pg_has_role(current_user,'vb_owner','SET') as can_set_owner`
+        assert.equal(access.can_set_owner,true)
+        await tx.unsafe('SET LOCAL ROLE vb_owner')
+        const [identity]=await tx`select current_user as role`;assert.equal(identity.role,'vb_owner')
+        throw new Error('Rollback role-authority probe')
+      }),(e:any)=>e.message==='Rollback role-authority probe')
+      const after=await target`select grantor.rolname as grantor,m.admin_option,m.inherit_option,m.set_option
+        from pg_auth_members m join pg_roles grantor on grantor.oid=m.grantor
+        where m.roleid='vb_owner'::regrole and m.member='vb_bootstrap_operator'::regrole`
+      assert.equal(after.length,1);assert.equal(after[0]!.grantor,c.adminUser)
+      assert.equal(after[0]!.admin_option,true);assert.equal(after[0]!.inherit_option,false);assert.equal(after[0]!.set_option,false)
+    })
+    if(riskVerified) {
+      results.push({name:'Bootstrap creator retains regrant authority; dedicated operator policy acceptance is still required',
+        status:'RISK',detail:'Expected PG16 behavior, not an application-role bypass. No policy acceptance or hosted cleanup is implied.'})
+      console.log('RISK Bootstrap creator ADMIN authority requires explicit policy acceptance; no acceptance recorded.')
+    }
+    app=configuredClient('runtime');migrator=configuredClient('migration')
+    await check('Runtime has no role membership, ADMIN edges, CREATEROLE or inherited owner authority',async()=>{
+      const [state]=await target`select
+        (select count(*)::int from pg_auth_members where member='vb_app'::regrole) as memberships,
+        pg_has_role('vb_app','vb_owner','SET') as can_set_owner,pg_has_role('vb_app','vb_owner','USAGE') as inherits_owner`
+      assert.equal(state.memberships,0);assert.equal(state.can_set_owner,false);assert.equal(state.inherits_owner,false)
+      assert.equal(roles.find((row:any)=>row.rolname==='vb_app')!.rolcreaterole,false)
+    })
+    await check('Runtime cannot SET owner, migrator, bootstrap operator or cluster administrator',async()=>{
+      for(const role of ['vb_owner','vb_migrator','vb_bootstrap_operator',c.adminUser])
+        await denied(()=>app.begin(async tx=>{await tx.unsafe('SET LOCAL ROLE '+sqlName(role))}))
+    })
+    await check('Runtime cannot self-grant owner/migrator membership or enable CREATEROLE',async()=>{
+      for(const statement of ['GRANT vb_owner TO vb_app','GRANT vb_migrator TO vb_app','ALTER ROLE vb_app CREATEROLE'])
+        await denied(()=>app.begin(async tx=>{await tx.unsafe(statement);throw new Error('Unexpected authority; rolling back probe')}))
+    })
+    const migratorGrants=await target`select parent.rolname as granted_role,m.admin_option,m.inherit_option,m.set_option
+      from pg_auth_members m join pg_roles parent on parent.oid=m.roleid where m.member='vb_migrator'::regrole`
+    await check('Migrator has only the intended non-ADMIN, non-inherited owner SET membership',async()=>{
+      assert.equal(migratorGrants.length,1);const grant=migratorGrants[0]!
+      assert.equal(grant.granted_role,'vb_owner');assert.equal(grant.admin_option,false)
+      assert.equal(grant.inherit_option,false);assert.equal(grant.set_option,true)
+    })
+    await check('Migrator can explicitly assume owner for migrations; this is trusted DDL authority',async()=>{
+      const [before]=await migrator`select current_user as role,pg_has_role(current_user,'vb_owner','USAGE') as inherits_owner`
+      assert.equal(before.role,'vb_migrator');assert.equal(before.inherits_owner,false)
+      await migrator.begin(async tx=>{
+        await tx.unsafe('SET LOCAL ROLE vb_owner')
+        const [after]=await tx`select current_user as role`;assert.equal(after.role,'vb_owner')
+        await tx`select id from voxbazaar.schema_migrations limit 1`
+      })
+    })
+    await check('Migrator cannot grant owner membership, create roles or assume bootstrap/admin roles',async()=>{
+      for(const statement of ['GRANT vb_owner TO vb_app','CREATE ROLE forbidden_role_probe NOLOGIN',
+        'SET LOCAL ROLE vb_bootstrap_operator','SET LOCAL ROLE '+sqlName(c.adminUser)])
+        await denied(()=>migrator.begin(async tx=>{await tx.unsafe(statement);throw new Error('Unexpected authority; rolling back probe')}))
+    })
+    const [history]=await target`select has_table_privilege('vb_app','voxbazaar.schema_migrations','SELECT') as read,
+      has_table_privilege('vb_app','voxbazaar.schema_migrations','INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') as writes,
+      has_any_column_privilege('vb_app','voxbazaar.schema_migrations','INSERT,UPDATE,REFERENCES') as column_writes`
+    await check('Effective history table and column ACLs are read-only after all real tests',async()=>{
+      assert.equal(history.read,true);assert.equal(history.writes,false);assert.equal(history.column_writes,false)
+    })
+    const access=await target`select r.rolname,has_schema_privilege(r.rolname,'voxbazaar','USAGE') as usage
+      from pg_roles r where r.rolname in ('anon','authenticated','service_role','authenticator') order by r.rolname`
+    await check('All locally simulated Supabase API roles lack private-schema usage',async()=>{for(const row of access)assert.equal(row.usage,false)})
+    writeFileSync(join(c.root,'effective-permissions.json'),JSON.stringify({roles:[...roles],membership,authority,creatorGrants:[...creatorGrants],history,migratorGrants:[...migratorGrants],apiRoleSchemaUsage:[...access]},null,2)+'\n',{mode:0o600})
+    return
+  }
+  if(recheck) {
+    target=rawClient(c.adminUser,c.adminPassword,c.database);app=configuredClient('runtime')
+    const history=await app`select id,name,sha256 from schema_migrations order by id`
+    assert.deepEqual([...history].map(({id,name,sha256}:any)=>({id,name,sha256})),migrations.map(({id,name,sha256})=>({id,name,sha256})))
+    await permissionChecks()
+    await check('Two independent migrators safely apply a fresh database exactly once',async()=>{
+      const db=c.database+'_concurrent'
+      await admin.unsafe('CREATE DATABASE '+sqlName(db))
+      const fresh=rawClient(c.adminUser,c.adminPassword,db)
+      await fresh.unsafe('CREATE SCHEMA voxbazaar AUTHORIZATION vb_owner')
+      await fresh.unsafe('REVOKE ALL ON SCHEMA voxbazaar FROM PUBLIC')
+      await fresh.unsafe('REVOKE TEMPORARY ON DATABASE '+sqlName(db)+' FROM PUBLIC')
+      const make=()=>{const client=createDatabaseClient(loadDatabaseConfig({NODE_ENV:'test',DATABASE_SCHEMA:'voxbazaar',DATABASE_SSL_MODE:'disable',
+        MIGRATION_DATABASE_URL:uri('vb_migrator',c.migratorPassword,db)},'migration'));pools.push(client);return client}
+      const first=make(),second=make()
+      const settled=await Promise.allSettled([executeMigrations(migrationDriver(first),migrations),executeMigrations(migrationDriver(second),migrations)])
+      const applied=settled.flatMap(r=>r.status==='fulfilled'?r.value:[])
+      assert.equal(applied.length,4)
+      for(const r of settled)if(r.status==='rejected')assert.match(String(r.reason),/advisory lock/)
+      assert.equal((await fresh`select id from voxbazaar.schema_migrations`).length,4)
+    })
+    return
+  }
+  await admin.unsafe('CREATE DATABASE '+sqlName(c.database))
+  target=rawClient(c.adminUser,c.adminPassword,c.database)
+  // These are local identity stubs, not a Supabase installation.
+  for(const role of ['anon','authenticated','service_role','authenticator'])
+    await admin.unsafe('CREATE ROLE '+sqlName(role)+' NOLOGIN NOINHERIT '+(role==='service_role'?'BYPASSRLS':'NOBYPASSRLS'))
+  await admin.unsafe('CREATE ROLE vb_bootstrap_operator LOGIN NOINHERIT CREATEROLE NOCREATEDB NOSUPERUSER PASSWORD '+literal(c.operatorPassword))
+  await target.unsafe('GRANT CREATE ON DATABASE '+sqlName(c.database)+' TO vb_bootstrap_operator')
+  const operatorOk=await check('Committed role bootstrap under a non-superuser operator',async()=>psql('vb_bootstrap_operator',c.operatorPassword,c.database,bootstrap))
+  const existing=await target`select rolname from pg_roles where rolname in ('vb_owner','vb_migrator','vb_app')`
+  if(!operatorOk) {
+    assert.equal(existing.length,0,'Failed bootstrap must roll back its roles')
+    await check('Failed non-superuser bootstrap rolls back all application roles',async()=>assert.equal(existing.length,0))
+    if(!await check('Committed bootstrap with isolated cluster administrator (fallback for remaining tests)',async()=>psql(c.adminUser,c.adminPassword,c.database,bootstrap)))return
+  }
+  await admin.unsafe('ALTER ROLE vb_migrator PASSWORD '+literal(c.migratorPassword))
+  await admin.unsafe('ALTER ROLE vb_app PASSWORD '+literal(c.appPassword))
+  app=configuredClient('runtime');migrator=configuredClient('migration')
+  await check('Application-configured direct connection authenticates as vb_app',async()=>{
+    const [r]=await app`select current_user as role,current_setting('search_path') as path,inet_server_port() as port`
+    assert.equal(r.role,'vb_app');assert.equal(r.path,'pg_catalog,voxbazaar');assert.equal(r.port,c.port)
+  })
+  await check('Default inherited PUBLIC TEMP blocks migration preflight',async()=>{
+    const [r]=await target`select has_database_privilege('vb_app',current_database(),'TEMP') as temp`
+    assert.equal(r.temp,true)
+    await assert.rejects(()=>executeMigrations(migrationDriver(migrator),migrations),/TEMP/)
+  })
+  // Necessary only inside this proven fresh cluster/database. No Supabase infrastructure roles exist here.
+  await target.unsafe('REVOKE TEMPORARY ON DATABASE '+sqlName(c.database)+' FROM PUBLIC')
+  await check('Private-database TEMP resolution removes the runtime DDL path',async()=>{
+    const [r]=await target`select has_database_privilege('vb_app',current_database(),'TEMP') as temp`;assert.equal(r.temp,false)
+  })
+  schemaReady=await check('Apply the exact committed migrations 0001-0004',async()=>{
+    assert.deepEqual(await executeMigrations(migrationDriver(migrator),migrations),migrations.map(m=>m.name))
+  })
+  if(!schemaReady)return
+  await check('Migration history and SHA-256 receipts match the committed manifest',async()=>{
+    const rows=await app`select id,name,sha256 from schema_migrations order by id`
+    assert.deepEqual([...rows].map(({id,name,sha256}:any)=>({id,name,sha256})),migrations.map(({id,name,sha256})=>({id,name,sha256})))
+  })
+  await check('Safe no-op rerun preserves vb_app SELECT on migration history',async()=>{
+    assert.deepEqual(await executeMigrations(migrationDriver(migrator),migrations),[])
+    assert.equal((await app`select id from schema_migrations`).length,4)
+  })
+  await check('Applied checksum mismatch fails closed and preserves readiness SELECT',async()=>{
+    try {
+      await target`update voxbazaar.schema_migrations set sha256 = ${'0'.repeat(64)} where id='0001'`
+      await assert.rejects(()=>executeMigrations(migrationDriver(migrator),migrations),/checksum/)
+      assert.equal((await app`select id from schema_migrations`).length,4)
+    } finally {
+      await target`update voxbazaar.schema_migrations set sha256 = ${migrations[0]!.sha256} where id='0001'`
+    }
+  })
+  await check('A failed migration rolls back DDL and its history receipt together',async()=>{
+    const source='CREATE TABLE voxbazaar.rollback_probe (id integer); SELECT 1/0;'
+    await assert.rejects(()=>migrationDriver(migrator).locked(async db=>{
+      await db.initialize();await db.apply({id:'9999',name:'9999_rollback_probe.sql',sha256:digest(source),sql:source})
+    }))
+    const [r]=await target`select to_regclass('voxbazaar.rollback_probe') as table`
+    assert.equal(r.table,null);assert.equal((await app`select id from schema_migrations where id='9999'`).length,0)
+  })
+  await check('Real ACL revoke rolls back when a transaction fails before regrant',async()=>{
+    await assert.rejects(()=>migrator.begin(async tx=>{
+      await tx.unsafe('SET LOCAL ROLE vb_owner')
+      await tx.unsafe('REVOKE ALL ON TABLE voxbazaar.schema_migrations FROM vb_app')
+      await tx.unsafe('SELECT 1/0')
+    }))
+    assert.equal((await app`select id from schema_migrations`).length,4)
+  })
+  await check('A held advisory lock rejects another migrator without changing history',async()=>{
+    const reserved=await target.reserve()
+    try {
+      await reserved`select pg_advisory_lock(${MIGRATION_LOCK[0]},${MIGRATION_LOCK[1]})`
+      await assert.rejects(()=>executeMigrations(migrationDriver(migrator),migrations),/advisory lock/)
+    } finally {
+      await reserved`select pg_advisory_unlock(${MIGRATION_LOCK[0]},${MIGRATION_LOCK[1]})`;reserved.release()
+    }
+    assert.equal((await app`select id from schema_migrations`).length,4)
+  })
+  await check('Concurrent independent migrators serialize or reject safely',async()=>{
+    const second=configuredClient('migration')
+    const results=await Promise.allSettled([executeMigrations(migrationDriver(migrator),migrations),executeMigrations(migrationDriver(second),migrations)])
+    assert(results.some(r=>r.status==='fulfilled'))
+    for(const result of results)if(result.status==='rejected')assert.match(String(result.reason),/advisory lock/)
+    assert.equal((await app`select id from schema_migrations`).length,4)
+  })
+
+  await permissionChecks()
+  skip('Existing 14 database integration cases','Their unchanged safety guard requires loopback port 5432, which belongs to an existing service. No guard bypass or existing-database access was attempted.')
+  Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:uri('vb_app',c.appPassword),DATABASE_SCHEMA:'voxbazaar',
+    DATABASE_CONNECTION_MODE:'direct',DATABASE_SSL_MODE:'disable',DATABASE_SSL_CA_FILE:'',DATABASE_POOL_MAX:'4',
+    MIGRATION_DATABASE_URL:'',JWT_SECRET:password(),CORS_ORIGINS:'http://test',PUBLIC_API_URL:'http://test',WEB_URL:'http://test',
+    STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'',PAYMENT_SAFETY_ENABLED:'false',ALLOW_UNPAID_TEST_ORDERS:'true',
+    RESEND_API_KEY:'',S3_BUCKET:'',S3_ACCESS_KEY_ID:'',S3_SECRET_ACCESS_KEY:''})
+  let externalCalls=0
+  globalThis.fetch=(async()=>{externalCalls++;throw new Error('External network is forbidden in isolated PostgreSQL tests')}) as unknown as typeof fetch
+  const {sql:apiSql}=await import('../src/lib/db');pools.push(apiSql)
+  const {env}=await import('../src/lib/env')
+  const {handle}=await import('../src/index')
+  const {paymentStore}=await import('../src/lib/payment-store')
+  const {adjustStock}=await import('../src/lib/inventory')
+  const {createRefundService}=await import('../src/lib/refunds')
+  const {createSellerTransferService}=await import('../src/lib/transfers')
+  const {createStripeWebhookProcessor}=await import('../src/lib/stripe-webhooks')
+  const {verifyStripeSignature}=await import('../src/lib/services')
+  const suffix=c.run.slice(0,8),id=(s:string)=>s+'_'+suffix
+  const identities=[
+    {id:id('buyer_a'),email:id('buyer_a')+'@example.test',role:'buyer',staff:null,shop:null},
+    {id:id('buyer_b'),email:id('buyer_b')+'@example.test',role:'buyer',staff:null,shop:null},
+    {id:id('seller_a'),email:id('seller_a')+'@example.test',role:'seller',staff:null,shop:id('shop_a')},
+    {id:id('seller_b'),email:id('seller_b')+'@example.test',role:'seller',staff:null,shop:id('shop_b')},
+    {id:id('moderator'),email:id('moderator')+'@example.test',role:'admin',staff:'moderator',shop:null},
+    {id:id('support'),email:id('support')+'@example.test',role:'admin',staff:'support',shop:null},
+    {id:id('super_admin'),email:id('super_admin')+'@example.test',role:'admin',staff:'super_admin',shop:null},
+  ].map(u=>({...u,password:password()}))
+  const fixtureOk=await check('Synthetic fixtures commit under runtime grants and deferred user/shop FKs',async()=>{
+    await app.begin(async tx=>{
+      for(const u of identities)await tx`insert into users(id,email,password_hash,full_name,role,staff_role,shop_id)
+        values(${u.id},${u.email},${await Bun.password.hash(u.password,{algorithm:'argon2id'})},${'Synthetic '+u.id},${u.role},${u.staff},${u.shop})`
+      await tx`insert into categories(slug,name) values ('isolated-test','Synthetic test')`
+      for(const side of ['a','b']){
+        await tx`insert into shops(id,slug,owner_id,name,city,state,status,shipping)
+          values(${id('shop_'+side)},${id('synthetic-shop-'+side)},${id('seller_'+side)},${'Synthetic Shop '+side},'Test City','VA','approved',
+          ${app.json({flatRateCents:100,freeOverCents:null,pickup:true,processingDays:[1,2]})})`
+        await tx`insert into payout_accounts(shop_id,status,stripe_account_id) values(${id('shop_'+side)},'active',${'acct_'+side+'_'+suffix})`
+        await tx`insert into products(id,slug,shop_id,title,category,price_cents,stock,images,status)
+          values(${id('product_'+side)},${id('synthetic-product-'+side)},${id('shop_'+side)},${'Synthetic Product '+side},
+          'isolated-test',1000,20,${app.json(['http://test/synthetic.png'])},'published')`
+      }
+      await tx`insert into products(id,slug,shop_id,title,category,price_cents,stock,images,status)
+        values(${id('inventory')},${id('inventory')},${id('shop_a')},'Concurrent stock fixture','isolated-test',1000,5,
+        ${app.json(['http://test/synthetic.png'])},'published')`
+    })
+  })
+  if(!fixtureOk){skip('Targeted real API/payment regressions','Runtime fixture insertion failed; no production source was patched to bypass it.');return}
+  const tokens=new Map<string,string>()
+  async function call(method:string,path:string,token?:string,body?:unknown) {
+    const response=await handle(new Request('http://test'+path,{method,headers:{
+      ...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},
+      body:body===undefined?undefined:JSON.stringify(body)}))
+    return {status:response.status,payload:await response.json() as any}
+  }
+  await check('Real authentication and sessions for buyers, sellers and staff',async()=>{
+    for(const u of identities){
+      const reply=await call('POST','/api/auth/login',undefined,{email:u.email,password:u.password,client:'mobile'})
+      assert.equal(reply.status,200);assert.equal(reply.payload.data.user.id,u.id)
+      tokens.set(u.id,reply.payload.data.accessToken);secrets.push(reply.payload.data.accessToken,reply.payload.data.refreshToken)
+      if(u.id===id('buyer_a')){
+        const fresh=await call('POST','/api/auth/refresh',undefined,{refreshToken:reply.payload.data.refreshToken})
+        assert.equal(fresh.status,200)
+        secrets.push(fresh.payload.data.accessToken,fresh.payload.data.refreshToken)
+        const reused=await call('POST','/api/auth/refresh',undefined,{refreshToken:reply.payload.data.refreshToken})
+        assert.equal(reused.status,401)
+      }
+    }
+  })
+  const buyerA=tokens.get(id('buyer_a')),buyerB=tokens.get(id('buyer_b'))
+  const orderBody={items:[{productId:id('product_a'),quantity:1},{productId:id('product_b'),quantity:1}],
+    contact:{email:identities[1]!.email,fullName:'Synthetic Buyer'},address:{line1:'1 Synthetic Street',city:'Test City',state:'VA',zip:'22314'}}
+  let buyerOrder:any
+  await check('Real multi-vendor checkout persists parent, two vendor orders and inventory',async()=>{
+    const reply=await call('POST','/api/orders',buyerA,orderBody)
+    assert.equal(reply.status,201);buyerOrder=reply.payload.data
+    assert.equal(buyerOrder.order.vendorOrders.length,2)
+    assert.equal(buyerOrder.order.buyerId,id('buyer_a'))
+    assert.equal((await app`select stock from products where id=${id('product_a')}`)[0].stock,19)
+  })
+  if(buyerOrder) {
+    await check('Another buyer cannot claim an order by matching its contact email',async()=>{
+      assert.equal((await call('GET','/api/orders/'+buyerOrder.order.id,buyerB)).status,403)
+      assert.equal((await call('GET','/api/orders/'+buyerOrder.order.id,buyerA)).status,200)
+      const list=await call('GET','/api/orders',buyerB)
+      assert.equal(list.status,200);assert(!list.payload.data.some((o:any)=>o.id===buyerOrder.order.id))
+    })
+    await check('Seller order access stays scoped to its own shop',async()=>{
+      const a=await call('GET','/api/seller/orders',tokens.get(id('seller_a')))
+      const b=await call('GET','/api/seller/orders',tokens.get(id('seller_b')))
+      assert.equal(a.status,200);assert.equal(b.status,200)
+      assert(a.payload.data.every((v:any)=>v.shopId===id('shop_a')))
+      assert(b.payload.data.every((v:any)=>v.shopId===id('shop_b')))
+      const own=buyerOrder.order.vendorOrders.find((v:any)=>v.shopId===id('shop_a'))
+      assert.equal((await call('PATCH','/api/seller/orders/'+own.id,tokens.get(id('seller_b')),{status:'shipped',carrier:'USPS',tracking:'synthetic'})).status,404)
+    })
+    await check('Staff order permissions remain enforced against real data',async()=>{
+      assert.equal((await call('GET','/api/orders/'+buyerOrder.order.id,tokens.get(id('moderator')))).status,403)
+      assert.equal((await call('GET','/api/orders/'+buyerOrder.order.id,tokens.get(id('support')))).status,200)
+      assert.equal((await call('GET','/api/orders/'+buyerOrder.order.id,tokens.get(id('super_admin')))).status,200)
+    })
+  }
+  await check('Guest message submission cannot retrieve an email-matched history',async()=>{
+    const body={shopId:id('shop_a'),productId:id('product_a'),email:identities[1]!.email,body:'First synthetic question'}
+    const a=await call('POST','/api/messages',undefined,body),b=await call('POST','/api/messages',undefined,{...body,body:'Second synthetic question'})
+    assert.equal(a.status,201);assert.equal(b.status,201);assert.notEqual(a.payload.data.id,b.payload.data.id)
+    assert.equal(b.payload.data.messages.length,1);assert.equal(b.payload.data.messages[0].body,'Second synthetic question')
+    const list=await call('GET','/api/messages/threads',buyerB);assert.equal(list.status,200);assert.equal(list.payload.data.length,0)
+  })
+  await check('Concurrent real inventory transactions cannot oversell',async()=>{
+    const work=()=>apiSql.begin(tx=>adjustStock(tx,[{productId:id('inventory'),title:'Inventory fixture',quantity:4}],-1))
+    const settled=await Promise.allSettled([work(),work()])
+    assert.equal(settled.filter(r=>r.status==='fulfilled').length,1)
+    assert.equal((await app`select stock from products where id=${id('inventory')}`)[0].stock,1)
+  })
+  env.paymentSafetyEnabled=true;env.stripeSecretKey='sk_test_database_fixture';env.stripeWebhookSecret='whsec_database_fixture'
+  async function financialFixture(label:string,status='requires_payment',vendorStatus='awaiting_shipment') {
+    const orderId=id('order_'+label),vendorId=id('vo_'+label),intent='pi_'+label+'_'+suffix
+    await app.begin(async tx=>{
+      await tx`insert into orders(id,email,access_key,contact,items_cents,shipping_cents,tax_cents,total_cents,payment)
+        values(${orderId},'synthetic@example.test',${randomBytes(16).toString('hex')},${app.json({fullName:'Synthetic financial fixture'})},1000,100,60,1160,
+        ${app.json({provider:'stripe',status,intentId:intent,...(status==='paid'?{chargeId:'ch_'+label+'_'+suffix}:{})})})`
+      await tx`insert into vendor_orders(id,order_id,shop_id,items,delivery,processing_days,subtotal_cents,shipping_cents,tax_cents,platform_fee_cents,payout_cents,status,history)
+        values(${vendorId},${orderId},${id('shop_a')},${app.json([{productId:id('product_a'),title:'Synthetic Product',quantity:1}])},'ship',
+        ${app.json([1,2])},1000,100,60,50,1050,${vendorStatus},${app.json([])})`
+    })
+    return{orderId,vendorId,intent}
+  }
+  const notify=async()=>{}
+  const webhook=createStripeWebhookProcessor(paymentStore,verifyStripeSignature,notify,()=>Date.now(),(async()=>{throw new Error('Unexpected provider request')}) as any)
+  async function delivery(f:any,type:string,eventId:string) {
+    const raw=JSON.stringify({id:eventId,type,livemode:false,data:{object:{id:f.intent,amount:1160,amount_received:1160,currency:'usd',
+      latest_charge:'ch_'+f.label+'_'+suffix,status:type.endsWith('succeeded')?'succeeded':type.endsWith('canceled')?'canceled':'requires_payment_method',
+      metadata:{order_id:f.orderId}}}})
+    const t=String(Math.floor(Date.now()/1000)),key=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.stripeWebhookSecret),{name:'HMAC',hash:'SHA-256'},false,['sign'])
+    const signature=Buffer.from(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(t+'.'+raw))).toString('hex')
+    return webhook(raw,'t='+t+',v1='+signature)
+  }
+  await check('Signed concurrent webhook deliveries commit one receipt and payment effect',async()=>{
+    const f={...await financialFixture('webhook'),label:'webhook'}
+    const event='evt_pg_'+suffix
+    await Promise.all(Array.from({length:8},()=>delivery(f,'payment_intent.succeeded',event)))
+    assert.equal((await app`select event_id from stripe_webhook_events where event_id=${event}`).length,1)
+    assert.equal((await app`select payment->>'status' as status from orders where id=${f.orderId}`)[0].status,'paid')
+    assert.equal((await app`select id from audit_log where action=${'Order '+f.orderId+' paid'}`).length,1)
+  })
+  await check('Out-of-order failure/cancellation/success preserves inventory and reconciliation holds',async()=>{
+    const f={...await financialFixture('cancel'),label:'cancel'}
+    const before=(await app`select stock from products where id=${id('product_a')}`)[0].stock
+    await delivery(f,'payment_intent.payment_failed','evt_fail_'+suffix)
+    assert.equal((await app`select stock from products where id=${id('product_a')}`)[0].stock,before)
+    await Promise.all([delivery(f,'payment_intent.canceled','evt_cancel_'+suffix),delivery(f,'payment_intent.canceled','evt_cancel_'+suffix)])
+    assert.equal((await app`select stock from products where id=${id('product_a')}`)[0].stock,before+1)
+    await delivery(f,'payment_intent.succeeded','evt_late_'+suffix)
+    const [r]=await app`select payment from orders where id=${f.orderId}`
+    assert.equal(r.payment.status,'failed');assert.equal(r.payment.reconciliationRequired,true)
+  })
+  await check('Concurrent refund reservation records one refund and releases pending state atomically',async()=>{
+    const f=await financialFixture('refund','paid')
+    let calls=0
+    const refunds=createRefundService(paymentStore,(async(_path:any,params:any)=>{calls++;await Bun.sleep(30);return{id:'re_pg_'+suffix,status:'succeeded',amount:params.amount,metadata:{refund_key:params.metadata.refund_key}}}) as any)
+    const request={orderId:f.orderId,vendorOrderId:f.vendorId,kind:'admin' as const,amountCents:1160,reason:'Synthetic refund',actor:'isolated-test'}
+    const settled=await Promise.allSettled([refunds.refund(request),refunds.refund(request)])
+    assert.equal(settled.filter(r=>r.status==='fulfilled').length,1);assert.equal(calls,1)
+    assert.equal((await app`select id from refunds where vendor_order_id=${f.vendorId}`).length,1)
+    assert.equal((await app`select status from vendor_orders where id=${f.vendorId}`)[0].status,'refunded')
+    assert.equal((await app`select payment from orders where id=${f.orderId}`)[0].payment.pendingRefund,undefined)
+  })
+  await check('Persistent transfer operation uniqueness prevents duplicate mock provider sends',async()=>{
+    const f=await financialFixture('transfer','paid','delivered')
+    let posts=0
+    const service=createSellerTransferService(paymentStore,(async(_path:any,params:any,method:any)=>{
+      assert.equal(method,'POST');posts++
+      return{id:'tr_pg_'+suffix,object:'transfer',amount:params.amount,currency:params.currency,destination:params.destination,
+        source_transaction:params.source_transaction,transfer_group:params.transfer_group,metadata:params.metadata,livemode:false,reversed:false,amount_reversed:0}
+    }) as any)
+    const queue=()=>paymentStore.transaction(async tx=>{const o=await tx.lockOrder(f.orderId),v=await tx.lockVendorOrder(f.vendorId);await service.enqueue(tx,v,o.payment)})
+    await Promise.all(Array.from({length:6},queue))
+    assert.equal((await app`select vendor_order_id from seller_transfer_operations where vendor_order_id=${f.vendorId}`).length,1)
+    await Promise.all(Array.from({length:6},()=>service.process(f.vendorId)))
+    assert.equal(posts,1)
+    assert.equal((await app`select state from seller_transfer_operations where vendor_order_id=${f.vendorId}`)[0].state,'succeeded')
+  })
+  await check('Refunds cannot race an existing durable seller transfer operation',async()=>{
+    const f=await financialFixture('coordination','paid','delivered')
+    const transfer=createSellerTransferService(paymentStore,(async()=>{throw new Error('No provider send expected')}) as any)
+    await paymentStore.transaction(async tx=>{const o=await tx.lockOrder(f.orderId),v=await tx.lockVendorOrder(f.vendorId);await transfer.enqueue(tx,v,o.payment)})
+    const refunds=createRefundService(paymentStore,(async()=>{throw new Error('No provider call expected')}) as any)
+    await assert.rejects(()=>refunds.refund({orderId:f.orderId,vendorOrderId:f.vendorId,kind:'admin',amountCents:100,reason:'Synthetic race',actor:'test'}),(e:any)=>e.code==='REFUND_REQUIRES_RECONCILIATION')
+  })
+  await check('No external fetch/Stripe API was invoked',async()=>assert.equal(externalCalls,0))
+
+}
+async function tlsChecks() {
+  const ca=join(c.root,'test-ca.crt'),key=join(c.root,'server.key'),cert=join(c.root,'server.crt')
+  const reqConfig=join(c.root,'openssl-test.cnf'),ext=join(c.root,'server.ext')
+  writeFileSync(reqConfig,'[req]\ndistinguished_name=dn\n[dn]\n',{mode:0o600})
+  writeFileSync(ext,'subjectAltName=IP:::1,DNS:localhost\nextendedKeyUsage=serverAuth\n',{mode:0o600})
+  const openssl=(args:string[])=>{const r=spawnSync(c.openssl,args,{stdio:'ignore'});if(r.status!==0)throw new Error('Local TLS fixture generation failed')}
+  if(!await check('Generate disposable TLS fixtures without changing the OS trust store',async()=>{
+    openssl(['req','-x509','-newkey','rsa:2048','-nodes','-keyout',join(c.root,'test-ca.key'),'-out',ca,'-days','1','-subj','/CN=VoxBazaar Disposable Test CA','-config',reqConfig,'-addext','basicConstraints=critical,CA:TRUE'])
+    openssl(['req','-newkey','rsa:2048','-nodes','-keyout',key,'-out',join(c.root,'server.csr'),'-subj','/CN=localhost','-config',reqConfig])
+    openssl(['x509','-req','-in',join(c.root,'server.csr'),'-CA',ca,'-CAkey',join(c.root,'test-ca.key'),'-CAcreateserial','-out',cert,'-days','1','-extfile',ext])
+    await admin.unsafe('ALTER SYSTEM SET ssl_cert_file = '+literal(cert.replace(/\\/g,'/')))
+    await admin.unsafe('ALTER SYSTEM SET ssl_key_file = '+literal(key.replace(/\\/g,'/')))
+    await admin.unsafe("ALTER SYSTEM SET ssl = 'on'")
+    await admin`select pg_reload_conf()`
+    await Bun.sleep(300)
+  }))return
+  const directTls=(name:string,withCa=true)=>{
+    const client=new SQL({hostname:'::1',port:c.port,username:'vb_app',password:c.appPassword,database:c.database,max:1,connectionTimeout:3,
+      tls:{rejectUnauthorized:true,serverName:name,...(withCa?{ca:Bun.file(ca)}:{})}})
+    pools.push(client);return client
+  }
+  await check('Positive TLS control validates the test CA and certificate identity',async()=>{
+    const client=directTls('localhost')
+    const [r]=await client`select ssl,version from pg_stat_ssl where pid=pg_backend_pid()`
+    assert.equal(r.ssl,true);assert.match(r.version,/^TLS/)
+  })
+  await check('Application TLS/CA configuration works on the exact IPv6 disposable target',async()=>{
+    const client=createDatabaseClient(loadDatabaseConfig({NODE_ENV:'test',DATABASE_URL:uri('vb_app',c.appPassword),
+      DATABASE_SCHEMA:'voxbazaar',DATABASE_SSL_MODE:'verify-full',DATABASE_SSL_CA_FILE:ca}))
+    pools.push(client)
+    const [r]=await client`select ssl from pg_stat_ssl where pid=pg_backend_pid()`;assert.equal(r.ssl,true)
+  })
+  await check('TLS rejects an untrusted certificate chain',async()=>{
+    const client=directTls('localhost',false)
+    await assert.rejects(async()=>{await client`select 1`})
+  })
+  await check('TLS rejects a mismatched certificate identity',async()=>{
+    const client=directTls('wrong-identity.example.test')
+    await assert.rejects(async()=>{await client`select 1`})
+  })
+}
+try {
+  await main()
+} catch(e:any) {
+  results.push({name:'Integration harness prerequisite',status:'FAIL',detail:redact(e?.message||e),code:String(e?.code||'')})
+  console.log('FAIL integration prerequisite '+redact(e?.message||e))
+} finally {
+  if(!recheck && !postflight && schemaReady)try{await tlsChecks()}catch(e:any){results.push({name:'TLS prerequisite',status:'FAIL',detail:redact(e?.message||e)})}
+  else if(!recheck && !postflight) skip('TLS and later runtime checks','Migration/schema prerequisites did not complete.')
+  await Promise.allSettled(pools.map(pool=>pool.close({timeout:3})))
+  const report={environment:{postgres:'16.15',host:'::1',port:c.port,pid:c.pid,database:c.database,systemIdentifier:c.systemIdentifier,
+      dataDirectory:c.data,bootstrapSource:'apps/api/db/bootstrap/roles.sql',head:'95cfbf48ef1962325795809760ab119a833f9153'},
+    migrations:migrations.map(({id,name,sha256})=>({id,name,sha256})),results,
+    totals:{pass:results.filter(r=>r.status==='PASS').length,fail:results.filter(r=>r.status==='FAIL').length,skip:results.filter(r=>r.status==='SKIP').length,risk:results.filter(r=>r.status==='RISK').length}}
+  writeFileSync(join(c.root,postflight?'results-role-validation.json':recheck?'results-recheck.json':'results.json'),JSON.stringify(report,null,2)+'\n',{mode:0o600})
+  console.log('RESULTS '+JSON.stringify(report.totals))
+  process.exitCode=report.totals.fail?1:0
+}
