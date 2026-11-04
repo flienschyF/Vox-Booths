@@ -282,7 +282,7 @@ async function main() {
   app=configuredClient('runtime');migrator=configuredClient('migration')
   await check('Application-configured direct connection authenticates as vb_app',async()=>{
     const [r]=await app`select current_user as role,current_setting('search_path') as path,inet_server_port() as port`
-    assert.equal(r.role,'vb_app');assert.equal(r.path,'pg_catalog,voxbazaar');assert.equal(r.port,c.port)
+    assert.equal(r.role,'vb_app');assert.equal(r.path,'pg_catalog,voxbazaar,pg_temp');assert.equal(r.port,c.port)
   })
   await check('Default inherited PUBLIC TEMP blocks migration preflight',async()=>{
     const [r]=await target`select has_database_privilege('vb_app',current_database(),'TEMP') as temp`

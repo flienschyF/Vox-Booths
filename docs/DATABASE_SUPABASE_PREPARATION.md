@@ -1,5 +1,7 @@
 # VoxBazaar v3 — Backend and Supabase Preparation
 
+> Hosted compatibility update (2026-11-05): see [SUPABASE_HOSTED_COMPATIBILITY.md](SUPABASE_HOSTED_COMPATIBILITY.md). Historical offline/local results below are unchanged. Do not apply the former PUBLIC TEMP revoke/regrant suggestion to Supabase; managed grants must remain intact. Hosted execution and ADMIN/TEMP policy acceptance remain blocked.
+
 Prepared offline on 2026-11-03. Implementation only: no Supabase/PostgreSQL connection, SQL execution, seed, schema reset, live Stripe operation, Git commit, merge, push or deployment was performed.
 
 ## Verified foundation and scope
@@ -48,7 +50,7 @@ The bootstrap requires elevated Supabase role-management authority. Creating a s
 
 PUBLIC and Supabase anon/authenticated/service_role/authenticator receive no private-schema usage through this setup. Data API stays disabled, and voxbazaar must stay excluded from exposed schemas. Custom JWTs are not Supabase database sessions. RLS is deliberately not enabled: the Bun API retains buyer/seller/staff authorization and private DB credentials. Never give clients vb_app credentials or make vb_app a member of a privileged/service role.
 
-**Elevated database-wide blocker:** PostgreSQL normally grants TEMP to PUBLIC. REVOKE from vb_app alone cannot subtract inherited PUBLIC privileges. An operator must separately review revoking PUBLIC TEMP on the verified database, restoring necessary privileges to Supabase infrastructure roles, and removing any inherited CREATE on public/other schemas for vb_app. The code does not guess or execute these cluster/service-wide changes. The migration preflight blocks until vb_app has no TEMP/database CREATE/other-schema CREATE. Review CONNECT grants and keep runtime role ownership/memberships restricted.
+**Hosted compatibility policy (supersedes the initial TEMP proposal):** Supabase managed services depend on inherited PUBLIC TEMP/CONNECT and public-schema USAGE; do not revoke these or guess replacement service grants. The strict local migrator still requires runtime TEMP=false. Hosted inherited TEMP requires separate risk approval, actual ACL/extension inspection and a separately reviewed executor; the new hosted command is offline-only and cannot apply migrations. Runtime membership, ownership, persistent DDL, history mutation and TRUNCATE restrictions remain required. See the hosted compatibility document for residual risks and exact approval gates.
 
 Provision separate login passwords out of band via reviewed secret management, never SQL files or Git. Neither bootstrap nor this work generated database credentials.
 
@@ -56,7 +58,7 @@ Provision separate login passwords out of band via reviewed secret management, n
 
 Runtime configuration supports DATABASE_URL, DATABASE_SCHEMA, DATABASE_POOL_MAX (1..20, default 4), idle/connect timeouts, verified TLS and optional CA file. Migration pool size is fixed at 1. Supabase custom-role pooler usernames with project suffixes are accepted; the database session must actually authenticate as vb_app/vb_migrator. Deployed runtime rejects postgres/owner/migrator logins, missing URLs, public schema, weak TLS and connection-URL override parameters. TLS verifies host/certificate identity; use an approved CA file if required, never rejectUnauthorized=false.
 
-Bun applies pg_catalog,voxbazaar search_path and application_name as connection startup parameters. Manual role defaults provide the matching schema path. Direct connections and Session Pooler (5432) are intended; transaction pooling is explicitly unsupported because migration locking needs one stable session. Pooler forwarding, role defaults and TLS identity remain integration checks.
+Bun applies pg_catalog,voxbazaar,pg_temp search_path and application_name as connection startup parameters. Manual role defaults provide the matching schema path. Direct connections and Session Pooler (5432) are intended; transaction pooling is explicitly unsupported because migration locking needs one stable session. Pooler forwarding, role defaults and TLS identity remain integration checks.
 
 Explicit development/test retains the legacy localhost URL/public runtime default when settings are absent. The example instead opts into the new private schema. Remote development/test targets require verified TLS, the private schema and the dedicated vb_app role too. This compatibility path is not a deployed security configuration or an existing-data migration.
 

@@ -1,5 +1,6 @@
 import type { SQL, TransactionSQL } from 'bun'
 import type { MigrationDriver } from './migration-plan'
+import { assessMigrationPrivileges } from './migration-privileges'
 
 // One stable database-local advisory lock, held by ONE reserved session across all commits.
 export const MIGRATION_LOCK = [198616, 3001] as const
@@ -14,7 +15,7 @@ export function migrationDriver(client: SQL): MigrationDriver {
         locked = true
         const ownedTransaction = <T>(work: (tx: TransactionSQL) => Promise<T>) => connection.begin(async tx => {
           await tx.unsafe("set local role vb_owner")
-          await tx.unsafe("set local search_path = pg_catalog, voxbazaar")
+          await tx.unsafe("set local search_path = pg_catalog, voxbazaar, pg_temp")
           await tx.unsafe("set local lock_timeout = '5s'")
           await tx.unsafe("set local statement_timeout = '60s'")
           return work(tx)
@@ -37,7 +38,8 @@ export function migrationDriver(client: SQL): MigrationDriver {
               exists (select 1 from pg_catalog.pg_namespace ns where pg_catalog.has_schema_privilege('vb_app',ns.oid,'CREATE')) as app_other_ddl,
               pg_catalog.has_database_privilege('vb_app',current_database(),'CREATE') as app_db_ddl,
               pg_catalog.has_database_privilege('vb_app',current_database(),'TEMP') as app_temp`
-            if (!grants?.migrator_owner || grants.app_owner || grants.app_migrator || grants.app_memberships || grants.app_ddl || grants.app_other_ddl || grants.app_db_ddl || grants.app_temp)
+            // This executable path remains LOCAL and strict, irrespective of hosted-looking configuration.
+            if (!assessMigrationPrivileges(grants, 'local-disposable').localPrivilegeChecksPassed)
               throw new Error('Runtime/migrator privileges require separate bootstrap review (including inherited PUBLIC TEMP)')
             const [legacy] = await connection`select count(*)::int as n from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
               where n.nspname='public' and c.relname in ('users','shops','products','orders','vendor_orders','stripe_webhook_events','seller_transfer_operations')`

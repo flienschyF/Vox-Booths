@@ -8,6 +8,7 @@ From `apps/api`:
 
 ```bash
 bun run db:plan
+bun run db:plan:hosted  # offline only; --apply is unavailable
 bun run db:seed --dry-run
 bun run test:offline
 bun run typecheck
@@ -21,9 +22,9 @@ Fresh private-schema setup needs separately approved manual role bootstrap and m
 
 ## Database access
 
-Deployed environments require an explicit DATABASE_URL for `vb_app`, private schema `voxbazaar`, verified TLS and a small configurable pool (default 4). Migration execution uses only a separate MIGRATION_DATABASE_URL for `vb_migrator`, pool size 1, reserved-session advisory locking, and atomic SQL/history transactions. Direct connections and Session Pooler are supported; transaction pooling and port 6543 are refused. Do not place migration credentials in the API deployment, web/mobile settings, logs or Git.
+Deployed environments require an explicit DATABASE_URL for `vb_app`, private schema `voxbazaar`, verified TLS and a small configurable pool (default 4). Migration execution uses only a separate MIGRATION_DATABASE_URL for `vb_migrator`, pool size 1, reserved-session advisory locking, and atomic SQL/history transactions. Direct connections and Session Pooler are configuration targets; hosted identity, TLS, startup settings and session behavior still require verification. Transaction pooling and port 6543 are refused. Do not place migration credentials in the API deployment, web/mobile settings, logs or Git.
 
-The four versioned files and SHA-256 manifest are in `db/migrations`. Dry-run verifies local ordering/checksums only; it does not inspect remote history. Execution requires `--apply --confirm-reviewed-migrations`, a reviewed bootstrap and separate approval. The CLI now additionally requires the enrolled Windows-native disposable target; hosted apply needs a separate future review. Migrations refuse unversioned private data, legacy public commerce objects, unknown history or changed checksums.
+The four versioned files and SHA-256 manifest are in `db/migrations`. Dry-run verifies local ordering/checksums only; it does not inspect remote history. Execution requires `--apply --confirm-reviewed-migrations`, a reviewed bootstrap and separate approval. The CLI now additionally requires the enrolled Windows-native disposable target; hosted apply remains unavailable. The separate db:plan:hosted command validates only local review inputs/manifest and never imports a SQL client. See [SUPABASE_HOSTED_COMPATIBILITY.md](../../docs/SUPABASE_HOSTED_COMPATIBILITY.md) for PUBLIC TEMP compatibility, unaccepted ADMIN policy and the future read-only preflight. Neither a review file nor a hosted environment flag authorizes execution. Migrations refuse unversioned private data, legacy public commerce objects, unknown history or changed checksums.
 
 ## Synthetic local seed and integration tests
 

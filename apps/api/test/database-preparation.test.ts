@@ -28,7 +28,7 @@ describe('private PostgreSQL connection configuration', () => {
   })
   test('deployed runtime uses private schema, dedicated role and verified TLS', () => {
     expect(loadDatabaseConfig(deployed)).toMatchObject({schema:'voxbazaar',tls:'verify-full',max:4})
-    expect(databaseOptions(loadDatabaseConfig(deployed))).toMatchObject({tls:'verify-full',connection:{search_path:'pg_catalog,voxbazaar'}})
+    expect(databaseOptions(loadDatabaseConfig(deployed))).toMatchObject({tls:'verify-full',connection:{search_path:'pg_catalog,voxbazaar,pg_temp'}})
   })
   test('Session Pooler custom-role usernames are supported without transaction pooling', () => {
     expect(loadDatabaseConfig({...deployed,DATABASE_CONNECTION_MODE:'session',

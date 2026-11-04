@@ -16,7 +16,7 @@ GRANT vb_owner TO CURRENT_USER;
 CREATE SCHEMA voxbazaar AUTHORIZATION vb_owner;
 -- NOINHERIT operators must explicitly assume ownership authority for these ACL changes.
 SET LOCAL ROLE vb_owner;
-SET LOCAL search_path = pg_catalog, voxbazaar;
+SET LOCAL search_path = pg_catalog, voxbazaar, pg_temp;
 REVOKE ALL ON SCHEMA voxbazaar FROM PUBLIC;
 -- Supabase-specific explicit ACLs are stripped too; global public/auth/storage schemas are untouched.
 DO $bootstrap$
@@ -32,16 +32,20 @@ $bootstrap$;
 -- Restore the operator identity before revoking its temporary membership or altering login roles.
 RESET ROLE;
 REVOKE vb_owner FROM CURRENT_USER;
-ALTER ROLE vb_app SET search_path = pg_catalog, voxbazaar;
-ALTER ROLE vb_migrator SET search_path = pg_catalog, voxbazaar;
+ALTER ROLE vb_app SET search_path = pg_catalog, voxbazaar, pg_temp;
+ALTER ROLE vb_migrator SET search_path = pg_catalog, voxbazaar, pg_temp;
 ALTER ROLE vb_app SET statement_timeout = '30s';
 ALTER ROLE vb_app SET lock_timeout = '5s';
 ALTER ROLE vb_migrator SET idle_in_transaction_session_timeout = '90s';
 COMMIT;
--- REQUIRED SEPARATE DATABASE-WIDE REVIEW (not automatically executable here):
--- PUBLIC normally inherits TEMP on a database. Revoking TEMP only from vb_app cannot subtract PUBLIC.
--- A privileged operator must review REVOKE TEMPORARY ON DATABASE <verified_database> FROM PUBLIC,
--- restore necessary TEMP privileges explicitly to Supabase infrastructure roles, and verify vb_app has neither
--- TEMP nor CREATE on the database or CREATE on public/other schemas. Do not guess service role grants.
+-- HOSTED COMPATIBILITY REVIEW (not authorization to execute):
+-- Supabase managed services rely on PUBLIC CONNECT/TEMP and public-schema USAGE. Leave them intact.
+-- Revoking TEMP only from vb_app cannot subtract PUBLIC. Do not guess replacement managed-service grants.
+-- Local disposable execution still REQUIRES vb_app TEMP=false, resolved only on its verified private database.
+-- Hosted inherited TEMP requires explicit risk approval, actual ACL inspection and a separately reviewed executor.
+-- vb_app must retain no application/persistent schema CREATE, database CREATE, ownership or role membership.
+-- pg_temp is explicitly LAST to avoid implicit temporary-table shadowing; this is not an ACL or SQL-injection boundary.
+-- PG16 creator ADMIN authority can survive REVOKE above. Its operator policy is NOT accepted by this script.
+-- See docs/SUPABASE_HOSTED_COMPATIBILITY.md before any future hosted action.
 -- Grant CONNECT on the verified database to vb_migrator/vb_app if not inherited.
 -- Provision separate login passwords out of band; never paste credentials into this file or Git.
