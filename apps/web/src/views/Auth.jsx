@@ -59,8 +59,8 @@ export function LoginPage({ params }) {
       <button className="vx-button vx-button-primary" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
     </form>
     <p className="vx-auth-switch">New to VoxBazaar? <a href={href('/register' + (nextPath(params) ? '?next=' + encodeURIComponent(nextPath(params)) : ''))}>Create an account</a></p>
-    {/* Inline NODE_ENV check so production bundles drop this note and its passwords entirely. */}
-    {process.env.NODE_ENV !== 'production' && config.showDevAccounts && <p className="vx-demo-note">Staging accounts: buyer@voxbazaar.dev / Buyer12345 · blue-ridge-clayworks@voxbazaar.dev / Seller12345 · admin@voxbazaar.dev / Admin12345 · support@voxbazaar.dev / Support12345 · moderator@voxbazaar.dev / Moderator12345</p>}
+    {/* Inline NODE_ENV check so production bundles drop this development-only note entirely. */}
+    {process.env.NODE_ENV !== 'production' && config.showDevAccounts && <p className="vx-demo-note">Development: sign in with the synthetic accounts in your local seed credentials file (created by the API seed and kept outside the repository).</p>}
   </AuthLayout>
 }
 
