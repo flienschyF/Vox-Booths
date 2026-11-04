@@ -25,7 +25,8 @@ function configProblem() {
   if (/(^|\.)voxbazaar\.com$/i.test(apiHost) || /(^|\.)supabase\.(co|com|net|in)$/i.test(apiHost)) return 'refusing to run integration checks against a production or Supabase host'
   return null
 }
-const skip = configProblem()
+// node:test requires false (not null) to enable a configured suite.
+const skip = configProblem() || false
 const loopback = ['localhost', '127.0.0.1', '::1'].includes(apiHost)
 const WRITES = process.env.VB_INTEGRATION_ALLOW_WRITES === '1' && loopback
 /** Skip reason for data-changing checks, or false when they may run. */
