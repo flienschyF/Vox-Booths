@@ -12,6 +12,33 @@ export interface MigrationDatabase {
 export interface MigrationDriver { locked<T>(fn: (db: MigrationDatabase) => Promise<T>): Promise<T> }
 export const digest = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
+const FORBIDDEN = /\b(?:drop|truncate|commit|rollback|begin|concurrently)\b|\bdelete\s+from\b/i
+// CREATE [OR REPLACE] FUNCTION <header> AS $tag$ <body> $tag$ <trailer>;  (header/trailer hold no ; or $)
+const FUNCTION_DEFINITION = /\bcreate\s+(?:or\s+replace\s+)?function\b([^;$]*?)\bas\s+(\$[A-Za-z_]*\$)([\s\S]*?)\2([^;$]*);/gi
+const PINNED_SEARCH_PATH = /\bset\s+search_path\s*(?:=|to)\s*pg_catalog\s*,\s*voxbazaar\s*,\s*pg_temp\b/i
+
+/**
+ * Versioned files are transactional and additive by policy. This is a guard, not a SQL parser.
+ * PL/pgSQL needs BEGIN ... END for its blocks, which is block syntax rather than transaction control, so BEGIN is
+ * accepted only inside a CREATE FUNCTION body written in plpgsql or sql. Every other forbidden word stays forbidden
+ * everywhere, including inside function bodies; bodies may not use dynamic EXECUTE; dollar-quoted code outside a
+ * function definition (for example a DO block) is refused; and SECURITY DEFINER functions must pin search_path.
+ */
+export function assertMigrationPolicy(name: string, sql: string) {
+  const refuse = (why: string): never => { throw new Error('Unsupported destructive/nontransactional migration: ' + name + ' (' + why + ')') }
+  const code = sql.replace(/--[^\n]*/g, '')
+  const outside = code.replace(FUNCTION_DEFINITION, (_whole, header: string, _tag: string, body: string, trailer: string) => {
+    const options = header + ' ' + trailer
+    if (!/\blanguage\s+(?:plpgsql|sql)\b/i.test(options)) refuse('functions must be LANGUAGE plpgsql or sql')
+    if (FORBIDDEN.test(body.replace(/\bbegin\b/gi, ''))) refuse('forbidden statement inside a function body')
+    if (/\bexecute\b/i.test(body)) refuse('dynamic EXECUTE inside a function body')
+    if (/\bsecurity\s+definer\b/i.test(options) && !PINNED_SEARCH_PATH.test(options)) refuse('SECURITY DEFINER requires SET search_path = pg_catalog, voxbazaar, pg_temp')
+    return ' function_definition; '
+  })
+  if (/\$[A-Za-z_]*\$/.test(outside)) refuse('dollar-quoted code outside CREATE FUNCTION')
+  if (FORBIDDEN.test(outside)) refuse('forbidden statement')
+}
+
 /** Offline only: no environment loading, Bun SQL, or network imports. */
 export async function loadMigrations(directory = new URL('./migrations/', import.meta.url)): Promise<Migration[]> {
   const manifest = JSON.parse(await readFile(new URL('manifest.json', directory), 'utf8'))
@@ -26,9 +53,7 @@ export async function loadMigrations(directory = new URL('./migrations/', import
     const bytes = await readFile(new URL(item.name, directory))
     if (digest(bytes) !== item.sha256) throw new Error('Migration file checksum mismatch: ' + item.name)
     const sql = bytes.toString('utf8')
-    // These versioned files are transactional/additive by policy. This is a guard, not a SQL parser.
-    const code = sql.replace(/--[^\n]*/g, '')
-    if (/\b(?:drop|truncate|commit|rollback|begin|concurrently)\b|\bdelete\s+from\b/i.test(code)) throw new Error('Unsupported destructive/nontransactional migration: ' + item.name)
+    assertMigrationPolicy(item.name, sql)
     migrations.push({ id, name: item.name, sha256: item.sha256, sql })
   }
   return migrations

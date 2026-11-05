@@ -18,5 +18,20 @@
     "id": "0004",
     "name": "0004_runtime_privileges.sql",
     "sha256": "c881c6c63068de69b7b039718433bbe72187aaa95c9e049073a4bbb334b3be96"
+  },
+  {
+    "id": "0005",
+    "name": "0005_vendor_order_status_integrity.sql",
+    "sha256": "7ae916542ab492153cc92ff5dd2b8d3d2cea1d20672e292505be8185457f14b4"
+  },
+  {
+    "id": "0006",
+    "name": "0006_order_items.sql",
+    "sha256": "d819288a80aea931963f5b33b0a34771ee74146cc32d3893905e88486d468ee2"
+  },
+  {
+    "id": "0007",
+    "name": "0007_financial_integrity.sql",
+    "sha256": "762fbdc9ee306664177ead1465058544dcffa934a4bc6021956684e5a016a0db"
   }
 ]
