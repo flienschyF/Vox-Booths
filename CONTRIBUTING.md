@@ -1,5 +1,7 @@
 # Contributing to VoxBazaar
 
+**Start here:** `docs/collaboration/team-workflow.md` covers roles, milestones and issues, branch naming, the PR review flow and contribution tracking. `docs/collaboration/contribution-ledger.md` is the per-sprint contribution record.
+
 Use your own GitHub account and your own verified commit email (or the GitHub-provided noreply address associated with your account). Check `git config user.name` and `git config user.email` before your first commit. Never share another developer's identity or access token.
 
 Keep `main` stable. Track work in an issue with an assignee, area label, acceptance criteria, and Sprint. Start new work on `feature/<issue>-<topic>`, `fix/<issue>-<topic>`, `security/<issue>-<topic>`, or `docs/<issue>-<topic>`. Preserve every existing branch and worktree. Do not switch a dirty worktree or overwrite someone else's uncommitted changes.
