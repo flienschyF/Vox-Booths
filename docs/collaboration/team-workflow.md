@@ -27,7 +27,17 @@ All work starts from a GitHub issue. Issues are grouped by milestone:
 
 Labels: `frontend`, `backend`, `database`, `security`, `bug`, `enhancement`, `documentation`.
 
-The Project board "VoxBazaar Development" is tracked in #41. Until it exists, use milestones and assignees.
+### Project board
+
+All 43 issues are on the private Project board [VoxBazaar Development](https://github.com/users/flienschyF/projects/1). It has these fields:
+
+| Field | Values | How to use it |
+| --- | --- | --- |
+| Status | Todo → In Progress → In Review → Done | Move your issue to In Progress when you create its branch, to In Review when its PR is ready, and to Done when the PR is merged and the acceptance criteria are met. |
+| Sprint | 2-week iterations, starting Monday 2026-11-09 | The owner assigns issues to a sprint during planning. |
+| Era | Historical, Collaborative | New issues and PRs are Collaborative. Historical is reserved for the original 25-commit baseline, which has no board items. |
+
+The Project README explains how to create the All-Time Contributions and Sprint Contributions views. The board counts issues and PRs only; commit and review counts come from `contribution-ledger.md`.
 
 ## Branches
 
