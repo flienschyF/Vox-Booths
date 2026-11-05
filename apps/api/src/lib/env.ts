@@ -1,4 +1,5 @@
 import { loadDatabaseConfig } from './database-config'
+import { isObviousWeakSecret } from './credential-strength'
 const list = (v?: string) => (v || '').split(',').map((s) => s.trim()).filter(Boolean)
 
 // Only an explicit NODE_ENV of development or test counts as local. Anything else, including an unset
@@ -20,7 +21,7 @@ export function loadEnv(e: Record<string, string | undefined> = process.env) {
   if (!jwtSecret) {
     if (local) jwtSecret = DEV_JWT_SECRET
     else problems.push(`JWT_SECRET is required${where}`)
-  } else if (!local && (jwtSecret.length < 32 || /^dev-only|change-?me/i.test(jwtSecret))) {
+  } else if (!local && (jwtSecret.length < 32 || /^dev-only|change-?me/i.test(jwtSecret) || isObviousWeakSecret(jwtSecret))) {
     problems.push(`JWT_SECRET must be a random value of at least 32 characters, not a placeholder${where}`)
   }
 
