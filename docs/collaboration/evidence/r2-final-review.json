@@ -1,0 +1,1133 @@
+{
+  "schemaVersion": 2,
+  "preparedOn": "2026-11-05",
+  "displayTimeZone": "Asia/Irkutsk",
+  "scope": "Revision 3 static review plus independently executed byte-identical temporary copies in a newly created and verified isolated PostgreSQL cluster; no existing/Supabase database access and no private credential files loaded.",
+  "r2Files": [
+    {
+      "path": "docs/database/proposals/r2/0001_init.sql.draft.txt",
+      "bytes": 41633,
+      "sha256": "3530eeee74997072c66038b629c4f55351e29ae2e5b5851403f14199128eef70"
+    },
+    {
+      "path": "docs/database/proposals/r2/0001_init.sql.proposal.txt",
+      "bytes": 21815,
+      "sha256": "5b005aa7fb19d3d2798a1b26aa9f587bdf6e0d8e9644a5f6018c84f74830f280"
+    },
+    {
+      "path": "docs/database/proposals/r2/0002_security.sql.draft.txt",
+      "bytes": 12544,
+      "sha256": "b3fe737c5a0343d97b81c571197e32aa57e8b501e24571acf036e4f99bb9ba54"
+    },
+    {
+      "path": "docs/database/proposals/r2/0002_security.sql.proposal.txt",
+      "bytes": 4440,
+      "sha256": "5bd65d0201f276c21f29c14b063a421f835882628db5bd7333603474e043701f"
+    },
+    {
+      "path": "docs/database/proposals/r2/PLAN.md",
+      "bytes": 30406,
+      "sha256": "9224fb9702eab743555f2fd072583bac82547e71ced2512b8f4058ae4d8eb2e6"
+    },
+    {
+      "path": "docs/database/proposals/r2/rollback.sql.draft.txt",
+      "bytes": 6800,
+      "sha256": "3e8ccb1379935c684c051254073d356bf5e31fdb22b419d7ebc95d1bdf0f688f"
+    },
+    {
+      "path": "docs/database/proposals/r2/rollback.sql.proposal.txt",
+      "bytes": 2259,
+      "sha256": "145bc79f2f5da6e12e5c4eb51f7a2a1356655671bca45a970339c17192641abc"
+    },
+    {
+      "path": "docs/database/proposals/r2/tests/verify-r2.ts.draft.txt",
+      "bytes": 44731,
+      "sha256": "79667f25055171393ac4cf8d5446dfe413f05761db3d05f933c0c79c4d472145"
+    },
+    {
+      "path": "docs/database/proposals/r2/tools/reset-local-test-db.ts.draft.txt",
+      "bytes": 7128,
+      "sha256": "150b341f66c4105370e6427fca9350ee9f3f5398d24148a91011f3b661c6d99e"
+    }
+  ],
+  "r2TableCount": 21,
+  "r2Tables": [
+    "vbx_schema_migrations",
+    "users",
+    "refresh_tokens",
+    "categories",
+    "shops",
+    "verifications",
+    "payout_accounts",
+    "products",
+    "orders",
+    "vendor_orders",
+    "order_items",
+    "order_status_history",
+    "payments",
+    "payment_events",
+    "refunds",
+    "payout_transfers",
+    "threads",
+    "reviews",
+    "reports",
+    "settings",
+    "audit_log"
+  ],
+  "r2Findings": [
+    {
+      "id": "R2-01",
+      "status": "RESOLVED",
+      "priorSeverity": "HIGH",
+      "title": "Rollback ownership and data-loss checks",
+      "locations": [
+        "rollback.sql.draft.txt:26",
+        "rollback.sql.draft.txt:50",
+        "rollback.sql.draft.txt:81"
+      ],
+      "resolution": "Exact target claim/ledger, table/function/role ownership markers, rejection of foreign objects, and all 20 nonledger tables checked for data. Reports-only, audit-only, settings-only and foreign/unmarked/wrong-target cases pass.",
+      "testEvidence": [
+        {
+          "passed": true,
+          "name": "reports-only data blocks rollback"
+        },
+        {
+          "passed": true,
+          "name": "reports row still present after the refused rollback"
+        },
+        {
+          "passed": true,
+          "name": "audit_log-only data blocks rollback"
+        },
+        {
+          "passed": true,
+          "name": "settings-only data blocks rollback"
+        },
+        {
+          "passed": true,
+          "name": "a table R2 did not create blocks rollback"
+        },
+        {
+          "passed": true,
+          "name": "the foreign table is left untouched"
+        },
+        {
+          "passed": true,
+          "name": "a table without this target's marker blocks rollback"
+        },
+        {
+          "passed": true,
+          "name": "an API role without the R2 ownership marker blocks rollback"
+        },
+        {
+          "passed": true,
+          "name": "a different target id blocks rollback"
+        },
+        {
+          "passed": true,
+          "name": "clean rollback removes every R2 object and its role, and keeps the database claim"
+        },
+        {
+          "passed": true,
+          "name": "re-apply after rollback, then roll back again"
+        },
+        {
+          "passed": true,
+          "name": "main database with data refuses rollback without confirmation"
+        },
+        {
+          "passed": true,
+          "name": "confirmed rollback of the main database succeeds"
+        }
+      ]
+    },
+    {
+      "id": "R2-02",
+      "status": "RESOLVED",
+      "priorSeverity": "HIGH",
+      "title": "Isolated test resources and ownership-limited cleanup",
+      "locations": [
+        "tests/verify-r2.ts.draft.txt:47",
+        "tests/verify-r2.ts.draft.txt:88",
+        "tests/verify-r2.ts.draft.txt:489"
+      ],
+      "resolution": "The suite creates a fresh OS-temp cluster with run-unique names and generated ephemeral authentication, proves cluster_name/data_directory/address, refuses adoption, limits cleanup to tracked/marked resources, and compares the final resource snapshot. Independent run verified cleanup.",
+      "testEvidence": [
+        {
+          "passed": true,
+          "name": "connection reaches the cluster this run created (cluster_name + data_directory)"
+        },
+        {
+          "passed": true,
+          "name": "reset refuses to replace a database it did not create"
+        },
+        {
+          "passed": true,
+          "name": "apply refuses a database it did not create"
+        },
+        {
+          "passed": true,
+          "name": "drop leaves a database it did not create untouched"
+        },
+        {
+          "passed": true,
+          "name": "suite refuses to adopt an existing role"
+        },
+        {
+          "passed": true,
+          "name": "cluster databases and roles match the pre-run snapshot"
+        },
+        {
+          "passed": true,
+          "name": "temporary cluster stopped and its directory removed"
+        }
+      ]
+    },
+    {
+      "id": "R2-03",
+      "status": "RESOLVED",
+      "priorSeverity": "HIGH",
+      "title": "Database-name validation",
+      "locations": [
+        "tools/reset-local-test-db.ts.draft.txt:13",
+        "tools/reset-local-test-db.ts.draft.txt:20"
+      ],
+      "resolution": "ASCII single-underscore test names are limited to 48 bytes, with reserved/system names rejected before connection. Negative tests include the original 68-byte case and 63/64/49-byte boundaries.",
+      "testEvidence": [
+        {
+          "passed": true,
+          "name": "accepts 48-byte name"
+        },
+        {
+          "passed": true,
+          "name": "refuses 68-byte name (Codex example)"
+        },
+        {
+          "passed": true,
+          "name": "refuses 64-byte name"
+        },
+        {
+          "passed": true,
+          "name": "refuses 63-byte name (PostgreSQL limit)"
+        },
+        {
+          "passed": true,
+          "name": "refuses 49-byte name (over 48)"
+        },
+        {
+          "passed": true,
+          "name": "refuses reserved postgres"
+        },
+        {
+          "passed": true,
+          "name": "refuses reserved template1"
+        },
+        {
+          "passed": true,
+          "name": "refuses pg_ prefix"
+        },
+        {
+          "passed": true,
+          "name": "target check refuses an overlong name in the URL"
+        },
+        {
+          "passed": true,
+          "name": "place order: order -> vendor order -> item, stock reserved, paid via payments"
+        },
+        {
+          "passed": true,
+          "name": "partial refund: reserved pending, then succeeded"
+        }
+      ]
+    },
+    {
+      "id": "R2-04",
+      "status": "RESOLVED",
+      "priorSeverity": "HIGH",
+      "title": "Role privileges and preexisting-role refusal",
+      "locations": [
+        "0002_security.sql.draft.txt:76",
+        "0002_security.sql.draft.txt:93",
+        "0002_security.sql.draft.txt:146"
+      ],
+      "resolution": "Migration refuses every preexisting app role; creates a marked NOLOGIN/NOBYPASSRLS role; verifies attributes, memberships and exact table/column grants; rollback checks role ownership. Hostile/preexisting-role and exact-matrix tests pass.",
+      "testEvidence": [
+        {
+          "passed": true,
+          "name": "suite refuses to adopt an existing role"
+        },
+        {
+          "passed": true,
+          "name": "existing SUPERUSER role is refused"
+        },
+        {
+          "passed": true,
+          "name": "existing SUPERUSER role is refused: role and database unchanged"
+        },
+        {
+          "passed": true,
+          "name": "existing BYPASSRLS role is refused"
+        },
+        {
+          "passed": true,
+          "name": "existing BYPASSRLS role is refused: role and database unchanged"
+        },
+        {
+          "passed": true,
+          "name": "existing role with memberships is refused"
+        },
+        {
+          "passed": true,
+          "name": "existing role with memberships is refused: role and database unchanged"
+        },
+        {
+          "passed": true,
+          "name": "existing role with no extra privileges is still refused"
+        },
+        {
+          "passed": true,
+          "name": "existing role with no extra privileges is still refused: role and database unchanged"
+        },
+        {
+          "passed": true,
+          "name": "app role name other than voxbazaar_app[_test_<id>] is refused"
+        },
+        {
+          "passed": true,
+          "name": "API role has exactly the expected privilege matrix"
+        },
+        {
+          "passed": true,
+          "name": "an API role without the R2 ownership marker blocks rollback"
+        }
+      ]
+    },
+    {
+      "id": "R2-05",
+      "status": "RESOLVED_WITH_DOCUMENTED_ROLLBACK_SEMANTICS",
+      "priorSeverity": "MEDIUM",
+      "title": "Scoped ACL changes and explicit rollback contract",
+      "locations": [
+        "0002_security.sql.draft.txt:100",
+        "0002_security.sql.draft.txt:118",
+        "0002_security.sql.draft.txt:184",
+        "rollback.sql.draft.txt:10"
+      ],
+      "resolution": "Object revokes are scoped to the R2 manifest; schema/default-ACL hardening is recorded with prior values and deliberately retained on rollback. Target claims plus empty/foreign-object guards constrain execution. This is not a promise to restore every prior ACL; full reset remains a separately approved isolated-target action.",
+      "testEvidence": [
+        {
+          "passed": true,
+          "name": "refuses an unclaimed (unknown) database"
+        },
+        {
+          "passed": true,
+          "name": "refuses a database claimed for another target"
+        },
+        {
+          "passed": true,
+          "name": "refuses preexisting application data in another schema"
+        },
+        {
+          "passed": true,
+          "name": "existing role with no extra privileges is still refused"
+        },
+        {
+          "passed": true,
+          "name": "existing role with no extra privileges is still refused: role and database unchanged"
+        },
+        {
+          "passed": true,
+          "name": "Data API roles and PUBLIC hold zero privileges (hostile defaults were simulated)"
+        },
+        {
+          "passed": true,
+          "name": "prior ACLs recorded in the ledger"
+        }
+      ]
+    },
+    {
+      "id": "R2-06",
+      "status": "RESOLVED",
+      "priorSeverity": "MEDIUM",
+      "title": "Pinned search_path",
+      "locations": [
+        "0001_init.sql.draft.txt:15",
+        "0002_security.sql.draft.txt:20",
+        "rollback.sql.draft.txt:15"
+      ],
+      "resolution": "All SQL drafts pin transaction-local search_path to public; dynamic ownership-sensitive statements qualify public objects. The hostile-search_path regression creates exactly 21 public tables and no redirected tables.",
+      "testEvidence": [
+        {
+          "passed": true,
+          "name": "hostile search_path: tables still land in public, none in the other schema"
+        }
+      ]
+    },
+    {
+      "id": "R2-07",
+      "status": "RESOLVED",
+      "priorSeverity": "MEDIUM",
+      "title": "Migration helper execution guards and sanitized errors",
+      "locations": [
+        "tools/reset-local-test-db.ts.draft.txt:29",
+        "tools/reset-local-test-db.ts.draft.txt:42",
+        "tools/reset-local-test-db.ts.draft.txt:82",
+        "tools/reset-local-test-db.ts.draft.txt:98"
+      ],
+      "resolution": "No exported unguarded applySqlFile; every exported operation validates explicit opt-in, environment, loopback/protocol/parameters and ownership. SQL application is private to guarded entry points; error sanitizer removes URLs/listed secrets. Remote migration execution remains outside this local helper.",
+      "testEvidence": [
+        {
+          "passed": true,
+          "name": "target check refuses missing opt-in"
+        },
+        {
+          "passed": true,
+          "name": "target check refuses NODE_ENV=production"
+        },
+        {
+          "passed": true,
+          "name": "target check refuses a remote host"
+        },
+        {
+          "passed": true,
+          "name": "target check refuses URL parameters"
+        },
+        {
+          "passed": true,
+          "name": "target check refuses an overlong name in the URL"
+        },
+        {
+          "passed": true,
+          "name": "apply refuses a database it did not create"
+        },
+        {
+          "passed": true,
+          "name": "no exported helper runs SQL without the target checks"
+        }
+      ]
+    }
+  ],
+  "independentTests": {
+    "preparedOn": "2026-11-05",
+    "execution": "Independent execution of byte-identical temporary copies; no original R2 files modified",
+    "binaryDirectory": "C:/Program Files/PostgreSQL/16/bin",
+    "environment": "Allowlisted OS variables, NODE_ENV=test, --no-env-file; no existing database URL or credential environment passed",
+    "sourceCopies": [
+      {
+        "source": "docs/database/proposals/r2/0001_init.sql.draft.txt",
+        "sha256": "3530eeee74997072c66038b629c4f55351e29ae2e5b5851403f14199128eef70",
+        "unchangedCopy": true
+      },
+      {
+        "source": "docs/database/proposals/r2/0002_security.sql.draft.txt",
+        "sha256": "b3fe737c5a0343d97b81c571197e32aa57e8b501e24571acf036e4f99bb9ba54",
+        "unchangedCopy": true
+      },
+      {
+        "source": "docs/database/proposals/r2/rollback.sql.draft.txt",
+        "sha256": "3e8ccb1379935c684c051254073d356bf5e31fdb22b419d7ebc95d1bdf0f688f",
+        "unchangedCopy": true
+      },
+      {
+        "source": "docs/database/proposals/r2/tests/verify-r2.ts.draft.txt",
+        "sha256": "79667f25055171393ac4cf8d5446dfe413f05761db3d05f933c0c79c4d472145",
+        "unchangedCopy": true
+      },
+      {
+        "source": "docs/database/proposals/r2/tools/reset-local-test-db.ts.draft.txt",
+        "sha256": "150b341f66c4105370e6427fca9350ee9f3f5398d24148a91011f3b661c6d99e",
+        "unchangedCopy": true
+      }
+    ],
+    "elapsedSeconds": 39,
+    "exitCode": 0,
+    "timedOut": false,
+    "passed": 121,
+    "total": 121,
+    "checks": [
+      {
+        "passed": true,
+        "name": "connection reaches the cluster this run created (cluster_name + data_directory)"
+      },
+      {
+        "passed": true,
+        "name": "accepts voxbazaar_test"
+      },
+      {
+        "passed": true,
+        "name": "accepts voxbazaar_test_2"
+      },
+      {
+        "passed": true,
+        "name": "accepts vbx_r2_2b09577f_main_test"
+      },
+      {
+        "passed": true,
+        "name": "accepts 48-byte name"
+      },
+      {
+        "passed": true,
+        "name": "refuses 68-byte name (Codex example)"
+      },
+      {
+        "passed": true,
+        "name": "refuses 64-byte name"
+      },
+      {
+        "passed": true,
+        "name": "refuses 63-byte name (PostgreSQL limit)"
+      },
+      {
+        "passed": true,
+        "name": "refuses 49-byte name (over 48)"
+      },
+      {
+        "passed": true,
+        "name": "refuses uppercase"
+      },
+      {
+        "passed": true,
+        "name": "refuses double underscore"
+      },
+      {
+        "passed": true,
+        "name": "refuses leading underscore"
+      },
+      {
+        "passed": true,
+        "name": "refuses trailing underscore"
+      },
+      {
+        "passed": true,
+        "name": "refuses hyphen"
+      },
+      {
+        "passed": true,
+        "name": "refuses space"
+      },
+      {
+        "passed": true,
+        "name": "refuses quote"
+      },
+      {
+        "passed": true,
+        "name": "refuses non-ASCII"
+      },
+      {
+        "passed": true,
+        "name": "refuses no _test suffix"
+      },
+      {
+        "passed": true,
+        "name": "refuses reserved postgres"
+      },
+      {
+        "passed": true,
+        "name": "refuses reserved template1"
+      },
+      {
+        "passed": true,
+        "name": "refuses pg_ prefix"
+      },
+      {
+        "passed": true,
+        "name": "refuses leading digit"
+      },
+      {
+        "passed": true,
+        "name": "target check refuses missing opt-in"
+      },
+      {
+        "passed": true,
+        "name": "target check refuses NODE_ENV=production"
+      },
+      {
+        "passed": true,
+        "name": "target check refuses a remote host"
+      },
+      {
+        "passed": true,
+        "name": "target check refuses URL parameters"
+      },
+      {
+        "passed": true,
+        "name": "target check refuses an overlong name in the URL"
+      },
+      {
+        "passed": true,
+        "name": "reset refuses to replace a database it did not create"
+      },
+      {
+        "passed": true,
+        "name": "apply refuses a database it did not create"
+      },
+      {
+        "passed": true,
+        "name": "drop leaves a database it did not create untouched"
+      },
+      {
+        "passed": true,
+        "name": "suite refuses to adopt an existing role"
+      },
+      {
+        "passed": true,
+        "name": "no exported helper runs SQL without the target checks"
+      },
+      {
+        "passed": true,
+        "name": "errors are sanitized (URL and password removed)"
+      },
+      {
+        "passed": true,
+        "name": "refuses without vbx.target_id"
+      },
+      {
+        "passed": true,
+        "name": "refuses an unclaimed (unknown) database"
+      },
+      {
+        "passed": true,
+        "name": "refuses a database claimed for another target"
+      },
+      {
+        "passed": true,
+        "name": "refuses the legacy Supabase schema"
+      },
+      {
+        "passed": true,
+        "name": "legacy-looking database left untouched"
+      },
+      {
+        "passed": true,
+        "name": "refuses preexisting application data in another schema"
+      },
+      {
+        "passed": true,
+        "name": "refuses Supabase auth.users with rows"
+      },
+      {
+        "passed": true,
+        "name": "refuses a project with Supabase migration history"
+      },
+      {
+        "passed": true,
+        "name": "refuses a public schema that holds a function"
+      },
+      {
+        "passed": true,
+        "name": "hostile search_path: tables still land in public, none in the other schema"
+      },
+      {
+        "passed": true,
+        "name": "objects in an unknown schema are refused"
+      },
+      {
+        "passed": true,
+        "name": "existing SUPERUSER role is refused"
+      },
+      {
+        "passed": true,
+        "name": "existing SUPERUSER role is refused: role and database unchanged"
+      },
+      {
+        "passed": true,
+        "name": "existing BYPASSRLS role is refused"
+      },
+      {
+        "passed": true,
+        "name": "existing BYPASSRLS role is refused: role and database unchanged"
+      },
+      {
+        "passed": true,
+        "name": "existing role with memberships is refused"
+      },
+      {
+        "passed": true,
+        "name": "existing role with memberships is refused: role and database unchanged"
+      },
+      {
+        "passed": true,
+        "name": "existing role with no extra privileges is still refused"
+      },
+      {
+        "passed": true,
+        "name": "existing role with no extra privileges is still refused: role and database unchanged"
+      },
+      {
+        "passed": true,
+        "name": "app role name other than voxbazaar_app[_test_<id>] is refused"
+      },
+      {
+        "passed": true,
+        "name": "0001 + 0002 apply on the claimed, empty database"
+      },
+      {
+        "passed": true,
+        "name": "21 tables, all with RLS and an R2 ownership marker; 2 ledger rows"
+      },
+      {
+        "passed": true,
+        "name": "re-running 0001 is refused"
+      },
+      {
+        "passed": true,
+        "name": "re-running 0002 is refused"
+      },
+      {
+        "passed": true,
+        "name": "Data API roles and PUBLIC hold zero privileges (hostile defaults were simulated)"
+      },
+      {
+        "passed": true,
+        "name": "prior ACLs recorded in the ledger"
+      },
+      {
+        "passed": true,
+        "name": "Data API role cannot read users"
+      },
+      {
+        "passed": true,
+        "name": "API role has exactly the expected privilege matrix"
+      },
+      {
+        "passed": true,
+        "name": "users-before-shops seed outside a transaction fails"
+      },
+      {
+        "passed": true,
+        "name": "same seed order inside one transaction succeeds"
+      },
+      {
+        "passed": true,
+        "name": "register + issue and rotate refresh token"
+      },
+      {
+        "passed": true,
+        "name": "catalog full-text listing query"
+      },
+      {
+        "passed": true,
+        "name": "place order: order -> vendor order -> item, stock reserved, paid via payments"
+      },
+      {
+        "passed": true,
+        "name": "creation recorded in order_status_history with actor"
+      },
+      {
+        "passed": true,
+        "name": "order page: items aggregate keeps the API contract shape"
+      },
+      {
+        "passed": true,
+        "name": "message thread: create and append"
+      },
+      {
+        "passed": true,
+        "name": "report a listing"
+      },
+      {
+        "passed": true,
+        "name": "Open Your Shop transaction"
+      },
+      {
+        "passed": true,
+        "name": "create, edit and delete an unsold listing"
+      },
+      {
+        "passed": true,
+        "name": "cannot delete a listing that has orders"
+      },
+      {
+        "passed": true,
+        "name": "status change without an actor is refused"
+      },
+      {
+        "passed": true,
+        "name": "shipping without tracking is refused"
+      },
+      {
+        "passed": true,
+        "name": "mark shipped with tracking -> history row with metadata"
+      },
+      {
+        "passed": true,
+        "name": "invalid transition shipped -> awaiting_shipment"
+      },
+      {
+        "passed": true,
+        "name": "mark delivered"
+      },
+      {
+        "passed": true,
+        "name": "verified-purchase review, then seller reply"
+      },
+      {
+        "passed": true,
+        "name": "review attributed to another shop is refused"
+      },
+      {
+        "passed": true,
+        "name": "approve seller, moderate listing, manage staff"
+      },
+      {
+        "passed": true,
+        "name": "settings upsert + audit append"
+      },
+      {
+        "passed": true,
+        "name": "partial refund: reserved pending, then succeeded"
+      },
+      {
+        "passed": true,
+        "name": "concurrent refunds cannot exceed the total (row lock)"
+      },
+      {
+        "passed": true,
+        "name": "full refund marks the vendor order refunded, recorded with staff actor"
+      },
+      {
+        "passed": true,
+        "name": "Stripe attempt starts unpaid"
+      },
+      {
+        "passed": true,
+        "name": "second active attempt for the same order is refused"
+      },
+      {
+        "passed": true,
+        "name": "payment amount different from the order total is refused"
+      },
+      {
+        "passed": true,
+        "name": "webhook event is stored once (duplicate delivery returns no row)"
+      },
+      {
+        "passed": true,
+        "name": "processing -> succeeded marks the order paid; event marked processed"
+      },
+      {
+        "passed": true,
+        "name": "out-of-order event (succeeded -> processing) is refused"
+      },
+      {
+        "passed": true,
+        "name": "payment amount cannot be updated"
+      },
+      {
+        "passed": true,
+        "name": "API cannot write orders.payment_status directly"
+      },
+      {
+        "passed": true,
+        "name": "API cannot forge status history"
+      },
+      {
+        "passed": true,
+        "name": "payout transfer before delivery is refused"
+      },
+      {
+        "passed": true,
+        "name": "payout transfer after delivery (pending -> paid)"
+      },
+      {
+        "passed": true,
+        "name": "a second live transfer for the same vendor order is refused"
+      },
+      {
+        "passed": true,
+        "name": "TRUNCATE"
+      },
+      {
+        "passed": true,
+        "name": "CREATE TABLE"
+      },
+      {
+        "passed": true,
+        "name": "UPDATE audit_log"
+      },
+      {
+        "passed": true,
+        "name": "DELETE audit_log"
+      },
+      {
+        "passed": true,
+        "name": "DELETE orders"
+      },
+      {
+        "passed": true,
+        "name": "UPDATE order_items"
+      },
+      {
+        "passed": true,
+        "name": "DELETE users"
+      },
+      {
+        "passed": true,
+        "name": "call a trigger function directly"
+      },
+      {
+        "passed": true,
+        "name": "change the ledger"
+      },
+      {
+        "passed": true,
+        "name": "reports-only data blocks rollback"
+      },
+      {
+        "passed": true,
+        "name": "reports row still present after the refused rollback"
+      },
+      {
+        "passed": true,
+        "name": "audit_log-only data blocks rollback"
+      },
+      {
+        "passed": true,
+        "name": "settings-only data blocks rollback"
+      },
+      {
+        "passed": true,
+        "name": "a table R2 did not create blocks rollback"
+      },
+      {
+        "passed": true,
+        "name": "the foreign table is left untouched"
+      },
+      {
+        "passed": true,
+        "name": "a table without this target's marker blocks rollback"
+      },
+      {
+        "passed": true,
+        "name": "an API role without the R2 ownership marker blocks rollback"
+      },
+      {
+        "passed": true,
+        "name": "a different target id blocks rollback"
+      },
+      {
+        "passed": true,
+        "name": "clean rollback removes every R2 object and its role, and keeps the database claim"
+      },
+      {
+        "passed": true,
+        "name": "re-apply after rollback, then roll back again"
+      },
+      {
+        "passed": true,
+        "name": "main database with data refuses rollback without confirmation"
+      },
+      {
+        "passed": true,
+        "name": "confirmed rollback of the main database succeeds"
+      },
+      {
+        "passed": true,
+        "name": "cluster databases and roles match the pre-run snapshot"
+      },
+      {
+        "passed": true,
+        "name": "temporary cluster stopped and its directory removed"
+      }
+    ],
+    "runId": "2b09577f",
+    "serverIdentityProven": true,
+    "cleanupSnapshotPassed": true,
+    "temporaryClusterRemoved": true,
+    "possibleSandboxFailure": false,
+    "rawOutputStored": false,
+    "credentialsIncluded": false
+  },
+  "proposalPackaging": ".draft.txt; no executable proposal extensions and no configured execution entry-point references",
+  "sqlProposalGuardPassed": true,
+  "r2PublicationBlocker": "CLEARED for source publication as documentation drafts",
+  "historicalCredentialReuse": "UNKNOWN",
+  "overallFirstPushVerdict": "BLOCKED",
+  "remainingPublicationSecurityGate": "Previously recorded UNKNOWN reuse of historical demo/password/JWT/database defaults requires owner nonreuse verification or rotation of affected real-service credentials; no values required.",
+  "notFirstPushPrerequisites": [
+    "Stripe integration",
+    "Hosted Supabase project creation, connectivity or deployment",
+    "Production readiness or implementing the planned database runtime migration"
+  ],
+  "finalPreservation": {
+    "r2FilesUnchanged": true,
+    "refsUnchanged": true,
+    "activeBranchUnchanged": true,
+    "worktreesUnchanged": true,
+    "originUnchanged": true,
+    "stagedStateUnchanged": true,
+    "originalCommitMetadataUnchanged": true,
+    "applicationFilesUnchanged": true
+  },
+  "gitSafety": {
+    "branchReachableCommits": 25,
+    "originalHistoryUnchanged": true,
+    "gitObjectIntegrityPassed": true,
+    "worktrees": [
+      {
+        "path": "C:/PROJECT VBAZAAR/voxbazaar",
+        "status": [
+          "M .gitignore",
+          " M apps/api/.env.example",
+          " M apps/api/README.md",
+          " M apps/api/package.json",
+          " M apps/api/src/lib/db.ts",
+          " M apps/api/src/lib/env.ts",
+          " M apps/api/src/lib/services.ts",
+          " M apps/api/src/routes/auth.ts",
+          " M apps/api/src/routes/seller.ts",
+          "?? .github/ISSUE_TEMPLATE/bug_report.yml",
+          "?? .github/ISSUE_TEMPLATE/config.yml",
+          "?? .github/ISSUE_TEMPLATE/enhancement.yml",
+          "?? .github/ISSUE_TEMPLATE/task.yml",
+          "?? .github/PULL_REQUEST_TEMPLATE.md",
+          "?? CONTRIBUTING.md",
+          "?? SECURITY.md",
+          "?? apps/api/scripts/verify-database.ts",
+          "?? apps/api/src/lib/database-tls.ts",
+          "?? apps/api/test/database-tls.test.ts",
+          "?? docs/collaboration/contribution-baseline.json",
+          "?? docs/collaboration/development-workflow.md",
+          "?? docs/collaboration/evidence/credential-review.json",
+          "?? docs/collaboration/evidence/pdf-review.json",
+          "?? docs/collaboration/evidence/preparation-checks.json",
+          "?? docs/collaboration/evidence/preservation-check.json",
+          "?? docs/collaboration/evidence/r2-final-review.json",
+          "?? docs/collaboration/evidence/secret-scan-summary.json",
+          "?? docs/collaboration/evidence/tools.json",
+          "?? docs/collaboration/first-push-readiness-report.md",
+          "?? docs/collaboration/github-readiness-report.md",
+          "?? docs/collaboration/gitignore-additions.proposed.txt",
+          "?? docs/collaboration/issue-drafts.md",
+          "?? docs/collaboration/labels.proposed.json",
+          "?? docs/collaboration/main-protection.proposed.json",
+          "?? docs/collaboration/repository-settings.proposed.json",
+          "?? docs/database/proposals/README.md",
+          "?? docs/database/proposals/archive-manifest.json",
+          "?? docs/database/proposals/r2/0001_init.sql.draft.txt",
+          "?? docs/database/proposals/r2/0001_init.sql.proposal.txt",
+          "?? docs/database/proposals/r2/0002_security.sql.draft.txt",
+          "?? docs/database/proposals/r2/0002_security.sql.proposal.txt",
+          "?? docs/database/proposals/r2/PLAN.md",
+          "?? docs/database/proposals/r2/rollback.sql.draft.txt",
+          "?? docs/database/proposals/r2/rollback.sql.proposal.txt",
+          "?? docs/database/proposals/r2/tests/verify-r2.ts.draft.txt",
+          "?? docs/database/proposals/r2/tools/reset-local-test-db.ts.draft.txt",
+          "?? docs/database/proposals/voxbazaar-database-r1.sql.proposal.txt",
+          "?? scripts/security/check-sql-proposals.mjs",
+          "?? scripts/security/scan-secrets.mjs"
+        ],
+        "staged": [],
+        "namedEnvironmentIgnored": true
+      },
+      {
+        "path": "C:/PROJECT VBAZAAR/voxbazaar-backend-security-p0",
+        "status": [],
+        "staged": [],
+        "namedEnvironmentIgnored": false
+      },
+      {
+        "path": "C:/PROJECT VBAZAAR/voxbazaar-integration",
+        "status": [],
+        "staged": [],
+        "namedEnvironmentIgnored": false
+      }
+    ],
+    "rootIgnoreCasesPassed": 28,
+    "trackedIgnoredPaths": []
+  },
+  "scanner": {
+    "preparedOn": "2026-11-05",
+    "displayTimeZone": "Asia/Irkutsk",
+    "scanner": "Gitleaks",
+    "scannerVersion": "8.30.1",
+    "rules": "Unmodified built-in rules; no repository/custom suppressions or baseline; inline allow comments ignored; decoding depth 2",
+    "refs": [
+      "refs/heads/feature/foundation d06776fbc69d7ef65cf7bf4f2b1d48b58aeab8fe",
+      "refs/heads/feature/ui-ux-redesign 33ace43bf957d9eb081e60037fbdc34e2cddd744",
+      "refs/heads/fix/backend-security-p0 c507087d10738ec1d851e041f942cbbcb8945680",
+      "refs/heads/integration/ui-backend-security c7131583a528510a7117cd280142a8870f45eb4c",
+      "refs/heads/main bd6802d84f755d969821fb9bcd23d2eb543cc848"
+    ],
+    "reachableCommitCount": 25,
+    "uniqueHistoricalBlobCount": 434,
+    "worktrees": [
+      "C:/PROJECT VBAZAAR/voxbazaar",
+      "C:/PROJECT VBAZAAR/voxbazaar-backend-security-p0",
+      "C:/PROJECT VBAZAAR/voxbazaar-integration"
+    ],
+    "textUnitsScanned": 1167,
+    "blockedPrivatePaths": [],
+    "skipped": [
+      {
+        "scope": "history",
+        "blob": "000ec24a29980f7e63d8a26229dc488bc6f9f588",
+        "paths": [
+          "docs/VoxBazaar Recommendations.pdf"
+        ],
+        "commits": [
+          "c7131583a528510a7117cd280142a8870f45eb4c",
+          "9b557440e6099a794348f040cd0e6170c772683b",
+          "ab6da0550ee44be60a1caf81797f106a0d7b9e57",
+          "abc1344ec747ded75da9e5b9e5bf22a336dded82",
+          "c507087d10738ec1d851e041f942cbbcb8945680",
+          "c1c36faf05437d451e15737f9d5fb4872c8434c6",
+          "4d4b425c91334eae1f08613a301da763b4180313",
+          "ea697836c65879be599a4a39ff2bac22bf41dc43",
+          "538aa16587f3383cdf4fd6988fd6b064c5bd7995",
+          "33ace43bf957d9eb081e60037fbdc34e2cddd744",
+          "95cfbf48ef1962325795809760ab119a833f9153",
+          "5f1f72d5980cff6f295fe9b0b03d7d3f96c12b4c",
+          "695db7d92e4a50e8d3ae5a36d49aafe26e5b9745",
+          "7c04ba0bef863613be5ade946480bda40effd7bc",
+          "d6fc854a0d703991564b1f64a8393dfe595eb377",
+          "a7005f4bb58707a799acad23c5ce875d611f44d6",
+          "a94624c3ed2eed19a0e3a35a5380421ccb56c215",
+          "da6f08108e70a42ef6cd0400aad2e45d408b75aa",
+          "75514f6646b98fa03102061dcdc025aa8a19d5a9",
+          "81da8d1b3385ee18a5849dec0cee1b3d3342530f",
+          "3100dc13863e3131cec94929c92b47f52e8005b2",
+          "f6604ccdb55d4a934651064bd5c7cda3d3672480",
+          "69fdf4283f22c90a6d85daff89e2b2eb302afe6f",
+          "d06776fbc69d7ef65cf7bf4f2b1d48b58aeab8fe",
+          "bd6802d84f755d969821fb9bcd23d2eb543cc848"
+        ],
+        "reason": "binary; inspect separately"
+      },
+      {
+        "scope": "worktree",
+        "worktree": "C:/PROJECT VBAZAAR/voxbazaar",
+        "file": "docs/VoxBazaar Recommendations.pdf",
+        "reason": "binary; inspect separately"
+      },
+      {
+        "scope": "worktree",
+        "worktree": "C:/PROJECT VBAZAAR/voxbazaar-backend-security-p0",
+        "file": "docs/VoxBazaar Recommendations.pdf",
+        "reason": "binary; inspect separately"
+      },
+      {
+        "scope": "worktree",
+        "worktree": "C:/PROJECT VBAZAAR/voxbazaar-integration",
+        "file": "docs/VoxBazaar Recommendations.pdf",
+        "reason": "binary; inspect separately"
+      }
+    ],
+    "findings": [],
+    "sourceStableDuringScan": true,
+    "changedDuringScan": [],
+    "sourceCorpusFingerprint": "e0cbad3896664e69296e2d1315f6faa95d006d7b7c9d89ea9d25cf747df9169d",
+    "limitations": [
+      "Private environment files and credential stores are deliberately not opened.",
+      "Ignored generated/dependency files are excluded; binary PDFs require text extraction and visual review.",
+      "Dangling recovery objects and internal tool refs are not publication refs and are outside this branch scan.",
+      "Pattern scanning cannot establish whether demo credentials were reused by a real service."
+    ]
+  },
+  "limitations": [
+    "Only a new isolated PostgreSQL 16.15 cluster was tested; no hosted environment was contacted.",
+    "Local pattern scans cannot determine whether historical defaults were reused by a real service.",
+    "The app-role row policy is intentionally shared across tenants; backend authorization and hosted compatibility remain later runtime work, not first-push prerequisites.",
+    "The existing archive-manifest describes superseded archives; current draft hashes are recorded here."
+  ]
+}

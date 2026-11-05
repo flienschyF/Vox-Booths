@@ -1,0 +1,14 @@
+[
+  {
+    "name": "gitleaks",
+    "version": "v8.30.1",
+    "source": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip",
+    "archiveSha256": "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e"
+  },
+  {
+    "name": "poppler",
+    "version": "v26.09.0-0",
+    "source": "https://github.com/oschwartz10612/poppler-windows/releases/download/v26.09.0-0/Release-26.09.0-0.zip",
+    "archiveSha256": "7a6f256a0ddf7536182246a5733331bf4677cbcc34f4663774947ad34556c8d0"
+  }
+]

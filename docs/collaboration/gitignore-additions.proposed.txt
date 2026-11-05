@@ -1,0 +1,27 @@
+# Historical proposal; these patterns are now implemented in the active worktree's .gitignore.
+# The canonical .gitignore also includes additional generated-file exclusions.
+# Named environment files, including database.env, at any depth.
+*.env
+*.env.*
+!.env.example
+
+# Local credential stores and private configuration directories.
+.aws/
+.secrets/
+.voxbazaar-private/
+secrets/
+.netrc
+_netrc
+.pypirc
+.pgpass
+pgpass.conf
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+
+# Keep SQL source and migrations trackable; exclude dedicated dump locations.
+backups/
+dumps/
+*.pgdump
+*.sql.zst

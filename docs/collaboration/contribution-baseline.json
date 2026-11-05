@@ -1,0 +1,444 @@
+{
+  "schemaVersion": 1,
+  "project": "VoxBazaar",
+  "preparedOn": "2026-11-05",
+  "displayTimeZone": "Asia/Irkutsk",
+  "collaborationStartedAt": null,
+  "historicalEra": "Historical",
+  "collaborativeEra": "Collaborative",
+  "historicalMembership": "Unique commit SHA membership across all five existing local branch refs at preparation; author and committer metadata preserved verbatim.",
+  "reachableCommitCount": 25,
+  "nonmergeCommitCount": 23,
+  "mergeCommitCount": 2,
+  "refs": [
+    {
+      "name": "feature/foundation",
+      "sha": "d06776fbc69d7ef65cf7bf4f2b1d48b58aeab8fe"
+    },
+    {
+      "name": "feature/ui-ux-redesign",
+      "sha": "33ace43bf957d9eb081e60037fbdc34e2cddd744"
+    },
+    {
+      "name": "fix/backend-security-p0",
+      "sha": "c507087d10738ec1d851e041f942cbbcb8945680"
+    },
+    {
+      "name": "integration/ui-backend-security",
+      "sha": "c7131583a528510a7117cd280142a8870f45eb4c"
+    },
+    {
+      "name": "main",
+      "sha": "bd6802d84f755d969821fb9bcd23d2eb543cc848"
+    }
+  ],
+  "commits": [
+    {
+      "sha": "bd6802d84f755d969821fb9bcd23d2eb543cc848",
+      "parents": [],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T12:02:42+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T12:02:42+08:00"
+      }
+    },
+    {
+      "sha": "d06776fbc69d7ef65cf7bf4f2b1d48b58aeab8fe",
+      "parents": [
+        "bd6802d84f755d969821fb9bcd23d2eb543cc848"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T12:25:15+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T12:25:15+08:00"
+      }
+    },
+    {
+      "sha": "69fdf4283f22c90a6d85daff89e2b2eb302afe6f",
+      "parents": [
+        "d06776fbc69d7ef65cf7bf4f2b1d48b58aeab8fe"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T18:25:25+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T18:25:25+08:00"
+      }
+    },
+    {
+      "sha": "f6604ccdb55d4a934651064bd5c7cda3d3672480",
+      "parents": [
+        "69fdf4283f22c90a6d85daff89e2b2eb302afe6f"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T19:18:23+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T19:18:23+08:00"
+      }
+    },
+    {
+      "sha": "3100dc13863e3131cec94929c92b47f52e8005b2",
+      "parents": [
+        "f6604ccdb55d4a934651064bd5c7cda3d3672480"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T19:42:42+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T19:42:42+08:00"
+      }
+    },
+    {
+      "sha": "81da8d1b3385ee18a5849dec0cee1b3d3342530f",
+      "parents": [
+        "3100dc13863e3131cec94929c92b47f52e8005b2"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T20:14:12+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T20:14:12+08:00"
+      }
+    },
+    {
+      "sha": "75514f6646b98fa03102061dcdc025aa8a19d5a9",
+      "parents": [
+        "81da8d1b3385ee18a5849dec0cee1b3d3342530f"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T20:41:11+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T20:41:11+08:00"
+      }
+    },
+    {
+      "sha": "a94624c3ed2eed19a0e3a35a5380421ccb56c215",
+      "parents": [
+        "75514f6646b98fa03102061dcdc025aa8a19d5a9"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T23:50:42+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T23:50:42+08:00"
+      }
+    },
+    {
+      "sha": "7c04ba0bef863613be5ade946480bda40effd7bc",
+      "parents": [
+        "a94624c3ed2eed19a0e3a35a5380421ccb56c215"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T00:49:57+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T00:49:57+08:00"
+      }
+    },
+    {
+      "sha": "5f1f72d5980cff6f295fe9b0b03d7d3f96c12b4c",
+      "parents": [
+        "7c04ba0bef863613be5ade946480bda40effd7bc"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T12:56:09+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T12:56:09+08:00"
+      }
+    },
+    {
+      "sha": "33ace43bf957d9eb081e60037fbdc34e2cddd744",
+      "parents": [
+        "5f1f72d5980cff6f295fe9b0b03d7d3f96c12b4c"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T14:02:25+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T14:02:25+08:00"
+      }
+    },
+    {
+      "sha": "da6f08108e70a42ef6cd0400aad2e45d408b75aa",
+      "parents": [
+        "d06776fbc69d7ef65cf7bf4f2b1d48b58aeab8fe"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T21:45:36+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-02T21:45:36+08:00"
+      }
+    },
+    {
+      "sha": "a7005f4bb58707a799acad23c5ce875d611f44d6",
+      "parents": [
+        "da6f08108e70a42ef6cd0400aad2e45d408b75aa"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T00:24:28+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T00:24:28+08:00"
+      }
+    },
+    {
+      "sha": "d6fc854a0d703991564b1f64a8393dfe595eb377",
+      "parents": [
+        "a7005f4bb58707a799acad23c5ce875d611f44d6"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T00:42:43+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T00:42:43+08:00"
+      }
+    },
+    {
+      "sha": "695db7d92e4a50e8d3ae5a36d49aafe26e5b9745",
+      "parents": [
+        "d6fc854a0d703991564b1f64a8393dfe595eb377"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T00:53:21+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T00:53:21+08:00"
+      }
+    },
+    {
+      "sha": "95cfbf48ef1962325795809760ab119a833f9153",
+      "parents": [
+        "695db7d92e4a50e8d3ae5a36d49aafe26e5b9745"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T13:57:32+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T13:57:32+08:00"
+      }
+    },
+    {
+      "sha": "538aa16587f3383cdf4fd6988fd6b064c5bd7995",
+      "parents": [
+        "33ace43bf957d9eb081e60037fbdc34e2cddd744",
+        "95cfbf48ef1962325795809760ab119a833f9153"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T14:12:13+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T14:12:13+08:00"
+      }
+    },
+    {
+      "sha": "ea697836c65879be599a4a39ff2bac22bf41dc43",
+      "parents": [
+        "538aa16587f3383cdf4fd6988fd6b064c5bd7995"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T14:22:27+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-03T14:22:27+08:00"
+      }
+    },
+    {
+      "sha": "4d4b425c91334eae1f08613a301da763b4180313",
+      "parents": [
+        "ea697836c65879be599a4a39ff2bac22bf41dc43"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-04T09:40:42+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-04T09:40:42+08:00"
+      }
+    },
+    {
+      "sha": "c1c36faf05437d451e15737f9d5fb4872c8434c6",
+      "parents": [
+        "95cfbf48ef1962325795809760ab119a833f9153"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-04T09:43:41+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-04T09:43:41+08:00"
+      }
+    },
+    {
+      "sha": "c507087d10738ec1d851e041f942cbbcb8945680",
+      "parents": [
+        "c1c36faf05437d451e15737f9d5fb4872c8434c6"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-04T10:36:33+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-04T10:36:33+08:00"
+      }
+    },
+    {
+      "sha": "abc1344ec747ded75da9e5b9e5bf22a336dded82",
+      "parents": [
+        "4d4b425c91334eae1f08613a301da763b4180313",
+        "c507087d10738ec1d851e041f942cbbcb8945680"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-04T10:40:38+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-04T10:40:38+08:00"
+      }
+    },
+    {
+      "sha": "ab6da0550ee44be60a1caf81797f106a0d7b9e57",
+      "parents": [
+        "abc1344ec747ded75da9e5b9e5bf22a336dded82"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-05T00:38:00+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-05T00:38:00+08:00"
+      }
+    },
+    {
+      "sha": "9b557440e6099a794348f040cd0e6170c772683b",
+      "parents": [
+        "ab6da0550ee44be60a1caf81797f106a0d7b9e57"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-05T01:25:44+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-05T01:25:44+08:00"
+      }
+    },
+    {
+      "sha": "c7131583a528510a7117cd280142a8870f45eb4c",
+      "parents": [
+        "9b557440e6099a794348f040cd0e6170c772683b"
+      ],
+      "author": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-05T01:45:52+08:00"
+      },
+      "committer": {
+        "name": "flienschyF",
+        "email": "flienschy007@gmail.com",
+        "date": "2026-11-05T01:45:52+08:00"
+      }
+    }
+  ],
+  "excludedRecoveryObjects": {
+    "reason": "Not reachable from the branch tips; preserved locally, not approved for publication or contribution credit.",
+    "commits": [
+      "8a17854ef9528d8a24951b6e1f2b4f3fdc6a7e1a",
+      "ea98209dd055bd70562dab8b74edc04a0cb0c134"
+    ]
+  }
+}

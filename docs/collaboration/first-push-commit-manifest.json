@@ -1,0 +1,548 @@
+{
+  "schemaVersion": 1,
+  "preparedOn": "2026-11-05",
+  "status": "PROPOSED; approval required",
+  "originalCandidatePaths": 66,
+  "totalCandidatePaths": 68,
+  "originalBranches": [
+    {
+      "ref": "refs/heads/feature/foundation",
+      "sha": "d06776fbc69d7ef65cf7bf4f2b1d48b58aeab8fe",
+      "reachableCommits": 2,
+      "ancestorOfIntegration": true,
+      "uiVsIntegration": "0\t23"
+    },
+    {
+      "ref": "refs/heads/feature/ui-ux-redesign",
+      "sha": "33ace43bf957d9eb081e60037fbdc34e2cddd744",
+      "reachableCommits": 11,
+      "ancestorOfIntegration": true,
+      "uiVsIntegration": "0\t14"
+    },
+    {
+      "ref": "refs/heads/fix/backend-security-p0",
+      "sha": "c507087d10738ec1d851e041f942cbbcb8945680",
+      "reachableCommits": 9,
+      "ancestorOfIntegration": true,
+      "uiVsIntegration": "0\t16"
+    },
+    {
+      "ref": "refs/heads/integration/ui-backend-security",
+      "sha": "c7131583a528510a7117cd280142a8870f45eb4c",
+      "reachableCommits": 25,
+      "ancestorOfIntegration": true,
+      "uiVsIntegration": "0\t0"
+    },
+    {
+      "ref": "refs/heads/main",
+      "sha": "bd6802d84f755d969821fb9bcd23d2eb543cc848",
+      "reachableCommits": 1,
+      "ancestorOfIntegration": true,
+      "uiVsIntegration": "0\t24"
+    }
+  ],
+  "remoteVerification": {
+    "account": "flienschyF",
+    "ghAuthStatusExit": 0,
+    "repository": "flienschyF/VoxBazaar",
+    "private": true,
+    "origin": "https://github.com/flienschyF/VoxBazaar.git",
+    "remoteRefCount": 0,
+    "defaultBranchUninitialized": true,
+    "readOnlyCheck": true
+  },
+  "destinations": [
+    {
+      "branch": "chore/github-bootstrap",
+      "base": "c7131583a528510a7117cd280142a8870f45eb4c",
+      "worktree": "C:/PROJECT VBAZAAR/voxbazaar-publish-bootstrap",
+      "commitOrder": [
+        "C1",
+        "C2",
+        "C3"
+      ]
+    },
+    {
+      "branch": "security/ui-prepush-hardening",
+      "base": "33ace43bf957d9eb081e60037fbdc34e2cddd744",
+      "worktree": "C:/PROJECT VBAZAAR/voxbazaar-ui-prepush-hardening",
+      "commitOrder": [
+        "C5",
+        "C6",
+        "C4"
+      ]
+    }
+  ],
+  "commits": [
+    {
+      "id": "C1",
+      "branch": "chore/github-bootstrap",
+      "message": "chore(security): harden credential ignores and add source auditing",
+      "files": [
+        ".gitignore",
+        "scripts/security/scan-secrets.mjs"
+      ],
+      "sourceFiles": [
+        {
+          "path": ".gitignore",
+          "sha256": "6754b84115b07b617fdda51a20cf5c7c65304898b52aca3c5f18e5335d864433"
+        },
+        {
+          "path": "scripts/security/scan-secrets.mjs",
+          "sha256": "89572a4c4da7d62304154e64cd2830bf5518a18a5982bd691ac8616e01f42a81"
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "branch": "chore/github-bootstrap",
+      "message": "docs(database): publish reviewed R2 drafts with execution guards",
+      "files": [
+        "docs/database/proposals/README.md",
+        "docs/database/proposals/archive-manifest.json",
+        "docs/database/proposals/r2/0001_init.sql.draft.txt",
+        "docs/database/proposals/r2/0001_init.sql.proposal.txt",
+        "docs/database/proposals/r2/0002_security.sql.draft.txt",
+        "docs/database/proposals/r2/0002_security.sql.proposal.txt",
+        "docs/database/proposals/r2/PLAN.md",
+        "docs/database/proposals/r2/rollback.sql.draft.txt",
+        "docs/database/proposals/r2/rollback.sql.proposal.txt",
+        "docs/database/proposals/r2/tests/verify-r2.ts.draft.txt",
+        "docs/database/proposals/r2/tools/reset-local-test-db.ts.draft.txt",
+        "docs/database/proposals/voxbazaar-database-r1.sql.proposal.txt",
+        "scripts/security/check-sql-proposals.mjs"
+      ],
+      "sourceFiles": [
+        {
+          "path": "docs/database/proposals/README.md",
+          "sha256": "a77afe968aad51636008477fdef16abb505b91ee107d3ded70cade34f7e96ecd"
+        },
+        {
+          "path": "docs/database/proposals/archive-manifest.json",
+          "sha256": "bb76d354c52633d982f54c7d691b374cc7f9071590bba8c0c1b59b981737d7fd"
+        },
+        {
+          "path": "docs/database/proposals/r2/0001_init.sql.draft.txt",
+          "sha256": "3530eeee74997072c66038b629c4f55351e29ae2e5b5851403f14199128eef70"
+        },
+        {
+          "path": "docs/database/proposals/r2/0001_init.sql.proposal.txt",
+          "sha256": "5b005aa7fb19d3d2798a1b26aa9f587bdf6e0d8e9644a5f6018c84f74830f280"
+        },
+        {
+          "path": "docs/database/proposals/r2/0002_security.sql.draft.txt",
+          "sha256": "b3fe737c5a0343d97b81c571197e32aa57e8b501e24571acf036e4f99bb9ba54"
+        },
+        {
+          "path": "docs/database/proposals/r2/0002_security.sql.proposal.txt",
+          "sha256": "5bd65d0201f276c21f29c14b063a421f835882628db5bd7333603474e043701f"
+        },
+        {
+          "path": "docs/database/proposals/r2/PLAN.md",
+          "sha256": "9224fb9702eab743555f2fd072583bac82547e71ced2512b8f4058ae4d8eb2e6"
+        },
+        {
+          "path": "docs/database/proposals/r2/rollback.sql.draft.txt",
+          "sha256": "3e8ccb1379935c684c051254073d356bf5e31fdb22b419d7ebc95d1bdf0f688f"
+        },
+        {
+          "path": "docs/database/proposals/r2/rollback.sql.proposal.txt",
+          "sha256": "145bc79f2f5da6e12e5c4eb51f7a2a1356655671bca45a970339c17192641abc"
+        },
+        {
+          "path": "docs/database/proposals/r2/tests/verify-r2.ts.draft.txt",
+          "sha256": "79667f25055171393ac4cf8d5446dfe413f05761db3d05f933c0c79c4d472145"
+        },
+        {
+          "path": "docs/database/proposals/r2/tools/reset-local-test-db.ts.draft.txt",
+          "sha256": "150b341f66c4105370e6427fca9350ee9f3f5398d24148a91011f3b661c6d99e"
+        },
+        {
+          "path": "docs/database/proposals/voxbazaar-database-r1.sql.proposal.txt",
+          "sha256": "b22dce673baba67f79a143c909fd3498b8a0aaa242e8094711c063c7610e8f80"
+        },
+        {
+          "path": "scripts/security/check-sql-proposals.mjs",
+          "sha256": "a497beb014ea6a41109ba58b46e83fa7782c6a351f91b4cbd4b3c42cfbe82270"
+        }
+      ]
+    },
+    {
+      "id": "C3",
+      "branch": "chore/github-bootstrap",
+      "message": "docs(collaboration): prepare team workflow and publication evidence",
+      "files": [
+        ".github/ISSUE_TEMPLATE/bug_report.yml",
+        ".github/ISSUE_TEMPLATE/config.yml",
+        ".github/ISSUE_TEMPLATE/enhancement.yml",
+        ".github/ISSUE_TEMPLATE/task.yml",
+        ".github/PULL_REQUEST_TEMPLATE.md",
+        "CONTRIBUTING.md",
+        "SECURITY.md",
+        "docs/collaboration/contribution-baseline.json",
+        "docs/collaboration/credential-rotation-checklist.md",
+        "docs/collaboration/development-workflow.md",
+        "docs/collaboration/evidence/credential-review.json",
+        "docs/collaboration/evidence/first-push-decision.json",
+        "docs/collaboration/evidence/local-environment-verification.json",
+        "docs/collaboration/evidence/owner-credential-clarification.json",
+        "docs/collaboration/evidence/pdf-review.json",
+        "docs/collaboration/evidence/preparation-checks.json",
+        "docs/collaboration/evidence/preservation-check.json",
+        "docs/collaboration/evidence/production-credential-guards.json",
+        "docs/collaboration/evidence/production-hardening.json",
+        "docs/collaboration/evidence/r2-final-review.json",
+        "docs/collaboration/evidence/r2-independent-tests.json",
+        "docs/collaboration/evidence/secret-scan-summary.json",
+        "docs/collaboration/evidence/tools.json",
+        "docs/collaboration/first-push-commit-manifest.json",
+        "docs/collaboration/first-push-execution-plan.md",
+        "docs/collaboration/first-push-readiness-report.md",
+        "docs/collaboration/github-readiness-report.md",
+        "docs/collaboration/gitignore-additions.proposed.txt",
+        "docs/collaboration/issue-drafts.md",
+        "docs/collaboration/labels.proposed.json",
+        "docs/collaboration/main-protection.proposed.json",
+        "docs/collaboration/repository-settings.proposed.json"
+      ],
+      "sourceFiles": [
+        {
+          "path": ".github/ISSUE_TEMPLATE/bug_report.yml",
+          "sha256": "87d109bf923d6e1e29873198947a3e745dd64e1f32305d0e5a55fe0ffceba5c4"
+        },
+        {
+          "path": ".github/ISSUE_TEMPLATE/config.yml",
+          "sha256": "13064e7bea658e01e718b414fbb7b3b244f36411fe25ee2055c151f7b534547a"
+        },
+        {
+          "path": ".github/ISSUE_TEMPLATE/enhancement.yml",
+          "sha256": "c31ae1f3b61d26b8095af638c1cdf0ceac2552403a4abf42b0277ffc3a227f71"
+        },
+        {
+          "path": ".github/ISSUE_TEMPLATE/task.yml",
+          "sha256": "cd2db414d29658667d5b14fe9ae0631b511fe9986fca3388b55a39280f829734"
+        },
+        {
+          "path": ".github/PULL_REQUEST_TEMPLATE.md",
+          "sha256": "581b02e5ef3407eb29a7880a8da888e08696ce96387f2ed564b3b071ea028ee4"
+        },
+        {
+          "path": "CONTRIBUTING.md",
+          "sha256": "a8287f6acd9619443c545655e14b2631317ff240e19233171a0ed5e473e36dbe"
+        },
+        {
+          "path": "SECURITY.md",
+          "sha256": "2f85930b395c1c5cf1ae17fa854058e43b19bd4e7310c0228853d7a124811929"
+        },
+        {
+          "path": "docs/collaboration/contribution-baseline.json",
+          "sha256": "c54b02c3b0fcfc7aa97f113a2261f186e5f8bab1cffc5487d7308d852dbcb28f"
+        },
+        {
+          "path": "docs/collaboration/credential-rotation-checklist.md",
+          "sha256": "c6ae51dedd94fd8bd5eae85f54080b9413065075101f49f2cfdbd6c695c95d57"
+        },
+        {
+          "path": "docs/collaboration/development-workflow.md",
+          "sha256": "7adb075431cd3d0c3e44b0ec140324d9b44a5e6c24613ed8a88beaa9bca6ac87"
+        },
+        {
+          "path": "docs/collaboration/evidence/credential-review.json",
+          "sha256": "7af433a47ba31f8db9d250a32fcb28044a5b5c1f9db4c50c959b45a61ad9bc9f"
+        },
+        {
+          "path": "docs/collaboration/evidence/first-push-decision.json",
+          "sha256": "bc74867a6bc3b272b716602a0c3be1c6f5152172d5162649e7379cb5aa3d3e3b"
+        },
+        {
+          "path": "docs/collaboration/evidence/local-environment-verification.json",
+          "sha256": "1635d12a9c3b3b21028b249337120629c7efe4f387b8b36fac2371ae8bdb0768"
+        },
+        {
+          "path": "docs/collaboration/evidence/owner-credential-clarification.json",
+          "sha256": "e880f9354841b9564cf131cda2442e18e8a72be5296fa4dacd4a32da22e44f84"
+        },
+        {
+          "path": "docs/collaboration/evidence/pdf-review.json",
+          "sha256": "b01c625da32052e71215e45918cac3234fbaa63e01103a04fb2b7758d1fd28ff"
+        },
+        {
+          "path": "docs/collaboration/evidence/preparation-checks.json",
+          "sha256": "1b6285d8c2365f2cabffcd7c21a6a03facb59c0131c52a5b0a2018ea937dcd44"
+        },
+        {
+          "path": "docs/collaboration/evidence/preservation-check.json",
+          "sha256": "2fb8b730a2e84d25a98637c4fe8fc5bb80d529692d382bc721a20f12c4174034"
+        },
+        {
+          "path": "docs/collaboration/evidence/production-credential-guards.json",
+          "sha256": "ffa087c8797124e49e8510e4670c7d9971f231b9fd65e43a356bbd93f0ea4152"
+        },
+        {
+          "path": "docs/collaboration/evidence/production-hardening.json",
+          "sha256": "8f83f040f6e942298e7e55bcf8e8f77ea3e13ad0290a45e128fffcf9c90eaa96"
+        },
+        {
+          "path": "docs/collaboration/evidence/r2-final-review.json",
+          "sha256": "4d444c1fc6b673ef64c2e7139f5ff3d5c938cceed22b0abcf8e5205b155bc5b6"
+        },
+        {
+          "path": "docs/collaboration/evidence/r2-independent-tests.json",
+          "sha256": "e421d4584709dc46847db9fae373d493b79eb89b2442619d5fd18be492d83647"
+        },
+        {
+          "path": "docs/collaboration/evidence/secret-scan-summary.json",
+          "sha256": "0619b368b3e030ab4b7a7a33fb95193b6cba8ecd0ef67f508230ed78bb1cc493"
+        },
+        {
+          "path": "docs/collaboration/evidence/tools.json",
+          "sha256": "6b62771ff409115ac7292f4af80b426f3aa75ccb47d294df366022a7ba07d894"
+        },
+        {
+          "path": "docs/collaboration/first-push-commit-manifest.json",
+          "sha256": null,
+          "reason": "Manifest lists itself; self-hash intentionally omitted to avoid circular hashing."
+        },
+        {
+          "path": "docs/collaboration/first-push-execution-plan.md",
+          "sha256": "a5062ddb4ab3e651b2beca82d448a2b7dcb22365d985591da6eff72038e53b0f"
+        },
+        {
+          "path": "docs/collaboration/first-push-readiness-report.md",
+          "sha256": "c05cd9cbf3c0cab6f18d02df02db698914893988ae3e8a0d956769877d97c6d5"
+        },
+        {
+          "path": "docs/collaboration/github-readiness-report.md",
+          "sha256": "da3389fd2463831bda7ce62eb3bbb798aa911e09f60facecd6d8aa3a521af586"
+        },
+        {
+          "path": "docs/collaboration/gitignore-additions.proposed.txt",
+          "sha256": "fe5d7401b4ab4c8e4a008f5d65e0a1c437123affe6a845ff6bac97067be1b2c1"
+        },
+        {
+          "path": "docs/collaboration/issue-drafts.md",
+          "sha256": "05581eae9f26569e8ab343be7bc2c15b8d1928e2cf82893852aed5d8f0e8bf28"
+        },
+        {
+          "path": "docs/collaboration/labels.proposed.json",
+          "sha256": "6bb38e1d999c72d685d19f226afc8664e850c3a1440dd468900ee814b18e4d6a"
+        },
+        {
+          "path": "docs/collaboration/main-protection.proposed.json",
+          "sha256": "74eee20892e04454a2d76c30bea8591394c729105aac5fc85b27c153eec6fb90"
+        },
+        {
+          "path": "docs/collaboration/repository-settings.proposed.json",
+          "sha256": "042a0b6257ea56bf3bc0c8f9d4bbe4dcfda15277b82feea8b65a8eceacf65f62"
+        }
+      ]
+    },
+    {
+      "id": "C4",
+      "branch": "security/ui-prepush-hardening",
+      "message": "fix(api): reject unsafe credentials and guard local database tools",
+      "files": [
+        ".github/workflows/ci.yml",
+        "apps/api/.env.example",
+        "apps/api/README.md",
+        "apps/api/db/local-write-safety.ts",
+        "apps/api/db/migrate.ts",
+        "apps/api/db/seed.ts",
+        "apps/api/package.json",
+        "apps/api/scripts/verify-database.ts",
+        "apps/api/src/lib/database-tls.ts",
+        "apps/api/src/lib/db.ts",
+        "apps/api/src/lib/env.ts",
+        "apps/api/src/lib/security-config.ts",
+        "apps/api/test/api.test.ts",
+        "apps/api/test/database-tls.test.ts",
+        "apps/api/test/local-write-safety.test.ts",
+        "apps/api/test/production-security.test.ts",
+        "apps/api/test/run-isolated-api.ts",
+        "turbo.json"
+      ],
+      "sourceFiles": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "sha256": "87111294485ce362bcd220d4d4816b145ddcd05fbb75a69646f8a1a53b564fd1"
+        },
+        {
+          "path": "apps/api/.env.example",
+          "sha256": "05e485ff394ba4b279ad0e18e9ff21f94e0c9bdb1e158b4007722b23236e95c3"
+        },
+        {
+          "path": "apps/api/README.md",
+          "sha256": "84e761f329a683a13251abf7c2f297dffdb351bde04d522180b598dd34e1da28"
+        },
+        {
+          "path": "apps/api/db/local-write-safety.ts",
+          "sha256": "63fc43bcb6ee5ef26826b9ad6a3795651f71de5cccb3a617b77b7fab479b7b81"
+        },
+        {
+          "path": "apps/api/db/migrate.ts",
+          "sha256": "60acb4eaea10a8643b81eebada007de8a4366ad75a412eae93ae14e30886397e"
+        },
+        {
+          "path": "apps/api/db/seed.ts",
+          "sha256": "2af19f86bd577fcad32ad74edc04d6f34630af120bfbd7bb6bb223880504a2ae"
+        },
+        {
+          "path": "apps/api/package.json",
+          "sha256": "00045459db0055d783a441aa493577e9c277007f19d33e6ccd902bd6ab6b2f5e"
+        },
+        {
+          "path": "apps/api/scripts/verify-database.ts",
+          "sha256": "f9887be6b104d78ce09230d3830e1669292b7e63f9c05cc247d100ebb4c3ab3c"
+        },
+        {
+          "path": "apps/api/src/lib/database-tls.ts",
+          "sha256": "ed163d67743681d04db5364ff46f34ba96f596c0fc2b9b7803e45a9ae8a59180"
+        },
+        {
+          "path": "apps/api/src/lib/db.ts",
+          "sha256": "4610bd62395893eadae1f6da5b1d9e4af5dc8712a285e29a00f7c227a6cffd96"
+        },
+        {
+          "path": "apps/api/src/lib/env.ts",
+          "sha256": "e50d912888f54c691dc09585e7e144c332133ae17b5ab0cc705e4457d1e9bc1c"
+        },
+        {
+          "path": "apps/api/src/lib/security-config.ts",
+          "sha256": "50b7fca19d6a6c98735d9cfd8025b7af0ed4e7c3c69c0100869db2e2a07a45c3"
+        },
+        {
+          "path": "apps/api/test/api.test.ts",
+          "sha256": "c2bfa9cbfb92d0a87e945327d3897a9ff636895aef576447551da8ac0848a4ef"
+        },
+        {
+          "path": "apps/api/test/database-tls.test.ts",
+          "sha256": "efb49ee9c7075f9ff21be355efbbaac9877416df4656b2578ea35f1e3474ffaa"
+        },
+        {
+          "path": "apps/api/test/local-write-safety.test.ts",
+          "sha256": "0cbc7577bcfef34d1e3e632ab59d71c4dcf1a444b7cb614133576b99c62b57db"
+        },
+        {
+          "path": "apps/api/test/production-security.test.ts",
+          "sha256": "2474771f8bd02ae281cbeeeeefa3f1be377a79867715344d5795ab4737657670"
+        },
+        {
+          "path": "apps/api/test/run-isolated-api.ts",
+          "sha256": "98215e768ae70aa9b5582203beecd0cd6376ef04d3891e1a32faf149a2b5ca1f"
+        },
+        {
+          "path": "turbo.json",
+          "sha256": "229af1a64610959829abec36a49c4d8d77b0edd640326b4711808b0d1a77b9d3"
+        }
+      ]
+    },
+    {
+      "id": "C5",
+      "branch": "security/ui-prepush-hardening",
+      "message": "fix(api): normalize Windows upload paths",
+      "files": [
+        "apps/api/src/lib/services.ts"
+      ],
+      "sourceFiles": [
+        {
+          "path": "apps/api/src/lib/services.ts",
+          "sha256": "28d7029cdb1cc777883cf460cda5dc170542e0acb7ce875ebf3a08cccb4a2353"
+        }
+      ]
+    },
+    {
+      "id": "C6",
+      "branch": "security/ui-prepush-hardening",
+      "message": "fix(api): type registration and product validation intermediates",
+      "files": [
+        "apps/api/src/routes/auth.ts",
+        "apps/api/src/routes/seller.ts"
+      ],
+      "sourceFiles": [
+        {
+          "path": "apps/api/src/routes/auth.ts",
+          "sha256": "00bb9fc234f1c2c3e0729ff809d50a1d118fc9235fa99ed269e6a322014ff342"
+        },
+        {
+          "path": "apps/api/src/routes/seller.ts",
+          "sha256": "da5e6219689ff20f1436a222fce44d06fd8c94c38d28d13658f156f9fa94e5b2"
+        }
+      ]
+    }
+  ],
+  "pushRefs": [
+    {
+      "source": "refs/heads/main",
+      "destination": "refs/heads/main",
+      "expectedTip": "bd6802d84f755d969821fb9bcd23d2eb543cc848"
+    },
+    {
+      "source": "refs/heads/feature/foundation",
+      "destination": "refs/heads/feature/foundation",
+      "expectedTip": "d06776fbc69d7ef65cf7bf4f2b1d48b58aeab8fe"
+    },
+    {
+      "source": "refs/heads/feature/ui-ux-redesign",
+      "destination": "refs/heads/feature/ui-ux-redesign",
+      "expectedTip": "33ace43bf957d9eb081e60037fbdc34e2cddd744"
+    },
+    {
+      "source": "refs/heads/fix/backend-security-p0",
+      "destination": "refs/heads/fix/backend-security-p0",
+      "expectedTip": "c507087d10738ec1d851e041f942cbbcb8945680"
+    },
+    {
+      "source": "refs/heads/integration/ui-backend-security",
+      "destination": "refs/heads/integration/ui-backend-security",
+      "expectedTip": "c7131583a528510a7117cd280142a8870f45eb4c"
+    },
+    {
+      "source": "refs/heads/chore/github-bootstrap",
+      "destination": "refs/heads/chore/github-bootstrap",
+      "expectedTip": "Result of C1 -> C2 -> C3 on c7131583a528510a7117cd280142a8870f45eb4c"
+    },
+    {
+      "source": "refs/heads/security/ui-prepush-hardening",
+      "destination": "refs/heads/security/ui-prepush-hardening",
+      "expectedTip": "Result of C5 -> C6 -> C4 on 33ace43bf957d9eb081e60037fbdc34e2cddd744"
+    }
+  ],
+  "defaultBranch": "main",
+  "mainInitialTip": "bd6802d84f755d969821fb9bcd23d2eb543cc848",
+  "pullRequests": [
+    {
+      "head": "chore/github-bootstrap",
+      "base": "main",
+      "title": "Bootstrap VoxBazaar collaboration with preserved integrated history",
+      "mergeMethod": "merge commit only",
+      "separateApproval": true
+    },
+    {
+      "sourceSnapshot": "security/ui-prepush-hardening",
+      "implementationBase": "updated main after PR1",
+      "strategy": "Architecture-aware focused port; no blind full-file replacement or automatic full branch merge",
+      "separateImplementationAndDiffApproval": true
+    }
+  ],
+  "restrictions": {
+    "gitWritesPerformed": false,
+    "remoteWritesPerformed": false,
+    "privateCredentialsRead": false,
+    "applicationFunctionalityChanged": false,
+    "originalBranchAssociationsChanged": false,
+    "originalApplicationFilesChanged": false,
+    "linkedWorktreesChanged": false,
+    "activeWorktreePlanDocumentationWritten": true
+  },
+  "approvalCanIncludeExactSequencesAndRefs": true,
+  "verification": {
+    "allCandidatesAssignedExactlyOnce": true,
+    "allManifestFileHashesMatch": true,
+    "allFiveRefsUnchanged": true,
+    "worktreeLayoutUnchanged": true,
+    "worktreeStatesPreserved": true,
+    "onlyExpectedExistingDocumentationChanged": true,
+    "testedApplicationHashesUnchanged": true,
+    "r2HashesUnchanged": true
+  }
+}
