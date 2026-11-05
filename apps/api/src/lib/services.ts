@@ -2,6 +2,7 @@
 // API runs locally and in staging without keys (and logs what it would do).
 import { S3Client } from 'bun'
 import { mkdir } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
 import { env } from './env'
 import { fail } from './http'
 
@@ -52,7 +53,8 @@ export const mailLayout = (title: string, body: string) =>
 
 // ---------------- Media storage (S3 / Cloudflare R2, or local disk) ----------------
 const s3 = env.s3.bucket ? new S3Client({ bucket: env.s3.bucket, endpoint: env.s3.endpoint || undefined, accessKeyId: env.s3.accessKeyId, secretAccessKey: env.s3.secretAccessKey }) : null
-export const UPLOAD_DIR = new URL('../../uploads/', import.meta.url).pathname
+// fileURLToPath, not .pathname: on Windows .pathname yields "/C:/..." with %20-encoded spaces.
+export const UPLOAD_DIR = fileURLToPath(new URL('../../uploads/', import.meta.url))
 
 export async function storeFile(file: File, keyName: string) {
   if (s3) {
