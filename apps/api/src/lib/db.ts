@@ -1,7 +1,11 @@
 import { SQL } from 'bun'
 import { env } from './env'
+import { DatabaseConfigurationError } from './database-tls'
 
-export const sql = new SQL(env.databaseUrl)
+export const sql = (() => {
+  try { return new SQL(env.databaseUrl, env.databaseOptions) }
+  catch { throw new DatabaseConfigurationError('DATABASE_URL') }
+})()
 export type Tx = typeof sql
 
 export const uid = (prefix: string) => `${prefix}_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`

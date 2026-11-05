@@ -23,7 +23,10 @@
     "dev": { "cache": false, "persistent": true },
     "typecheck": { "outputs": [] },
     "lint": { "outputs": [] },
-    "test": { "cache": false },
+    "test": {
+      "cache": false,
+      "passThroughEnv": ["NODE_ENV", "VOXBAZAAR_ALLOW_API_DATABASE_TESTS", "VOXBAZAAR_ALLOW_LOCAL_DATABASE_WRITE", "VOXBAZAAR_ALLOW_LOCAL_DATABASE_RESET"]
+    },
     "db:migrate": { "cache": false },
     "db:seed": { "cache": false }
   }

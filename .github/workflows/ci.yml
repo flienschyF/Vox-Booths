@@ -25,8 +25,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      # CI-only throwaway database; the API tests refuse to run unless the name contains "test".
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/voxbazaar_test
+      # Disposable per-job PostgreSQL service; each run creates a new tool-owned test database.
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/voxbazaar_ci_${{ github.run_id }}_${{ github.run_attempt }}_test
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -39,4 +39,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+        env:
+          NODE_ENV: test
+          VOXBAZAAR_ALLOW_API_DATABASE_TESTS: "1"
+          VOXBAZAAR_ALLOW_LOCAL_DATABASE_WRITE: "1"
+          VOXBAZAAR_ALLOW_LOCAL_DATABASE_RESET: "1"
       - run: pnpm build

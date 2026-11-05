@@ -10,6 +10,10 @@
     "db:seed": "bun db/seed.ts",
     "db:setup": "bun db/migrate.ts && bun db/seed.ts",
     "db:reset": "bun db/seed.ts --reset",
+    "db:verify": "bun scripts/verify-database.ts",
+    "test:database-config": "bun --no-env-file test ./test/database-tls.test.ts",
+    "test:security": "bun --no-env-file test ./test/production-security.test.ts ./test/local-write-safety.test.ts ./test/database-tls.test.ts",
+    "test:api:isolated": "bun --no-env-file test/run-isolated-api.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },

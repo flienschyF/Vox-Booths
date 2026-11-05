@@ -1,12 +1,12 @@
-// End-to-end API tests against a real Postgres database.
-// Run: DATABASE_URL=postgres://.../voxbazaar_test bun test   (the database is reset first)
+// End-to-end API tests. Prefer bun run test:api:isolated; it creates its own local cluster.
 import { describe, test, expect, beforeAll } from 'bun:test'
-import { $ } from 'bun'
+import { main as seedDevelopment } from '../db/seed'
+const databaseTestsEnabled = process.env.VOXBAZAAR_ALLOW_API_DATABASE_TESTS === '1'
+const databaseDescribe = databaseTestsEnabled ? describe : describe.skip
 
 let handle: (req: Request) => Promise<Response>
-beforeAll(async () => {
-  if (!process.env.DATABASE_URL?.includes('test')) throw new Error('Set DATABASE_URL to a *test* database; it will be reset.')
-  await $`bun ${import.meta.dir}/../db/seed.ts --reset`.quiet()
+if (databaseTestsEnabled) beforeAll(async () => {
+  await seedDevelopment(['--reset'], process.env)
   handle = (await import('../src/index')).handle
 })
 
@@ -24,7 +24,7 @@ const login = async (email: string, password: string) => { const r = await call(
 
 const state: any = {}
 
-describe('catalog', () => {
+databaseDescribe('catalog', () => {
   test('health, categories, listing filters, product detail, shop', async () => {
     expect((await call('GET', '/api/health')).data.ok).toBe(true)
     const cats = await call('GET', '/api/categories')
@@ -51,7 +51,7 @@ describe('catalog', () => {
   })
 })
 
-describe('auth', () => {
+databaseDescribe('auth', () => {
   test('register, duplicate, bad login, refresh rotation, logout', async () => {
     const r = await call('POST', '/api/auth/register', { fullName: 'Jane Parker', email: 'jane@example.com', password: 'Handmade2026' })
     expect(r.status).toBe(200)
@@ -72,7 +72,7 @@ describe('auth', () => {
   })
 })
 
-describe('checkout', () => {
+databaseDescribe('checkout', () => {
   const items = [
     { productId: 'prd_002', variant: 'Oatmeal', quantity: 2 },
     { productId: 'prd_008', personalization: 'The Parkers 2026', quantity: 1 },
@@ -120,7 +120,7 @@ describe('checkout', () => {
   })
 })
 
-describe('seller', () => {
+databaseDescribe('seller', () => {
   test('dashboard, ship with tracking, deliver, reviews', async () => {
     const t = await login('blue-ridge-clayworks@voxbazaar.dev', 'Seller12345')
     state.seller = t
@@ -191,7 +191,7 @@ describe('seller', () => {
   })
 })
 
-describe('admin', () => {
+databaseDescribe('admin', () => {
   test('permissions per staff role', async () => {
     state.admin = await login('admin@voxbazaar.dev', 'Admin12345')
     state.support = await login('support@voxbazaar.dev', 'Support12345')

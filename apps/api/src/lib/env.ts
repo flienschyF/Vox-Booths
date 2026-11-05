@@ -1,14 +1,21 @@
+import { validateRuntimeConfiguration } from './security-config'
+import { configureDatabase } from './database-tls'
+
 const e = process.env
+const runtime = validateRuntimeConfiguration(e)
+const database = configureDatabase(e)
 const list = (v?: string) => (v || '').split(',').map((s) => s.trim()).filter(Boolean)
 
 export const env = {
   port: Number(e.PORT || 4000),
-  nodeEnv: e.NODE_ENV || 'development',
-  databaseUrl: e.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/voxbazaar',
+  nodeEnv: runtime.nodeEnv,
+  databaseUrl: database.url,
+  databaseOptions: database.options,
+  supabaseCaCertPath: database.caPath,
   publicUrl: (e.PUBLIC_API_URL || `http://localhost:${e.PORT || 4000}`).replace(/\/$/, ''),
   webUrl: (e.WEB_URL || 'http://localhost:3000').replace(/\/$/, ''),
   corsOrigins: list(e.CORS_ORIGINS || 'http://localhost:3000,http://localhost:8081'),
-  jwtSecret: e.JWT_SECRET || 'dev-only-change-me-dev-only-change-me',
+  jwtSecret: runtime.jwtSecret || 'dev-only-change-me-dev-only-change-me',
   accessTtlSec: 15 * 60,
   refreshTtlSec: 30 * 24 * 3600,
   cookieSecure: (e.COOKIE_SECURE ?? (e.NODE_ENV === 'production' ? 'true' : 'false')) === 'true',
