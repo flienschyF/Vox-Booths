@@ -1,0 +1,55 @@
+{
+  "preparedOn": "2026-11-05",
+  "branchAndTagRefsUnchanged": true,
+  "activeBranchUnchanged": true,
+  "worktreeLayoutUnchanged": true,
+  "originUnchanged": true,
+  "stagedStateUnchanged": true,
+  "missingOriginalBytes": [],
+  "modifiedExistingFiles": [
+    {
+      "worktree": "C:/PROJECT VBAZAAR/voxbazaar",
+      "file": "docs/collaboration/github-readiness-report.md",
+      "expectedPreparationEdit": true
+    },
+    {
+      "worktree": "C:/PROJECT VBAZAAR/voxbazaar",
+      "file": "docs/collaboration/gitignore-additions.proposed.txt",
+      "expectedPreparationEdit": true
+    },
+    {
+      "worktree": "C:/PROJECT VBAZAAR/voxbazaar",
+      "file": ".gitignore",
+      "expectedPreparationEdit": true
+    }
+  ],
+  "externalRegeneratedSql": [
+    {
+      "file": "docs/database/proposals/r2/0001_init.sql",
+      "originalBytesPreservedIn": "docs/database/proposals/r2/0001_init.sql.proposal.txt",
+      "currentSha256": "fcb04357e66e9dd53e22c3d7f413493a030d3b3cb9d4371037a8990fb15ccf56"
+    },
+    {
+      "file": "docs/database/proposals/r2/0002_security.sql",
+      "originalBytesPreservedIn": "docs/database/proposals/r2/0002_security.sql.proposal.txt",
+      "currentSha256": "d88f37144ccfa397cd767732a096d3cbd035b3ce8e30bada5e7f4cd0fafce700"
+    },
+    {
+      "file": "docs/database/proposals/r2/rollback.sql",
+      "originalBytesPreservedIn": "docs/database/proposals/r2/rollback.sql.proposal.txt",
+      "currentSha256": "e2f1ddfdb55d1f81d8825cd823751c6b9b09c00b9e54ca264aa9680141ff2b90"
+    }
+  ],
+  "applicationFilesUnchanged": true,
+  "sqlArchivesPreserveOriginalBytes": true,
+  "linkedWorktrees": [
+    {
+      "path": "C:/PROJECT VBAZAAR/voxbazaar-backend-security-p0",
+      "statusUnchanged": true
+    },
+    {
+      "path": "C:/PROJECT VBAZAAR/voxbazaar-integration",
+      "statusUnchanged": true
+    }
+  ]
+}

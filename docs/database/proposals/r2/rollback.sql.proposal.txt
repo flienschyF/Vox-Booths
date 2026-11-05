@@ -1,0 +1,48 @@
+-- =====================================================================================
+-- VoxBazaar R2 · rollback — PROPOSAL. Removes ONLY the objects created by 0001 + 0002.
+-- Never uses DROP SCHEMA or CASCADE. Refuses to run on the legacy project, and refuses to
+-- delete any data unless the operator sets  vbx.allow_data_loss = 'on'  in the same session.
+-- For the isolated dev project the simpler rollback is to pause or delete that project.
+-- =====================================================================================
+begin;
+set local lock_timeout = '5s';
+
+do $guard$
+declare t text; has_rows boolean := false;
+begin
+  if to_regclass('public.vbx_schema_migrations') is null then
+    raise exception 'VBX_GUARD: no VoxBazaar R2 migration ledger here. Nothing to roll back.';
+  end if;
+  if to_regclass('public.stores') is not null or to_regclass('public.cart_items') is not null then
+    raise exception 'VBX_GUARD: legacy Supabase schema detected. Wrong target, nothing was changed.';
+  end if;
+  foreach t in array array['users','orders','products','shops','audit_log'] loop
+    execute format('select exists (select 1 from public.%I)', t) into has_rows;
+    if has_rows and coalesce(current_setting('vbx.allow_data_loss', true), '') <> 'on' then
+      raise exception 'VBX_GUARD: table % has rows. Set vbx.allow_data_loss = on to confirm.', t;
+    end if;
+  end loop;
+end
+$guard$;
+
+-- Reverse dependency order; each table is dropped only after everything that references it.
+drop table if exists reviews, refunds, order_items, threads, reports, verifications, payout_accounts;
+drop trigger if exists vendor_orders_status_transition on vendor_orders;
+drop table if exists vendor_orders;
+drop function if exists vbx_check_vendor_order_transition();
+drop table if exists orders, refresh_tokens, settings, audit_log;
+alter table if exists users drop constraint if exists users_shop_id_fkey;
+drop table if exists products, categories;
+drop table if exists shops;
+drop table if exists users;
+drop table if exists vbx_schema_migrations;
+
+do $role$
+begin
+  if exists (select 1 from pg_roles where rolname = 'voxbazaar_app') then
+    revoke all on schema public from voxbazaar_app;
+    drop role voxbazaar_app;
+  end if;
+end
+$role$;
+commit;

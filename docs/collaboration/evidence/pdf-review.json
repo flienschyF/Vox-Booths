@@ -1,0 +1,33 @@
+{
+  "file": "docs/VoxBazaar Recommendations.pdf",
+  "sha256": "1d10d0f6d9b11cc46a6776f5647cd867f2ab8945d71d90fc0a8294e4039d86c2",
+  "pages": 15,
+  "visualPagesReviewed": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "embeddedAttachments": 0,
+  "javascript": false,
+  "interactiveForms": false,
+  "extraction": "Poppler pdftotext -layout plus pdfinfo -url and -meta",
+  "extractedFiles": [
+    "recommendations.txt",
+    "recommendations-links.txt",
+    "recommendations-metadata.txt"
+  ],
+  "assessment": "No passwords, tokens, connection values, or private credential screenshots observed. Product/business planning material remains appropriate to a private repository.",
+  "limitations": "Human visual review and pattern scanning are not a proof of absence of every possible confidential value."
+}

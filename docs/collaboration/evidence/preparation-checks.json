@@ -1,0 +1,105 @@
+{
+  "preparedOn": "2026-11-05",
+  "ignoreCases": 28,
+  "ignorePassed": true,
+  "issueForms": 3,
+  "yamlValid": true,
+  "labels": 7,
+  "scannerCanary": {
+    "detected": 1,
+    "redacted": true
+  },
+  "credentialReuseStatus": "UNKNOWN",
+  "sourceTests": "Independent 121/121 PostgreSQL 16.15 tests passed in a newly created, identity-proven disposable cluster; cleanup snapshot and cluster removal passed. No existing or Supabase database accessed.",
+  "sqlArchiveIntegrityPassed": true,
+  "sqlGuardCurrentlyPasses": true,
+  "sqlGuardBlocker": null,
+  "r2OwnerDecision": "Claude editing complete; revision 3 independently reviewed and tested. Current drafts remain unchanged; proposal README updated.",
+  "secretScan": {
+    "scanner": "Gitleaks 8.30.1",
+    "findings": 0,
+    "privatePaths": 0,
+    "sourceStableDuringScan": true,
+    "branchReachableCommits": 25,
+    "historicalBlobs": 434,
+    "textUnits": 1175
+  },
+  "sqlGuardExitCode": 0,
+  "executableR2Drafts": [],
+  "r2FileChangingBlockerCleared": true,
+  "r2OverallPublicationSignoff": "CLEARED for publication as documentation/source drafts",
+  "r2HighPriorityFindings": [],
+  "overallFirstPushVerdict": "READY",
+  "r2ResolvedFindings": [
+    "R2-01",
+    "R2-02",
+    "R2-03",
+    "R2-04",
+    "R2-05",
+    "R2-06",
+    "R2-07"
+  ],
+  "r2LocalTests": {
+    "passed": 121,
+    "total": 121,
+    "postgresql": "16.15",
+    "independentlyRun": true,
+    "ownClusterIdentityProven": true,
+    "cleanupSnapshotPassed": true,
+    "temporaryClusterRemoved": true
+  },
+  "remainingSecurityGate": null,
+  "notFirstPushPrerequisites": [
+    "Stripe integration",
+    "Supabase deployment",
+    "Backend migration implementation/production readiness"
+  ],
+  "credentialRotationChecklistPrepared": true,
+  "productionCredentialGuards": {
+    "scope": "Historical branch matrix unchanged; active authorized worktree now hardened and tested",
+    "globalPreventionConfirmed": false,
+    "activeWorktreeSeedGap": false,
+    "activeWorktreeWeakJwtOverrideGap": false,
+    "historicalLegacyTipsRemainUnchanged": true,
+    "actualDeploymentUnverified": true,
+    "evidence": "production-hardening.json"
+  },
+  "credentialChecklistPreservation": {
+    "refsUnchanged": true,
+    "headUnchanged": true,
+    "worktreesUnchanged": true,
+    "stagedStateUnchanged": true,
+    "originUnchanged": true,
+    "r2Unchanged": true
+  },
+  "productionHardeningTests": {
+    "offlinePassed": 129,
+    "offlineTotal": 129,
+    "apiPassed": 13,
+    "apiTotal": 13,
+    "isolatedChecksPassed": 10,
+    "isolatedChecksTotal": 10,
+    "typecheckPassed": true,
+    "defaultDatabaseTestsSkipped": 13,
+    "ciFlagsDryRunPassed": true
+  },
+  "productionHardeningPreservation": {
+    "refsUnchanged": true,
+    "headUnchanged": true,
+    "layoutUnchanged": true,
+    "stagedStateUnchanged": true,
+    "otherWorktreesByteIdentical": true,
+    "r2HashesUnchanged": true
+  },
+  "publicationDecision": {
+    "scope": "private source publication",
+    "evidence": "first-push-decision.json",
+    "credentialActionsRequiredBeforePush": [],
+    "ownerConfirmedNoOnlineApplicationBackend": true,
+    "ownerConfirmedLocalDevelopmentAuthentication": true,
+    "supabaseDevelopmentServiceIsRemote": true,
+    "supabaseRotationAndConsumerConsistency": "UNVERIFIED; owner-reported prior reset",
+    "historicalUnknownsDisposition": "nonblocking development follow-up",
+    "explicitCommitAndPushApprovalsRequired": true
+  }
+}

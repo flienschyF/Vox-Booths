@@ -1,0 +1,87 @@
+-- =====================================================================================
+-- VoxBazaar R2 · 0002_security — PROPOSAL, NOT WIRED TO ANY RUNNER. DO NOT RUN BY HAND.
+-- Least-privilege access for the Bun API, and no access at all for Supabase's Data API roles.
+--
+-- Model:
+--   * Migrations run as the project owner role (postgres). The owner bypasses RLS.
+--   * The API connects as voxbazaar_app: DML only, no DDL, no TRUNCATE, cannot edit audit_log.
+--   * anon / authenticated (Supabase Data API, GraphQL) get no grants and no policies.
+--   * RLS is enabled on every table; the only policies are for voxbazaar_app.
+-- The role is created NOLOGIN. An operator enables login out of band (PLAN.md §5), so no
+-- password ever appears in a file, a log or Git.
+-- =====================================================================================
+begin;
+set local lock_timeout = '5s';
+
+do $guard$
+begin
+  if to_regclass('public.vbx_schema_migrations') is null
+     or not exists (select 1 from public.vbx_schema_migrations where version = '0001_init') then
+    raise exception 'VBX_GUARD: 0001_init has not been applied to this database';
+  end if;
+  if exists (select 1 from public.vbx_schema_migrations where version = '0002_security') then
+    raise exception 'VBX_GUARD: 0002_security is already applied. The runner skips applied versions.';
+  end if;
+end
+$guard$;
+
+-- ── 1. Application role ──
+do $role$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'voxbazaar_app') then
+    create role voxbazaar_app nologin noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+  end if;
+end
+$role$;
+alter role voxbazaar_app set statement_timeout = '15s';
+alter role voxbazaar_app set idle_in_transaction_session_timeout = '30s';
+
+grant usage on schema public to voxbazaar_app;
+grant select, insert, update, delete on
+  users, refresh_tokens, categories, shops, products, orders, vendor_orders, order_items,
+  refunds, threads, reviews, reports, verifications, payout_accounts, settings
+  to voxbazaar_app;
+grant select, insert on audit_log to voxbazaar_app;          -- append-only for the API
+grant select on vbx_schema_migrations to voxbazaar_app;      -- lets the API check the schema version
+
+-- ── 2. Nobody else may create objects or call our functions ──
+revoke create on schema public from public;
+revoke all on function vbx_check_vendor_order_transition() from public;
+
+-- ── 3. Remove Supabase Data API access (these roles exist only on Supabase) ──
+do $revoke$
+declare r text;
+begin
+  foreach r in array array['anon','authenticated'] loop
+    if exists (select 1 from pg_roles where rolname = r) then
+      execute format('revoke all on all tables in schema public from %I', r);
+      execute format('revoke all on all sequences in schema public from %I', r);
+      execute format('revoke all on all functions in schema public from %I', r);
+      -- Supabase grants these roles everything on future tables created by postgres; stop that.
+      execute format('alter default privileges for role postgres in schema public revoke all on tables from %I', r);
+      execute format('alter default privileges for role postgres in schema public revoke all on sequences from %I', r);
+      execute format('alter default privileges for role postgres in schema public revoke all on functions from %I', r);
+    end if;
+  end loop;
+end
+$revoke$;
+
+-- ── 4. Row-level security: on for every table, policies only for the API role ──
+do $rls$
+declare t text;
+begin
+  foreach t in array array['users','refresh_tokens','categories','shops','products','orders','vendor_orders',
+      'order_items','refunds','threads','reviews','reports','verifications','payout_accounts','settings'] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('create policy voxbazaar_app_all on %I for all to voxbazaar_app using (true) with check (true)', t);
+  end loop;
+end
+$rls$;
+alter table audit_log enable row level security;
+create policy voxbazaar_app_read on audit_log for select to voxbazaar_app using (true);
+create policy voxbazaar_app_append on audit_log for insert to voxbazaar_app with check (true);
+alter table vbx_schema_migrations enable row level security;
+create policy voxbazaar_app_read on vbx_schema_migrations for select to voxbazaar_app using (true);
+
+insert into vbx_schema_migrations (version) values ('0002_security');
+commit;

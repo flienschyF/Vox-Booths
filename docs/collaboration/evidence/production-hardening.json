@@ -1,0 +1,347 @@
+{
+  "schemaVersion": 1,
+  "preparedOn": "2026-11-05",
+  "timeZone": "Asia/Irkutsk",
+  "scope": "Approved production safety hardening in the active UI worktree only. Other worktrees and committed tips are read-only. No existing database, Supabase project, private credential file or external service accessed; no secret rotation.",
+  "state": "uncommitted and unstaged",
+  "historicalCredentialReuse": "UNKNOWN",
+  "overallVerdict": "BLOCKED",
+  "remainingSecurityGate": "Owner confirms nonreuse or records verified rotation/disablement for affected real account/JWT/database defaults. Code hardening does not revoke existing credentials.",
+  "protections": {
+    "jwt": {
+      "nonlocalAndUnsetFailClosed": true,
+      "minimumUtf8Bytes": 32,
+      "publishedAndObviousWeakDefaultsRejected": true,
+      "beforeDatabaseConfiguration": true,
+      "entropyNotProvenByHeuristics": true
+    },
+    "database": {
+      "nonlocalUrlRequired": true,
+      "remotePasswordMinimumUtf8Bytes": 16,
+      "weakRemoteDefaultsRejectedEvenInDevelopment": true,
+      "nonlocalAdministratorRoleNamesRejected": true,
+      "nonlocalVerifiedTlsRequired": true,
+      "localFallbackOnlyExplicitDevelopmentTestLoopback": true,
+      "actualRolePrivilegesNotAttested": true
+    },
+    "legacyWriteTools": {
+      "mode": "explicit development/test only",
+      "requiresLoopbackAndExplicitWriteApproval": true,
+      "seedAndMigrationGuardsBeforeSqlClient": true,
+      "resetRequiresTestModeAndSeparateApproval": true,
+      "resetNameMaximumBytes": 48,
+      "resetRequiresSafeTestSuffix": true,
+      "existingUnmarkedTargetNeverAdopted": true,
+      "connectedDatabaseAndServerAddressVerified": true,
+      "noRawSchemaDrop": true
+    },
+    "testing": {
+      "defaultDatabaseTestsOptInOnly": true,
+      "ciUniqueDisposableTargetAndStepScopedFlags": true,
+      "isolatedRunnerAcceptsNoExistingTarget": true
+    }
+  },
+  "verification": {
+    "offline": {
+      "name": "unit",
+      "status": 0,
+      "signal": null,
+      "results": [
+        " 129 pass",
+        " 0 fail",
+        "Ran 129 tests across 3 files. [235.00ms]"
+      ]
+    },
+    "apiTypecheck": {
+      "name": "typecheck",
+      "status": 0,
+      "signal": null,
+      "results": []
+    },
+    "defaultTestSafety": {
+      "exitCode": 0,
+      "passed": 129,
+      "failed": 0,
+      "skipped": 13,
+      "existingDatabaseEnvironmentPassed": false
+    },
+    "isolatedApi": {
+      "suite": "isolated-api-production-hardening",
+      "checks": [
+        {
+          "name": "new cluster initializes with ephemeral authentication and loopback listener",
+          "passed": true
+        },
+        {
+          "name": "connection proves this run cluster name, directory, address and port",
+          "passed": true
+        },
+        {
+          "name": "reset refuses an unmarked test database and preserves its data",
+          "passed": true
+        },
+        {
+          "name": "guarded reset creates and marks a fresh disposable database",
+          "passed": true
+        },
+        {
+          "name": "local schema migration is available and idempotent",
+          "passed": true
+        },
+        {
+          "name": "normal local seeding retains fixture functionality and skips existing users",
+          "passed": true
+        },
+        {
+          "name": "owned reset recreates schema and preserves development seed behavior",
+          "passed": true
+        },
+        {
+          "name": "all original API end-to-end tests pass on the owned disposable target",
+          "passed": true
+        },
+        {
+          "name": "database and role inventories return to their original snapshot",
+          "passed": true
+        },
+        {
+          "name": "owned cluster stopped and its marked temporary directory removed",
+          "passed": true
+        }
+      ],
+      "api": {
+        "passed": 13,
+        "failed": 0,
+        "skipped": 0,
+        "exitCode": 0
+      },
+      "cleanupComplete": true,
+      "credentialsIncluded": false,
+      "exitCode": 0,
+      "rawOutputStored": false
+    },
+    "ignore": {
+      "cases": 28,
+      "passed": true,
+      "failed": []
+    },
+    "static": {
+      "fsckPassed": true,
+      "whitespacePassed": true,
+      "trackedIgnoredFiles": [],
+      "ci": {
+        "parsed": true,
+        "testMode": "test",
+        "writeApprovalsOnlyInTestStep": true,
+        "testNameUnique": true
+      }
+    },
+    "turboDryRun": {
+      "exitCode": 0,
+      "signal": null,
+      "apiTaskFound": true,
+      "commandIsBunTest": true,
+      "testFlagNamesIncluded": true
+    },
+    "secretScan": {
+      "scanner": "Gitleaks 8.30.1",
+      "branchReachableCommits": 25,
+      "historicalBlobs": 434,
+      "textUnitsScanned": 1175,
+      "findings": 0,
+      "blockedPrivatePaths": 0,
+      "sourceStableDuringScan": true,
+      "evidence": "secret-scan-summary.json"
+    }
+  },
+  "sourceFiles": [
+    {
+      "path": "apps/api/src/lib/security-config.ts",
+      "sha256": "50b7fca19d6a6c98735d9cfd8025b7af0ed4e7c3c69c0100869db2e2a07a45c3"
+    },
+    {
+      "path": "apps/api/src/lib/env.ts",
+      "sha256": "e50d912888f54c691dc09585e7e144c332133ae17b5ab0cc705e4457d1e9bc1c"
+    },
+    {
+      "path": "apps/api/src/lib/database-tls.ts",
+      "sha256": "ed163d67743681d04db5364ff46f34ba96f596c0fc2b9b7803e45a9ae8a59180"
+    },
+    {
+      "path": "apps/api/db/local-write-safety.ts",
+      "sha256": "63fc43bcb6ee5ef26826b9ad6a3795651f71de5cccb3a617b77b7fab479b7b81"
+    },
+    {
+      "path": "apps/api/db/seed.ts",
+      "sha256": "2af19f86bd577fcad32ad74edc04d6f34630af120bfbd7bb6bb223880504a2ae"
+    },
+    {
+      "path": "apps/api/db/migrate.ts",
+      "sha256": "60acb4eaea10a8643b81eebada007de8a4366ad75a412eae93ae14e30886397e"
+    },
+    {
+      "path": "apps/api/test/production-security.test.ts",
+      "sha256": "2474771f8bd02ae281cbeeeeefa3f1be377a79867715344d5795ab4737657670"
+    },
+    {
+      "path": "apps/api/test/local-write-safety.test.ts",
+      "sha256": "0cbc7577bcfef34d1e3e632ab59d71c4dcf1a444b7cb614133576b99c62b57db"
+    },
+    {
+      "path": "apps/api/test/database-tls.test.ts",
+      "sha256": "efb49ee9c7075f9ff21be355efbbaac9877416df4656b2578ea35f1e3474ffaa"
+    },
+    {
+      "path": "apps/api/test/api.test.ts",
+      "sha256": "c2bfa9cbfb92d0a87e945327d3897a9ff636895aef576447551da8ac0848a4ef"
+    },
+    {
+      "path": "apps/api/test/run-isolated-api.ts",
+      "sha256": "98215e768ae70aa9b5582203beecd0cd6376ef04d3891e1a32faf149a2b5ca1f"
+    },
+    {
+      "path": "apps/api/package.json",
+      "sha256": "00045459db0055d783a441aa493577e9c277007f19d33e6ccd902bd6ab6b2f5e"
+    },
+    {
+      "path": "apps/api/.env.example",
+      "sha256": "05e485ff394ba4b279ad0e18e9ff21f94e0c9bdb1e158b4007722b23236e95c3"
+    },
+    {
+      "path": "apps/api/README.md",
+      "sha256": "84e761f329a683a13251abf7c2f297dffdb351bde04d522180b598dd34e1da28"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "87111294485ce362bcd220d4d4816b145ddcd05fbb75a69646f8a1a53b564fd1"
+    },
+    {
+      "path": "turbo.json",
+      "sha256": "229af1a64610959829abec36a49c4d8d77b0edd640326b4711808b0d1a77b9d3"
+    }
+  ],
+  "r2": {
+    "files": [
+      {
+        "path": "docs/database/proposals/r2/0001_init.sql.draft.txt",
+        "sha256": "3530eeee74997072c66038b629c4f55351e29ae2e5b5851403f14199128eef70",
+        "unchanged": true
+      },
+      {
+        "path": "docs/database/proposals/r2/0001_init.sql.proposal.txt",
+        "sha256": "5b005aa7fb19d3d2798a1b26aa9f587bdf6e0d8e9644a5f6018c84f74830f280",
+        "unchanged": true
+      },
+      {
+        "path": "docs/database/proposals/r2/0002_security.sql.draft.txt",
+        "sha256": "b3fe737c5a0343d97b81c571197e32aa57e8b501e24571acf036e4f99bb9ba54",
+        "unchanged": true
+      },
+      {
+        "path": "docs/database/proposals/r2/0002_security.sql.proposal.txt",
+        "sha256": "5bd65d0201f276c21f29c14b063a421f835882628db5bd7333603474e043701f",
+        "unchanged": true
+      },
+      {
+        "path": "docs/database/proposals/r2/PLAN.md",
+        "sha256": "9224fb9702eab743555f2fd072583bac82547e71ced2512b8f4058ae4d8eb2e6",
+        "unchanged": true
+      },
+      {
+        "path": "docs/database/proposals/r2/rollback.sql.draft.txt",
+        "sha256": "3e8ccb1379935c684c051254073d356bf5e31fdb22b419d7ebc95d1bdf0f688f",
+        "unchanged": true
+      },
+      {
+        "path": "docs/database/proposals/r2/rollback.sql.proposal.txt",
+        "sha256": "145bc79f2f5da6e12e5c4eb51f7a2a1356655671bca45a970339c17192641abc",
+        "unchanged": true
+      },
+      {
+        "path": "docs/database/proposals/r2/tests/verify-r2.ts.draft.txt",
+        "sha256": "79667f25055171393ac4cf8d5446dfe413f05761db3d05f933c0c79c4d472145",
+        "unchanged": true
+      },
+      {
+        "path": "docs/database/proposals/r2/tools/reset-local-test-db.ts.draft.txt",
+        "sha256": "150b341f66c4105370e6427fca9350ee9f3f5398d24148a91011f3b661c6d99e",
+        "unchanged": true
+      }
+    ],
+    "allUnchanged": true,
+    "earlierIndependentTests": {
+      "passed": 121,
+      "total": 121,
+      "postgresql": "16.15"
+    },
+    "rerunThisTask": false,
+    "proposalGuardPassed": true
+  },
+  "preservation": {
+    "refsUnchanged": true,
+    "headUnchanged": true,
+    "layoutUnchanged": true,
+    "remoteUnchanged": true,
+    "worktrees": [
+      {
+        "path": "C:/PROJECT VBAZAAR/voxbazaar",
+        "stagedUnchanged": true,
+        "statusUnchanged": false,
+        "changedExistingPaths": [
+          "apps/api/src/lib/database-tls.ts",
+          "apps/api/test/database-tls.test.ts",
+          "docs/collaboration/credential-rotation-checklist.md",
+          "docs/collaboration/evidence/preparation-checks.json",
+          "docs/collaboration/evidence/production-credential-guards.json",
+          "docs/collaboration/evidence/secret-scan-summary.json",
+          "docs/collaboration/first-push-readiness-report.md",
+          ".github/workflows/ci.yml",
+          "apps/api/.env.example",
+          "apps/api/README.md",
+          "apps/api/db/migrate.ts",
+          "apps/api/db/seed.ts",
+          "apps/api/package.json",
+          "apps/api/src/lib/env.ts",
+          "apps/api/test/api.test.ts",
+          "turbo.json"
+        ],
+        "candidateCountBefore": 261
+      },
+      {
+        "path": "C:/PROJECT VBAZAAR/voxbazaar-backend-security-p0",
+        "stagedUnchanged": true,
+        "statusUnchanged": true,
+        "changedExistingPaths": [],
+        "candidateCountBefore": 204
+      },
+      {
+        "path": "C:/PROJECT VBAZAAR/voxbazaar-integration",
+        "stagedUnchanged": true,
+        "statusUnchanged": true,
+        "changedExistingPaths": [],
+        "candidateCountBefore": 271
+      }
+    ]
+  },
+  "otherWorktreePlan": {
+    "authorizationRequiredBeforeEditing": true,
+    "paths": [
+      "C:/PROJECT VBAZAAR/voxbazaar-backend-security-p0",
+      "C:/PROJECT VBAZAAR/voxbazaar-integration"
+    ],
+    "steps": [
+      "Adapt the new synthetic weak-JWT and missing/nonlocal configuration cases into the existing hardened loaders.",
+      "Retain their dedicated runtime/migrator architecture, existing disposable database controls and generated seed accounts.",
+      "Port ignore hardening and focused guard/test changes through separately approved new commits/PRs, preserving all original tips/history.",
+      "Run those branches own offline/isolated suites before certifying a deployment revision."
+    ]
+  },
+  "limitations": [
+    "No production deployment state, account state or secret reuse was verified.",
+    "Historical tips remain unchanged and do not inherit uncommitted working-tree protections.",
+    "CI YAML and Turbo propagation were verified locally; no remote workflow was run.",
+    "Secret pattern scanning cannot establish credential nonreuse.",
+    "No commit or push is authorized by these tests."
+  ],
+  "credentialsIncluded": false
+}

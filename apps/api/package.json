@@ -8,10 +8,13 @@
     "start": "bun src/index.ts",
     "db:migrate": "bun db/migrate.ts",
     "db:seed": "bun db/seed.ts",
-    "db:setup": "bun db/migrate.ts && bun db/seed.ts",
-    "db:reset": "bun db/seed.ts --reset",
+    "db:setup": "bun db/migrate.ts --dry-run",
+    "db:reset": "bun db/reset.ts",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:plan": "bun db/migrate.ts --dry-run",
+    "test:offline": "bun test ./test/database-preparation.test.ts ./test/config-security.test.ts ./test/security-p0.test.ts ./test/payment-safety.test.ts ./test/durable-payments.test.ts ./test/shop-status.test.ts ./test/disposable-target.test.ts ./test/media-path.test.ts ./test/hosted-compatibility.test.ts",
+    "db:plan:hosted": "bun db/migrate-hosted.ts --dry-run"
   },
   "dependencies": {
     "@voxbazaar/shared": "workspace:*"

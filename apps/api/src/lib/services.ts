@@ -1,9 +1,9 @@
-// External services. Each one degrades gracefully when not configured, so the
-// API runs locally and in staging without keys (and logs what it would do).
+// Payment requests fail closed and use bounded timeouts. Email and media retain
+// their existing local-development fallbacks.
 import { S3Client } from 'bun'
-import { mkdir } from 'node:fs/promises'
+import { uploadDirectoryFromUrl, localMediaName, writeLocalMedia } from './media-path'
 import { env } from './env'
-import { fail } from './http'
+import { fail, ApiError } from './http'
 
 // ---------------- Stripe (REST, no SDK) ----------------
 const form = (obj: Record<string, any>, prefix = ''): string[] =>
@@ -16,26 +16,49 @@ const form = (obj: Record<string, any>, prefix = ''): string[] =>
 
 export const stripeEnabled = () => !!env.stripeSecretKey
 
-export async function stripe(path: string, params: Record<string, any> = {}, method = 'POST') {
+export interface StripeRequestOptions { idempotencyKey?: string; timeoutMs?: number }
+export class StripeRequestError extends ApiError {
+  constructor(public uncertain: boolean, public safeCode: string) {
+    super(502, 'PAYMENT_PROVIDER_ERROR', 'The payment provider request could not be confirmed.')
+  }
+}
+export async function stripe(path: string, params: Record<string, any> = {}, method = 'POST', options: StripeRequestOptions = {}) {
   if (!stripeEnabled()) fail(503, 'PAYMENTS_NOT_CONFIGURED', 'Payments are not configured.')
-  const res = await fetch('https://api.stripe.com/v1' + path, {
-    method,
-    headers: { Authorization: `Bearer ${env.stripeSecretKey}`, 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: method === 'GET' ? undefined : form(params).join('&'),
-  })
-  const data: any = await res.json()
-  if (!res.ok) { console.error('[stripe]', path, data?.error?.message); fail(502, 'PAYMENT_PROVIDER_ERROR', data?.error?.message || 'Payment provider error') }
-  return data
+  if (options.idempotencyKey && (options.idempotencyKey.length > 255 || /[\r\n]/.test(options.idempotencyKey)))
+    throw new StripeRequestError(false, 'INVALID_IDEMPOTENCY_KEY')
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), Math.max(1, Math.min(30_000, options.timeoutMs ?? 8000)))
+  try {
+    const headers: Record<string,string> = { Authorization: `Bearer ${env.stripeSecretKey}`, 'Content-Type': 'application/x-www-form-urlencoded' }
+    if (method === 'POST' && options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
+    const encoded = form(params).join('&')
+    const url = 'https://api.stripe.com/v1' + path + (method === 'GET' && encoded ? '?' + encoded : '')
+    const res = await fetch(url, { method, headers, signal: controller.signal, body: method === 'GET' ? undefined : encoded })
+    let data: any
+    try { data = await res.json() } catch { throw new StripeRequestError(true, 'INVALID_PROVIDER_RESPONSE') }
+    if (!res.ok) {
+      const code = String(data?.error?.code || 'PROVIDER_REJECTED').toUpperCase()
+      throw new StripeRequestError(res.status >= 500 || [408,409,429].includes(res.status), /^[A-Z0-9_]{1,64}$/.test(code) ? code : 'PROVIDER_REJECTED')
+    }
+    return data
+  } catch (e) {
+    if (e instanceof StripeRequestError) throw e
+    throw new StripeRequestError(true, controller.signal.aborted ? 'PROVIDER_TIMEOUT' : 'PROVIDER_CONNECTION_ERROR')
+  } finally { clearTimeout(timeout) }
 }
 
 export async function verifyStripeSignature(payload: string, header: string | null) {
   if (!env.stripeWebhookSecret || !header) return false
-  const parts = Object.fromEntries(header.split(',').map((p) => p.split('=')))
-  const t = parts.t, v1 = header.split(',').filter((p) => p.startsWith('v1=')).map((p) => p.slice(3))
-  if (!t || !v1.length || Math.abs(Date.now() / 1000 - Number(t)) > 300) return false
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.stripeWebhookSecret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  const sig = Buffer.from(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${t}.${payload}`))).toString('hex')
-  return v1.includes(sig)
+  const parts = header.split(',').map(p => p.trim())
+  const timestamps = parts.filter(p => p.startsWith('t=')).map(p => p.slice(2))
+  const signatures = parts.filter(p => p.startsWith('v1=')).map(p => p.slice(3)).filter(s => /^[0-9a-f]{64}$/i.test(s))
+  if (timestamps.length !== 1 || !/^\d+$/.test(timestamps[0] || '') || !signatures.length) return false
+  const t = timestamps[0]!, seconds = Number(t)
+  if (!Number.isSafeInteger(seconds) || Math.abs(Date.now()/1000 - seconds) > 300) return false
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.stripeWebhookSecret), { name:'HMAC', hash:'SHA-256' }, false, ['verify'])
+  const data = new TextEncoder().encode(`${t}.${payload}`)
+  for (const sig of signatures) if (await crypto.subtle.verify('HMAC', key, Buffer.from(sig,'hex'), data)) return true
+  return false
 }
 
 // ---------------- Email (Resend) ----------------
@@ -52,15 +75,14 @@ export const mailLayout = (title: string, body: string) =>
 
 // ---------------- Media storage (S3 / Cloudflare R2, or local disk) ----------------
 const s3 = env.s3.bucket ? new S3Client({ bucket: env.s3.bucket, endpoint: env.s3.endpoint || undefined, accessKeyId: env.s3.accessKeyId, secretAccessKey: env.s3.secretAccessKey }) : null
-export const UPLOAD_DIR = new URL('../../uploads/', import.meta.url).pathname
+export const UPLOAD_DIR = uploadDirectoryFromUrl(new URL('../../uploads/', import.meta.url))
 
 export async function storeFile(file: File, keyName: string) {
+  const local = localMediaName(keyName)
   if (s3) {
     await s3.write(keyName, file, { type: file.type })
     return `${env.s3.publicBaseUrl}/${keyName}`
   }
-  await mkdir(UPLOAD_DIR, { recursive: true })
-  const local = keyName.replace(/\//g, '_')
-  await Bun.write(UPLOAD_DIR + local, file)
+  await writeLocalMedia(UPLOAD_DIR, local, file)
   return `${env.publicUrl}/uploads/${local}`
 }

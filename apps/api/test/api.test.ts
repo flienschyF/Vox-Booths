@@ -1,13 +1,35 @@
 // End-to-end API tests against a real Postgres database.
-// Run: DATABASE_URL=postgres://.../voxbazaar_test bun test   (the database is reset first)
-import { describe, test, expect, beforeAll } from 'bun:test'
-import { $ } from 'bun'
+// Separately approved LOCAL disposable targets only. Skipped by default; never resets/seeds/migrates.
+import { describe, test, expect, beforeAll, afterAll } from 'bun:test'
+import { assertLocalDatabaseWrite, verifyDisposableConnection } from '../db/safety'
+import { loadMigrations, pendingMigrations } from '../db/migration-plan'
+import { isAbsolute, relative, resolve } from 'node:path'
+
+describe.skipIf(process.env.RUN_DATABASE_INTEGRATION !== 'true')('Explicitly approved local PostgreSQL integration', () => {
+let seedAccounts: {id:string;email:string;password:string}[] = []
 
 let handle: (req: Request) => Promise<Response>
+const originalFetch = globalThis.fetch
+let externalHttpAttempts = 0
 beforeAll(async () => {
-  if (!process.env.DATABASE_URL?.includes('test')) throw new Error('Set DATABASE_URL to a *test* database; it will be reset.')
-  await $`bun ${import.meta.dir}/../db/seed.ts --reset`.quiet()
+  const target = assertLocalDatabaseWrite(process.env, 'integration')
+  const file = process.env.SEED_CREDENTIALS_FILE || ''
+  const rel = relative(resolve(import.meta.dir, '../../..'), resolve(file))
+  if (!isAbsolute(file) || (!rel.startsWith('..') && !isAbsolute(rel))) throw new Error('A private seed credentials file outside the repository is required')
+  seedAccounts = await Bun.file(file).json()
+  process.env.ALLOW_UNPAID_TEST_ORDERS = 'true' // Explicit opt-in for this suite's no-charge test fixtures.
+  const { sql } = await import('../src/lib/db')
+  await verifyDisposableConnection(sql, target)
+  const history = await sql`select id, name, sha256 from voxbazaar.schema_migrations order by id`
+  if (pendingMigrations(await loadMigrations(), [...history]).length) throw new Error('Integration requires pre-applied verified migrations')
+  // These in-process API tests must never call an external payment/email/storage provider.
+  globalThis.fetch = (async () => { externalHttpAttempts++; throw new Error('External HTTP forbidden in local database tests') }) as unknown as typeof fetch
   handle = (await import('../src/index')).handle
+})
+
+afterAll(() => {
+  globalThis.fetch = originalFetch
+  expect(externalHttpAttempts).toBe(0)
 })
 
 async function call(method: string, path: string, body?: any, token?: string, extra: Record<string, string> = {}) {
@@ -20,6 +42,7 @@ async function call(method: string, path: string, body?: any, token?: string, ex
   const json: any = await res.json()
   return { status: res.status, data: json.data, meta: json.meta, error: json.error, cookie: res.headers.get('set-cookie') }
 }
+const loginFixture = async (id: string) => { const user = seedAccounts.find(u => u.id === id); if (!user) throw new Error('Missing synthetic account'); return login(user.email, user.password) }
 const login = async (email: string, password: string) => { const r = await call('POST', '/api/auth/login', { email, password }); expect(r.status).toBe(200); return r.data.accessToken as string }
 
 const state: any = {}
@@ -122,7 +145,7 @@ describe('checkout', () => {
 
 describe('seller', () => {
   test('dashboard, ship with tracking, deliver, reviews', async () => {
-    const t = await login('blue-ridge-clayworks@voxbazaar.dev', 'Seller12345')
+    const t = await loginFixture('usr_seller_blueridge')
     state.seller = t
     const dash = await call('GET', '/api/seller/dashboard', undefined, t)
     expect(dash.data.stats.openOrders).toBe(1)
@@ -144,7 +167,7 @@ describe('seller', () => {
     expect(p.data.reviews.length).toBe(1)
     expect((await call('POST', `/api/seller/reviews/${rev.data.id}/reply`, { body: 'Thank you!' }, t)).data.reply).toBe('Thank you!')
     // other seller cannot touch this order
-    const other = await login('lone-star-leather@voxbazaar.dev', 'Seller12345')
+    const other = await loginFixture('usr_seller_lonestar')
     expect((await call('PATCH', `/api/seller/orders/${vo.id}`, { status: 'shipped' }, other)).status).toBe(404)
     // buyers cannot reach seller endpoints
     expect((await call('GET', '/api/seller/dashboard', undefined, state.jane)).status).toBe(403)
@@ -193,9 +216,9 @@ describe('seller', () => {
 
 describe('admin', () => {
   test('permissions per staff role', async () => {
-    state.admin = await login('admin@voxbazaar.dev', 'Admin12345')
-    state.support = await login('support@voxbazaar.dev', 'Support12345')
-    state.mod = await login('moderator@voxbazaar.dev', 'Moderator12345')
+    state.admin = await loginFixture('usr_super_admin')
+    state.support = await loginFixture('usr_support')
+    state.mod = await loginFixture('usr_moderator')
     expect((await call('GET', '/api/admin/stats', undefined, state.mod)).status).toBe(200)
     expect((await call('GET', '/api/admin/orders', undefined, state.mod)).status).toBe(403)
     expect((await call('GET', '/api/admin/sellers', undefined, state.support)).status).toBe(200)
@@ -241,7 +264,7 @@ describe('admin', () => {
     await call('PATCH', `/api/admin/users/${jane.id}`, { status: 'active' }, state.support)
     const staff = await call('POST', '/api/admin/staff', { email: 'ops@voxbazaar.dev', fullName: 'Ops Lead', staffRole: 'support', password: 'Opsteam2026' }, state.admin)
     expect(staff.data.staffRole).toBe('support')
-    expect((await call('POST', '/api/admin/staff', { email: 'blue-ridge-clayworks@voxbazaar.dev', staffRole: 'support' }, state.admin)).status).toBe(422)
+    expect((await call('POST', '/api/admin/staff', { email: seedAccounts.find(u => u.id === 'usr_seller_blueridge')!.email, staffRole: 'support' }, state.admin)).status).toBe(422)
     const me = (await call('GET', '/api/auth/me', undefined, state.admin)).data
     expect((await call('PATCH', `/api/admin/users/${me.id}`, { status: 'disabled' }, state.admin)).status).toBe(409)
     // categories
@@ -268,15 +291,39 @@ describe('admin', () => {
   })
 
   test('media upload requires seller or staff; files are served', async () => {
-    const fd = new FormData()
-    fd.append('file', new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'a.jpg', { type: 'image/jpeg' }))
-    expect((await call('POST', '/api/media', fd, state.jane)).status).toBe(403)
-    const up = await call('POST', '/api/media', fd, state.seller)
-    expect(up.data.url).toContain('/uploads/')
-    const name = up.data.url.split('/uploads/')[1]
-    const res = await handle(new Request('http://test/uploads/' + name))
-    expect(res.status).toBe(200)
-    const bad = new FormData(); bad.append('file', new File(['x'], 'a.exe', { type: 'application/octet-stream' }))
-    expect((await call('POST', '/api/media', bad, state.seller)).status).toBe(422)
+    // Independent of earlier order/user tests so this regression can run first by name.
+    const buyer = await loginFixture('usr_buyer_a'), seller = await loginFixture('usr_seller_blueridge')
+    const staff = await loginFixture('usr_super_admin')
+    const { UPLOAD_DIR } = await import('../src/lib/services')
+    const { resolveUploadFile } = await import('../src/lib/media-path')
+    const { unlink } = await import('node:fs/promises')
+    const uploaded: string[] = []
+    try {
+      const fd = new FormData()
+      fd.append('file', new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], '../untrusted-client-name.jpg', { type: 'image/jpeg' }))
+      expect((await call('POST', '/api/media', fd)).status).toBe(401)
+      expect((await call('POST', '/api/media', fd, buyer)).status).toBe(403)
+      for (const token of [seller, staff]) {
+        const up = await call('POST', '/api/media', fd, token)
+        expect(up.status).toBe(201)
+        expect(up.data.url).toContain('/uploads/')
+        const name = up.data.url.split('/uploads/')[1]
+        uploaded.push(name)
+        expect(name).not.toContain('untrusted-client-name')
+        const res = await handle(new Request('http://test/uploads/' + name))
+        expect(res.status).toBe(200)
+        expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([0xff, 0xd8, 0xff, 0xe0])
+      }
+      for (const name of ['..%5csecret', '..%2fsecret', 'CON.jpg', 'bad%25name.jpg'])
+        expect((await handle(new Request('http://test/uploads/' + name))).status).toBe(404)
+      const bad = new FormData()
+      bad.append('file', new File(['x'], 'a.exe', { type: 'application/octet-stream' }))
+      expect((await call('POST', '/api/media', bad, seller)).status).toBe(422)
+    } finally {
+      // Remove only this case's server-generated files; never recursively delete storage.
+      for (const name of uploaded) await unlink(resolveUploadFile(UPLOAD_DIR, name))
+    }
   })
+})
+
 })

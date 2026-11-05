@@ -1,0 +1,9 @@
+[
+  { "name": "frontend", "color": "1D76DB", "description": "Web, mobile, UI, UX, and accessibility" },
+  { "name": "backend", "color": "5319E7", "description": "API, business logic, services, and integrations" },
+  { "name": "database", "color": "006B75", "description": "Schema, migrations, queries, and data integrity" },
+  { "name": "security", "color": "B60205", "description": "Security hardening and private security follow-up" },
+  { "name": "bug", "color": "D73A4A", "description": "Something is not working correctly" },
+  { "name": "enhancement", "color": "A2EEEF", "description": "New behavior or an improvement" },
+  { "name": "documentation", "color": "0075CA", "description": "Documentation, onboarding, and developer guides" }
+]

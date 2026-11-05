@@ -1,0 +1,14 @@
+import type { ReactNode } from 'react'
+
+export interface SessionUser { id: string; email: string; fullName: string; role: 'buyer' | 'seller' | 'admin'; staffRole?: string | null; shopId?: string }
+export interface Session {
+  user: SessionUser | null
+  ready: boolean
+  login: (body: { email: string; password: string }) => Promise<SessionUser>
+  register: (body: { fullName: string; email: string; password: string }) => Promise<SessionUser>
+  logout: () => Promise<void>
+  refreshUser: () => Promise<SessionUser | null>
+  setUser: (user: SessionUser | null) => void
+}
+export function SessionProvider(props: { children: ReactNode }): ReactNode
+export function useSession(): Session

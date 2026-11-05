@@ -1,0 +1,115 @@
+-- =====================================================================================
+-- VoxBazaar R2 · rollback — PROPOSAL, NOT WIRED TO ANY RUNNER. DO NOT RUN BY HAND.
+-- Removes ONLY objects that R2 created for this target, and fails closed otherwise:
+--   * vbx.target_id must match the database claim and the 0001 ledger (unknown targets refused)
+--   * every R2 table and function must exist and carry this target's ownership marker
+--   * public must contain nothing that R2 did not create (no foreign tables, views, functions or types)
+--   * EVERY data-bearing R2 table is checked for rows (the list is the manifest, including reports);
+--     any row stops the rollback unless the session sets vbx.allow_data_loss = 'on'
+--   * the API role is dropped only if its comment proves R2 created it for this target
+--   * schema/default-ACL hardening from 0002 is intentionally kept (prior values are in the ledger)
+-- Never uses DROP SCHEMA or CASCADE. For the isolated dev project, disposing of the whole project
+-- is the preferred full reset.
+-- =====================================================================================
+begin;
+set local search_path = public;
+set local lock_timeout = '5s';
+
+do $rollback$
+declare
+  v_target text := nullif(current_setting('vbx.target_id', true), '');
+  v_marker text;
+  v_claim  text;
+  v_role   text;
+  v_role_marker text;
+  -- Manifest in reverse dependency order (drop order).
+  r2_tables text[] := array['audit_log','settings','reports','reviews','threads','payout_transfers','refunds',
+    'payment_events','payments','order_status_history','order_items','vendor_orders','orders','products',
+    'payout_accounts','verifications','shops','categories','refresh_tokens','users','vbx_schema_migrations'];
+  r2_functions text[] := array['vbx_check_vendor_order_transition','vbx_record_vendor_order_status','vbx_orders_start_unpaid',
+    'vbx_check_payment','vbx_sync_order_payment_status','vbx_check_refund','vbx_check_payout_transfer'];
+  t text; extra text; has_rows boolean; rows_in text[] := '{}';
+begin
+  -- ── Target identity ──
+  if v_target is null or v_target !~ '^[a-z0-9][a-z0-9-]{7,62}$' then
+    raise exception 'VBX_GUARD: set vbx.target_id to the approved target id. Nothing was changed.';
+  end if;
+  v_marker := 'vbx-r2:' || v_target;
+  select shobj_description(d.oid, 'pg_database') into v_claim from pg_database d where d.datname = current_database();
+  if v_claim is distinct from 'vbx-r2-target:' || v_target then
+    raise exception 'VBX_GUARD: unknown target. This database is not claimed for target id %. Nothing was changed.', v_target;
+  end if;
+  if to_regclass('public.stores') is not null or to_regclass('public.cart_items') is not null then
+    raise exception 'VBX_GUARD: legacy Supabase schema detected. Nothing was changed.';
+  end if;
+  if to_regclass('public.vbx_schema_migrations') is null
+     or not exists (select 1 from public.vbx_schema_migrations where version = '0001_init' and target_id = v_target) then
+    raise exception 'VBX_GUARD: no R2 ledger for this target. Ownership cannot be established; nothing was changed.';
+  end if;
+
+  -- ── Ownership: exact manifest, every object marked, nothing foreign in public ──
+  foreach t in array r2_tables loop
+    if to_regclass('public.' || t) is null then
+      raise exception 'VBX_GUARD: R2 table % is missing; ownership cannot be established. Nothing was changed.', t;
+    end if;
+    if obj_description(to_regclass('public.' || t), 'pg_class') is distinct from v_marker then
+      raise exception 'VBX_GUARD: table % does not carry this target''s R2 marker. Nothing was changed.', t;
+    end if;
+  end loop;
+  foreach t in array r2_functions loop
+    if to_regprocedure('public.' || t || '()') is null
+       or obj_description(to_regprocedure('public.' || t || '()'), 'pg_proc') is distinct from v_marker then
+      raise exception 'VBX_GUARD: function % is missing or not an R2 object. Nothing was changed.', t;
+    end if;
+  end loop;
+  select string_agg(c.relname, ', ') into extra from pg_class c
+  where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','p','v','m','f') and c.relname <> all (r2_tables);
+  if extra is not null then
+    raise exception 'VBX_GUARD: public contains objects R2 did not create (%). Nothing was changed.', extra;
+  end if;
+  select string_agg(p.proname, ', ') into extra from pg_proc p
+  where p.pronamespace = 'public'::regnamespace and p.proname <> all (r2_functions);
+  if extra is not null then
+    raise exception 'VBX_GUARD: public contains functions R2 did not create (%). Nothing was changed.', extra;
+  end if;
+  select string_agg(y.typname, ', ') into extra from pg_type y
+  where y.typnamespace = 'public'::regnamespace and y.typrelid = 0 and y.typelem = 0;
+  if extra is not null then
+    raise exception 'VBX_GUARD: public contains types R2 did not create (%). Nothing was changed.', extra;
+  end if;
+
+  -- ── Data: every R2 table except the ledger itself ──
+  foreach t in array r2_tables loop
+    continue when t = 'vbx_schema_migrations';
+    execute format('select exists (select 1 from public.%I)', t) into has_rows;
+    if has_rows then rows_in := rows_in || t; end if;
+  end loop;
+  if cardinality(rows_in) > 0 and coalesce(current_setting('vbx.allow_data_loss', true), '') <> 'on' then
+    raise exception 'VBX_GUARD: tables hold data (%). Set vbx.allow_data_loss = on to confirm. Nothing was changed.',
+      array_to_string(rows_in, ', ');
+  end if;
+
+  -- ── API role: only if R2 created it for this target ──
+  select notes->>'app_role' into v_role from public.vbx_schema_migrations where version = '0002_security' and target_id = v_target;
+  if v_role is not null and exists (select 1 from pg_roles where rolname = v_role) then
+    select shobj_description(oid, 'pg_authid') into v_role_marker from pg_roles where rolname = v_role;
+    if v_role_marker is distinct from 'vbx-r2-owned:' || v_target then
+      raise exception 'VBX_GUARD: role % was not created by R2 for this target. Nothing was changed.', v_role;
+    end if;
+  end if;
+
+  -- ── Drop (no CASCADE: anything unexpected that depends on these objects makes this fail) ──
+  alter table public.users drop constraint users_shop_id_fkey;   -- circular users <-> shops reference
+  foreach t in array r2_tables loop
+    execute format('drop table public.%I', t);
+  end loop;
+  foreach t in array r2_functions loop
+    execute format('drop function public.%I()', t);
+  end loop;
+  if v_role is not null and exists (select 1 from pg_roles where rolname = v_role) then
+    execute format('revoke all on schema public from %I', v_role);
+    execute format('drop role %I', v_role);   -- fails (and rolls back) if the role holds privileges elsewhere
+  end if;
+end
+$rollback$;
+commit;

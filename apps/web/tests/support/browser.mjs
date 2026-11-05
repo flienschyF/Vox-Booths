@@ -1,0 +1,90 @@
+// Harness for the mock-backed browser tests (tests/e2e). It drives the real production build of apps/web against the
+// in-memory fixture API, so these tests check the frontend's behaviour, not the backend's. See tests/README.md.
+//
+// Requirements (otherwise every e2e suite is skipped with the reason):
+// - A production build of apps/web made with API_URL unset (the build bakes the /api rewrite to http://localhost:4000).
+// - Port 4000 free for the fixture API.
+// - playwright-core: installed in the repo, or its package folder given as VB_PLAYWRIGHT_PATH.
+// - Chrome: VB_CHROME_PATH, or the default Windows install path, or Playwright's "chrome" channel.
+import { spawn } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { startFixtureApi } from './fixture-api/server.mjs'
+
+const WEB_ROOT = fileURLToPath(new URL('../../', import.meta.url))
+const FIXTURE_PORT = 4000
+const WEB_URL = (process.env.VB_WEB_URL || 'http://127.0.0.1:3100').replace(/\/$/, '')
+
+async function loadPlaywright() {
+  const dir = process.env.VB_PLAYWRIGHT_PATH
+  try { return dir ? await import(pathToFileURL(join(dir, 'index.mjs')).href) : await import('playwright-core') } catch { return null }
+}
+const reachable = async (url) => { try { await fetch(url, { signal: AbortSignal.timeout(1500) }); return true } catch { return false } }
+function buildProblem() {
+  if (!existsSync(join(WEB_ROOT, '.next', 'BUILD_ID'))) return 'no production build: run `pnpm build` in apps/web first'
+  try {
+    const manifest = JSON.parse(readFileSync(join(WEB_ROOT, '.next', 'routes-manifest.json'), 'utf8'))
+    const rw = manifest.rewrites
+    const rewrites = Array.isArray(rw) ? rw : [...(rw?.beforeFiles || []), ...(rw?.afterFiles || []), ...(rw?.fallback || [])]
+    const api = rewrites.find((r) => r.source?.startsWith('/api/'))
+    if (api && !api.destination.startsWith(`http://localhost:${FIXTURE_PORT}/`)) return `the build proxies /api to ${api.destination}; rebuild with API_URL unset so it targets the fixture on localhost:${FIXTURE_PORT}`
+  } catch { /* older manifest layout: assume the default */ }
+  return null
+}
+
+/**
+ * Sets up one e2e suite. Returns { skip } when a prerequisite is missing; otherwise { api, open, close, url }.
+ * `open(path, options)` gives a fresh browser context (own cookies and storage) and page.
+ */
+export async function setupBrowserSuite() {
+  const pw = await loadPlaywright()
+  if (!pw) return { skip: 'playwright-core is not available: install it, or set VB_PLAYWRIGHT_PATH to its package folder' }
+  const problem = buildProblem()
+  if (problem && !(await reachable(WEB_URL))) return { skip: problem }
+
+  const api = startFixtureApi({ port: FIXTURE_PORT })
+  try { await api.ready } catch (e) { return { skip: `fixture API could not listen on port ${FIXTURE_PORT} (${e.code}); stop whatever is using it` } }
+
+  let web = null
+  if (!(await reachable(WEB_URL))) {
+    const next = createRequire(join(WEB_ROOT, 'package.json')).resolve('next/dist/bin/next')
+    const { hostname, port } = new URL(WEB_URL)
+    web = spawn(process.execPath, [next, 'start', '-H', hostname, '-p', port], { cwd: WEB_ROOT, env: { ...process.env, API_URL: `http://localhost:${FIXTURE_PORT}` }, stdio: 'ignore' })
+    for (let i = 0; i < 60 && !(await reachable(WEB_URL)); i++) await new Promise((r) => setTimeout(r, 500))
+    if (!(await reachable(WEB_URL))) { web.kill(); await api.close(); return { skip: `could not start the web server at ${WEB_URL}` } }
+  }
+
+  const executablePath = process.env.VB_CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe'].find((p) => existsSync(p))
+  const browser = await pw.chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' })
+  const contexts = []
+
+  async function open(path, { width = 1440, height = 900, storage } = {}) {
+    const context = await browser.newContext({ viewport: { width, height }, isMobile: width < 768, hasTouch: width < 1024 })
+    contexts.push(context)
+    if (storage) await context.addInitScript((items) => { for (const [k, v] of Object.entries(items)) localStorage.setItem(k, JSON.stringify(v)) }, storage)
+    const page = await context.newPage(), errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    if (path) { await page.goto(WEB_URL + path, { waitUntil: 'networkidle' }); await page.waitForTimeout(300) }
+    return { context, page, errors }
+  }
+
+  return {
+    api, open, url: WEB_URL,
+    /** Waits until fn() is truthy (polling), for UI that updates after a request. */
+    until: async (fn, timeout = 5000) => { const end = Date.now() + timeout; let v; while (!(v = await fn()) && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); return v },
+    close: async () => {
+      for (const c of contexts) await c.close().catch(() => {})
+      await browser.close().catch(() => {}); web?.kill(); await api.close()
+    },
+  }
+}
+
+/** Waits until React has hydrated the element (its event handlers are attached), so a click isn't a plain HTML submit. */
+export async function hydrated(page, selector) {
+  await page.waitForFunction((sel) => { const el = document.querySelector(sel); return !!el && Object.keys(el).some((k) => k.startsWith('__reactProps')) }, selector, { timeout: 10000 })
+}
+
+/** Visible text of the first match, whitespace collapsed ('' when absent). */
+export const text = async (locator) => ((await locator.first().textContent({ timeout: 2000 }).catch(() => '')) || '').replace(/\s+/g, ' ').trim()

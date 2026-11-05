@@ -1,7 +1,7 @@
-import { SQL } from 'bun'
+import { createDatabaseClient } from './database-client'
 import { env } from './env'
 
-export const sql = new SQL(env.databaseUrl)
+export const sql = createDatabaseClient(env.database)
 export type Tx = typeof sql
 
 export const uid = (prefix: string) => `${prefix}_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`

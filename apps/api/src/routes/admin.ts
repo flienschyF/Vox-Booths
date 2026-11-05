@@ -1,4 +1,4 @@
-import { isEmail, isStrongPassword, slugify, formatCents, STAFF_ROLE_LABEL } from '@voxbazaar/shared'
+import { isEmail, isStrongPassword, slugify, formatCents, STAFF_ROLE_LABEL, can } from '@voxbazaar/shared'
 import { Router, fail, invalid, notFound } from '../lib/http'
 import { sql, uid, audit, getSettings, DEFAULT_SETTINGS } from '../lib/db'
 import { requirePermission, hashPassword, publicUser } from '../lib/auth'
@@ -11,14 +11,14 @@ import { toReview } from './catalog'
 
 export function adminRoutes(r: Router) {
   r.get('/api/admin/stats', async (ctx) => {
-    await requirePermission(ctx, 'stats:read')
+    const me = await requirePermission(ctx, 'stats:read')
     const [o] = await sql`select count(*)::int as orders, coalesce(sum(items_cents),0)::int as gmv from orders where payment->>'status' = 'paid'`
     const [f] = await sql`select coalesce(sum(vo.platform_fee_cents),0)::int as fees from vendor_orders vo join orders o on o.id = vo.order_id where o.payment->>'status' = 'paid' and vo.status not in ('cancelled','refunded')`
     const [s] = await sql`select count(*) filter (where status = 'approved')::int as sellers, count(*) filter (where status = 'pending')::int as pending from shops`
     const [p] = await sql`select count(*)::int as n from products p join shops s on s.id = p.shop_id where p.status = 'published' and s.status = 'approved'`
     const [rep] = await sql`select count(*)::int as n from reports where status = 'open'`
     const [u] = await sql`select count(*)::int as n from users where role = 'buyer'`
-    const recent = await sql`select id from orders order by created_at desc limit 5`
+    const recent = can(me, 'orders:read') ? await sql`select id from orders order by created_at desc limit 5` : []
     return { sellers: s.sellers, pendingSellers: s.pending, products: p.n, orders: o.orders, gmvCents: o.gmv, feesCents: f.fees, openReports: rep.n, buyers: u.n,
       recentOrders: await Promise.all(recent.map(async (x: any) => { const { _accessKey, ...rest } = (await loadOrder(x.id))!; return rest })) }
   })
@@ -96,9 +96,9 @@ export function adminRoutes(r: Router) {
     const max = vo.subtotal_cents + vo.shipping_cents + vo.tax_cents - done
     if (!Number.isInteger(amountCents) || amountCents < 1 || amountCents > max) invalid([{ field: 'amountCents', message: `Refund must be between $0.01 and ${formatCents(max)}` }])
     if (!String(reason || '').trim()) invalid([{ field: 'reason', message: 'Give a reason' }])
-    await refundVendorOrder(vo, amountCents, String(reason), me.email)
-    const full = amountCents === max
-    await sql`update vendor_orders set status = ${full ? 'refunded' : vo.status}, history = history || ${[{ status: full ? 'refunded' : 'partially_refunded', at: new Date().toISOString() }]}::jsonb where id = ${vo.id}`
+    // The checks above give field-level errors. The refund service re-checks the amount under the order lock and
+    // records the refund together with the refunded / partially refunded status.
+    await refundVendorOrder(vo, amountCents, String(reason).trim(), me.email)
     const order = await loadOrder(ctx.params.id)
     sendMail(order!.email, `Refund issued for ${vo.id}`, mailLayout('Refund issued', `<p>We refunded ${formatCents(amountCents)} to your original payment method. It can take 5–10 business days to appear.</p>`))
     const { _accessKey, ...rest } = order!
@@ -137,7 +137,7 @@ export function adminRoutes(r: Router) {
   r.get('/api/admin/users', async (ctx) => {
     await requirePermission(ctx, 'users:manage')
     const q = (ctx.query.get('q') || '').trim(), role = ctx.query.get('role')
-    const rows = await sql`select u.*, s.name as shop_name, (select count(*) from orders o where o.buyer_id = u.id or o.email = u.email)::int as order_count
+    const rows = await sql`select u.*, s.name as shop_name, (select count(*) from orders o where o.buyer_id = u.id)::int as order_count
       from users u left join shops s on s.id = u.shop_id where true ${role ? sql`and u.role = ${role}` : sql``}
       ${q ? sql`and (u.email ilike ${'%' + q + '%'} or u.full_name ilike ${'%' + q + '%'})` : sql``} order by u.created_at desc limit 300`
     return rows.map((u: any) => ({ ...publicUser(u), shopName: u.shop_name, orderCount: u.order_count, createdAt: u.created_at }))

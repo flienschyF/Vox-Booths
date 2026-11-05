@@ -1,0 +1,1086 @@
+{
+ "note": "TEST FIXTURE ONLY. Synthetic catalog for the mock-backed web tests, copied from the dev seed by snapshot-catalog.mjs.",
+ "SHOPS": [
+  {
+   "status": "approved",
+   "verification": "verified",
+   "founding": true,
+   "instagram": "https://instagram.com/",
+   "website": "",
+   "id": "shp_blueridge",
+   "slug": "blue-ridge-clayworks",
+   "ownerId": "usr_seller_blueridge",
+   "name": "Blue Ridge Clayworks",
+   "tagline": "Wheel-thrown stoneware for everyday rituals.",
+   "story": "Every cup, bowl and vase is thrown on the wheel and glazed by hand in a small studio in the Blue Ridge Mountains. Glazes are mixed in small batches, so no two pieces are quite the same.",
+   "category": "Ceramics",
+   "city": "Asheville",
+   "state": "NC",
+   "brandColor": "#2F5D8C",
+   "logo": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "cover": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "shipping": {
+    "flatRateCents": 600,
+    "freeOverCents": 7500,
+    "pickup": true,
+    "processingDays": [
+     2,
+     4
+    ]
+   },
+   "policies": {
+    "returns": "Returns accepted within 30 days of delivery for unused items."
+   }
+  },
+  {
+   "status": "approved",
+   "verification": "verified",
+   "founding": true,
+   "instagram": "",
+   "website": "",
+   "id": "shp_greenmtn",
+   "slug": "green-mountain-woodshop",
+   "ownerId": "usr_seller_greenmtn",
+   "name": "Green Mountain Woodshop",
+   "tagline": "Hardwood goods, carved and finished by hand.",
+   "story": "Serving pieces, trays and utensils carved from North American hardwoods and finished with food-safe oil. Engraving is done in-house.",
+   "category": "Woodwork",
+   "city": "Burlington",
+   "state": "VT",
+   "brandColor": "#3F6B45",
+   "logo": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "cover": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "shipping": {
+    "flatRateCents": 900,
+    "freeOverCents": 10000,
+    "pickup": false,
+    "processingDays": [
+     3,
+     6
+    ]
+   },
+   "policies": {
+    "returns": "Returns within 30 days. Personalized and engraved pieces are final sale."
+   }
+  },
+  {
+   "status": "approved",
+   "verification": "verified",
+   "founding": false,
+   "instagram": "",
+   "website": "",
+   "id": "shp_loom",
+   "slug": "loom-and-thread",
+   "ownerId": "usr_seller_loom",
+   "name": "Loom & Thread",
+   "tagline": "Hand-dyed and handwoven textiles.",
+   "story": "Table linens, throws and cushions woven on a floor loom and dyed with natural indigo in a home studio outside Baltimore.",
+   "category": "Textiles",
+   "city": "Baltimore",
+   "state": "MD",
+   "brandColor": "#3B4A7A",
+   "logo": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "cover": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "shipping": {
+    "flatRateCents": 700,
+    "freeOverCents": 9000,
+    "pickup": false,
+    "processingDays": [
+     3,
+     5
+    ]
+   },
+   "policies": {
+    "returns": "Returns accepted within 30 days of delivery for unused items."
+   }
+  },
+  {
+   "status": "approved",
+   "verification": "verified",
+   "founding": true,
+   "instagram": "",
+   "website": "",
+   "id": "shp_shenandoah",
+   "slug": "shenandoah-basket-co",
+   "ownerId": "usr_seller_shenandoah",
+   "name": "Shenandoah Basket Co.",
+   "tagline": "Woven baskets and home goods from the Valley.",
+   "story": "Baskets, trays and totes woven by hand from natural fibers in Harrisonburg, Virginia. Local pickup is available at the studio by appointment.",
+   "category": "Basketry",
+   "city": "Harrisonburg",
+   "state": "VA",
+   "brandColor": "#8A5A2B",
+   "logo": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "cover": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "shipping": {
+    "flatRateCents": 650,
+    "freeOverCents": 6000,
+    "pickup": true,
+    "processingDays": [
+     1,
+     3
+    ]
+   },
+   "policies": {
+    "returns": "Returns accepted within 30 days of delivery for unused items."
+   }
+  },
+  {
+   "status": "approved",
+   "verification": "verified",
+   "founding": false,
+   "instagram": "",
+   "website": "",
+   "id": "shp_indigooak",
+   "slug": "indigo-and-oak",
+   "ownerId": "usr_seller_indigooak",
+   "name": "Indigo & Oak Dye Studio",
+   "tagline": "Resist-dyed cotton, made in small runs.",
+   "story": "Napkins, scarves and table linens resist-dyed by hand with natural indigo in a Richmond row-house studio.",
+   "category": "Hand-dyed textiles",
+   "city": "Richmond",
+   "state": "VA",
+   "brandColor": "#2E4E7E",
+   "logo": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "cover": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "shipping": {
+    "flatRateCents": 450,
+    "freeOverCents": 5000,
+    "pickup": true,
+    "processingDays": [
+     2,
+     3
+    ]
+   },
+   "policies": {
+    "returns": "Returns accepted within 30 days of delivery for unused items."
+   }
+  },
+  {
+   "status": "approved",
+   "verification": "verified",
+   "founding": true,
+   "instagram": "",
+   "website": "",
+   "id": "shp_potomacglass",
+   "slug": "potomac-glassworks",
+   "ownerId": "usr_seller_potomacglass",
+   "name": "Potomac Glassworks",
+   "tagline": "Hand-blown glass for the table and home.",
+   "story": "Candle holders and drinkware blown and finished by hand in Alexandria, Virginia. Every piece is inspected and double-boxed for shipping.",
+   "category": "Glass",
+   "city": "Alexandria",
+   "state": "VA",
+   "brandColor": "#2E6E6A",
+   "logo": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "cover": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "shipping": {
+    "flatRateCents": 800,
+    "freeOverCents": 8000,
+    "pickup": true,
+    "processingDays": [
+     2,
+     5
+    ]
+   },
+   "policies": {
+    "returns": "Returns accepted within 30 days of delivery for unused items."
+   }
+  },
+  {
+   "status": "approved",
+   "verification": "verified",
+   "founding": false,
+   "instagram": "",
+   "website": "",
+   "id": "shp_steelcity",
+   "slug": "steel-city-metalworks",
+   "ownerId": "usr_seller_steelcity",
+   "name": "Steel City Metalworks",
+   "tagline": "Hammered brass, made to last.",
+   "story": "Small-batch brass pieces hammered and finished by hand in Pittsburgh, from pour-over stands to everyday earrings.",
+   "category": "Metalwork",
+   "city": "Pittsburgh",
+   "state": "PA",
+   "brandColor": "#9A6B1F",
+   "logo": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "cover": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "shipping": {
+    "flatRateCents": 550,
+    "freeOverCents": 6000,
+    "pickup": false,
+    "processingDays": [
+     2,
+     4
+    ]
+   },
+   "policies": {
+    "returns": "Returns accepted within 30 days of delivery for unused items."
+   }
+  },
+  {
+   "status": "approved",
+   "verification": "verified",
+   "founding": false,
+   "instagram": "",
+   "website": "",
+   "id": "shp_lonestar",
+   "slug": "lone-star-leather",
+   "ownerId": "usr_seller_lonestar",
+   "name": "Lone Star Leather",
+   "tagline": "Full-grain leather, stitched by hand.",
+   "story": "Wallets, card holders and key fobs cut, stitched and burnished by hand in Austin. Most pieces can be monogrammed.",
+   "category": "Leather goods",
+   "city": "Austin",
+   "state": "TX",
+   "brandColor": "#7E4426",
+   "logo": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "cover": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "shipping": {
+    "flatRateCents": 500,
+    "freeOverCents": 5000,
+    "pickup": true,
+    "processingDays": [
+     2,
+     4
+    ]
+   },
+   "policies": {
+    "returns": "Returns within 30 days. Monogrammed items are final sale."
+   }
+  }
+ ],
+ "PRODUCTS": [
+  {
+   "id": "prd_001",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 14,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Stoneware clay, mineral glaze",
+   "weightOz": 16,
+   "createdAt": "2026-10-02T00:00:00.000Z",
+   "slug": "tenmoku-glazed-tea-bowl",
+   "shopId": "shp_blueridge",
+   "title": "Tenmoku Glazed Tea Bowl",
+   "category": "kitchen-dining",
+   "priceCents": 2800,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A wheel-thrown stoneware bowl with a deep, expressive tenmoku glaze. Sized for tea, rice or a small salad."
+  },
+  {
+   "id": "prd_002",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 22,
+   "salePriceCents": null,
+   "variants": {
+    "name": "Glaze",
+    "options": [
+     {
+      "label": "Oatmeal"
+     },
+     {
+      "label": "Blue Ridge blue"
+     },
+     {
+      "label": "Charcoal"
+     }
+    ]
+   },
+   "personalization": null,
+   "materials": "Stoneware clay, food-safe glaze",
+   "weightOz": 16,
+   "createdAt": "2026-10-03T00:00:00.000Z",
+   "slug": "speckled-stoneware-mug",
+   "shopId": "shp_blueridge",
+   "title": "Speckled Stoneware Mug, 14 oz",
+   "category": "kitchen-dining",
+   "priceCents": 3400,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "An everyday mug with a comfortable handle and a speckled glaze. Dishwasher and microwave safe."
+  },
+  {
+   "id": "prd_003",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 3,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Stoneware clay",
+   "weightOz": 16,
+   "createdAt": "2026-10-04T00:00:00.000Z",
+   "slug": "matte-ceramic-bud-vase",
+   "shopId": "shp_blueridge",
+   "title": "Matte Ceramic Bud Vase",
+   "category": "home-living",
+   "priceCents": 4100,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A small unglazed-exterior vase for a single stem or dried flowers. Watertight glazed interior."
+  },
+  {
+   "id": "prd_004",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 6,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Terracotta, lead-free glaze",
+   "weightOz": 16,
+   "createdAt": "2026-10-05T00:00:00.000Z",
+   "slug": "terracotta-fermentation-crock",
+   "shopId": "shp_blueridge",
+   "title": "Terracotta Fermentation Crock",
+   "category": "kitchen-dining",
+   "priceCents": 3600,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A lidded crock for pickles, kraut and kimchi, thrown by hand and glazed inside."
+  },
+  {
+   "id": "prd_005",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 18,
+   "salePriceCents": 1700,
+   "variants": null,
+   "personalization": null,
+   "materials": "Stoneware clay",
+   "weightOz": 16,
+   "createdAt": "2026-10-06T00:00:00.000Z",
+   "slug": "ceramic-trinket-dish",
+   "shopId": "shp_blueridge",
+   "title": "Ceramic Trinket Dish",
+   "category": "home-living",
+   "priceCents": 2100,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A shallow dish for rings, keys or incense."
+  },
+  {
+   "id": "prd_006",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 9,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Porcelain, celadon glaze",
+   "weightOz": 16,
+   "createdAt": "2026-10-07T00:00:00.000Z",
+   "slug": "celadon-porcelain-creamer",
+   "shopId": "shp_blueridge",
+   "title": "Celadon Porcelain Creamer",
+   "category": "kitchen-dining",
+   "priceCents": 3400,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A small pouring jug with a clean drip-free spout and a soft celadon glaze."
+  },
+  {
+   "id": "prd_007",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 7,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Black walnut, food-safe oil",
+   "weightOz": 16,
+   "createdAt": "2026-10-08T00:00:00.000Z",
+   "slug": "walnut-serving-bowl",
+   "shopId": "shp_greenmtn",
+   "title": "Hand-carved Walnut Serving Bowl",
+   "category": "kitchen-dining",
+   "priceCents": 4200,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "Carved from a single piece of black walnut and finished by hand to bring out the grain."
+  },
+  {
+   "id": "prd_008",
+   "status": "published",
+   "tags": [
+    "handmade",
+    "personalized",
+    "made-to-order"
+   ],
+   "stock": null,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": {
+    "label": "Name, date or short line to engrave",
+    "maxLength": 24,
+    "required": true
+   },
+   "materials": "Hard maple, food-safe oil",
+   "weightOz": 16,
+   "createdAt": "2026-10-09T00:00:00.000Z",
+   "slug": "engraved-maple-serving-tray",
+   "shopId": "shp_greenmtn",
+   "title": "Engraved Maple Serving Tray",
+   "category": "kitchen-dining",
+   "priceCents": 4500,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A hard maple tray with carved handles. Add a name, date or short line and we will engrave it before it ships.",
+   "processingDays": [
+    5,
+    8
+   ]
+  },
+  {
+   "id": "prd_009",
+   "status": "published",
+   "tags": [
+    "handmade",
+    "made-to-order"
+   ],
+   "stock": null,
+   "salePriceCents": null,
+   "variants": {
+    "name": "Size",
+    "options": [
+     {
+      "label": "10 in",
+      "priceCents": 6800
+     },
+     {
+      "label": "14 in",
+      "priceCents": 8800
+     }
+    ]
+   },
+   "personalization": null,
+   "materials": "Black walnut",
+   "weightOz": 16,
+   "createdAt": "2026-10-10T00:00:00.000Z",
+   "slug": "hand-planed-walnut-stand",
+   "shopId": "shp_greenmtn",
+   "title": "Hand-Planed Walnut Stand",
+   "category": "home-living",
+   "priceCents": 6800,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A low stand for plants, books or a cake. Made to order in two sizes.",
+   "processingDays": [
+    7,
+    10
+   ]
+  },
+  {
+   "id": "prd_010",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 15,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Cherry wood",
+   "weightOz": 16,
+   "createdAt": "2026-10-11T00:00:00.000Z",
+   "slug": "cherry-cooking-spoon-set",
+   "shopId": "shp_greenmtn",
+   "title": "Cherry Wood Cooking Spoon Set",
+   "category": "kitchen-dining",
+   "priceCents": 3100,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A set of three carved spoons for stirring, tasting and serving."
+  },
+  {
+   "id": "prd_011",
+   "status": "published",
+   "tags": [
+    "handmade",
+    "vintage"
+   ],
+   "stock": 1,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Reclaimed pine",
+   "weightOz": 16,
+   "createdAt": "2026-10-12T00:00:00.000Z",
+   "slug": "reclaimed-barn-wood-bookends",
+   "shopId": "shp_greenmtn",
+   "title": "Reclaimed Barn Wood Bookends",
+   "category": "home-living",
+   "priceCents": 4400,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A heavy pair of bookends made from reclaimed Vermont barn boards."
+  },
+  {
+   "id": "prd_012",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 8,
+   "salePriceCents": null,
+   "variants": {
+    "name": "Length",
+    "options": [
+     {
+      "label": "72 in",
+      "priceCents": 5400
+     },
+     {
+      "label": "90 in",
+      "priceCents": 6400
+     }
+    ]
+   },
+   "personalization": null,
+   "materials": "Cotton, natural indigo",
+   "weightOz": 16,
+   "createdAt": "2026-10-13T00:00:00.000Z",
+   "slug": "indigo-table-runner",
+   "shopId": "shp_loom",
+   "title": "Indigo Hand-dyed Table Runner",
+   "category": "home-living",
+   "priceCents": 5400,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "Handwoven cotton runner dyed in natural indigo with a softly irregular pattern."
+  },
+  {
+   "id": "prd_013",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 12,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Linen",
+   "weightOz": 16,
+   "createdAt": "2026-10-14T00:00:00.000Z",
+   "slug": "dip-dyed-linen-scarf",
+   "shopId": "shp_loom",
+   "title": "Dip-Dyed Linen Scarf",
+   "category": "jewelry-accessories",
+   "priceCents": 3900,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A lightweight linen scarf, dip-dyed by hand."
+  },
+  {
+   "id": "prd_014",
+   "status": "published",
+   "tags": [
+    "handmade",
+    "made-to-order"
+   ],
+   "stock": null,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Cotton and wool",
+   "weightOz": 16,
+   "createdAt": "2026-10-15T00:00:00.000Z",
+   "slug": "handwoven-throw",
+   "shopId": "shp_loom",
+   "title": "Handwoven Throw Blanket",
+   "category": "home-living",
+   "priceCents": 8800,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A soft throw woven to order on a floor loom.",
+   "processingDays": [
+    10,
+    14
+   ]
+  },
+  {
+   "id": "prd_015",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 20,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Linen, cotton lining",
+   "weightOz": 16,
+   "createdAt": "2026-10-16T00:00:00.000Z",
+   "slug": "linen-zipper-pouch",
+   "shopId": "shp_loom",
+   "title": "Natural Linen Zipper Pouch",
+   "category": "jewelry-accessories",
+   "priceCents": 2200,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A lined pouch for toiletries, pens or small tools."
+  },
+  {
+   "id": "prd_016",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 5,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Cotton",
+   "weightOz": 16,
+   "createdAt": "2026-10-17T00:00:00.000Z",
+   "slug": "handwoven-cushion-cover",
+   "shopId": "shp_loom",
+   "title": "Handwoven Cushion Cover",
+   "category": "home-living",
+   "priceCents": 5900,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "An 18 × 18 in cover with a hidden zipper. Insert not included."
+  },
+  {
+   "id": "prd_017",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 10,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Natural rattan",
+   "weightOz": 16,
+   "createdAt": "2026-10-18T00:00:00.000Z",
+   "slug": "woven-serving-tray",
+   "shopId": "shp_shenandoah",
+   "title": "Handwoven Serving Tray",
+   "category": "kitchen-dining",
+   "priceCents": 3400,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A sturdy woven tray with a reinforced rim."
+  },
+  {
+   "id": "prd_018",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 7,
+   "salePriceCents": null,
+   "variants": {
+    "name": "Size",
+    "options": [
+     {
+      "label": "Medium",
+      "priceCents": 4600
+     },
+     {
+      "label": "Large",
+      "priceCents": 5600
+     }
+    ]
+   },
+   "personalization": null,
+   "materials": "Natural fiber, leather",
+   "weightOz": 16,
+   "createdAt": "2026-10-19T00:00:00.000Z",
+   "slug": "woven-market-tote",
+   "shopId": "shp_shenandoah",
+   "title": "Woven Market Tote",
+   "category": "jewelry-accessories",
+   "priceCents": 4600,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A roomy market tote with leather handles."
+  },
+  {
+   "id": "prd_019",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 16,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Natural rattan",
+   "weightOz": 16,
+   "createdAt": "2026-10-20T00:00:00.000Z",
+   "slug": "woven-planter-cover",
+   "shopId": "shp_shenandoah",
+   "title": "Woven Planter Cover",
+   "category": "home-living",
+   "priceCents": 2900,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "Fits a 6 in pot. A plastic liner is included."
+  },
+  {
+   "id": "prd_020",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 30,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Natural fiber",
+   "weightOz": 16,
+   "createdAt": "2026-10-21T00:00:00.000Z",
+   "slug": "woven-coasters",
+   "shopId": "shp_shenandoah",
+   "title": "Set of Four Woven Coasters",
+   "category": "kitchen-dining",
+   "priceCents": 1800,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "Four round coasters, woven tight so they sit flat."
+  },
+  {
+   "id": "prd_021",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 4,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Natural fiber",
+   "weightOz": 16,
+   "createdAt": "2026-10-22T00:00:00.000Z",
+   "slug": "natural-fiber-storage-basket",
+   "shopId": "shp_shenandoah",
+   "title": "Natural Fiber Storage Basket",
+   "category": "home-living",
+   "priceCents": 5700,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A lidded basket for blankets, toys or laundry."
+  },
+  {
+   "id": "prd_022",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 18,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Cotton, natural indigo",
+   "weightOz": 16,
+   "createdAt": "2026-10-23T00:00:00.000Z",
+   "slug": "indigo-cotton-napkins",
+   "shopId": "shp_indigooak",
+   "title": "Indigo Cotton Napkin Pair",
+   "category": "kitchen-dining",
+   "priceCents": 2600,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "Two resist-dyed cotton napkins. They soften with every wash."
+  },
+  {
+   "id": "prd_023",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 9,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Cotton, natural indigo",
+   "weightOz": 16,
+   "createdAt": "2026-10-24T00:00:00.000Z",
+   "slug": "resist-dyed-cotton-scarf",
+   "shopId": "shp_indigooak",
+   "title": "Resist-dyed Cotton Scarf",
+   "category": "jewelry-accessories",
+   "priceCents": 4800,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A long cotton scarf, resist-dyed by hand."
+  },
+  {
+   "id": "prd_024",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 11,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Soda-lime glass",
+   "weightOz": 16,
+   "createdAt": "2026-10-25T00:00:00.000Z",
+   "slug": "hand-blown-candle-holder",
+   "shopId": "shp_potomacglass",
+   "title": "Hand-blown Glass Candle Holder",
+   "category": "home-living",
+   "priceCents": 3800,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "Holds a standard taper. Each piece varies slightly in shape."
+  },
+  {
+   "id": "prd_025",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 24,
+   "salePriceCents": null,
+   "variants": {
+    "name": "Set",
+    "options": [
+     {
+      "label": "Single",
+      "priceCents": 2700
+     },
+     {
+      "label": "Set of 4",
+      "priceCents": 9600
+     }
+    ]
+   },
+   "personalization": null,
+   "materials": "Borosilicate glass",
+   "weightOz": 16,
+   "createdAt": "2026-10-26T00:00:00.000Z",
+   "slug": "ribbed-glass-tumbler",
+   "shopId": "shp_potomacglass",
+   "title": "Ribbed Glass Tumbler",
+   "category": "kitchen-dining",
+   "priceCents": 2700,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A ribbed tumbler that is easy to hold. Hand wash only."
+  },
+  {
+   "id": "prd_026",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 6,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Brass",
+   "weightOz": 16,
+   "createdAt": "2026-10-27T00:00:00.000Z",
+   "slug": "hammered-brass-pour-over-stand",
+   "shopId": "shp_steelcity",
+   "title": "Hammered Brass Pour-Over Stand",
+   "category": "kitchen-dining",
+   "priceCents": 3700,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A stand for most pour-over drippers, hammered by hand."
+  },
+  {
+   "id": "prd_027",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 5,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Brass",
+   "weightOz": 16,
+   "createdAt": "2026-10-28T00:00:00.000Z",
+   "slug": "hammered-brass-vessel",
+   "shopId": "shp_steelcity",
+   "title": "Hammered Brass Vessel",
+   "category": "art-decor",
+   "priceCents": 3200,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A small sculptural vessel for dried stems or the shelf."
+  },
+  {
+   "id": "prd_028",
+   "status": "published",
+   "tags": [
+    "handmade"
+   ],
+   "stock": 13,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": null,
+   "materials": "Brass, niobium hooks",
+   "weightOz": 16,
+   "createdAt": "2026-10-29T00:00:00.000Z",
+   "slug": "hammered-brass-earrings",
+   "shopId": "shp_steelcity",
+   "title": "Small Hammered Brass Earrings",
+   "category": "jewelry-accessories",
+   "priceCents": 2500,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "Lightweight drops on hypoallergenic hooks."
+  },
+  {
+   "id": "prd_029",
+   "status": "published",
+   "tags": [
+    "handmade",
+    "personalized"
+   ],
+   "stock": 12,
+   "salePriceCents": null,
+   "variants": {
+    "name": "Color",
+    "options": [
+     {
+      "label": "Tan"
+     },
+     {
+      "label": "Chestnut"
+     },
+     {
+      "label": "Black"
+     }
+    ]
+   },
+   "personalization": {
+    "label": "Monogram, up to 3 letters",
+    "maxLength": 3,
+    "required": false
+   },
+   "materials": "Full-grain leather, waxed thread",
+   "weightOz": 16,
+   "createdAt": "2026-10-30T00:00:00.000Z",
+   "slug": "monogram-leather-cardholder",
+   "shopId": "shp_lonestar",
+   "title": "Hand-stitched Leather Cardholder",
+   "category": "jewelry-accessories",
+   "priceCents": 4900,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "Holds six cards and folded bills. Add a monogram for a personal gift."
+  },
+  {
+   "id": "prd_030",
+   "status": "published",
+   "tags": [
+    "handmade",
+    "personalized"
+   ],
+   "stock": 25,
+   "salePriceCents": null,
+   "variants": null,
+   "personalization": {
+    "label": "Initials, up to 3 letters",
+    "maxLength": 3,
+    "required": false
+   },
+   "materials": "Full-grain leather, brass",
+   "weightOz": 16,
+   "createdAt": "2026-10-31T00:00:00.000Z",
+   "slug": "leather-key-fob",
+   "shopId": "shp_lonestar",
+   "title": "Leather Key Fob",
+   "category": "jewelry-accessories",
+   "priceCents": 1600,
+   "images": [
+    "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+   ],
+   "description": "A simple key fob with a solid brass ring."
+  }
+ ],
+ "CATEGORIES": [
+  {
+   "slug": "home-living",
+   "name": "Home & Living",
+   "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+  },
+  {
+   "slug": "kitchen-dining",
+   "name": "Kitchen & Dining",
+   "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+  },
+  {
+   "slug": "jewelry-accessories",
+   "name": "Jewelry & Accessories",
+   "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+  },
+  {
+   "slug": "art-decor",
+   "name": "Art & Decor",
+   "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E"
+  }
+ ],
+ "US_STATES": {
+  "VA": "Virginia",
+  "MD": "Maryland",
+  "DC": "Washington, DC",
+  "NC": "North Carolina",
+  "PA": "Pennsylvania",
+  "VT": "Vermont",
+  "TX": "Texas",
+  "NY": "New York",
+  "CA": "California",
+  "TN": "Tennessee",
+  "OR": "Oregon",
+  "ME": "Maine"
+ }
+}

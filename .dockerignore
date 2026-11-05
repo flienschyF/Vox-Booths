@@ -1,0 +1,24 @@
+# Build context is the repo root (see README "Staging deploy"). Keep secrets,
+# dependencies and anything not needed by server images out of it.
+.git
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/coverage
+**/*.log
+
+# Secrets: never bake real env files into an image
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+
+# Local data
+**/uploads
+
+# Not needed by the API or web images
+apps/mobile
+docs
+apps/api/test

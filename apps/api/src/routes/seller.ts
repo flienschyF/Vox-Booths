@@ -5,10 +5,16 @@ import { currentUser, requireSeller, hashPassword, publicUser, signAccess, issue
 import { toShop, toProduct } from '../lib/catalog'
 import { env } from '../lib/env'
 import { cookie } from '../lib/http'
-import { stripe, stripeEnabled, sendMail, mailLayout } from '../lib/services'
-import { toVendorOrder, adjustStock } from './orders'
+import { stripe, sendMail, mailLayout } from '../lib/services'
+import { toVendorOrder } from './orders'
 import { toReview } from './catalog'
+import { SqlPaymentTransaction } from '../lib/payment-store'
+import { enqueueSellerTransfer, processSellerTransfer } from '../lib/transfers'
+import { assertFulfillablePayment, checkoutPaymentMode } from '../lib/payment-policy'
+import { refundVendorOrderService } from '../lib/refunds'
 
+// The updatedAt format this API returns (Date.toISOString), required on product updates.
+const API_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 const cleanUrl = (v: unknown) => { const s = String(v || '').trim(); return !s || /^https:\/\/[^\s]+$/.test(s) ? s : null }
 
 export function sellerRoutes(r: Router) {
@@ -77,7 +83,7 @@ export function sellerRoutes(r: Router) {
   r.get('/api/seller/shop', async (ctx) => { const { shop } = await requireSeller(ctx); return toShop(shop) })
 
   r.put('/api/seller/shop', async (ctx) => {
-    const { shop, user } = await requireSeller(ctx)
+    const { shop, user } = await requireSeller(ctx, 'shop')
     const b = ctx.body || {}, details: any[] = []
     const slug = slugify(b.slug ?? shop.slug)
     if (!String(b.name ?? shop.name).trim()) details.push({ field: 'name', message: 'Shop name is required' })
@@ -110,7 +116,7 @@ export function sellerRoutes(r: Router) {
   })
 
   const saveProduct = async (ctx: any, id?: string) => {
-    const { shop, user } = await requireSeller(ctx)
+    const { shop, user } = await requireSeller(ctx, 'listings')
     const b = ctx.body || {}, details: any[] = []
     const base = id ? (await sql`select * from products where id = ${id} and shop_id = ${shop.id}`)[0] : null
     if (id && !base) notFound('Product')
@@ -122,7 +128,7 @@ export function sellerRoutes(r: Router) {
     if (b.salePriceCents != null && (!Number.isInteger(b.salePriceCents) || b.salePriceCents >= b.priceCents || b.salePriceCents < 100)) details.push({ field: 'salePriceCents', message: 'Sale price must be lower than the regular price' })
     const images = (Array.isArray(b.images) ? b.images : []).filter((x: unknown) => typeof x === 'string' && /^https?:\/\//.test(x)).slice(0, 8)
     if (!images.length) details.push({ field: 'images', message: 'Add at least one photo' })
-    let variants = null
+    let variants: { name: string; options: { label: string; priceCents?: number; stock?: number }[] } | null = null
     if (b.variants?.options?.length) {
       const opts = b.variants.options.filter((o: any) => String(o.label || '').trim()).map((o: any) => ({
         label: String(o.label).trim().slice(0, 40),
@@ -135,6 +141,10 @@ export function sellerRoutes(r: Router) {
     }
     const perOptionStock = !!variants?.options.some((o: any) => o.stock != null)
     if (!b.madeToOrder && !perOptionStock && !(Number.isInteger(b.stock) && b.stock >= 0)) details.push({ field: 'stock', message: 'Enter the quantity in stock' })
+    // Optimistic concurrency (D7): every update must send back the updatedAt of the listing it was based on, exactly as
+    // this API returned it, so a sale or another edit in between can never be overwritten with stale stock.
+    const expected = base && typeof b.updatedAt === 'string' && API_TIMESTAMP.test(b.updatedAt) ? new Date(b.updatedAt) : null
+    if (base && (!expected || Number.isNaN(expected.getTime()))) details.push({ field: 'updatedAt', message: 'Reload the listing, then save again. Updates must include the listing’s updatedAt.' })
     const pd = b.processingDays
     if (pd && !(Array.isArray(pd) && pd[0] >= 1 && pd[1] >= pd[0] && pd[1] <= 60)) details.push({ field: 'processingDays', message: 'Enter a valid range in business days' })
     if (details.length) invalid(details)
@@ -150,19 +160,26 @@ export function sellerRoutes(r: Router) {
           price_cents = ${b.priceCents}, sale_price_cents = ${b.salePriceCents ?? null}, stock = ${stock}, tags = ${textArray(tags)}::text[], images = ${images},
           video_url = ${String(b.videoUrl || '')}, variants = ${variants}, personalization = ${personalization}, processing_days = ${pd || null},
           weight_oz = ${b.weightOz ?? null}, dimensions = ${String(b.dimensions || '').slice(0, 80)}, status = ${status}, updated_at = now()
-          where id = ${base.id} returning *`
+          where id = ${base.id} and shop_id = ${shop.id} and status <> 'removed'
+          and date_trunc('milliseconds', updated_at) = ${expected} returning *`
       : await sql`insert into products (id, slug, shop_id, title, category, description, materials, price_cents, sale_price_cents, stock, tags, images, video_url,
           variants, personalization, processing_days, weight_oz, dimensions, status)
           values (${uid('prd')}, ${slug}, ${shop.id}, ${vals.title}, ${vals.category}, ${vals.description}, ${vals.materials}, ${b.priceCents}, ${b.salePriceCents ?? null},
             ${stock}, ${textArray(tags)}::text[], ${images}, ${String(b.videoUrl || '')}, ${variants}, ${personalization}, ${pd || null}, ${b.weightOz ?? null},
             ${String(b.dimensions || '').slice(0, 80)}, ${status}) returning *`
+    if (!row) {
+      // Nothing matched: the listing was removed by VoxBazaar, or changed since this client loaded it.
+      const [current] = await sql`select status from products where id = ${base.id}`
+      if (current?.status === 'removed') fail(409, 'REMOVED', 'This listing was removed by VoxBazaar. Contact support to appeal.')
+      fail(409, 'PRODUCT_CHANGED', 'This listing changed since you opened it, for example an item sold. Reload it to see the current stock, then save again.')
+    }
     await audit(user.email, `Product ${base ? 'updated' : 'created'}: ${title}`)
     return toProduct(row)
   }
   r.post('/api/seller/products', (ctx) => saveProduct(ctx))
   r.put('/api/seller/products/:id', (ctx) => saveProduct(ctx, ctx.params.id))
   r.delete('/api/seller/products/:id', async (ctx) => {
-    const { shop, user } = await requireSeller(ctx)
+    const { shop, user } = await requireSeller(ctx, 'listings')
     const [hasOrders] = await sql`select 1 from vendor_orders where shop_id = ${shop.id} and items @> ${[{ productId: ctx.params.id }]}::jsonb limit 1`
     if (hasOrders) { await sql`update products set status = 'draft' where id = ${ctx.params.id} and shop_id = ${shop.id}`; return { deleted: false, archived: true } }
     await sql`delete from products where id = ${ctx.params.id} and shop_id = ${shop.id}`
@@ -179,37 +196,47 @@ export function sellerRoutes(r: Router) {
   })
 
   r.patch('/api/seller/orders/:id', async (ctx) => {
-    const { shop, user } = await requireSeller(ctx)
+    const { shop, user } = await requireSeller(ctx, 'fulfillment')
     const { status, carrier, tracking } = ctx.body || {}
+    if (status === 'cancelled') {
+      const [ref] = await sql`select order_id from vendor_orders where id = ${ctx.params.id} and shop_id = ${shop.id}`
+      if (!ref) notFound('Order')
+      // The shop order is cancelled and its stock restored only once the buyer's refund is confirmed (lib/refunds.ts).
+      const done = await refundVendorOrderService({ orderId: ref.order_id, vendorOrderId: ctx.params.id, shopId: shop.id, kind: 'seller_cancel', reason: 'Cancelled by seller', actor: user.email })
+      if (done.outcome === 'refunded' && done.buyerEmail) sendMail(done.buyerEmail, `Part of your order was cancelled`, mailLayout('Order cancelled', `<p>${shop.name} cancelled order ${done.vendorOrder.id}. We refunded ${formatCents(done.amountCents)} to your original payment method.</p>`))
+      return toVendorOrder(done.vendorOrder)
+    }
     const out = await sql.begin(async (tx) => {
-      const [vo] = await tx`select vo.*, o.payment, o.email from vendor_orders vo join orders o on o.id = vo.order_id where vo.id = ${ctx.params.id} and vo.shop_id = ${shop.id} for update of vo`
-      if (!vo) notFound('Order')
+      const [ref] = await tx`select order_id from vendor_orders where id = ${ctx.params.id} and shop_id = ${shop.id}`
+      if (!ref) notFound('Order')
+      const financial = new SqlPaymentTransaction(tx)
+      const parent = await financial.lockOrder(ref.order_id)
+      const vendor = await financial.lockVendorOrder(ctx.params.id)
+      if (!parent || !vendor || vendor.shop_id !== shop.id || vendor.order_id !== parent.id) notFound('Order')
+      const vo = { ...vendor, payment: parent.payment, email: parent.email }
+      assertFulfillablePayment(vo.payment)
       let next = vo.status, history = vo.history
       const c = carrier !== undefined ? String(carrier).slice(0, 20) : vo.carrier, t = tracking !== undefined ? String(tracking).trim().slice(0, 60) : vo.tracking
       if (status && status !== vo.status) {
         if (!(VENDOR_ORDER_FLOW[vo.status] || []).includes(status)) fail(409, 'INVALID_TRANSITION', `This order can’t be changed from ${vo.status} to ${status}.`)
         if (status === 'shipped' && !(c && t)) invalid([{ field: 'tracking', message: 'Add carrier and tracking number before marking as shipped' }])
         next = status; history = [...history, { status, at: new Date().toISOString() }]
-        if (status === 'cancelled') await adjustStock(tx, vo.items, 1)
       }
       const [row] = await tx`update vendor_orders set status = ${next}, carrier = ${c}, tracking = ${t}, history = ${history} where id = ${vo.id} returning *`
-      return { row, before: vo }
+      if (next !== vo.status && ['delivered','picked_up'].includes(next)) await enqueueSellerTransfer(financial, row, vo.payment)
+      await audit(user.email, `Order ${row.id} -> ${row.status}`, tx)
+      return { row, before: vo, statusChanged: next !== vo.status }
     })
     const vo = out.row
-    if (status === 'shipped') sendMail(out.before.email, `Your order from ${shop.name} has shipped`, mailLayout('On its way!', `<p>${vo.carrier} tracking: <b>${vo.tracking}</b></p>`))
-    if (status === 'ready_for_pickup') sendMail(out.before.email, `Ready for pickup at ${shop.name}`, mailLayout('Ready for pickup', `<p>${shop.name} will message you a pickup time and place.</p>`))
-    if (status === 'cancelled') {
-      sendMail(out.before.email, `Part of your order was cancelled`, mailLayout('Order cancelled', `<p>${shop.name} cancelled order ${vo.id}. You’ll be refunded ${formatCents(vo.subtotal_cents + vo.shipping_cents + vo.tax_cents)}.</p>`))
-      await refundVendorOrder(vo, vo.subtotal_cents + vo.shipping_cents + vo.tax_cents, 'Cancelled by seller', user.email)
-    }
-    if (status === 'delivered' || status === 'picked_up') await transferPayout(vo)
-    await audit(user.email, `Order ${vo.id} → ${vo.status}${vo.tracking ? ` (${vo.carrier} ${vo.tracking})` : ''}`)
+    if (out.statusChanged && status === 'shipped') sendMail(out.before.email, `Your order from ${shop.name} has shipped`, mailLayout('On its way!', `<p>${vo.carrier} tracking: <b>${vo.tracking}</b></p>`))
+    if (out.statusChanged && status === 'ready_for_pickup') sendMail(out.before.email, `Ready for pickup at ${shop.name}`, mailLayout('Ready for pickup', `<p>${shop.name} will message you a pickup time and place.</p>`))
+    if (['delivered','picked_up'].includes(vo.status) && out.before.payment.provider === 'stripe') await processSellerTransfer(vo.id)
     return toVendorOrder(vo)
   })
 
   r.get('/api/seller/shipping', async (ctx) => (await requireSeller(ctx)).shop.shipping)
   r.put('/api/seller/shipping', async (ctx) => {
-    const { shop, user } = await requireSeller(ctx)
+    const { shop, user } = await requireSeller(ctx, 'shop')
     const b = ctx.body || {}, details: any[] = []
     if (!Number.isInteger(b.flatRateCents) || b.flatRateCents < 0 || b.flatRateCents > 100000) details.push({ field: 'flatRateCents', message: 'Enter a shipping rate' })
     if (b.freeOverCents != null && (!Number.isInteger(b.freeOverCents) || b.freeOverCents < 0)) details.push({ field: 'freeOverCents', message: 'Enter a valid amount' })
@@ -233,13 +260,15 @@ export function sellerRoutes(r: Router) {
   })
 
   r.post('/api/seller/payouts/onboarding', async (ctx) => {
-    const { shop, user } = await requireSeller(ctx)
-    const [p] = await sql`select * from payout_accounts where shop_id = ${shop.id}`
-    if (!stripeEnabled()) {
+    const { shop, user } = await requireSeller(ctx, 'payouts')
+    // Same rule as checkout: a complete, activated Stripe setup, or the explicit local no-charge test mode.
+    // Missing or partial configuration is a 503 and never marks a payout account active.
+    if (checkoutPaymentMode() === 'none') {
       await sql`update payout_accounts set status = 'active' where shop_id = ${shop.id}`
-      await audit(user.email, 'Payout account marked active (payments not configured)')
+      await audit(user.email, 'Payout account marked active (local test mode, no Stripe)')
       return { url: null }
     }
+    const [p] = await sql`select * from payout_accounts where shop_id = ${shop.id}`
     let account = p?.stripe_account_id
     if (!account) {
       const a = await stripe('/accounts', { type: 'express', country: 'US', email: user.email, business_profile: { name: shop.name, url: `${env.webUrl}/shop/${shop.slug}` }, capabilities: { transfers: { requested: true } }, metadata: { shop_id: shop.id } })
@@ -258,7 +287,7 @@ export function sellerRoutes(r: Router) {
     return { status: v?.status || 'not_started', submittedAt: v?.submitted_at, businessType: d.businessType, legalName: d.legalName, businessName: d.businessName, phone: d.phone, city: d.city, state: d.state, homeBased: d.homeBased }
   })
   r.put('/api/seller/verification', async (ctx) => {
-    const { shop, user } = await requireSeller(ctx)
+    const { shop, user } = await requireSeller(ctx, 'shop')
     const b = ctx.body || {}, details: any[] = []
     if (!['individual', 'business'].includes(b.businessType)) details.push({ field: 'businessType', message: 'Choose a business type' })
     if (!String(b.legalName || '').trim()) details.push({ field: 'legalName', message: 'Enter your legal name' })
@@ -278,7 +307,7 @@ export function sellerRoutes(r: Router) {
     return (await sql`select r.*, p.title as product_title from reviews r join products p on p.id = r.product_id where r.shop_id = ${shop.id} order by r.created_at desc`).map(toReview)
   })
   r.post('/api/seller/reviews/:id/reply', async (ctx) => {
-    const { shop } = await requireSeller(ctx)
+    const { shop } = await requireSeller(ctx, 'communication')
     const text = String(ctx.body?.body || '').trim()
     if (!text || text.length > 1000) invalid([{ field: 'body', message: 'Write a reply (max 1,000 characters)' }])
     const [row] = await sql`update reviews set reply = ${text} where id = ${ctx.params.id} and shop_id = ${shop.id} and reply is null returning *`
@@ -288,22 +317,7 @@ export function sellerRoutes(r: Router) {
 }
 
 // ---------- Money movements shared with admin ----------
-export async function refundVendorOrder(vo: any, amountCents: number, reason: string, actor: string) {
-  const [o] = await sql`select * from orders where id = ${vo.order_id}`
-  let ref = ''
-  if (o.payment?.provider === 'stripe' && o.payment?.intentId && stripeEnabled()) {
-    const refund = await stripe('/refunds', { payment_intent: o.payment.intentId, amount: amountCents, metadata: { order_id: o.id, vendor_order_id: vo.id } })
-    ref = refund.id
-  }
-  await sql`insert into refunds (id, order_id, vendor_order_id, amount_cents, reason, actor, provider_ref) values (${uid('rfd')}, ${o.id}, ${vo.id}, ${amountCents}, ${reason}, ${actor}, ${ref})`
-  await audit(actor, `Refund ${formatCents(amountCents)} on ${vo.id}: ${reason}`)
-}
-
-async function transferPayout(vo: any) {
-  if (!stripeEnabled()) return
-  const [p] = await sql`select * from payout_accounts where shop_id = ${vo.shop_id}`
-  const [o] = await sql`select payment from orders where id = ${vo.order_id}`
-  if (p?.status !== 'active' || !p.stripe_account_id || !o.payment?.chargeId) return
-  const t = await stripe('/transfers', { amount: vo.payout_cents, currency: 'usd', destination: p.stripe_account_id, transfer_group: vo.order_id, source_transaction: o.payment.chargeId, metadata: { vendor_order_id: vo.id } })
-  await audit('system', `Payout ${formatCents(vo.payout_cents)} for ${vo.id} → ${t.id}`)
+/** Admin refund of one shop order; see lib/refunds.ts for the reserve, send and record steps. */
+export const refundVendorOrder = async (vo: any, amountCents: number, reason: string, actor: string) => {
+  await refundVendorOrderService({ orderId: vo.order_id, vendorOrderId: vo.id, kind: 'admin', amountCents, reason, actor })
 }

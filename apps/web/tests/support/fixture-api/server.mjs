@@ -1,0 +1,400 @@
+// TEST FIXTURE ONLY: this is not the VoxBazaar API.
+// An in-memory HTTP server that answers the web app's /api/* calls with synthetic data, in the response shapes of the
+// committed backend (fix/backend-security-p0 @ 95cfbf4; tests/contract checks the shapes). It lets the browser tests drive
+// the real production build of apps/web without a database, Stripe or any network service. It listens on loopback only.
+//
+// It models the API's rules that matter to the UI (sessions with single-use refresh tokens, order ownership, listing
+// versions, validation, payments switched off) but it does NOT enforce authorization like the API. Who may do what must
+// also be verified against the real backend: see tests/integration.
+import http from 'node:http'
+import { handle3b, reset3b, openReports3b } from './admin-data.mjs'
+// Synthetic catalog owned by the tests (regenerate with snapshot-catalog.mjs); the API's seed is never imported here.
+import catalog from './catalog.json' with { type: 'json' }
+
+const { SHOPS, PRODUCTS: SEED_PRODUCTS, CATEGORIES, US_STATES } = catalog
+
+// Seed products carry fewer fields than the API returns; fill the rest the way toProduct would.
+const PRODUCTS = SEED_PRODUCTS.map((p) => ({ videoUrl: '', dimensions: '', moderationReason: null, featured: false, weightOz: null, personalization: null, variants: null,
+  processingDays: null, ratingAvg: null, ratingCount: 0, ...p, updatedAt: p.createdAt }))
+
+// ---- Synthetic accounts. The password is a fixture string accepted for every account below; it is not a credential. ----
+export const FIXTURE_PASSWORD = 'fixture-only-Passw0rd'
+const account = (id, fullName, role, extra = {}) => ({ id, fullName, role, staffRole: null, shopId: null, status: 'active', ...extra })
+const ACCOUNTS = {
+  'buyer.a@example.com': account('usr_fx_buyer_a', 'Avery Buyer', 'buyer'),
+  'buyer.b@example.com': account('usr_fx_buyer_b', 'Blake Buyer', 'buyer'),
+  'seller.a@example.com': account('usr_fx_seller_a', 'Sam Seller', 'seller', { shopId: 'shp_blueridge' }),
+  'seller.b@example.com': account('usr_fx_seller_b', 'Riley Seller', 'seller', { shopId: 'shp_greenmtn' }),
+  'superadmin@example.com': account('usr_fx_super', 'Sky Admin', 'admin', { staffRole: 'super_admin' }),
+  'moderator@example.com': account('usr_fx_mod', 'Morgan Moderator', 'admin', { staffRole: 'moderator' }),
+  'support@example.com': account('usr_fx_support', 'Sage Support', 'admin', { staffRole: 'support' }),
+  'disabled@example.com': account('usr_fx_disabled', 'Dana Disabled', 'buyer', { status: 'disabled' }),
+}
+// Role mode (setRole) signs every request in as one of these, for page tests that don't exercise sign-in itself.
+const ROLE_USERS = {
+  buyer: 'buyer.a@example.com', seller: 'seller.a@example.com', admin: 'superadmin@example.com', moderator: 'moderator@example.com', support: 'support@example.com',
+}
+const userDto = (email) => { const a = ACCOUNTS[email]; return a && { id: a.id, email, fullName: a.fullName, role: a.role, staffRole: a.staffRole, shopId: a.shopId, status: a.status } }
+
+const err = (status, code, message, details) => [status, { error: { code, message, ...(details ? { details } : {}) } }]
+const invalid = (details) => err(422, 'VALIDATION_ERROR', 'Please check the highlighted fields.', details)
+const ok = (data, meta = {}) => [200, { data, meta }]
+
+// ---- Catalog (seed fixtures in API shapes) ----
+const stateName = (s) => US_STATES[s] || s
+const shopOf = (id) => SHOPS.find((s) => s.id === id)
+const productCount = (id) => PRODUCTS.filter((p) => p.shopId === id).length
+const publicShop = (s) => { const { ownerId, verification, ...rest } = s; return { ...rest, stateName: stateName(s.state), verified: true, ratingAvg: null, ratingCount: 0, productCount: productCount(s.id), featured: !!s.featured } }
+const summary = (s) => ({ id: s.id, slug: s.slug, name: s.name, city: s.city, state: s.state, logo: s.logo, brandColor: s.brandColor, founding: s.founding, verified: true, pickup: !!s.shipping.pickup, ratingAvg: null, ratingCount: 0 })
+const fromPrice = (p) => { const base = p.salePriceCents ?? p.priceCents; const o = p.variants?.options || []; return o.some((x) => x.priceCents) ? Math.min(...o.map((x) => x.priceCents ?? base)) : base }
+const listing = (p) => { const s = shopOf(p.shopId); return { ...p, processingDays: p.processingDays || null, ratingAvg: null, ratingCount: 0, fromPriceCents: fromPrice(p), hasPriceRange: !!p.variants?.options?.some((o) => o.priceCents),
+  freeShipping: s.shipping.flatRateCents === 0 || (s.shipping.freeOverCents != null && fromPrice(p) >= s.shipping.freeOverCents), shop: summary(s) } }
+const cats = () => CATEGORIES.map((c) => ({ ...c, active: true, productCount: PRODUCTS.filter((p) => p.category === c.slug).length }))
+
+function products(q) {
+  let list = PRODUCTS.map(listing)
+  if (q.get('q')) { const t = q.get('q').toLowerCase(); list = list.filter((p) => (p.title + ' ' + p.description + ' ' + p.shop.name).toLowerCase().includes(t)) }
+  if (q.get('category')) list = list.filter((p) => p.category === q.get('category'))
+  if (q.get('state')) list = list.filter((p) => p.shop.state === q.get('state'))
+  for (const t of (q.get('tags') || '').split(',').filter(Boolean)) list = list.filter((p) => t === 'pickup' ? p.shop.pickup : t === 'free-shipping' ? p.freeShipping : t === 'in-stock' ? p.stock !== 0 : t === 'on-sale' ? p.salePriceCents != null : t === 'personalized' ? !!p.personalization : p.tags.includes(t))
+  const sort = q.get('sort') || 'newest'
+  list.sort((a, b) => sort === 'price-asc' ? a.fromPriceCents - b.fromPriceCents : sort === 'price-desc' ? b.fromPriceCents - a.fromPriceCents : b.createdAt.localeCompare(a.createdAt))
+  const limit = Math.min(60, Math.max(1, Number(q.get('limit')) || 24)), page = Math.max(1, Number(q.get('page')) || 1)
+  return [200, { data: list.slice((page - 1) * limit, page * limit), meta: { total: list.length, page, limit } }]
+}
+
+function quote(body) {
+  const groups = {}
+  for (const line of body.items || []) {
+    const p = PRODUCTS.find((x) => x.id === line.productId); if (!p) continue
+    const s = shopOf(p.shopId); const opt = p.variants?.options.find((o) => o.label === line.variant)
+    const unit = opt?.priceCents ?? p.salePriceCents ?? p.priceCents
+    const g = groups[s.id] ||= { shopId: s.id, shop: summary(s), processingDays: s.shipping.processingDays, items: [], delivery: body.delivery?.[s.id] === 'pickup' && s.shipping.pickup ? 'pickup' : 'ship',
+      flatRateCents: s.shipping.flatRateCents, freeOverCents: s.shipping.freeOverCents, pickupAvailable: !!s.shipping.pickup, subtotalCents: 0 }
+    g.items.push({ productId: p.id, slug: p.slug, title: p.title, image: p.images[0], variant: line.variant ?? null, variantName: p.variants?.name || null, personalization: line.personalization ?? null, quantity: line.quantity, unitCents: unit, lineCents: unit * line.quantity })
+    g.subtotalCents += unit * line.quantity
+  }
+  const shops = Object.values(groups).map((g) => { const shippingCents = g.delivery === 'pickup' || (g.freeOverCents != null && g.subtotalCents >= g.freeOverCents) ? 0 : g.flatRateCents; return { ...g, shippingCents, taxCents: 0, totalCents: g.subtotalCents + shippingCents } })
+  const itemsCents = shops.reduce((a, g) => a + g.subtotalCents, 0), shippingCents = shops.reduce((a, g) => a + g.shippingCents, 0)
+  const st = body.destination?.state
+  return { currency: 'USD', shops, errors: [], itemsCents, shippingCents, taxCents: 0, taxEstimated: !st, taxRegion: st || null, totalCents: itemsCents + shippingCents, platformFeeRate: 0.05 }
+}
+
+// ---- Seller A's shop (Blue Ridge Clayworks) ----
+const blue = SHOPS[0]
+const blueSummary = { id: blue.id, slug: blue.slug, name: blue.name, city: blue.city, state: blue.state, logo: blue.logo }
+const sellerProducts = () => PRODUCTS.filter((p) => p.shopId === blue.id)
+const FLOW = { awaiting_shipment: ['shipped', 'cancelled'], shipped: ['delivered'], preparing_pickup: ['ready_for_pickup', 'cancelled'], ready_for_pickup: ['picked_up'] }
+const sellerOrder = (o) => ({ orderId: o.id.replace('vo_', 'ord_'), shopId: blue.id, shop: blueSummary, taxCents: 0, carrier: null, tracking: null, history: [], ...o })
+const BUSY_SELLER_ORDERS = [
+  sellerOrder({ id: 'vo_sample_1', createdAt: '2026-10-30T15:00:00Z', delivery: 'ship', status: 'awaiting_shipment', processingDays: [2, 4], subtotalCents: 6800, shippingCents: 600, platformFeeCents: 340, payoutCents: 7060,
+    items: [{ productId: 'prd_002', title: 'Speckled Stoneware Mug, 14 oz', variant: 'Oatmeal', quantity: 2, image: PRODUCTS[1].images[0], lineCents: 6800 }],
+    buyer: { name: 'Sample Buyer', email: 'sample.buyer@example.com', phone: '' }, shipTo: { name: 'Sample Buyer', line1: '100 Example St', line2: '', city: 'Richmond', state: 'VA', zip: '23219' } }),
+  sellerOrder({ id: 'vo_sample_2', createdAt: '2026-10-28T15:00:00Z', delivery: 'pickup', status: 'ready_for_pickup', processingDays: [2, 4], subtotalCents: 2800, shippingCents: 0, platformFeeCents: 140, payoutCents: 2660,
+    items: [{ productId: 'prd_001', title: 'Tenmoku Glazed Tea Bowl', variant: null, quantity: 1, image: PRODUCTS[0].images[0], lineCents: 2800 }],
+    buyer: { name: 'Sample Pickup Buyer', email: 'sample.pickup@example.com', phone: '' }, shipTo: null }),
+  sellerOrder({ id: 'vo_sample_3', createdAt: '2026-10-20T15:00:00Z', delivery: 'ship', status: 'shipped', processingDays: [2, 4], subtotalCents: 7500, shippingCents: 0, platformFeeCents: 375, payoutCents: 7125, carrier: 'USPS', tracking: '9400100000000000000000',
+    items: [{ productId: 'prd_003', title: 'Matte Ceramic Bud Vase', variant: null, quantity: 1, image: PRODUCTS[2].images[0], lineCents: 4100 }, { productId: 'prd_005', title: 'Ceramic Trinket Dish', variant: null, quantity: 2, image: PRODUCTS[4].images[0], lineCents: 3400 }],
+    buyer: { name: 'Sample Buyer Three', email: 'sample.three@example.com', phone: '' }, shipTo: { name: 'Sample Buyer Three', line1: '9 Example Rd', line2: '', city: 'Baltimore', state: 'MD', zip: '21201' } }),
+]
+
+// ---- Buyer orders (synthetic): Buyer A, Buyer B and one guest order with an access key ----
+const buyerOrder = (id, buyer, email, accessKey, productIds) => {
+  const vos = productIds.map((pid, i) => { const p = PRODUCTS.find((x) => x.id === pid), s = shopOf(p.shopId)
+    return { id: `${id}-${i + 1}`, orderId: id, shopId: s.id, shop: { id: s.id, slug: s.slug, name: s.name, city: s.city, state: s.state, logo: s.logo }, items: [{ productId: p.id, slug: p.slug, title: p.title, image: p.images[0], variant: null, quantity: 1, unitCents: p.priceCents, lineCents: p.priceCents }],
+      delivery: 'ship', processingDays: [2, 4], subtotalCents: p.priceCents, shippingCents: 500, taxCents: 0, platformFeeCents: Math.round(p.priceCents * 0.05), payoutCents: p.priceCents + 500 - Math.round(p.priceCents * 0.05),
+      status: 'awaiting_shipment', carrier: null, tracking: null, history: [{ status: 'awaiting_shipment', at: '2026-11-01T15:00:00.000Z' }], createdAt: '2026-11-01T15:00:00.000Z', reviewedProductIds: [] } })
+  const itemsCents = vos.reduce((a, v) => a + v.subtotalCents, 0), shippingCents = vos.reduce((a, v) => a + v.shippingCents, 0)
+  return { id, createdAt: '2026-11-01T15:00:00.000Z', buyerId: buyer, email, contact: { fullName: email.split('@')[0], phone: '' }, address: { line1: '1 Example St', line2: '', city: 'Richmond', state: 'VA', zip: '23219' }, currency: 'USD',
+    itemsCents, shippingCents, taxCents: 0, totalCents: itemsCents + shippingCents, payment: { status: 'paid', provider: 'none', paidAt: '2026-11-01T15:00:00.000Z' }, refunds: [], vendorOrders: vos, _accessKey: accessKey }
+}
+const BUYER_ORDERS = [
+  buyerOrder('VB-FXA001', 'usr_fx_buyer_a', 'buyer.a@example.com', 'fixture-key-a', ['prd_001', 'prd_007']),
+  buyerOrder('VB-FXB001', 'usr_fx_buyer_b', 'buyer.b@example.com', 'fixture-key-b', ['prd_012']),
+  buyerOrder('VB-FXG001', null, 'guest@example.com', 'fixture-guest-key', ['prd_020']),
+]
+const stripKey = ({ _accessKey, ...o }) => o
+
+export function startFixtureApi({ port = 4000 } = {}) {
+  // ---- Mutable state, reset per scenario ----
+  let scenario, role, sellerEdits, versions, noVersion, lastProductBody, orderEdits, shopEdit, shippingEdit, payoutOverride, adminShopEdits, adminProductEdits, failNext
+  const access = new Map(), refresh = new Map(), requests = []
+  const stats = { refresh: 0, refreshReuse: 0, refreshRejected: 0, logins: 0, logouts: 0 }
+  let seq = 0
+  const reset = (s = 'seed') => {
+    scenario = s; sellerEdits = null; versions = {}; noVersion = false; lastProductBody = null; orderEdits = {}; shopEdit = null; shippingEdit = null
+    payoutOverride = null; adminShopEdits = {}; adminProductEdits = {}; failNext = []; reset3b(s)
+  }
+  reset(); role = null
+
+  const versionOf = (p) => versions[p.id] || p.updatedAt || p.createdAt
+  const withVersion = (p) => noVersion ? (({ updatedAt, ...rest }) => rest)(p) : { ...p, updatedAt: versionOf(p) }
+  const bump = (id) => { versions[id] = new Date(Date.parse(versions[id] || '2026-11-03T10:00:00.000Z') + 60_000).toISOString() }
+  const sellerList = () => sellerEdits || [...sellerProducts(), ...(scenario === 'busy' ? [{ ...PRODUCTS[4], id: 'prd_sample_draft', slug: 'sample-draft', title: 'Sample draft listing', status: 'draft', stock: 0 }] : [])]
+  const sellerOrders = () => scenario !== 'busy' ? [] : BUSY_SELLER_ORDERS.map((o) => ({ ...o, ...(orderEdits[o.id] || {}) }))
+  const currentShop = () => ({ ...publicShop(blue), ownerId: 'usr_fx_seller_a', statusReason: '', createdAt: '2026-10-01T00:00:00.000Z', ...(scenario === 'pending' ? { status: 'pending', story: '' } : {}), ...(shopEdit || {}) })
+  const currentShipping = () => shippingEdit || blue.shipping
+  const payouts = () => {
+    const status = payoutOverride || (scenario === 'pending' ? 'not_connected' : 'active'), vos = sellerOrders()
+    const sum = (f) => vos.filter(f).reduce((a, v) => a + v.payoutCents, 0)
+    return { status, feeRate: 0.05, availableCents: sum((v) => ['delivered', 'picked_up'].includes(v.status)), pendingCents: sum((v) => ['awaiting_shipment', 'shipped', 'preparing_pickup', 'ready_for_pickup'].includes(v.status)),
+      orders: vos.map((v) => ({ id: v.id, status: v.status, subtotalCents: v.subtotalCents, shippingCents: v.shippingCents, platformFeeCents: v.platformFeeCents, payoutCents: v.payoutCents })) }
+  }
+  const dashboard = () => {
+    const base = { shop: currentShop(), verification: { status: 'verified' }, payouts: { status: payoutOverride || 'active' }, stats: { salesCents: 0, payoutCents: 0, openOrders: 0, published: 6, products: 6, ratingAvg: null, ratingCount: 0 },
+      recentOrders: [], unreadThreads: 0, lowStock: sellerProducts().filter((p) => p.stock != null && p.stock <= 3).map((p) => ({ id: p.id, title: p.title, stock: p.stock })) }
+    if (scenario === 'busy') return { ...base, stats: { ...base.stats, salesCents: 19400, payoutCents: 18430, openOrders: 2, products: 7, ratingAvg: 4.8, ratingCount: 5 }, recentOrders: sellerOrders(), unreadThreads: 2 }
+    if (scenario === 'pending') return { ...base, verification: { status: 'not_started' }, payouts: { status: 'not_connected' }, stats: { ...base.stats, published: 0, products: 2 }, lowStock: [] }
+    return base
+  }
+  const BUSY_SHOPS = {
+    shp_greenmtn: { status: 'pending', verification: { status: 'submitted', businessType: 'individual', legalName: 'Sample Legal Name', phone: '(555) 010-0100', city: 'Burlington', state: 'VT' }, payoutStatus: 'not_connected' },
+    shp_loom: { status: 'pending', verification: { status: 'not_started' }, payoutStatus: 'not_connected' },
+    shp_indigooak: { status: 'suspended', statusReason: 'Sample: repeated late shipments' },
+    shp_steelcity: { status: 'rejected', statusReason: 'Sample: items not handmade' },
+  }
+  const adminSellers = () => SHOPS.map((sh) => {
+    const o = scenario === 'busy' ? BUSY_SHOPS[sh.id] || {} : {}, e = adminShopEdits[sh.id] || {}
+    const verification = o.verification || { status: 'verified', businessType: 'individual', legalName: sh.name + ' owner (sample)', phone: '(555) 010-0000', city: sh.city, state: sh.state }
+    const status = e.status || o.status || 'approved'
+    return { ...publicShop(sh), ownerId: sh.ownerId, status, statusReason: e.statusReason ?? o.statusReason ?? '', featured: e.featured ?? !!sh.featured, createdAt: '2026-10-01T00:00:00Z',
+      owner: { fullName: sh.name + ' owner', email: sh.slug + '@example.com' }, verificationDetail: status === 'approved' && verification.status === 'submitted' ? { ...verification, status: 'verified' } : verification, payoutStatus: o.payoutStatus || 'active' }
+  })
+  const adminProducts = () => {
+    const extra = scenario === 'busy' ? [{ ...PRODUCTS[4], id: 'prd_sample_draft', slug: 'sample-draft', title: 'Sample draft listing', status: 'draft' }] : []
+    return [...PRODUCTS, ...extra].map((p) => ({ ...listing(p), ...(scenario === 'busy' && p.id === 'prd_011' ? { status: 'removed', moderationReason: 'Sample: misleading description' } : {}), ...(adminProductEdits[p.id] || {}), updatedAt: p.createdAt }))
+  }
+  const adminStats = (user) => {
+    const sel = adminSellers(), busy = scenario === 'busy', canOrders = ['super_admin', 'support'].includes(user?.staffRole)
+    return { sellers: sel.filter((x) => x.status === 'approved').length, pendingSellers: sel.filter((x) => x.status === 'pending').length, products: adminProducts().filter((p) => p.status === 'published').length,
+      orders: busy ? 2 : 0, gmvCents: busy ? 14900 : 0, feesCents: busy ? 745 : 0, openReports: openReports3b(), buyers: busy ? 2 : 1, recentOrders: busy && canOrders ? BUYER_ORDERS.slice(0, 2).map(stripKey) : [] }
+  }
+
+  // ---- Sessions: access tokens in memory, single-use refresh tokens in an httpOnly cookie (like the API) ----
+  const issue = (email) => { seq++; const a = `fx_at_${seq}`, r = `fx_rt_${seq}`; access.set(a, { email, expired: false }); refresh.set(r, { email, used: false, revoked: false }); return { a, r } }
+  const refreshCookie = (token, maxAge) => `vb_refresh=${encodeURIComponent(token)}; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`
+  const cookieValue = (req) => Object.fromEntries((req.headers.cookie || '').split(';').map((c) => c.trim().split('=')).filter((p) => p[0])).vb_refresh
+  const currentUser = (req) => {
+    if (role) return userDto(ROLE_USERS[role])
+    const t = (req.headers.authorization || '').replace(/^Bearer /, ''), a = access.get(t)
+    return a && !a.expired ? userDto(a.email) : null
+  }
+
+  const handler = async (req, res) => {
+    const url = new URL(req.url, 'http://fixture'), q = url.searchParams
+    let raw = ''; for await (const c of req) raw += c
+    const body = raw && (req.headers['content-type'] || '').includes('json') ? JSON.parse(raw) : {}
+    if (url.pathname.startsWith('/api/')) requests.push({ method: req.method, path: url.pathname, query: Object.fromEntries(q), body: raw ? body : undefined })
+    const inject = failNext.find((f) => f.method === req.method && url.pathname.startsWith(f.path))
+    if (inject) failNext = failNext.filter((f) => f !== inject)
+    const send = ([status, obj], headers = {}) => {
+      if (inject?.apply && status < 300) [status, obj] = err(inject.status, inject.code, inject.message)
+      res.writeHead(status, { 'Content-Type': 'application/json', ...headers }); res.end(JSON.stringify(obj))
+    }
+    if (inject && !inject.apply) return send(err(inject.status, inject.code, inject.message))
+    const user = currentUser(req), path = url.pathname, key = `${req.method} ${path}`
+    const unauthenticated = () => send(err(401, 'UNAUTHENTICATED', 'Please sign in to continue.'))
+
+    // ---- Auth ----
+    if (key === 'POST /api/auth/login') {
+      const email = String(body.email || '').trim().toLowerCase(), a = ACCOUNTS[email]
+      if (!a || body.password !== FIXTURE_PASSWORD) return send(err(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.'))
+      if (a.status !== 'active') return send(err(403, 'ACCOUNT_DISABLED', 'This account has been disabled. Contact support@voxbazaar.com.'))
+      stats.logins++; const { a: at, r } = issue(email)
+      return send(ok({ user: userDto(email), accessToken: at }), { 'Set-Cookie': refreshCookie(r, 2592000) })
+    }
+    if (key === 'POST /api/auth/register') {
+      const email = String(body.email || '').trim().toLowerCase(), details = []
+      if (!String(body.fullName || '').trim()) details.push({ field: 'fullName', message: 'Enter your name' })
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) details.push({ field: 'email', message: 'Enter a valid email address' })
+      if (!(typeof body.password === 'string' && body.password.length >= 8 && /[a-z]/i.test(body.password) && /\d/.test(body.password))) details.push({ field: 'password', message: 'At least 8 characters with a letter and a number' })
+      if (details.length) return send(invalid(details))
+      if (ACCOUNTS[email]) return send(invalid([{ field: 'email', message: 'An account with this email already exists. Sign in instead.' }]))
+      ACCOUNTS[email] = account('usr_fx_' + seq, String(body.fullName).trim(), 'buyer')
+      const { a: at, r } = issue(email)
+      return send(ok({ user: userDto(email), accessToken: at }), { 'Set-Cookie': refreshCookie(r, 2592000) })
+    }
+    if (key === 'POST /api/auth/refresh') {
+      stats.refresh++
+      if (role) return send(ok({ accessToken: 'fixture-role-token', user: userDto(ROLE_USERS[role]) }))
+      const token = body.refreshToken || cookieValue(req), entry = token && refresh.get(decodeURIComponent(token))
+      if (!entry || entry.revoked) { stats.refreshRejected++; return send(err(401, 'UNAUTHENTICATED', token ? 'Session expired' : 'No session')) }
+      if (entry.used) { stats.refreshReuse++; stats.refreshRejected++; return send(err(401, 'UNAUTHENTICATED', 'Session expired')) }
+      entry.used = true
+      const { a: at, r } = issue(entry.email)
+      return send(ok({ accessToken: at, user: userDto(entry.email) }), { 'Set-Cookie': refreshCookie(r, 2592000) })
+    }
+    if (key === 'POST /api/auth/logout') {
+      const token = cookieValue(req), entry = token && refresh.get(decodeURIComponent(token))
+      if (entry) entry.revoked = true
+      stats.logouts++
+      return send(ok({ signedOut: true }), { 'Set-Cookie': refreshCookie('', 0) })
+    }
+    if (key === 'GET /api/auth/me') return user ? send(ok(user)) : unauthenticated()
+    if (key === 'POST /api/auth/password-reset') return send(ok({ sent: true }))
+    // Signed-in areas answer 401 without a valid access token, so the client's refresh-and-retry path runs.
+    if (!user && (/^\/api\/(seller|admin)\//.test(path) || key === 'GET /api/orders' || key === 'GET /api/messages/threads')) return unauthenticated()
+
+    // ---- Buyer orders ----
+    if (key === 'GET /api/orders') return send(ok(BUYER_ORDERS.filter((o) => o.buyerId === user.id).map(stripKey)))
+    const om = path.match(/^\/api\/orders\/([^/]+)$/)
+    if (om && req.method === 'GET') {
+      const o = BUYER_ORDERS.find((x) => x.id === decodeURIComponent(om[1])); if (!o) return send(err(404, 'NOT_FOUND', 'Order not found'))
+      const staff = ['super_admin', 'support'].includes(user?.staffRole)
+      if (staff || (o.buyerId && user?.id === o.buyerId) || (q.get('key') && q.get('key') === o._accessKey)) return send(ok(stripKey(o)))
+      return send(err(403, 'FORBIDDEN', 'You do not have access to this order.'))
+    }
+    if (key === 'POST /api/orders') {
+      // Same validation order as the API; payments are switched off in the fixture, so a valid order gets the API's 503.
+      const c = body.contact || {}, a = body.address || {}, details = []
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c.email || user?.email || ''))) details.push({ field: 'email', message: 'Enter a valid email address' })
+      if (!String(c.fullName || '').trim()) details.push({ field: 'fullName', message: 'Enter your full name' })
+      if (!(body.items || []).length) details.push({ field: 'items', message: 'Your bag is empty' })
+      if (!a.state) details.push({ field: 'state', message: 'Select a state' })
+      if (!/^\d{5}(-\d{4})?$/.test(String(a.zip || ''))) details.push({ field: 'zip', message: 'Enter a valid ZIP code' })
+      if (details.length) return send(invalid(details))
+      return send(err(503, 'PAYMENTS_NOT_CONFIGURED', 'Payments are not configured.'))
+    }
+
+    // ---- Marketplace Admin data (orders, refunds, reports, reviews, audit, settings) ----
+    const h3 = handle3b(req.method, url, raw, user?.email || 'anonymous'); if (h3) return send(h3)
+    const am = path.match(/^\/api\/admin\/(sellers|products)\/([^/]+)$/)
+    if (am && req.method === 'PATCH') {
+      if (am[1] === 'sellers') {
+        if (body.featured !== undefined) adminShopEdits[am[2]] = { ...(adminShopEdits[am[2]] || {}), featured: !!body.featured }
+        if (body.status) {
+          if (!['approved', 'rejected', 'suspended', 'pending'].includes(body.status)) return send(invalid([{ field: 'status', message: 'Invalid status' }]))
+          if (['rejected', 'suspended'].includes(body.status) && !String(body.reason || '').trim()) return send(invalid([{ field: 'reason', message: 'Give a reason the seller will see' }]))
+          adminShopEdits[am[2]] = { ...(adminShopEdits[am[2]] || {}), status: body.status, statusReason: String(body.reason || '').trim() }
+        }
+        return send(ok(adminSellers().find((s) => s.id === am[2]) || {}))
+      }
+      if (body.status && !['published', 'removed'].includes(body.status)) return send(invalid([{ field: 'status', message: 'Invalid status' }]))
+      if (body.status === 'removed' && !String(body.reason || '').trim()) return send(invalid([{ field: 'reason', message: 'Give a reason the seller will see' }]))
+      adminProductEdits[am[2]] = { status: body.status, moderationReason: String(body.reason || '') }
+      return send(ok(adminProducts().find((p) => p.id === am[2]) || {}))
+    }
+
+    // ---- My Shop Dashboard writes (rules mirror routes/seller.ts at 95cfbf4) ----
+    if (key === 'PUT /api/seller/shipping') {
+      const details = [], [a, z] = body.processingDays || []
+      if (!Number.isInteger(body.flatRateCents) || body.flatRateCents < 0 || body.flatRateCents > 100000) details.push({ field: 'flatRateCents', message: 'Enter a shipping rate' })
+      if (body.freeOverCents != null && (!Number.isInteger(body.freeOverCents) || body.freeOverCents < 0)) details.push({ field: 'freeOverCents', message: 'Enter a valid amount' })
+      if (!(a >= 1 && z >= a && z <= 60)) details.push({ field: 'processingDays', message: 'Enter a valid processing range' })
+      if (details.length) return send(invalid(details))
+      shippingEdit = { flatRateCents: body.flatRateCents, freeOverCents: body.freeOverCents ?? null, pickup: !!body.pickup, processingDays: [a, z] }
+      return send(ok(shippingEdit))
+    }
+    if (key === 'PUT /api/seller/shop') {
+      const details = [], slug = String(body.slug || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+      if (!String(body.name || '').trim()) details.push({ field: 'name', message: 'Shop name is required' })
+      if (slug.length < 3 || slug.length > 50) details.push({ field: 'slug', message: 'Shop URL must be 3–50 characters' })
+      else if (SHOPS.some((x) => x.slug === slug && x.id !== blue.id)) details.push({ field: 'slug', message: 'This shop URL is already taken' })
+      if (body.brandColor && !/^#[0-9a-fA-F]{6}$/.test(body.brandColor)) details.push({ field: 'brandColor', message: 'Use a hex color like #1B63E0' })
+      for (const k of ['website', 'instagram']) if (body[k] && !/^https:[/][/]/.test(body[k])) details.push({ field: k, message: 'Use a full https:// link' })
+      if (details.length) return send(invalid(details))
+      shopEdit = { ...(shopEdit || {}), name: body.name, slug, tagline: body.tagline, category: body.category, story: body.story, city: body.city, state: body.state, brandColor: body.brandColor, logo: body.logo, cover: body.cover, instagram: body.instagram, website: body.website, policies: body.policies }
+      return send(ok(currentShop()))
+    }
+    if (key === 'POST /api/seller/payouts/onboarding') { payoutOverride = 'active'; return send(ok({ url: null })) }
+    const pm = path.match(/^\/api\/seller\/(products|orders)(?:\/([^/]+))?$/)
+    if (pm && req.method !== 'GET') {
+      if (pm[1] === 'products') {
+        if (req.method === 'DELETE') { sellerEdits = sellerList().filter((p) => p.id !== pm[2]); return send(ok({ deleted: true })) }
+        lastProductBody = body
+        const list = sellerList(), id = pm[2] || 'prd_new_' + (++seq), prev = list.find((p) => p.id === id)
+        if (pm[2] && !prev) return send(err(404, 'NOT_FOUND', 'Product not found'))
+        const details = [!String(body.title || '').trim() && { field: 'title', message: 'Title is required (max 140 characters)' }, !body.category && { field: 'category', message: 'Choose a category' },
+          !(Number.isInteger(body.priceCents) && body.priceCents >= 100) && { field: 'priceCents', message: 'Price must be between $1.00 and $100,000' }].filter(Boolean)
+        // Like the API at 95cfbf4: updates must carry the version they were based on (ISO 8601 with milliseconds).
+        if (pm[2] && !(typeof body.updatedAt === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(body.updatedAt))) details.push({ field: 'updatedAt', message: 'Reload the listing, then save again. Updates must include the listing’s updatedAt.' })
+        if (details.length) return send(invalid(details))
+        if (pm[2] && body.updatedAt !== versionOf(prev)) return send(err(409, 'PRODUCT_CHANGED', 'This listing changed since you opened it, for example an item sold. Reload it to see the current stock, then save again.'))
+        const { updatedAt, id: _ignored, ...fields } = body
+        const saved = { ...(prev || { createdAt: '2026-11-03T10:00:00.000Z', ratingAvg: null, ratingCount: 0, moderationReason: null, featured: false, dimensions: '', videoUrl: '' }), ...fields, id, slug: prev?.slug || 'new-item-' + seq, shopId: blue.id,
+          tags: ['handmade', ...(body.vintage ? ['vintage'] : []), ...(body.madeToOrder ? ['made-to-order'] : [])], status: body.status === 'published' ? 'published' : 'draft' }
+        sellerEdits = [saved, ...list.filter((p) => p.id !== id)]; bump(id)
+        return send(ok(withVersion(saved)))
+      }
+      const o = sellerOrders().find((x) => x.id === pm[2]); if (!o) return send(err(404, 'NOT_FOUND', 'Order not found'))
+      let history = o.history
+      if (body.status && body.status !== o.status) {
+        if (!(FLOW[o.status] || []).includes(body.status)) return send(err(409, 'INVALID_TRANSITION', `This order can’t be changed from ${o.status} to ${body.status}.`))
+        if (body.status === 'shipped' && !(body.carrier && body.tracking)) return send(invalid([{ field: 'tracking', message: 'Add carrier and tracking number before marking as shipped' }]))
+        history = [...history, { status: body.status, at: new Date().toISOString() }]
+      }
+      orderEdits[o.id] = { status: body.status || o.status, carrier: body.carrier || o.carrier, tracking: body.tracking || o.tracking, history }
+      const { buyer, shipTo, ...vendorOrder } = { ...o, ...orderEdits[o.id] }
+      return send(ok(vendorOrder))
+    }
+
+    // ---- Reads ----
+    const m = path.match(/^\/api\/(products|shops|seller\/products)\/([^/]+)$/)
+    if (req.method === 'GET' && m) {
+      if (m[1] === 'products') {
+        const p = PRODUCTS.find((x) => x.slug === decodeURIComponent(m[2])); if (!p) return send(err(404, 'NOT_FOUND', 'Product not found'))
+        const s = shopOf(p.shopId)
+        return send(ok({ product: listing(p), shop: publicShop(s), more: PRODUCTS.filter((x) => x.shopId === s.id && x.id !== p.id).slice(0, 4).map(listing), similar: PRODUCTS.filter((x) => x.category === p.category && x.shopId !== s.id).slice(0, 4).map(listing), reviews: [] }))
+      }
+      if (m[1] === 'shops') {
+        const s = SHOPS.find((x) => x.slug === decodeURIComponent(m[2])); if (!s) return send(err(404, 'NOT_FOUND', 'Shop not found'))
+        return send(ok({ shop: publicShop(s), products: PRODUCTS.filter((x) => x.shopId === s.id).map(listing), reviews: [] }))
+      }
+      const p = sellerList().find((x) => x.id === m[2])
+      return send(p ? ok(withVersion(p)) : err(404, 'NOT_FOUND', 'Product not found'))
+    }
+    if (key === 'GET /api/products') return send(products(q))
+    const routes = {
+      'GET /api/categories': () => cats(),
+      'GET /api/home': () => ({ banner: { enabled: false, title: '', body: '', linkText: '', linkUrl: '' }, featuredShops: SHOPS.filter((s) => s.founding).map(publicShop), featuredProducts: [], states: US_STATES }),
+      'GET /api/shops': () => SHOPS.filter((s) => !q.get('state') || s.state === q.get('state')).map(publicShop),
+      'POST /api/checkout/quote': () => quote(body),
+      'GET /api/messages/threads': () => [],
+      'GET /api/seller/dashboard': () => dashboard(),
+      'GET /api/seller/products': () => sellerList().map(withVersion),
+      'GET /api/seller/shop': () => currentShop(),
+      'GET /api/seller/orders': () => sellerOrders(),
+      'GET /api/seller/shipping': () => currentShipping(),
+      'GET /api/seller/payouts': () => payouts(),
+      'GET /api/seller/verification': () => ({ status: 'verified', businessType: 'individual', homeBased: true, submittedAt: '2026-10-01T00:00:00Z' }),
+      'GET /api/seller/reviews': () => [],
+      'GET /api/admin/stats': () => adminStats(user),
+      'GET /api/admin/sellers': () => adminSellers(),
+      'GET /api/admin/products': () => adminProducts(),
+      'GET /api/admin/users': () => Object.entries(ACCOUNTS).map(([email]) => ({ ...userDto(email), shopName: null, orderCount: BUYER_ORDERS.filter((o) => o.email === email).length, createdAt: '2026-10-01T00:00:00Z' })),
+      'GET /api/admin/categories': () => cats().map((c, i) => ({ ...c, position: i })),
+      'GET /api/admin/finance': () => ({ gmvCents: 0, shippingCents: 0, taxCents: 0, feesCents: 0, payableCents: 0, pendingPayoutCents: 0, refundsCents: 0, orders: 0, byMonth: [], byShop: [] }),
+    }
+    const h = routes[key]
+    if (!h) return send(err(req.method === 'GET' ? 404 : 405, 'NOT_FOUND', `Not available in the test fixture: ${key}`))
+    return send(ok(h()))
+  }
+
+  const servers = []
+  const listening = Promise.all(['127.0.0.1', '::1'].map((host) => new Promise((resolve, reject) => {
+    const s = http.createServer(handler)
+    s.once('error', (e) => (host === '::1' && e.code === 'EADDRNOTAVAIL' ? resolve() : reject(e)))
+    s.listen(port, host, () => { servers.push(s); resolve() })
+  })))
+
+  // In-process controls for the tests (nothing here is reachable over HTTP).
+  return {
+    ready: listening,
+    url: `http://localhost:${port}`,
+    close: () => Promise.all(servers.map((s) => new Promise((r) => { s.closeAllConnections?.(); s.close(r) }))),
+    reset: (s) => { reset(s); role = null; access.clear(); refresh.clear(); requests.length = 0; for (const k in stats) stats[k] = 0 },
+    setRole: (r) => { role = r || null },
+    /** The next request matching method + path prefix fails with this error; apply=true lets it take effect first. */
+    failNext: (method, pathPrefix, status, code, message, apply = false) => failNext.push({ method, path: pathPrefix, status, code, message, apply }),
+    sell: (id) => { const list = sellerList(); sellerEdits = list.map((x) => (x.id === id ? { ...x, stock: Math.max(0, (x.stock ?? 1) - 1) } : x)); bump(id); return sellerEdits.find((x) => x.id === id) },
+    product: (id) => { const p = sellerList().find((x) => x.id === id); return p && withVersion(p) },
+    setNoVersion: (on) => { noVersion = !!on },
+    setPayout: (s) => { payoutOverride = s || null },
+    lastProductBody: () => lastProductBody,
+    expireAccessTokens: () => { for (const a of access.values()) a.expired = true },
+    revokeRefreshTokens: () => { for (const r of refresh.values()) r.revoked = true },
+    stats,
+    requests: (filter = () => true) => requests.filter(filter),
+    clearRequests: () => { requests.length = 0 },
+  }
+}

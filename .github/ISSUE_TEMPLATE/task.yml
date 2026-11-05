@@ -1,0 +1,30 @@
+name: Development task
+description: Track frontend, backend, database, security hardening, or documentation work.
+title: "[Task]: "
+body:
+  - type: markdown
+    attributes:
+      value: Select an assignee, area label, and sprint when triaging. Confidential vulnerability details belong in the reporting route described in SECURITY.md.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Frontend, Backend, Database, Security hardening, Documentation]
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Intended outcome and scope
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Validation plan and dependencies

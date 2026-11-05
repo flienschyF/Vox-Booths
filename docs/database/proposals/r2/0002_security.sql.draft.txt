@@ -1,0 +1,189 @@
+-- =====================================================================================
+-- VoxBazaar R2 · 0002_security — PROPOSAL, NOT WIRED TO ANY RUNNER. DO NOT RUN BY HAND.
+-- Least-privilege access for the Bun API, and no access at all for Supabase's Data API roles.
+--
+-- Session settings (set by the runner):
+--   vbx.target_id       required; must match the database claim and the 0001 ledger
+--   vbx.app_role        optional, default voxbazaar_app (tests use voxbazaar_app_test_<id>)
+--   vbx.data_api_roles  optional, default anon,authenticated (tests use vbx_anon_test_<id>,...)
+--
+-- Model:
+--   * Migrations run as the project owner role. The table owner bypasses RLS.
+--   * The API role is CREATED here, never adopted: if a role with that name already exists,
+--     nothing is changed. Afterwards its attributes, memberships and exact privileges are verified.
+--   * Revokes touch only R2's own tables and functions. The two schema/default-ACL changes are
+--     recorded in the ledger (prior values) and are intentionally NOT restored by rollback.
+--   * RLS is enabled on every R2 table; the only policies are for the API role.
+-- The role is created NOLOGIN. An operator enables login out of band (PLAN.md §8).
+-- =====================================================================================
+begin;
+set local search_path = public;
+set local lock_timeout = '5s';
+
+do $security$
+declare
+  v_target text := nullif(current_setting('vbx.target_id', true), '');
+  v_role   text := coalesce(nullif(current_setting('vbx.app_role', true), ''), 'voxbazaar_app');
+  v_api    text[] := string_to_array(coalesce(nullif(current_setting('vbx.data_api_roles', true), ''), 'anon,authenticated'), ',');
+  v_claim  text;
+  v_marker text;
+  r2_tables text[] := array['vbx_schema_migrations','users','refresh_tokens','categories','shops','verifications',
+    'payout_accounts','products','orders','vendor_orders','order_items','order_status_history','payments',
+    'payment_events','refunds','payout_transfers','threads','reviews','reports','settings','audit_log'];
+  r2_functions text[] := array['vbx_check_vendor_order_transition','vbx_record_vendor_order_status','vbx_orders_start_unpaid',
+    'vbx_check_payment','vbx_sync_order_payment_status','vbx_check_refund','vbx_check_payout_transfer'];
+  -- Exact privileges the API role must end up with. S/I/U/D = table SELECT/INSERT/UPDATE/DELETE,
+  -- C = UPDATE on some columns only. Anything else (TRUNCATE, REFERENCES, TRIGGER, extra) fails.
+  expected jsonb := '{"vbx_schema_migrations":"S","users":"SIU","refresh_tokens":"SIU","categories":"SIU","shops":"SIU",
+    "verifications":"SIU","payout_accounts":"SIU","products":"SIUD","orders":"SI","vendor_orders":"SIU","order_items":"SI",
+    "order_status_history":"S","payments":"SIC","payment_events":"SIC","refunds":"SIC","payout_transfers":"SIC",
+    "threads":"SIU","reviews":"SIU","reports":"SIU","settings":"SIU","audit_log":"SI"}';
+  prior_schema_acl text;
+  prior_default_acl jsonb;
+  problems text[] := '{}';
+  rel regclass; t text; r text; actual text; exp text; ok boolean;
+  ra record;
+begin
+  -- ── Guard ──
+  if v_target is null or v_target !~ '^[a-z0-9][a-z0-9-]{7,62}$' then
+    raise exception 'VBX_GUARD: set vbx.target_id to the approved target id. Nothing was changed.';
+  end if;
+  select shobj_description(d.oid, 'pg_database') into v_claim from pg_database d where d.datname = current_database();
+  if v_claim is distinct from 'vbx-r2-target:' || v_target then
+    raise exception 'VBX_GUARD: unknown target. This database is not claimed for target id %. Nothing was changed.', v_target;
+  end if;
+  if to_regclass('public.vbx_schema_migrations') is null
+     or not exists (select 1 from public.vbx_schema_migrations where version = '0001_init' and target_id = v_target) then
+    raise exception 'VBX_GUARD: 0001_init has not been applied for this target. Nothing was changed.';
+  end if;
+  if exists (select 1 from public.vbx_schema_migrations where version = '0002_security') then
+    raise exception 'VBX_GUARD: 0002_security is already applied. The runner skips applied versions.';
+  end if;
+  if v_role !~ '^voxbazaar_app(_test_[a-z0-9]{6,16})?$' then
+    raise exception 'VBX_GUARD: vbx.app_role must be voxbazaar_app or voxbazaar_app_test_<id>. Nothing was changed.';
+  end if;
+  foreach r in array v_api loop
+    if r !~ '^(anon|authenticated|vbx_(anon|auth)_test_[a-z0-9]{6,16})$' then
+      raise exception 'VBX_GUARD: unsupported vbx.data_api_roles entry. Nothing was changed.';
+    end if;
+  end loop;
+  foreach t in array r2_tables loop
+    select obj_description(to_regclass('public.' || t), 'pg_class') into v_marker;
+    if v_marker is distinct from 'vbx-r2:' || v_target then
+      raise exception 'VBX_GUARD: table % is not an R2 object for this target. Nothing was changed.', t;
+    end if;
+  end loop;
+  -- Never adopt an existing role, whatever its attributes: report what it has and stop.
+  select * into ra from pg_roles where rolname = v_role;
+  if found then
+    raise exception 'VBX_GUARD: role % already exists [%]. R2 never adopts an existing role; nothing was changed.', v_role,
+      concat_ws(', ', case when ra.rolsuper then 'SUPERUSER' end, case when ra.rolbypassrls then 'BYPASSRLS' end,
+        case when ra.rolcreaterole then 'CREATEROLE' end, case when ra.rolcreatedb then 'CREATEDB' end,
+        case when ra.rolreplication then 'REPLICATION' end, case when ra.rolcanlogin then 'LOGIN' end,
+        case when exists (select 1 from pg_auth_members m where m.member = ra.oid) then 'MEMBER OF OTHER ROLES' end,
+        'preexisting');
+  end if;
+
+  -- ── Record the ACLs this migration changes (rollback keeps the hardened values) ──
+  select nspacl::text into prior_schema_acl from pg_namespace where nspname = 'public';
+  select coalesce(jsonb_agg(jsonb_build_object('role', pg_get_userbyid(d.defaclrole), 'type', d.defaclobjtype, 'acl', d.defaclacl::text)), '[]')
+    into prior_default_acl from pg_default_acl d where d.defaclnamespace = 'public'::regnamespace;
+
+  -- ── Create the API role ──
+  execute format('create role %I nologin noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls', v_role);
+  execute format('comment on role %I is %L', v_role, 'vbx-r2-owned:' || v_target);
+  execute format('alter role %I in database %I set statement_timeout = %L', v_role, current_database(), '15s');
+  execute format('alter role %I in database %I set lock_timeout = %L', v_role, current_database(), '5s');
+  execute format('alter role %I in database %I set idle_in_transaction_session_timeout = %L', v_role, current_database(), '30s');
+  execute format('grant usage on schema public to %I', v_role);
+
+  -- ── Nobody but the API role touches R2 objects: revoke from PUBLIC and the Data API roles ──
+  foreach t in array r2_tables loop
+    execute format('revoke all on table public.%I from public', t);
+  end loop;
+  foreach t in array r2_functions loop
+    execute format('revoke all on function public.%I() from public', t);
+  end loop;
+  foreach r in array v_api loop
+    if exists (select 1 from pg_roles where rolname = r) then
+      foreach t in array r2_tables loop
+        execute format('revoke all on table public.%I from %I', t, r);
+      end loop;
+      foreach t in array r2_functions loop
+        execute format('revoke all on function public.%I() from %I', t, r);
+      end loop;
+      foreach t in array array['audit_log','order_status_history','payment_events'] loop
+        execute format('revoke all on sequence %s from %I', pg_get_serial_sequence('public.' || t, 'id'), r);
+      end loop;
+      -- Future objects created by this migrator in public get no automatic grants (Supabase adds them).
+      execute format('alter default privileges for role %I in schema public revoke all on tables from %I', current_user, r);
+      execute format('alter default privileges for role %I in schema public revoke all on sequences from %I', current_user, r);
+      execute format('alter default privileges for role %I in schema public revoke all on functions from %I', current_user, r);
+      execute format('revoke create on schema public from %I', r);
+    end if;
+  end loop;
+  revoke create on schema public from public;
+
+  -- ── Grants (derived from every INSERT/UPDATE/DELETE in apps/api/src) ──
+  execute format('grant select, insert, update on table public.users, public.refresh_tokens, public.categories, public.shops,
+    public.verifications, public.payout_accounts, public.vendor_orders, public.threads, public.reviews, public.reports,
+    public.settings to %I', v_role);
+  execute format('grant select, insert, update, delete on table public.products to %I', v_role);
+  execute format('grant select, insert on table public.orders, public.order_items, public.audit_log to %I', v_role);
+  execute format('grant select on table public.order_status_history, public.vbx_schema_migrations to %I', v_role);
+  execute format('grant select, insert on table public.payments, public.refunds, public.payout_transfers, public.payment_events to %I', v_role);
+  execute format('grant update (status, provider_payment_id, provider_charge_id, failure_code) on table public.payments to %I', v_role);
+  execute format('grant update (status, provider_refund_id, failure_reason) on table public.refunds to %I', v_role);
+  execute format('grant update (status, provider_transfer_id, failure_reason) on table public.payout_transfers to %I', v_role);
+  execute format('grant update (payment_id, processed_at, attempts, last_error) on table public.payment_events to %I', v_role);
+
+  -- ── Row-level security ──
+  foreach t in array r2_tables loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('create policy vbx_app_rows on public.%I for all to %I using (true) with check (true)', t, v_role);
+  end loop;
+
+  -- ── Post-conditions: the role is exactly what R2 expects, or nothing is committed ──
+  select * into ra from pg_roles where rolname = v_role;
+  if ra.rolsuper or ra.rolbypassrls or ra.rolcreaterole or ra.rolcreatedb or ra.rolreplication or ra.rolcanlogin or ra.rolinherit then
+    problems := problems || 'unexpected role attributes';
+  end if;
+  if exists (select 1 from pg_auth_members m where m.member = ra.oid) then
+    problems := problems || 'role is a member of other roles';
+  end if;
+  if exists (select 1 from pg_auth_members m where m.roleid = ra.oid and m.member <> (select oid from pg_roles where rolname = current_user)) then
+    problems := problems || 'other roles can assume the API role';
+  end if;
+  if has_schema_privilege(v_role, 'public', 'CREATE') then
+    problems := problems || 'API role can create objects in public';
+  end if;
+  for t, exp in select key, value from jsonb_each_text(expected) loop
+    rel := to_regclass('public.' || t);
+    actual := concat(
+      case when has_table_privilege(v_role, rel, 'SELECT') then 'S' end,
+      case when has_table_privilege(v_role, rel, 'INSERT') then 'I' end,
+      case when has_table_privilege(v_role, rel, 'UPDATE') then 'U' end,
+      case when has_table_privilege(v_role, rel, 'DELETE') then 'D' end,
+      case when not has_table_privilege(v_role, rel, 'UPDATE') and has_any_column_privilege(v_role, rel, 'UPDATE') then 'C' end,
+      case when has_table_privilege(v_role, rel, 'TRUNCATE') then 'T' end,
+      case when has_table_privilege(v_role, rel, 'REFERENCES') then 'R' end,
+      case when has_table_privilege(v_role, rel, 'TRIGGER') then 'G' end);
+    if actual <> exp then problems := problems || format('%s: expected %s, has %s', t, exp, actual); end if;
+    foreach r in array (array['public'] || v_api) loop
+      if r = 'public' or exists (select 1 from pg_roles where rolname = r) then
+        select bool_or(has_table_privilege(r, rel, p)) into ok
+        from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p;
+        if ok then problems := problems || format('%s: %s still has privileges', t, r); end if;
+      end if;
+    end loop;
+  end loop;
+  if cardinality(problems) > 0 then
+    raise exception 'VBX_GUARD: API role verification failed (%). Nothing was changed.', array_to_string(problems, '; ');
+  end if;
+
+  insert into public.vbx_schema_migrations (version, target_id, notes)
+  values ('0002_security', v_target, jsonb_build_object('app_role', v_role, 'data_api_roles', to_jsonb(v_api),
+    'prior_public_schema_acl', prior_schema_acl, 'prior_default_acl', prior_default_acl));
+end
+$security$;
+commit;

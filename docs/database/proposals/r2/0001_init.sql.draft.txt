@@ -1,0 +1,744 @@
+-- =====================================================================================
+-- VoxBazaar R2 · 0001_init — PROPOSAL, NOT WIRED TO ANY RUNNER. DO NOT RUN BY HAND.
+-- Target: the NEW, isolated Supabase development project (PostgreSQL 15+), or a local DB.
+-- Backend changes it needs are listed in docs/database/proposals/r2/PLAN.md §7.
+--
+-- Rules kept: integer cents · text IDs · Order → VendorOrder → OrderItem · validated
+-- statuses with recorded history · tenant-scoped foreign keys · no DROP SCHEMA anywhere.
+-- Runs as ONE transaction. Any failure (including the target guard) changes nothing.
+-- 21 tables. Creation order = dependency order; rollback.sql drops in reverse.
+-- =====================================================================================
+-- Required session setting (the runner sets it; nothing runs without it):
+--   vbx.target_id   the approved target id. The database must already carry the operator's claim
+--                   comment:  COMMENT ON DATABASE <db> IS 'vbx-r2-target:<target id>'
+begin;
+set local search_path = public;          -- pinned: a caller's search_path cannot redirect DDL or guards
+set local lock_timeout = '5s';
+set local statement_timeout = '120s';
+
+-- ── 0. Execution guard: known target, empty, no legacy schema, no preexisting application data ──
+do $guard$
+declare
+  v_target text := nullif(current_setting('vbx.target_id', true), '');
+  v_claim  text;
+  legacy   text[];
+  bad      text;
+  t        text;
+  has_rows boolean;
+  n        int;
+begin
+  if current_setting('server_version_num')::int < 150000 then
+    raise exception 'VBX_GUARD: PostgreSQL 15 or newer is required';
+  end if;
+  -- Known target only: the runner's target id must match the claim the operator put on this database.
+  if v_target is null or v_target !~ '^[a-z0-9][a-z0-9-]{7,62}$' then
+    raise exception 'VBX_GUARD: set vbx.target_id to the approved target id. Nothing was changed.';
+  end if;
+  select shobj_description(d.oid, 'pg_database') into v_claim from pg_database d where d.datname = current_database();
+  if v_claim is distinct from 'vbx-r2-target:' || v_target then
+    raise exception 'VBX_GUARD: unknown target. This database is not claimed for target id %. Nothing was changed.', v_target;
+  end if;
+  -- Tables that exist only in the legacy Supabase project audited on 2026-11-05.
+  select array_agg(c.relname order by c.relname) into legacy
+  from pg_class c join pg_namespace ns on ns.oid = c.relnamespace
+  where ns.nspname = 'public' and c.relname in (
+    'stores','cart_items','wishlists','product_variants','product_images','shipments','addresses',
+    'notifications','audit_logs','payouts','v_admin_overview','v_store_sales_summary');
+  if legacy is not null then
+    raise exception 'VBX_GUARD: legacy Supabase schema detected (%). Wrong target, nothing was changed.', legacy;
+  end if;
+  -- The legacy project syncs auth.users into public via triggers; the isolated project must not.
+  if to_regclass('auth.users') is not null and exists (
+    select 1 from pg_trigger t join pg_proc p on p.oid = t.tgfoid join pg_namespace pn on pn.oid = p.pronamespace
+    where t.tgrelid = to_regclass('auth.users') and not t.tgisinternal and pn.nspname = 'public') then
+    raise exception 'VBX_GUARD: auth.users has triggers into public. Wrong target, nothing was changed.';
+  end if;
+  if to_regclass('public.vbx_schema_migrations') is not null then
+    raise exception 'VBX_GUARD: 0001_init is already applied. The runner skips applied versions.';
+  end if;
+  -- public must be completely empty: no relations, functions or types.
+  select (select count(*) from pg_class c where c.relnamespace = 'public'::regnamespace)
+       + (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace)
+       + (select count(*) from pg_type y where y.typnamespace = 'public'::regnamespace) into n;
+  if n > 0 then
+    raise exception 'VBX_GUARD: public schema is not empty (% objects). 0001_init only runs on an empty schema.', n;
+  end if;
+  -- No preexisting application objects in any other schema. Only PostgreSQL system schemas and
+  -- schemas managed by Supabase itself are allowed; an unknown schema with objects fails closed.
+  select string_agg(distinct ns.nspname, ', ') into bad
+  from pg_class c join pg_namespace ns on ns.oid = c.relnamespace
+  where c.relkind in ('r','p','v','m','f')
+    and ns.nspname !~ '^pg_'
+    and ns.nspname not in ('information_schema','auth','storage','realtime','_realtime','vault','extensions','graphql',
+      'graphql_public','pgbouncer','supabase_migrations','supabase_functions','net','cron','pgsodium','pgsodium_masks','_analytics');
+  if bad is not null then
+    raise exception 'VBX_GUARD: preexisting application objects in schema(s) %. Nothing was changed.', bad;
+  end if;
+  -- Supabase-managed tables that hold real users, files or migration history must be empty.
+  foreach t in array array['auth.users','auth.identities','storage.buckets','storage.objects','supabase_migrations.schema_migrations'] loop
+    if to_regclass(t) is not null then
+      execute 'select exists (select 1 from ' || to_regclass(t)::text || ')' into has_rows;
+      if has_rows then
+        raise exception 'VBX_GUARD: % contains rows (preexisting application data). Nothing was changed.', t;
+      end if;
+    end if;
+  end loop;
+end
+$guard$;
+
+-- ── 1. Migration ledger ──
+create table vbx_schema_migrations (
+  version    text primary key,
+  target_id  text not null,              -- the claimed target this ledger belongs to
+  checksum   text,                       -- sha256 of the file, written by the runner
+  notes      jsonb not null default '{}',
+  applied_at timestamptz not null default now()
+);
+
+-- ── 2. Accounts ──
+create table users (
+  id            text primary key,
+  email         text not null unique,
+  password_hash text not null,
+  full_name     text not null,
+  role          text not null default 'buyer',
+  staff_role    text,
+  status        text not null default 'active',
+  shop_id       text,                    -- FK added after shops (circular reference)
+  created_at    timestamptz not null default now(),
+  constraint users_email_normalized check (email = lower(btrim(email)) and email like '%_@_%'),
+  constraint users_full_name_present check (btrim(full_name) <> ''),
+  constraint users_role_check check (role in ('buyer','seller','admin')),
+  constraint users_staff_role_check check (staff_role in ('super_admin','support','moderator')),
+  constraint users_status_check check (status in ('active','disabled')),
+  constraint users_staff_role_matches_role check ((role = 'admin') = (staff_role is not null)),
+  constraint users_shop_only_for_sellers check (shop_id is null or role = 'seller')
+);
+
+-- Session refresh tokens ('rt_…') and one-hour password-reset tokens ('pr_…'); hashed only.
+create table refresh_tokens (
+  id          text primary key,
+  user_id     text not null references users(id) on delete cascade,
+  token_hash  text not null unique,
+  expires_at  timestamptz not null,
+  revoked_at  timestamptz,
+  created_at  timestamptz not null default now(),
+  constraint refresh_tokens_purpose_prefix check (id ~ '^(rt|pr)_')
+);
+create index refresh_tokens_user_active_idx on refresh_tokens (user_id) where revoked_at is null;
+create index refresh_tokens_expires_idx on refresh_tokens (expires_at);
+
+-- ── 3. Catalog and shops ──
+create table categories (
+  slug      text primary key,
+  name      text not null,
+  image     text not null default '',
+  position  int  not null default 0,
+  active    boolean not null default true,
+  constraint categories_slug_format check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  constraint categories_name_present check (btrim(name) <> ''),
+  constraint categories_position_check check (position >= 0)
+);
+create index categories_position_idx on categories (position, name);
+
+create table shops (
+  id            text primary key,
+  slug          text not null unique,
+  owner_id      text not null unique references users(id) on delete restrict,
+  name          text not null,
+  tagline       text not null default '',
+  story         text not null default '',
+  category      text not null default '',
+  city          text not null,           -- public location is city + state only (rule 7)
+  state         text not null,
+  brand_color   text not null default '#1B63E0',
+  logo          text not null default '',
+  cover         text not null default '',
+  instagram     text not null default '',
+  website       text not null default '',
+  status        text not null default 'pending',
+  status_reason text not null default '',
+  founding      boolean not null default false,
+  featured      boolean not null default false,
+  shipping      jsonb not null default '{"flatRateCents":600,"freeOverCents":null,"pickup":false,"processingDays":[2,4]}',
+  policies      jsonb not null default '{"returns":"Returns accepted within 30 days of delivery for unused items."}',
+  created_at    timestamptz not null default now(),
+  constraint shops_slug_present check (btrim(slug) <> ''),
+  constraint shops_state_code check (state ~ '^[A-Z]{2}$'),
+  constraint shops_brand_color_hex check (brand_color ~ '^#[0-9A-Fa-f]{6}$'),
+  constraint shops_status_check check (status in ('pending','approved','rejected','suspended')),
+  constraint shops_shipping_object check (jsonb_typeof(shipping) = 'object'),
+  constraint shops_policies_object check (jsonb_typeof(policies) = 'object')
+);
+create index shops_status_created_idx on shops (status, created_at);
+
+alter table users add constraint users_shop_id_fkey
+  foreign key (shop_id) references shops(id) on delete set null deferrable initially deferred;
+create unique index users_shop_id_key on users (shop_id) where shop_id is not null;
+
+create table verifications (
+  shop_id      text primary key references shops(id) on delete cascade,
+  status       text not null default 'not_started',
+  data         jsonb not null default '{}',   -- holds the private business address; never public (rule 7)
+  submitted_at timestamptz,
+  constraint verifications_status_check check (status in ('not_started','submitted','verified','rejected')),
+  constraint verifications_data_object check (jsonb_typeof(data) = 'object'),
+  constraint verifications_submitted_at check (status = 'not_started' or submitted_at is not null)
+);
+
+create table payout_accounts (
+  shop_id           text primary key references shops(id) on delete cascade,
+  status            text not null default 'not_connected',
+  stripe_account_id text unique,
+  constraint payout_accounts_status_check check (status in ('not_connected','onboarding','active')),
+  constraint payout_accounts_onboarding_has_account check (status <> 'onboarding' or stripe_account_id is not null)
+);
+
+create table products (
+  id                text primary key,
+  slug              text not null unique,
+  shop_id           text not null references shops(id) on delete cascade,
+  title             text not null,
+  category          text not null references categories(slug) on update cascade on delete restrict,
+  description       text not null default '',
+  materials         text not null default '',
+  price_cents       int  not null,
+  sale_price_cents  int,
+  stock             int,                 -- null = made to order or stocked per variant option
+  tags              text[] not null default '{}',
+  images            jsonb not null default '[]',
+  video_url         text not null default '',
+  variants          jsonb,               -- {name, options:[{label, priceCents?, stock?}]}
+  personalization   jsonb,               -- {label, maxLength, required}
+  processing_days   jsonb,               -- [min,max] or null = shop default
+  weight_oz         numeric(8,2),        -- a weight, not money
+  dimensions        text not null default '',
+  status            text not null default 'draft',
+  moderation_reason text not null default '',
+  featured          boolean not null default false,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+  constraint products_title_check check (btrim(title) <> '' and length(title) <= 140),
+  constraint products_price_check check (price_cents between 100 and 10000000),
+  constraint products_sale_price_check check (sale_price_cents is null or (sale_price_cents >= 100 and sale_price_cents < price_cents)),
+  constraint products_stock_check check (stock is null or stock >= 0),
+  constraint products_images_array check (jsonb_typeof(images) = 'array'),
+  constraint products_variants_object check (variants is null or jsonb_typeof(variants) = 'object'),
+  constraint products_personalization_object check (personalization is null or jsonb_typeof(personalization) = 'object'),
+  constraint products_processing_days_pair check (processing_days is null or (jsonb_typeof(processing_days) = 'array' and jsonb_array_length(processing_days) = 2)),
+  constraint products_weight_check check (weight_oz is null or weight_oz >= 0),
+  constraint products_status_check check (status in ('published','draft','removed'))
+);
+create index products_shop_created_idx on products (shop_id, created_at desc);
+create index products_category_published_idx on products (category) where status = 'published';
+create index products_status_updated_idx on products (status, updated_at desc);
+-- Must match the expression in apps/api/src/routes/catalog.ts exactly, or the planner ignores it.
+create index products_search_idx on products using gin (to_tsvector('english', title || ' ' || description || ' ' || materials));
+
+-- ── 4. Orders: Order → VendorOrder → OrderItem, plus status history ──
+create table orders (
+  id             text primary key,
+  created_at     timestamptz not null default now(),
+  buyer_id       text references users(id) on delete set null,
+  email          text not null,
+  access_key     text not null unique,   -- lets a guest open their order page
+  contact        jsonb not null,
+  address        jsonb,
+  currency       text not null default 'usd',
+  items_cents    int not null,
+  shipping_cents int not null,
+  tax_cents      int not null,
+  total_cents    int not null,
+  -- Derived from payments by trigger only; the API role cannot write these columns.
+  payment_status text not null default 'requires_payment',
+  paid_at        timestamptz,
+  constraint orders_email_normalized check (email = lower(btrim(email))),
+  constraint orders_contact_object check (jsonb_typeof(contact) = 'object'),
+  constraint orders_address_object check (address is null or jsonb_typeof(address) = 'object'),
+  constraint orders_currency_check check (currency = 'usd'),
+  constraint orders_amounts_nonnegative check (items_cents >= 0 and shipping_cents >= 0 and tax_cents >= 0),
+  constraint orders_total_check check (total_cents = items_cents + shipping_cents + tax_cents),
+  constraint orders_payment_status_check check (payment_status in ('requires_payment','paid','failed')),
+  constraint orders_paid_at_check check ((payment_status = 'paid') = (paid_at is not null))
+);
+create index orders_buyer_created_idx on orders (buyer_id, created_at desc) where buyer_id is not null;
+create index orders_email_created_idx on orders (email, created_at desc);
+create index orders_created_idx on orders (created_at desc);
+create index orders_payment_status_idx on orders (payment_status, created_at);
+
+create table vendor_orders (
+  id                 text primary key,
+  order_id           text not null references orders(id) on delete cascade,
+  shop_id            text not null references shops(id) on delete restrict,
+  delivery           text not null,
+  processing_days    jsonb not null,
+  subtotal_cents     int not null,
+  shipping_cents     int not null,
+  tax_cents          int not null,
+  platform_fee_cents int not null,
+  payout_cents       int not null,
+  status             text not null,
+  carrier            text not null default '',
+  tracking           text not null default '',
+  created_at         timestamptz not null default now(),
+  constraint vendor_orders_one_per_shop unique (order_id, shop_id),
+  constraint vendor_orders_id_order_key unique (id, order_id),   -- target of composite FKs
+  constraint vendor_orders_id_shop_key unique (id, shop_id),     -- target of composite FKs
+  constraint vendor_orders_delivery_check check (delivery in ('ship','pickup')),
+  constraint vendor_orders_processing_days_pair check (jsonb_typeof(processing_days) = 'array' and jsonb_array_length(processing_days) = 2),
+  constraint vendor_orders_amounts_nonnegative check (subtotal_cents >= 0 and shipping_cents >= 0 and tax_cents >= 0 and platform_fee_cents >= 0),
+  constraint vendor_orders_payout_check check (payout_cents = subtotal_cents + shipping_cents - platform_fee_cents),
+  constraint vendor_orders_status_check check (status in
+    ('awaiting_shipment','shipped','delivered','preparing_pickup','ready_for_pickup','picked_up','cancelled','refunded')),
+  constraint vendor_orders_status_matches_delivery check (
+    (delivery = 'ship'   and status in ('awaiting_shipment','shipped','delivered','cancelled','refunded')) or
+    (delivery = 'pickup' and status in ('preparing_pickup','ready_for_pickup','picked_up','cancelled','refunded'))),
+  constraint vendor_orders_shipped_needs_tracking check (status <> 'shipped' or (carrier <> '' and tracking <> ''))
+);
+create index vendor_orders_shop_created_idx on vendor_orders (shop_id, created_at desc);
+create index vendor_orders_status_idx on vendor_orders (status);
+
+-- One row per purchased line. Snapshots title/slug/image/price so later listing edits never rewrite history.
+create table order_items (
+  id              text primary key,      -- `${vendor_order_id}-${line_no}`
+  vendor_order_id text not null references vendor_orders(id) on delete cascade,
+  line_no         smallint not null,
+  product_id      text not null references products(id) on delete restrict,  -- listings with orders are archived, never deleted
+  slug            text not null,
+  title           text not null,
+  image           text not null default '',
+  variant         text,
+  variant_name    text,
+  personalization text,
+  quantity        int not null,
+  unit_cents      int not null,
+  line_cents      int not null,
+  processing_min  smallint not null,
+  processing_max  smallint not null,
+  constraint order_items_line_key unique (vendor_order_id, line_no),
+  constraint order_items_line_no_check check (line_no >= 1),
+  constraint order_items_quantity_check check (quantity between 1 and 99),
+  constraint order_items_unit_check check (unit_cents >= 0),
+  constraint order_items_line_total_check check (line_cents = unit_cents * quantity),
+  constraint order_items_processing_check check (processing_min >= 0 and processing_max >= processing_min)
+);
+create index order_items_product_idx on order_items (product_id);
+
+-- Every vendor-order status, written ONLY by trigger (the API role has SELECT only).
+-- The API identifies the actor per transaction:
+--   select set_config('vbx.actor', <email|'system'|'stripe'>, true),
+--          set_config('vbx.actor_type', <'buyer'|'seller'|'staff'|'system'|'stripe'>, true),
+--          set_config('vbx.reason', <optional text>, true);
+create table order_status_history (
+  id              bigint generated always as identity primary key,
+  order_id        text not null,
+  vendor_order_id text not null,
+  event           text not null,
+  from_status     text,
+  to_status       text not null,
+  actor           text not null,
+  actor_type      text not null,
+  reason          text not null default '',
+  metadata        jsonb not null default '{}',
+  created_at      timestamptz not null default now(),
+  constraint order_status_history_vendor_order_fkey foreign key (vendor_order_id, order_id)
+    references vendor_orders(id, order_id) on delete cascade,
+  constraint order_status_history_event_check check (event in ('created','status_changed')),
+  constraint order_status_history_event_shape check (
+    (event = 'created' and from_status is null) or (event = 'status_changed' and from_status is not null and from_status <> to_status)),
+  constraint order_status_history_actor_type_check check (actor_type in ('buyer','seller','staff','system','stripe')),
+  constraint order_status_history_metadata_object check (jsonb_typeof(metadata) = 'object')
+);
+create index order_status_history_vendor_order_idx on order_status_history (vendor_order_id, id);
+create index order_status_history_order_idx on order_status_history (order_id, id);
+
+-- ── 5. Payments, webhook events, refunds, payout transfers ──
+-- One row per payment attempt (Stripe PaymentIntent, or provider 'none' in local test mode).
+create table payments (
+  id                  text primary key,
+  order_id            text not null references orders(id) on delete restrict,
+  provider            text not null,
+  provider_payment_id text unique,       -- Stripe PaymentIntent id (pi_…)
+  provider_charge_id  text unique,       -- Stripe Charge id (ch_…), the source_transaction for transfers
+  amount_cents        int not null,
+  currency            text not null default 'usd',
+  status              text not null,
+  idempotency_key     text not null unique,  -- sent as Stripe's Idempotency-Key header
+  failure_code        text,
+  created_at          timestamptz not null default now(),
+  updated_at          timestamptz not null default now(),
+  succeeded_at        timestamptz,
+  constraint payments_id_order_key unique (id, order_id),
+  constraint payments_provider_check check (provider in ('none','stripe')),
+  constraint payments_amount_check check (amount_cents > 0),
+  constraint payments_currency_check check (currency = 'usd'),
+  constraint payments_status_check check (status in ('requires_payment','processing','succeeded','failed','canceled')),
+  constraint payments_succeeded_at_check check ((status = 'succeeded') = (succeeded_at is not null)),
+  constraint payments_stripe_has_intent check (provider <> 'stripe' or status = 'requires_payment' or provider_payment_id is not null)
+);
+create unique index payments_one_succeeded_per_order on payments (order_id) where status = 'succeeded';
+create unique index payments_one_active_per_order on payments (order_id) where status in ('requires_payment','processing');
+create index payments_order_created_idx on payments (order_id, created_at desc);
+
+-- Webhook inbox. unique (provider, provider_event_id) deduplicates Stripe's at-least-once delivery.
+-- payload keeps only the fields the handler needs, never the full event body.
+create table payment_events (
+  id                bigint generated always as identity primary key,
+  provider          text not null,
+  provider_event_id text not null,
+  event_type        text not null,
+  livemode          boolean not null,
+  object_id         text not null,       -- pi_…, ch_…, re_…, tr_… or acct_…
+  payment_id        text references payments(id) on delete restrict,
+  payload           jsonb not null default '{}',
+  received_at       timestamptz not null default now(),
+  processed_at      timestamptz,
+  attempts          int not null default 0,
+  last_error        text,
+  constraint payment_events_dedupe unique (provider, provider_event_id),
+  constraint payment_events_provider_check check (provider = 'stripe'),
+  constraint payment_events_payload_object check (jsonb_typeof(payload) = 'object'),
+  constraint payment_events_attempts_check check (attempts >= 0)
+);
+create index payment_events_unprocessed_idx on payment_events (received_at) where processed_at is null;
+create index payment_events_payment_idx on payment_events (payment_id) where payment_id is not null;
+
+-- A refund is reserved as 'pending' under a vendor-order row lock BEFORE the provider call,
+-- so concurrent requests can never exceed the vendor order's total (enforced again by trigger).
+create table refunds (
+  id                 text primary key,
+  order_id           text not null references orders(id) on delete restrict,
+  vendor_order_id    text not null,
+  payment_id         text,
+  amount_cents       int not null,
+  currency           text not null default 'usd',
+  reason             text not null,
+  actor              text not null,
+  status             text not null default 'pending',
+  provider_refund_id text unique,        -- Stripe Refund id (re_…)
+  idempotency_key    text not null unique,
+  failure_reason     text,
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now(),
+  constraint refunds_vendor_order_fkey foreign key (vendor_order_id, order_id) references vendor_orders(id, order_id) on delete restrict,
+  constraint refunds_payment_fkey foreign key (payment_id, order_id) references payments(id, order_id) on delete restrict,
+  constraint refunds_amount_check check (amount_cents > 0),
+  constraint refunds_currency_check check (currency = 'usd'),
+  constraint refunds_reason_present check (btrim(reason) <> ''),
+  constraint refunds_status_check check (status in ('pending','succeeded','failed'))
+);
+create index refunds_order_created_idx on refunds (order_id, created_at);
+create index refunds_vendor_order_idx on refunds (vendor_order_id, created_at);
+create index refunds_created_idx on refunds (created_at);
+
+-- Stripe Connect transfer of a vendor order's payout (separate charges and transfers, rule 4).
+create table payout_transfers (
+  id                   text primary key,
+  vendor_order_id      text not null,
+  shop_id              text not null references payout_accounts(shop_id) on delete restrict,
+  payment_id           text not null references payments(id) on delete restrict,
+  amount_cents         int not null,
+  currency             text not null default 'usd',
+  status               text not null default 'pending',
+  destination_account  text not null,    -- Stripe connected account id (acct_…) at transfer time
+  provider_transfer_id text unique,      -- Stripe Transfer id (tr_…)
+  idempotency_key      text not null unique,
+  failure_reason       text,
+  created_at           timestamptz not null default now(),
+  updated_at           timestamptz not null default now(),
+  constraint payout_transfers_vendor_order_fkey foreign key (vendor_order_id, shop_id) references vendor_orders(id, shop_id) on delete restrict,
+  constraint payout_transfers_amount_check check (amount_cents > 0),
+  constraint payout_transfers_currency_check check (currency = 'usd'),
+  constraint payout_transfers_status_check check (status in ('pending','paid','failed','reversed'))
+);
+create unique index payout_transfers_one_live_per_vendor_order on payout_transfers (vendor_order_id) where status in ('pending','paid');
+create index payout_transfers_shop_created_idx on payout_transfers (shop_id, created_at desc);
+
+-- ── 6. Conversations, reviews, reports ──
+create table threads (
+  id            text primary key,
+  shop_id       text not null references shops(id) on delete cascade,
+  buyer_email   text not null,
+  buyer_name    text not null,
+  product_id    text references products(id) on delete set null,
+  product_title text,                    -- snapshot, survives product deletion
+  messages      jsonb not null default '[]',
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  constraint threads_buyer_email_normalized check (buyer_email = lower(btrim(buyer_email))),
+  constraint threads_messages_array check (jsonb_typeof(messages) = 'array')
+);
+create index threads_shop_updated_idx on threads (shop_id, updated_at desc);
+create index threads_buyer_updated_idx on threads (buyer_email, updated_at desc);
+
+create table reviews (
+  id              text primary key,
+  product_id      text not null references products(id) on delete cascade,
+  shop_id         text not null references shops(id) on delete cascade,
+  vendor_order_id text not null,
+  user_id         text references users(id) on delete set null,
+  author_name     text not null,
+  rating          int not null,
+  body            text not null default '',
+  reply           text,
+  status          text not null default 'published',
+  created_at      timestamptz not null default now(),
+  constraint reviews_one_per_item unique (vendor_order_id, product_id),
+  -- A review's shop must be the shop that fulfilled the vendor order (tenant isolation, rule 8).
+  constraint reviews_vendor_order_fkey foreign key (vendor_order_id, shop_id) references vendor_orders(id, shop_id) on delete restrict,
+  constraint reviews_rating_check check (rating between 1 and 5),
+  constraint reviews_body_length check (length(body) <= 2000),
+  constraint reviews_reply_length check (reply is null or length(reply) between 1 and 1000),
+  constraint reviews_status_check check (status in ('published','removed'))
+);
+create index reviews_product_published_idx on reviews (product_id, created_at desc) where status = 'published';
+create index reviews_shop_created_idx on reviews (shop_id, created_at desc);
+
+create table reports (
+  id          text primary key,
+  target_type text not null,
+  target_id   text not null,
+  target      text not null,
+  reason      text not null,
+  details     text not null default '',
+  reporter    text not null,
+  status      text not null default 'open',
+  note        text not null default '',
+  created_at  timestamptz not null default now(),
+  constraint reports_target_type_check check (target_type in ('product','shop','review')),
+  constraint reports_reason_present check (btrim(reason) <> ''),
+  constraint reports_details_length check (length(details) <= 1000),
+  constraint reports_status_check check (status in ('open','resolved','dismissed'))
+);
+create index reports_status_created_idx on reports (status, created_at desc);
+create index reports_target_idx on reports (target_type, target_id);
+
+-- ── 7. Platform settings and audit ──
+create table settings (
+  key   text primary key,
+  value jsonb not null,
+  constraint settings_key_check check (key in
+    ('platformFeeRate','foundingQuota','homeBanner','featuredShopIds','featuredProductIds','fallbackTaxRates'))
+);
+
+create table audit_log (
+  id     bigint generated by default as identity primary key,
+  at     timestamptz not null default now(),
+  actor  text not null,
+  action text not null
+);
+
+-- ── 8. Integrity triggers ──
+-- (a) Vendor-order status flow: VENDOR_ORDER_FLOW in packages/shared, plus cancellation on
+--     failed payment and full refunds. Runs as the caller.
+create function vbx_check_vendor_order_transition() returns trigger
+language plpgsql set search_path = '' as $fn$
+begin
+  if tg_op = 'INSERT' then
+    if new.status not in ('awaiting_shipment','preparing_pickup') then
+      raise exception 'Vendor orders start as awaiting_shipment or preparing_pickup, not %', new.status using errcode = 'check_violation';
+    end if;
+  elsif new.status is distinct from old.status and not (
+    (old.status = 'awaiting_shipment' and new.status in ('shipped','cancelled','refunded')) or
+    (old.status = 'shipped'           and new.status in ('delivered','refunded')) or
+    (old.status = 'delivered'         and new.status = 'refunded') or
+    (old.status = 'preparing_pickup'  and new.status in ('ready_for_pickup','cancelled','refunded')) or
+    (old.status = 'ready_for_pickup'  and new.status in ('picked_up','refunded')) or
+    (old.status = 'picked_up'         and new.status = 'refunded')
+  ) then
+    raise exception 'Invalid vendor order transition % -> %', old.status, new.status using errcode = 'check_violation';
+  end if;
+  return new;
+end
+$fn$;
+create trigger vendor_orders_status_transition before insert or update of status on vendor_orders
+  for each row execute function vbx_check_vendor_order_transition();
+
+-- (b) History: one row for creation and one per status change, in the same transaction.
+--     SECURITY DEFINER so the API role needs no INSERT privilege on the history table.
+--     Fails closed if the API did not identify the actor.
+create function vbx_record_vendor_order_status() returns trigger
+language plpgsql security definer set search_path = '' as $fn$
+declare
+  v_actor text := nullif(current_setting('vbx.actor', true), '');
+  v_type  text := nullif(current_setting('vbx.actor_type', true), '');
+begin
+  if tg_op = 'UPDATE' and new.status is not distinct from old.status then
+    return null;
+  end if;
+  if v_actor is null or v_type is null then
+    raise exception 'VBX_ACTOR_REQUIRED: set vbx.actor and vbx.actor_type before changing a vendor order status'
+      using errcode = 'check_violation';
+  end if;
+  insert into public.order_status_history (order_id, vendor_order_id, event, from_status, to_status, actor, actor_type, reason, metadata)
+  values (new.order_id, new.id,
+          case when tg_op = 'INSERT' then 'created' else 'status_changed' end,
+          case when tg_op = 'INSERT' then null else old.status end,
+          new.status, v_actor, v_type,
+          coalesce(current_setting('vbx.reason', true), ''),
+          jsonb_strip_nulls(jsonb_build_object('carrier', nullif(new.carrier, ''), 'tracking', nullif(new.tracking, ''))));
+  return null;
+end
+$fn$;
+create trigger vendor_orders_status_history after insert or update of status on vendor_orders
+  for each row execute function vbx_record_vendor_order_status();
+
+-- (c) New orders always start unpaid; only payments can mark them paid.
+create function vbx_orders_start_unpaid() returns trigger
+language plpgsql set search_path = '' as $fn$
+begin
+  new.payment_status := 'requires_payment';
+  new.paid_at := null;
+  return new;
+end
+$fn$;
+create trigger orders_start_unpaid before insert on orders
+  for each row execute function vbx_orders_start_unpaid();
+
+-- (d) Payment rules: amount and currency match the order, valid status flow, immutable identity.
+create function vbx_check_payment() returns trigger
+language plpgsql set search_path = '' as $fn$
+declare o record;
+begin
+  if tg_op = 'INSERT' then
+    select total_cents, currency into o from public.orders where id = new.order_id;
+    if new.amount_cents <> o.total_cents or new.currency <> o.currency then
+      raise exception 'Payment amount must equal the order total' using errcode = 'check_violation';
+    end if;
+    if not (new.status in ('requires_payment','processing') or (new.provider = 'none' and new.status = 'succeeded')) then
+      raise exception 'Payments start as requires_payment or processing' using errcode = 'check_violation';
+    end if;
+  else
+    if (new.order_id, new.provider, new.amount_cents, new.currency, new.idempotency_key)
+       is distinct from (old.order_id, old.provider, old.amount_cents, old.currency, old.idempotency_key)
+       or (old.provider_payment_id is not null and new.provider_payment_id is distinct from old.provider_payment_id) then
+      raise exception 'Payment identity and amount are immutable' using errcode = 'check_violation';
+    end if;
+    if new.status is distinct from old.status and not (
+      (old.status = 'requires_payment' and new.status in ('processing','succeeded','failed','canceled')) or
+      (old.status = 'processing'       and new.status in ('succeeded','failed','canceled'))
+    ) then
+      raise exception 'Invalid payment transition % -> %', old.status, new.status using errcode = 'check_violation';
+    end if;
+    new.updated_at := now();
+  end if;
+  if new.status = 'succeeded' and new.succeeded_at is null then new.succeeded_at := now(); end if;
+  return new;
+end
+$fn$;
+create trigger payments_rules before insert or update on payments
+  for each row execute function vbx_check_payment();
+
+-- (e) Keep orders.payment_status / paid_at in step with payments (SECURITY DEFINER: the API
+--     role has no UPDATE privilege on orders).
+create function vbx_sync_order_payment_status() returns trigger
+language plpgsql security definer set search_path = '' as $fn$
+declare v_status text; v_paid timestamptz;
+begin
+  select min(succeeded_at) into v_paid from public.payments where order_id = new.order_id and status = 'succeeded';
+  if v_paid is not null then
+    v_status := 'paid';
+  elsif exists (select 1 from public.payments where order_id = new.order_id and status in ('requires_payment','processing')) then
+    v_status := 'requires_payment';
+  else
+    v_status := 'failed';
+  end if;
+  update public.orders set payment_status = v_status, paid_at = v_paid
+  where id = new.order_id and (payment_status, paid_at) is distinct from (v_status, v_paid);
+  return null;
+end
+$fn$;
+create trigger payments_sync_order after insert or update of status on payments
+  for each row execute function vbx_sync_order_payment_status();
+
+-- (f) Refund cap under a row lock on the vendor order, plus refund status flow.
+create function vbx_check_refund() returns trigger
+language plpgsql set search_path = '' as $fn$
+declare v_cap int; v_used int;
+begin
+  if tg_op = 'INSERT' then
+    -- Only refunds that need no provider call (local test mode, provider 'none') may start as succeeded.
+    if new.status <> 'pending' and not (new.status = 'succeeded' and (new.payment_id is null or exists (
+         select 1 from public.payments where id = new.payment_id and provider = 'none'))) then
+      raise exception 'Refunds start as pending' using errcode = 'check_violation';
+    end if;
+    select subtotal_cents + shipping_cents + tax_cents into v_cap
+    from public.vendor_orders where id = new.vendor_order_id for update;
+    select coalesce(sum(amount_cents), 0) into v_used
+    from public.refunds where vendor_order_id = new.vendor_order_id and status in ('pending','succeeded');
+    if v_used + new.amount_cents > v_cap then
+      raise exception 'VBX_REFUND_EXCEEDS_TOTAL: % + % exceeds % cents', v_used, new.amount_cents, v_cap using errcode = 'check_violation';
+    end if;
+  else
+    if (new.order_id, new.vendor_order_id, new.payment_id, new.amount_cents, new.currency, new.idempotency_key)
+       is distinct from (old.order_id, old.vendor_order_id, old.payment_id, old.amount_cents, old.currency, old.idempotency_key) then
+      raise exception 'Refund identity and amount are immutable' using errcode = 'check_violation';
+    end if;
+    if new.status is distinct from old.status and not (old.status = 'pending' and new.status in ('succeeded','failed')) then
+      raise exception 'Invalid refund transition % -> %', old.status, new.status using errcode = 'check_violation';
+    end if;
+    new.updated_at := now();
+  end if;
+  return new;
+end
+$fn$;
+create trigger refunds_rules before insert or update on refunds
+  for each row execute function vbx_check_refund();
+
+-- (g) Payout transfers: only for completed vendor orders, never more than the payout.
+create function vbx_check_payout_transfer() returns trigger
+language plpgsql set search_path = '' as $fn$
+declare v record;
+begin
+  if tg_op = 'INSERT' then
+    select status, payout_cents into v from public.vendor_orders where id = new.vendor_order_id;
+    if v.status not in ('delivered','picked_up') then
+      raise exception 'Payouts are transferred only after delivery or pickup' using errcode = 'check_violation';
+    end if;
+    if new.amount_cents > v.payout_cents then
+      raise exception 'Transfer exceeds the vendor order payout' using errcode = 'check_violation';
+    end if;
+    if new.status <> 'pending' then
+      raise exception 'Transfers start as pending' using errcode = 'check_violation';
+    end if;
+  else
+    if (new.vendor_order_id, new.shop_id, new.payment_id, new.amount_cents, new.idempotency_key, new.destination_account)
+       is distinct from (old.vendor_order_id, old.shop_id, old.payment_id, old.amount_cents, old.idempotency_key, old.destination_account) then
+      raise exception 'Transfer identity and amount are immutable' using errcode = 'check_violation';
+    end if;
+    if new.status is distinct from old.status and not (
+      (old.status = 'pending' and new.status in ('paid','failed')) or (old.status = 'paid' and new.status = 'reversed')) then
+      raise exception 'Invalid transfer transition % -> %', old.status, new.status using errcode = 'check_violation';
+    end if;
+    new.updated_at := now();
+  end if;
+  return new;
+end
+$fn$;
+create trigger payout_transfers_rules before insert or update on payout_transfers
+  for each row execute function vbx_check_payout_transfer();
+
+-- Trigger functions are not API surface.
+revoke all on function vbx_check_vendor_order_transition(), vbx_record_vendor_order_status(), vbx_orders_start_unpaid(),
+  vbx_check_payment(), vbx_sync_order_payment_status(), vbx_check_refund(), vbx_check_payout_transfer() from public;
+
+-- ── 9. Ownership markers: rollback.sql drops only objects that carry this target's marker ──
+do $own$
+declare
+  v_marker text := 'vbx-r2:' || current_setting('vbx.target_id');
+  t text;
+begin
+  foreach t in array array['vbx_schema_migrations','users','refresh_tokens','categories','shops','verifications',
+      'payout_accounts','products','orders','vendor_orders','order_items','order_status_history','payments',
+      'payment_events','refunds','payout_transfers','threads','reviews','reports','settings','audit_log'] loop
+    execute format('comment on table public.%I is %L', t, v_marker);
+  end loop;
+  foreach t in array array['vbx_check_vendor_order_transition','vbx_record_vendor_order_status','vbx_orders_start_unpaid',
+      'vbx_check_payment','vbx_sync_order_payment_status','vbx_check_refund','vbx_check_payout_transfer'] loop
+    execute format('comment on function public.%I() is %L', t, v_marker);
+  end loop;
+end
+$own$;
+
+insert into vbx_schema_migrations (version, target_id) values ('0001_init', current_setting('vbx.target_id'));
+commit;

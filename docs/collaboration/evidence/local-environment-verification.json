@@ -1,0 +1,284 @@
+{
+  "schemaVersion": 1,
+  "preparedOn": "2026-11-05",
+  "recordedAtUtc": "2026-11-05T15:03:06.207Z",
+  "scope": "Bounded read-only local metadata and nonsecret routing verification. Reuses completed audits; does not start services, load runtime application configuration or inspect private credential files.",
+  "allowedStatuses": [
+    "VERIFIED LOCAL-ONLY",
+    "ROTATION CONFIRMED",
+    "OWNER ACTION REQUIRED"
+  ],
+  "overallVerdict": "BLOCKED",
+  "historicalCredentialReuse": "UNKNOWN",
+  "observations": {
+    "runtime": {
+      "standardPortsChecked": [
+        3000,
+        3001,
+        4000
+      ],
+      "frontendOrApiListenerObserved": false,
+      "projectNodeOrBunProcessObserved": false,
+      "observedNodeProcesses": "Two assistant-runtime Node processes; no Bun process observed. Process names, parent IDs and executable classification only; no command lines or process memory/environments read.",
+      "conclusion": "No running standard VoxBazaar frontend/API identified at observation time; this does not identify the owner past session or an unobserved nonstandard/container/remote stack."
+    },
+    "localDatabaseListeners": [
+      {
+        "port": 5432,
+        "process": "postgres.exe",
+        "binding": "all-interfaces",
+        "publicReachability": "UNVERIFIED",
+        "linkedToVoxBazaar": false
+      },
+      {
+        "port": 5433,
+        "process": "postgres.exe",
+        "binding": "loopback",
+        "publicReachability": "Not assessed beyond bind scope",
+        "linkedToVoxBazaar": false
+      }
+    ],
+    "routingArtifact": {
+      "path": "apps/web/.next/routes-manifest.json",
+      "lastWriteUtc": "2026-11-05T07:35:24.978Z",
+      "productionBuildIdPresent": false,
+      "rewrites": [
+        {
+          "routeKind": "api",
+          "targetClassification": "loopback-http-upstream"
+        },
+        {
+          "routeKind": "uploads",
+          "targetClassification": "loopback-http-upstream"
+        }
+      ],
+      "canEstablishLiveOrOwnerHistoricalTarget": false,
+      "rawDestinationsIncluded": false
+    },
+    "environment": {
+      "relevantNamesFoundInAssistantShell": [],
+      "relevantNamesFoundInUserRegistry": [],
+      "relevantNamesFoundInMachineRegistry": [],
+      "searchedNames": [
+        "NODE_ENV",
+        "API_URL",
+        "NEXT_PUBLIC_API_URL",
+        "NEXT_PUBLIC_SHOW_DEV_ACCOUNTS",
+        "DATABASE_URL",
+        "MIGRATION_DATABASE_URL",
+        "JWT_SECRET",
+        "SUPABASE_CA_CERT_PATH",
+        "PGHOST",
+        "PGPORT",
+        "PGDATABASE",
+        "PGUSER",
+        "PGPASSWORD",
+        "PGSERVICE",
+        "VOXBAZAAR_*",
+        "VBX_*"
+      ],
+      "appPrivateEnvironmentFilePresenceOnly": [
+        {
+          "path": "apps/web/.env.local",
+          "present": true,
+          "contentsRead": false
+        },
+        {
+          "path": "apps/api/.env",
+          "present": true,
+          "contentsRead": false
+        }
+      ],
+      "actualAppEnvironmentVariableNamesAndValues": "UNVERIFIED; private environment files were not opened and no running app environment was inspected.",
+      "limitation": "Assistant shell/user/machine names are not the environment loaded by a past Node/Bun process from application-private files."
+    },
+    "authTrace": {
+      "sourceAdapter": "HTTP adapter, not a direct in-browser mock auth provider",
+      "paths": [
+        "apps/web/src/api/index.js",
+        "apps/web/src/state/session.jsx",
+        "apps/web/src/api/http.js",
+        "apps/web/src/api/client.js"
+      ],
+      "currentRunningProvider": "NOT OBSERVED",
+      "ownerSessionProvider": "UNVERIFIED: local real API, loopback fixture API and remote override cannot be distinguished from available evidence",
+      "fixtureAlternative": {
+        "paths": [
+          "apps/web/tests/support/browser.mjs",
+          "apps/web/tests/support/fixture-api/server.mjs"
+        ],
+        "scope": "Test harness starts a loopback in-memory HTTP fixture on the same default API port as the real backend. This was inspected as source only; no fixture was started.",
+        "loopbackRewritesProveRealBackend": false,
+        "loopbackBindSourceConfirmed": true
+      },
+      "trace": "Login view -> session login -> HTTP adapter -> NEXT_PUBLIC_API_URL override or same-origin /api -> API_URL rewrite -> real Bun API OR fixture upstream. Real API -> DATABASE_URL -> Bun SQL. Upstream/DB overrides in private app files remain unread."
+    },
+    "actualDatabaseTarget": {
+      "classification": "UNVERIFIED",
+      "allowedTargetCategories": [
+        "local PostgreSQL",
+        "Supabase development",
+        "other remote service"
+      ],
+      "reason": "Local PostgreSQL listeners and an inactive loopback HTTP rewrite do not establish which database a real API used; a loopback fixture uses no database."
+    },
+    "rotation": {
+      "ownerReport": "Supabase development database password reset previously",
+      "status": "OWNER ACTION REQUIRED",
+      "currentConnectionUpdatedAfterReset": "UNVERIFIED",
+      "providerResetRecordInspected": false,
+      "currentPrivateConnectionConfigurationInspected": false,
+      "retiredCredentialAuthenticationAttempted": false,
+      "reason": "No value-free credential-version/cutover evidence was supplied; source code and file existence cannot establish which password a current connection references.",
+      "sufficientValueFreeOwnerEvidence": [
+        "Provider credential-reset event for the affected role, with completion time and non-sensitive service alias.",
+        "Assignment/cutover record showing relevant current DATABASE_URL and MIGRATION_DATABASE_URL consumers use the post-reset secret version, without values or fingerprints.",
+        "Applicable connection-pool/session retirement and inactive old deployment disposition."
+      ],
+      "repeatResetAutomaticallyRequired": false
+    }
+  },
+  "historicalDeploymentEvidence": {
+    "reusedAudit": "owner-credential-clarification.json and production-credential-guards.json; branch refs checked unchanged",
+    "productionHintTruthTable": [
+      {
+        "ref": "refs/heads/feature/foundation",
+        "productionFlagTrueDisplaysHint": true,
+        "productionFlagAbsentDisplaysHint": false,
+        "developmentFlagTrueDisplaysHint": true,
+        "usesHttpAdapter": true
+      },
+      {
+        "ref": "refs/heads/feature/ui-ux-redesign",
+        "productionFlagTrueDisplaysHint": false,
+        "productionFlagAbsentDisplaysHint": false,
+        "developmentFlagTrueDisplaysHint": true,
+        "usesHttpAdapter": true
+      },
+      {
+        "ref": "refs/heads/fix/backend-security-p0",
+        "productionFlagTrueDisplaysHint": true,
+        "productionFlagAbsentDisplaysHint": false,
+        "developmentFlagTrueDisplaysHint": true,
+        "usesHttpAdapter": true
+      },
+      {
+        "ref": "refs/heads/integration/ui-backend-security",
+        "productionFlagTrueDisplaysHint": false,
+        "productionFlagAbsentDisplaysHint": false,
+        "developmentFlagTrueDisplaysHint": true,
+        "usesHttpAdapter": true
+      },
+      {
+        "ref": "refs/heads/main",
+        "productionFlagTrueDisplaysHint": true,
+        "productionFlagAbsentDisplaysHint": false,
+        "developmentFlagTrueDisplaysHint": true,
+        "usesHttpAdapter": true
+      }
+    ],
+    "publicDemoAccountPossibility": "Legacy ordinary seeding on main/foundation/committed UI can populate a configured database without a general production seed guard. A reachable API connected to a seeded or copied database can authenticate existing demo/staff accounts. Neither a hidden frontend hint nor stopping later seeds disables existing accounts.",
+    "noActualDeploymentOrPublicExposureProven": true,
+    "noDockerAutomaticSeedInReviewedFiveTips": true,
+    "activeUncommittedSeedGuard": "Nonlocal modes and nonloopback targets refused before SQL client creation.",
+    "jwtAssessment": [
+      {
+        "category": "Current uncommitted fallback and hardened-branch fallback",
+        "scope": "Explicit development/test mode only; fail-closed nonlocal JWT validation",
+        "limitation": "A mode check is not a loopback listener or proof of historical nonreuse; a publicly reachable service mislabeled development is not excluded by this source fact."
+      },
+      {
+        "category": "Historical main/foundation/committed UI signing defaults",
+        "scope": "Known development defaults rejected in explicit production, but legacy unset/mislabeled modes and other weak overrides remain possible",
+        "limitation": "No deployed revision/configuration record establishes actual historical use."
+      },
+      {
+        "category": "Externally supplied JWT_SECRET",
+        "scope": "May be used by local or hosted API workers; actual setting unread",
+        "limitation": "No active/deployed signing material or rotation record verified."
+      }
+    ],
+    "deploymentReadinessNotSourcePublicationRequirement": true
+  },
+  "categories": [
+    {
+      "category": "Owner demo/staff account login and account reuse",
+      "status": "OWNER ACTION REQUIRED",
+      "scope": "Actual owner session and any persistent/shared deployments",
+      "reason": "Owner reports localhost browser use; real-vs-fixture upstream, database target and shared account scope remain unverified."
+    },
+    {
+      "category": "Application JWT signing material and historical default reuse",
+      "status": "OWNER ACTION REQUIRED",
+      "scope": "Any relevant real/shared/local-persistent service, not synthetic test keys",
+      "reason": "Mode-gated fallback behavior is known; actual signing configuration and historical use are not."
+    },
+    {
+      "category": "Database authentication / prior Supabase password reset",
+      "status": "OWNER ACTION REQUIRED",
+      "scope": "Affected persistent database roles and current consumers",
+      "reason": "Prior reset reported; current private connection reference and cutover metadata remain unverified."
+    },
+    {
+      "category": "Ephemeral API/R2 regression authentication",
+      "status": "VERIFIED LOCAL-ONLY",
+      "scope": "Only the previously independently verified isolated audit runs",
+      "reason": "Existing evidence proves fresh owned loopback clusters, generated ephemeral authentication and cleanup. This status does not assert those inputs were never separately copied elsewhere."
+    },
+    {
+      "category": "In-memory frontend mock-auth fixtures",
+      "status": "VERIFIED LOCAL-ONLY",
+      "scope": "Standard source-defined loopback test harness only; not the owner actual login",
+      "reason": "In-memory fixture runs under the test harness on loopback and uses no database/provider credential. A saved loopback rewrite alone cannot establish that this harness handled the owner login."
+    }
+  ],
+  "rotationConfirmedCategories": [],
+  "minimumOwnerActions": [
+    {
+      "category": "Actual stack and demo-account scope",
+      "action": "Privately identify the owner login upstream as fixture/local API/remote API and its database as none/local PostgreSQL/Supabase development/other remote. Report only classifications and whether demo accounts existed on shared/exposed/persistent real services. Confirm scoped nonreuse or disable/rotate affected real demo accounts and revoke applicable sessions."
+    },
+    {
+      "category": "JWT disposition",
+      "action": "Report scoped nonreuse/no relevant deployed service, or provide a value-free record of independent replacement signing material, all-consumer rollout, removal of old-key acceptance and applicable session revocation. No need to create a deployment or reproduce old key values."
+    },
+    {
+      "category": "Prior database rotation",
+      "action": "Privately confirm current connection configuration uses the post-reset credential version using provider reset and configuration-cutover records plus applicable pool/session retirement. Report role category/service alias, dates, version label and outcome only. No retired-credential login, repeated reset or agent database connection is required."
+    }
+  ],
+  "restrictions": {
+    "privateCredentialFileContentsRead": false,
+    "privateSupabaseFileAccessed": false,
+    "credentialValuesOrRawDatabaseUrlsIncluded": false,
+    "processCommandLinesRead": false,
+    "processMemoryRead": false,
+    "applicationHttpOrAuthenticationRequestsMade": false,
+    "databaseConnectionsMade": false,
+    "remoteServicesContacted": false,
+    "servicesStartedOrStopped": false,
+    "migrationsSeedsResetsRun": false,
+    "rotationPerformed": false,
+    "applicationFunctionalityChanged": false,
+    "gitWritesPerformed": false,
+    "priorFullSecurityAuditsOrTestsRepeated": false
+  },
+  "limitations": [
+    "Point-in-time local socket/process metadata does not establish past owner-session routing.",
+    "No listener on standard ports and no project Node/Bun process were observed; no claim is made about unobserved nonstandard/virtualized/remote services.",
+    "Ignored routing artifact is not a live-state attestation or proof of a real API.",
+    "Private app files were not opened even to enumerate their internal variable names.",
+    "No password comparisons, secret fingerprints or retired-credential authentication were used.",
+    "No new ROTATION CONFIRMED category is supported by available evidence."
+  ],
+  "preservation": {
+    "refsUnchanged": true,
+    "headUnchanged": true,
+    "worktreeLayoutUnchanged": true,
+    "stagedUnchanged": true,
+    "applicationAndConfigHashesUnchanged": true,
+    "priorTestedSourceHashesStillMatch": true,
+    "r2HashesUnchanged": true,
+    "linkedWorktreesClean": true
+  }
+}

@@ -21,9 +21,12 @@ export const tokenStore = {
   onAuthLost: (fn) => { listeners.add(fn); return () => listeners.delete(fn) },
 }
 
+// Refresh tokens are single-use (the API rotates them), so only one refresh runs at a time: shared within this tab,
+// and serialized across tabs with the Web Locks API so two tabs never send the same cookie.
+const exclusive = (fn) => (typeof navigator !== 'undefined' && navigator.locks?.request ? navigator.locks.request('voxbazaar-auth-refresh', fn) : fn())
 let refreshing = null
-async function refresh() {
-  refreshing ||= fetch(config.apiUrl + '/api/auth/refresh', { method: 'POST', credentials: 'include' })
+export async function refreshSession() {
+  refreshing ||= exclusive(() => fetch(config.apiUrl + '/api/auth/refresh', { method: 'POST', credentials: 'include' }))
     .then(async (r) => {
       if (!r.ok) throw new Error('refresh failed')
       const body = await r.json()
@@ -52,7 +55,7 @@ export async function request(method, path, { body, query, auth = true, retry = 
   }
 
   if (res.status === 401 && auth && retry && path !== '/api/auth/refresh') {
-    if (await refresh()) return request(method, path, { body, query, auth, retry: false, signal })
+    if (await refreshSession()) return request(method, path, { body, query, auth, retry: false, signal })
   }
   const text = await res.text()
   const json = text ? safeJson(text) : null

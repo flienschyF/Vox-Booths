@@ -1,0 +1,31 @@
+﻿{
+    "SchemaVersion":  1,
+    "PreparedOn":  "2026-11-05",
+    "Purpose":  "Documentation-only SQL archives; not executable migrations",
+    "Archives":  [
+                     {
+                         "originalPath":  "docs/database/proposals/voxbazaar-database-r1.sql",
+                         "archivePath":  "docs/database/proposals/voxbazaar-database-r1.sql.proposal.txt",
+                         "sha256":  "b22dce673baba67f79a143c909fd3498b8a0aaa242e8094711c063c7610e8f80",
+                         "bytes":  38118
+                     },
+                     {
+                         "originalPath":  "docs/database/proposals/r2/0001_init.sql",
+                         "archivePath":  "docs/database/proposals/r2/0001_init.sql.proposal.txt",
+                         "sha256":  "5b005aa7fb19d3d2798a1b26aa9f587bdf6e0d8e9644a5f6018c84f74830f280",
+                         "bytes":  21815
+                     },
+                     {
+                         "originalPath":  "docs/database/proposals/r2/0002_security.sql",
+                         "archivePath":  "docs/database/proposals/r2/0002_security.sql.proposal.txt",
+                         "sha256":  "5bd65d0201f276c21f29c14b063a421f835882628db5bd7333603474e043701f",
+                         "bytes":  4440
+                     },
+                     {
+                         "originalPath":  "docs/database/proposals/r2/rollback.sql",
+                         "archivePath":  "docs/database/proposals/r2/rollback.sql.proposal.txt",
+                         "sha256":  "145bc79f2f5da6e12e5c4eb51f7a2a1356655671bca45a970339c17192641abc",
+                         "bytes":  2259
+                     }
+                 ]
+}
