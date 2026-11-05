@@ -1,0 +1,519 @@
+// R2 verification suite (revision 3). It never connects to an existing server:
+//   1. initdb creates a brand-new PostgreSQL cluster in a fresh temp directory (random superuser
+//      password, scram auth, 127.0.0.1 only, random free port, run-specific cluster_name);
+//   2. before any change it proves the connection reaches THAT cluster (cluster_name + data_directory);
+//   3. every database/role uses a unique run id and is created by the suite, never adopted;
+//   4. cleanup removes only what the suite created (marker-checked), compares a before/after
+//      snapshot, stops the cluster and deletes only the temp directory carrying this run's marker.
+// Usage: VBX_PG_BIN=<PostgreSQL 15+ bin directory> bun --no-env-file tests/verify-r2.ts
+import { SQL } from 'bun'
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync, realpathSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve, sep } from 'node:path'
+import * as resetTool from '../tools/reset-local-test-db'
+const { validateTestDatabaseName, assertLocalTestTarget, resetLocalTestDatabase, applyToLocalTestDatabase, dropLocalTestDatabase, sanitizeError } = resetTool
+
+const DIR = resolve(import.meta.dir, '..')
+const M1 = join(DIR, '0001_init.sql'), M2 = join(DIR, '0002_security.sql'), RB = join(DIR, 'rollback.sql')
+const PG_BIN = process.env.VBX_PG_BIN || ''
+if (!PG_BIN || !existsSync(PG_BIN)) throw new Error('Set VBX_PG_BIN to a PostgreSQL 15+ bin directory (initdb, pg_ctl).')
+const exe = (name: string) => join(PG_BIN, process.platform === 'win32' ? name + '.exe' : name)
+const hex = (bytes: number) => Buffer.from(crypto.getRandomValues(new Uint8Array(bytes))).toString('hex')
+
+const RUN = hex(4)                                   // 8 lowercase hex chars
+const TARGET = `r2-test-${RUN}`
+const APP = `voxbazaar_app_test_${RUN}`
+const ANON = `vbx_anon_test_${RUN}`, AUTH = `vbx_auth_test_${RUN}`
+const SETTINGS = { 'vbx.target_id': TARGET, 'vbx.app_role': APP, 'vbx.data_api_roles': `${ANON},${AUTH}` }
+const TEST_MARK = `vbx-r2-test-owned:${RUN}`
+const resetEnv = { ...process.env, VBX_ALLOW_LOCAL_TEST_RESET: '1' }
+const secrets: string[] = []
+const clean = (e: unknown) => sanitizeError(e, secrets)
+
+// ── Results ──
+const results: { group: string; name: string; ok: boolean; note: string }[] = []
+let group = ''
+async function ok(name: string, fn: () => Promise<unknown> | unknown) {
+  try { await fn(); results.push({ group, name, ok: true, note: '' }) }
+  catch (e) { results.push({ group, name, ok: false, note: 'unexpected error: ' + clean(e) }) }
+}
+async function blocked(name: string, re: RegExp, fn: () => Promise<unknown> | unknown) {
+  try { await fn(); results.push({ group, name, ok: false, note: 'was NOT blocked' }) }
+  catch (e) { const m = clean(e); results.push({ group, name, ok: re.test(m), note: m }) }
+}
+const expect = (cond: unknown, what: string) => { if (!cond) throw new Error('assertion failed: ' + what) }
+
+// ── Disposable cluster ──
+const workDir = mkdtempSync(join(tmpdir(), 'vbx-r2-'))
+const markerFile = join(workDir, '.vbx-r2-disposable')
+writeFileSync(markerFile, RUN)
+const dataDir = join(workDir, 'data')
+const superPw = hex(24); secrets.push(superPw)
+let port = 0, started = false
+const spawn = (cmd: string[], quiet = false) => {
+  const p = Bun.spawnSync(cmd, { stdout: quiet ? 'ignore' : 'pipe', stderr: quiet ? 'ignore' : 'pipe' })
+  if (p.exitCode !== 0) throw new Error(`${cmd[0].split(/[\\/]/).pop()} exited ${p.exitCode}: ` + clean(p.stderr?.toString() || ''))
+}
+async function portFree(p: number) {
+  try { const s = await Bun.connect({ hostname: '127.0.0.1', port: p, socket: { data() {}, open(s) { s.end() } } }); s.end(); return false }
+  catch { return true }
+}
+
+let su: (db: string) => string = () => ''
+const open = (url: string) => new SQL({ url, tls: false, max: 1, idleTimeout: 1, connectionTimeout: 10 })
+const owned = { roles: new Set<string>(), rawDbs: new Set<string>(), resetDbs: new Set<string>() }
+const ownedRole = async (admin: SQL, name: string, attrs = 'nologin') => {
+  if ((await admin`select 1 from pg_roles where rolname = ${name}`).length) throw new Error(`role ${name} already exists; the suite never adopts roles`)
+  await admin.unsafe(`create role "${name}" ${attrs}`)
+  owned.roles.add(name)
+  await admin.unsafe(`comment on role "${name}" is '${TEST_MARK}'`)
+}
+const dbUrl = (db: string, user = 'vbx_super', pw = superPw) => `postgres://${user}:${pw}@127.0.0.1:${port}/${db}`
+async function newDb(suffix: string, claim: string | null = TARGET) {
+  const db = validateTestDatabaseName(`vbx_r2_${RUN}_${suffix}_test`)
+  await resetLocalTestDatabase(dbUrl(db), [], {}, resetEnv)
+  owned.resetDbs.add(db)
+  if (claim) { const a = open(dbUrl('postgres')); try { await a.unsafe(`comment on database "${db}" is 'vbx-r2-target:${claim}'`) } finally { await a.close() } }
+  return db
+}
+const apply = (db: string, files: string[], settings: Record<string, string> = SETTINGS) => applyToLocalTestDatabase(dbUrl(db), files, settings, resetEnv)
+async function withDb<T>(db: string, fn: (c: SQL) => Promise<T>) { const c = open(dbUrl(db)); try { return await fn(c) } finally { await c.close() } }
+const actor = (tx: any, who: string, type: string, reason = '') =>
+  tx`select set_config('vbx.actor', ${who}, true), set_config('vbx.actor_type', ${type}, true), set_config('vbx.reason', ${reason}, true)`
+const snapshot = (a: SQL) => a`select (select string_agg(datname, ',' order by datname) from pg_database) dbs, (select string_agg(rolname, ',' order by rolname) from pg_roles) roles`
+
+let admin: SQL | undefined
+let initial: any
+try {
+  // ── 0. Start and prove the disposable cluster ──
+  group = 'Disposable cluster (R2-02)'
+  const pwfile = join(workDir, 'pw.txt'); writeFileSync(pwfile, superPw)
+  try { spawn([exe('initdb'), '-D', dataDir, '-U', 'vbx_super', `--pwfile=${pwfile}`, '-A', 'scram-sha-256', '-E', 'UTF8', '--locale=C', '--no-instructions']) }
+  finally { rmSync(pwfile, { force: true }) }
+  for (let i = 0; i < 20 && !port; i++) { const p = 20000 + Math.floor(Math.random() * 25000); if (await portFree(p)) port = p }
+  if (!port) throw new Error('no free port found')
+  spawn([exe('pg_ctl'), '-D', dataDir, '-l', join(workDir, 'server.log'), '-w', '-t', '60',
+    '-o', `-p ${port} -c listen_addresses=127.0.0.1 -c cluster_name=vbx_r2_${RUN}`, 'start'], true)
+  started = true
+  admin = open(dbUrl('postgres'))
+  await ok('connection reaches the cluster this run created (cluster_name + data_directory)', async () => {
+    const [r] = await admin!`select current_setting('cluster_name') cn, current_setting('data_directory') dd, host(inet_server_addr()) addr`
+    const same = (a: string, b: string) => realpathSync.native(a).toLowerCase() === realpathSync.native(b).toLowerCase()
+    expect(r.cn === `vbx_r2_${RUN}` && same(r.dd, dataDir) && r.addr === '127.0.0.1', 'server identity')
+  })
+  if (!results.at(-1)!.ok) throw new Error('refusing to continue: server identity not proven')
+  initial = (await snapshot(admin))[0]
+
+  // ── 1. Database-name validation (R2-03) ──
+  group = 'Database-name validation (R2-03)'
+  for (const name of ['voxbazaar_test', 'voxbazaar_test_2', `vbx_r2_${RUN}_main_test`, 'a'.repeat(43) + '_test'])
+    await ok(`accepts ${name.length > 30 ? name.length + '-byte name' : name}`, () => validateTestDatabaseName(name))
+  const bad: [string, string][] = [
+    ['a'.repeat(63) + '_test', '68-byte name (Codex example)'], ['a'.repeat(59) + '_test', '64-byte name'],
+    ['a'.repeat(58) + '_test', '63-byte name (PostgreSQL limit)'], ['a'.repeat(44) + '_test', '49-byte name (over 48)'],
+    ['VoxBazaar_test', 'uppercase'], ['voxbazaar__test', 'double underscore'], ['_voxbazaar_test', 'leading underscore'],
+    ['voxbazaar_test_', 'trailing underscore'], ['vox-bazaar_test', 'hyphen'], ['voxbazaar test', 'space'],
+    ['voxbazaar"_test', 'quote'], ['vöxbazaar_test', 'non-ASCII'], ['voxbazaar', 'no _test suffix'],
+    ['postgres', 'reserved postgres'], ['template1', 'reserved template1'], ['pg_x_test', 'pg_ prefix'], ['1vox_test', 'leading digit']]
+  for (const [name, why] of bad) await blocked(`refuses ${why}`, /RESET_REFUSED/, () => validateTestDatabaseName(name))
+  await blocked('target check refuses missing opt-in', /VBX_ALLOW_LOCAL_TEST_RESET/, () => assertLocalTestTarget(dbUrl('voxbazaar_test'), { ...process.env, VBX_ALLOW_LOCAL_TEST_RESET: undefined }))
+  await blocked('target check refuses NODE_ENV=production', /production/, () => assertLocalTestTarget(dbUrl('voxbazaar_test'), { ...resetEnv, NODE_ENV: 'production' }))
+  await blocked('target check refuses a remote host', /loopback/, () => assertLocalTestTarget('postgres://u:p@aws-0-us-east-1.pooler.supabase.com:5432/voxbazaar_test', resetEnv))
+  await blocked('target check refuses URL parameters', /parameters/, () => assertLocalTestTarget(dbUrl('voxbazaar_test') + '?sslmode=disable', resetEnv))
+  await blocked('target check refuses an overlong name in the URL', /bytes/, () => assertLocalTestTarget(dbUrl('a'.repeat(63) + '_test'), resetEnv))
+
+  // ── 2. Resource ownership and tooling (R2-02, R2-07) ──
+  group = 'Resource ownership and tooling (R2-02, R2-07)'
+  const foreign = `vbx_r2_${RUN}_foreign_test`
+  await admin.unsafe(`create database "${foreign}"`); owned.rawDbs.add(foreign)   // simulates a preexisting database
+  await blocked('reset refuses to replace a database it did not create', /not created by this tool/, () => resetLocalTestDatabase(dbUrl(foreign), [], {}, resetEnv))
+  await blocked('apply refuses a database it did not create', /not created by this tool/, () => applyToLocalTestDatabase(dbUrl(foreign), [M1], SETTINGS, resetEnv))
+  await ok('drop leaves a database it did not create untouched', async () => {
+    expect((await dropLocalTestDatabase(dbUrl(foreign), resetEnv)) === false, 'returned false')
+    expect((await admin!`select 1 from pg_database where datname = ${foreign}`).length === 1, 'still exists')
+  })
+  await blocked('suite refuses to adopt an existing role', /never adopts/, async () => { await ownedRole(admin!, `vbx_probe_${RUN}`); await ownedRole(admin!, `vbx_probe_${RUN}`) })
+  await ok('no exported helper runs SQL without the target checks', () => expect(!('applySqlFile' in resetTool), 'applySqlFile is not exported'))
+  await ok('errors are sanitized (URL and password removed)', () => {
+    const m = sanitizeError(new Error(`connect failed postgres://vbx_super:${superPw}@127.0.0.1:${port}/x password=${superPw}`), [superPw])
+    expect(!m.includes(superPw) && !m.includes('postgres://'), m)
+  })
+
+  // ── 3. Execution guard (R2-05, R2-06) ──
+  group = 'Migration execution guard (R2-05, R2-06)'
+  { const db = await newDb('g1'); await blocked('refuses without vbx.target_id', /set vbx.target_id/, () => apply(db, [M1], {})) }
+  { const db = await newDb('g2', null); await blocked('refuses an unclaimed (unknown) database', /unknown target/, () => apply(db, [M1])) }
+  { const db = await newDb('g3', 'r2-someone-else'); await blocked('refuses a database claimed for another target', /unknown target/, () => apply(db, [M1])) }
+  { const db = await newDb('g4')
+    await withDb(db, (c) => c`create table public.stores (id int)`)
+    await blocked('refuses the legacy Supabase schema', /legacy Supabase schema/, () => apply(db, [M1]))
+    await ok('legacy-looking database left untouched', () => withDb(db, async (c) => {
+      const [r] = await c`select string_agg(tablename, ',') t from pg_tables where schemaname = 'public'`; expect(r.t === 'stores', String(r.t)) })) }
+  { const db = await newDb('g5')
+    await withDb(db, (c) => c.unsafe(`create schema crm; create table crm.customers (id int); insert into crm.customers values (1);`))
+    await blocked('refuses preexisting application data in another schema', /preexisting application objects in schema\(s\) crm/, () => apply(db, [M1])) }
+  { const db = await newDb('g6')
+    await withDb(db, (c) => c.unsafe(`create schema auth; create table auth.users (id uuid); insert into auth.users values (gen_random_uuid());`))
+    await blocked('refuses Supabase auth.users with rows', /auth\.users contains rows/, () => apply(db, [M1])) }
+  { const db = await newDb('g7')
+    await withDb(db, (c) => c.unsafe(`create schema supabase_migrations; create table supabase_migrations.schema_migrations (version text); insert into supabase_migrations.schema_migrations values ('1');`))
+    await blocked('refuses a project with Supabase migration history', /schema_migrations contains rows/, () => apply(db, [M1])) }
+  { const db = await newDb('g8')
+    await withDb(db, (c) => c.unsafe(`create function public.helper() returns int language sql as 'select 1';`))
+    await blocked('refuses a public schema that holds a function', /public schema is not empty/, () => apply(db, [M1])) }
+  { const db = await newDb('g9')
+    await withDb(db, (c) => c.unsafe(`create schema evil; alter database "${db}" set search_path = evil, public;`))
+    await ok('hostile search_path: tables still land in public, none in the other schema', async () => {
+      await apply(db, [M1])
+      await withDb(db, async (c) => {
+        const [r] = await c`select count(*) filter (where n.nspname = 'public')::int pub, count(*) filter (where n.nspname = 'evil')::int ev
+          from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and n.nspname in ('public','evil')`
+        expect(r.pub === 21 && r.ev === 0, JSON.stringify(r))
+      })
+    })
+  }
+  { const db = await newDb('g10')
+    await withDb(db, (c) => c.unsafe('create schema evil; create table evil.t (id int);'))
+    await blocked('objects in an unknown schema are refused', /preexisting application objects in schema\(s\) evil/, () => apply(db, [M1])) }
+
+  // ── 4. API role creation and verification (R2-04) ──
+  group = 'API role creation and verification (R2-04)'
+  const preRole = async (suffix: string, attrs: string, re: RegExp, label: string, extra = '') => {
+    const db = await newDb('r' + suffix)
+    await apply(db, [M1])
+    const role = `voxbazaar_app_test_${RUN}${suffix}`
+    await ownedRole(admin!, role, attrs)
+    if (extra) await admin!.unsafe(extra.replaceAll('$ROLE', role))
+    await blocked(label, re, () => apply(db, [M2], { ...SETTINGS, 'vbx.app_role': role }))
+    await ok(`${label}: role and database unchanged`, async () => {
+      const [r] = await admin!`select rolsuper, rolbypassrls, shobj_description(oid, 'pg_authid') c from pg_roles where rolname = ${role}`
+      expect(r.c === TEST_MARK, 'role comment unchanged')
+      await withDb(db, async (c) => expect((await c`select 1 from vbx_schema_migrations where version = '0002_security'`).length === 0, 'no 0002 ledger row'))
+    })
+  }
+  await preRole('s1', 'nologin superuser', /already exists \[SUPERUSER/, 'existing SUPERUSER role is refused')
+  await preRole('s2', 'nologin bypassrls', /already exists \[BYPASSRLS/, 'existing BYPASSRLS role is refused')
+  await preRole('s3', 'nologin', /MEMBER OF OTHER ROLES/, 'existing role with memberships is refused', 'grant pg_read_all_data to "$ROLE"')
+  await preRole('s4', 'nologin noinherit', /already exists \[preexisting\]/, 'existing role with no extra privileges is still refused')
+  { const db = await newDb('r5'); await apply(db, [M1])
+    await blocked('app role name other than voxbazaar_app[_test_<id>] is refused', /vbx.app_role must be/, () => apply(db, [M2], { ...SETTINGS, 'vbx.app_role': 'postgres' })) }
+
+  // ── 5. Main database: Supabase-style defaults, migrations ──
+  group = 'Migrations and Data API isolation'
+  await ownedRole(admin, ANON); await ownedRole(admin, AUTH)
+  const MAIN = await newDb('main')
+  await withDb(MAIN, (c) => c.unsafe(`grant usage on schema public to "${ANON}", "${AUTH}";
+    alter default privileges in schema public grant all on tables to "${ANON}", "${AUTH}";
+    alter default privileges in schema public grant all on sequences to "${ANON}", "${AUTH}";
+    alter default privileges in schema public grant all on functions to "${ANON}", "${AUTH}";
+    alter default privileges in schema public grant truncate on tables to public;`))
+  await ok('0001 + 0002 apply on the claimed, empty database', () => apply(MAIN, [M1, M2]))
+  const owner = open(dbUrl(MAIN))
+  await ok('21 tables, all with RLS and an R2 ownership marker; 2 ledger rows', async () => {
+    const [t] = await owner`select count(*)::int n, count(*) filter (where c.relrowsecurity)::int rls,
+      count(*) filter (where obj_description(c.oid, 'pg_class') = ${'vbx-r2:' + TARGET})::int marked
+      from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'`
+    const v = await owner`select version from vbx_schema_migrations where target_id = ${TARGET}`
+    expect(t.n === 21 && t.rls === 21 && t.marked === 21 && v.length === 2, JSON.stringify(t))
+  })
+  await blocked('re-running 0001 is refused', /already applied|not empty/, () => apply(MAIN, [M1]))
+  await blocked('re-running 0002 is refused', /already applied/, () => apply(MAIN, [M2]))
+  await ok('Data API roles and PUBLIC hold zero privileges (hostile defaults were simulated)', async () => {
+    const [r] = await owner`
+      select (select count(*) from pg_class c, unnest(array[${ANON}, ${AUTH}, 'public']) g(role),
+                unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p(priv)
+              where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and has_table_privilege(g.role, c.oid, p.priv))::int as tables,
+             (select count(*) from pg_proc f, unnest(array[${ANON}, ${AUTH}, 'public']) g(role)
+              where f.pronamespace = 'public'::regnamespace and has_function_privilege(g.role, f.oid, 'EXECUTE'))::int as functions,
+             (select count(*) from pg_default_acl d, aclexplode(d.defaclacl) a join pg_roles r on r.oid = a.grantee
+              where r.rolname in (${ANON}, ${AUTH}))::int as default_acls`
+    expect(r.tables === 0 && r.functions === 0 && r.default_acls === 0, JSON.stringify(r))
+  })
+  await ok('prior ACLs recorded in the ledger', async () => {
+    const [n] = await owner`select notes from vbx_schema_migrations where version = '0002_security'`
+    expect(n.notes.app_role === APP && Array.isArray(n.notes.prior_default_acl) && n.notes.prior_default_acl.length > 0, 'notes')
+  })
+  await blocked('Data API role cannot read users', /permission denied/, () => owner.begin(async (tx) => { await tx.unsafe(`set local role "${ANON}"`); await tx`select * from public.users` }))
+  await ok('API role has exactly the expected privilege matrix', async () => {
+    const rows = await owner`select c.relname t, concat(
+        case when has_table_privilege(${APP}, c.oid, 'SELECT') then 'S' end, case when has_table_privilege(${APP}, c.oid, 'INSERT') then 'I' end,
+        case when has_table_privilege(${APP}, c.oid, 'UPDATE') then 'U' end, case when has_table_privilege(${APP}, c.oid, 'DELETE') then 'D' end,
+        case when not has_table_privilege(${APP}, c.oid, 'UPDATE') and has_any_column_privilege(${APP}, c.oid, 'UPDATE') then 'C' end,
+        case when has_table_privilege(${APP}, c.oid, 'TRUNCATE') then 'T' end) p
+      from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' order by 1`
+    const got = Object.fromEntries(rows.map((r: any) => [r.t, r.p]))
+    const want: Record<string, string> = { vbx_schema_migrations: 'S', users: 'SIU', refresh_tokens: 'SIU', categories: 'SIU', shops: 'SIU', verifications: 'SIU',
+      payout_accounts: 'SIU', products: 'SIUD', orders: 'SI', vendor_orders: 'SIU', order_items: 'SI', order_status_history: 'S', payments: 'SIC',
+      payment_events: 'SIC', refunds: 'SIC', payout_transfers: 'SIC', threads: 'SIU', reviews: 'SIU', reports: 'SIU', settings: 'SIU', audit_log: 'SI' }
+    expect(JSON.stringify(got) === JSON.stringify(Object.fromEntries(Object.entries(want).sort())), JSON.stringify(got))
+  })
+
+  group = 'Seed respects foreign keys'
+  await blocked('users-before-shops seed outside a transaction fails', /users_shop_id_fkey/, () =>
+    owner`insert into users (id, email, password_hash, full_name, role, shop_id) values ('usr_x', 'x@test.dev', 'h', 'X', 'seller', 'shp_x')`)
+  await ok('same seed order inside one transaction succeeds', () => owner.begin(async (tx) => {
+    await tx`insert into users (id, email, password_hash, full_name, role, shop_id) values ('usr_seller', 'seller@test.dev', 'h', 'Sam Seller', 'seller', 'shp_a')`
+    await tx`insert into users (id, email, password_hash, full_name, role, staff_role) values ('usr_admin', 'admin@test.dev', 'h', 'Ada Admin', 'admin', 'super_admin')`
+    await tx`insert into users (id, email, password_hash, full_name) values ('usr_buyer', 'buyer@test.dev', 'h', 'Bea Buyer')`
+    await tx`insert into categories (slug, name, position) values ('ceramics', 'Ceramics', 0), ('jewelry', 'Jewelry', 1)`
+    await tx`insert into shops (id, slug, owner_id, name, city, state, status, founding) values ('shp_a', 'clay-a', 'usr_seller', 'Clay A', 'Asheville', 'NC', 'approved', true)`
+    await tx`insert into verifications (shop_id, status, submitted_at) values ('shp_a', 'verified', now())`
+    await tx`insert into payout_accounts (shop_id, status, stripe_account_id) values ('shp_a', 'active', 'acct_test_a')`
+    await tx`insert into products (id, slug, shop_id, title, category, price_cents, stock, status, images) values
+      ('prd_mug', 'mug', 'shp_a', 'Mug', 'ceramics', 2800, 10, 'published', ${['https://x/mug.jpg']}),
+      ('prd_bowl', 'bowl', 'shp_a', 'Bowl', 'ceramics', 4500, 3, 'published', ${['https://x/bowl.jpg']})`
+    await tx`insert into settings (key, value) values ('platformFeeRate', ${JSON.stringify(0.05)}::text::jsonb)`
+    await tx`insert into audit_log (actor, action) values ('system', 'Marketplace seeded')`
+  }))
+
+  // ── Real login as the API role (one-time password, never printed) ──
+  const appPw = hex(24); secrets.push(appPw)
+  await admin.unsafe(`alter role "${APP}" login password '${appPw}'`)
+  const appUrl = dbUrl(MAIN, APP, appPw)
+  const app = open(appUrl)
+  const [who] = await app`select current_user u, (select rolbypassrls from pg_roles where rolname = current_user) b`
+  expect(who.u === APP && who.b === false, 'logged in as the API role without BYPASSRLS')
+
+  const placeOrder = (id: string, opts: { provider: 'none' | 'stripe'; qty?: number; delivery?: 'ship' | 'pickup' }) => app.begin(async (tx) => {
+    const qty = opts.qty ?? 1, unit = 2800, items = unit * qty, ship = opts.delivery === 'pickup' ? 0 : 600, tax = Math.round((items + ship) * 0.07)
+    const fee = Math.round(items * 0.05), status = opts.delivery === 'pickup' ? 'preparing_pickup' : 'awaiting_shipment'
+    await actor(tx, 'buyer@test.dev', 'buyer')
+    await tx`insert into orders (id, buyer_id, email, access_key, contact, address, items_cents, shipping_cents, tax_cents, total_cents, payment_status, paid_at)
+      values (${id}, 'usr_buyer', 'buyer@test.dev', ${crypto.randomUUID()}, ${{ fullName: 'Bea Buyer' }}, ${{ state: 'NC', zip: '28801' }}, ${items}, ${ship}, ${tax}, ${items + ship + tax}, 'paid', now())`
+    await tx`insert into vendor_orders (id, order_id, shop_id, delivery, processing_days, subtotal_cents, shipping_cents, tax_cents, platform_fee_cents, payout_cents, status)
+      values (${id + '-1'}, ${id}, 'shp_a', ${opts.delivery || 'ship'}, ${[2, 4]}, ${items}, ${ship}, ${tax}, ${fee}, ${items + ship - fee}, ${status})`
+    await tx`insert into order_items (id, vendor_order_id, line_no, product_id, slug, title, image, quantity, unit_cents, line_cents, processing_min, processing_max)
+      values (${id + '-1-1'}, ${id + '-1'}, 1, 'prd_mug', 'mug', 'Mug', 'https://x/mug.jpg', ${qty}, ${unit}, ${items}, 2, 4)`
+    const [p] = await tx`select stock from products where id = 'prd_mug' for update`
+    if (p.stock < qty) throw new Error('sold out')
+    await tx`update products set stock = stock - ${qty}, updated_at = now() where id = 'prd_mug'`
+    if (opts.provider === 'none')
+      await tx`insert into payments (id, order_id, provider, amount_cents, status, idempotency_key) values (${'pay_' + id}, ${id}, 'none', ${items + ship + tax}, 'succeeded', ${'order:' + id + ':1'})`
+    await tx`insert into audit_log (actor, action) values ('buyer@test.dev', ${'Order ' + id + ' placed'})`
+    return items + ship + tax
+  })
+
+  group = 'Buyer (as the API role)'
+  await ok('register + issue and rotate refresh token', () => app.begin(async (tx) => {
+    await tx`insert into users (id, email, password_hash, full_name) values ('usr_new', 'new@test.dev', 'h', 'New Buyer')`
+    await tx`insert into refresh_tokens (id, user_id, token_hash, expires_at) values ('rt_1', 'usr_new', 'hash1', now() + interval '30 days')`
+    expect((await tx`update refresh_tokens set revoked_at = now() where token_hash = 'hash1' and revoked_at is null and expires_at > now() returning user_id`).length === 1, 'rotation')
+  }))
+  await ok('catalog full-text listing query', async () => {
+    const rows = await app`select p.id from products p join shops s on s.id = p.shop_id left join verifications v on v.shop_id = s.id
+      where p.status = 'published' and s.status = 'approved' and to_tsvector('english', p.title || ' ' || p.description || ' ' || p.materials) @@ plainto_tsquery('english', 'mug')`
+    expect(rows.length === 1, 'search finds the mug')
+  })
+  await ok('place order: order -> vendor order -> item, stock reserved, paid via payments', async () => {
+    await placeOrder('VB-T1', { provider: 'none', qty: 2 })
+    const [o] = await app`select payment_status, paid_at from orders where id = 'VB-T1'`
+    const [p] = await app`select stock from products where id = 'prd_mug'`
+    expect(o.payment_status === 'paid' && o.paid_at != null && p.stock === 8, 'paid and stock 10 -> 8')
+  })
+  await ok('creation recorded in order_status_history with actor', async () => {
+    const h = await app`select event, from_status, actor_type from order_status_history where vendor_order_id = 'VB-T1-1'`
+    expect(h.length === 1 && h[0].event === 'created' && h[0].from_status === null && h[0].actor_type === 'buyer', JSON.stringify(h))
+  })
+  await ok('order page: items aggregate keeps the API contract shape', async () => {
+    const [vo] = await app`select coalesce(json_agg(json_build_object('productId', i.product_id, 'slug', i.slug, 'title', i.title, 'image', i.image,
+        'variant', i.variant, 'variantName', i.variant_name, 'personalization', i.personalization, 'quantity', i.quantity, 'unitCents', i.unit_cents,
+        'lineCents', i.line_cents, 'processingDays', json_build_array(i.processing_min, i.processing_max)) order by i.line_no), '[]') as items
+      from order_items i where i.vendor_order_id = 'VB-T1-1'`
+    expect(Object.keys(vo.items[0]).sort().join(',') === 'image,lineCents,personalization,processingDays,productId,quantity,slug,title,unitCents,variant,variantName', 'keys')
+  })
+  await ok('message thread: create and append', async () => {
+    await app`insert into threads (id, shop_id, buyer_email, buyer_name, product_id, product_title, messages) values ('thr_1', 'shp_a', 'buyer@test.dev', 'Bea', 'prd_mug', 'Mug', ${[{ from: 'buyer', body: 'Hi', at: 'now' }]})`
+    await app`update threads set messages = messages || ${[{ from: 'seller', body: 'Hello', at: 'now' }]}::jsonb, updated_at = now() where id = 'thr_1'`
+  })
+  await ok('report a listing', () => app`insert into reports (id, target_type, target_id, target, reason, reporter) values ('rpt_1', 'product', 'prd_mug', 'Mug', 'spam', 'buyer@test.dev')`)
+
+  group = 'Seller (as the API role)'
+  await ok('Open Your Shop transaction', () => app.begin(async (tx) => {
+    await tx`insert into users (id, email, password_hash, full_name) values ('usr_maker', 'maker@test.dev', 'h', 'Max Maker')`
+    await tx`insert into shops (id, slug, owner_id, name, category, city, state) values ('shp_b', 'maker-b', 'usr_maker', 'Maker B', 'jewelry', 'Austin', 'TX')`
+    await tx`insert into verifications (shop_id) values ('shp_b')`
+    await tx`insert into payout_accounts (shop_id) values ('shp_b')`
+    await tx`update users set role = 'seller', shop_id = 'shp_b' where id = 'usr_maker'`
+  }))
+  await ok('create, edit and delete an unsold listing', async () => {
+    await app`insert into products (id, slug, shop_id, title, category, price_cents, stock, images) values ('prd_ring', 'ring', 'shp_b', 'Ring', 'jewelry', 9000, 1, ${['https://x/r.jpg']})`
+    await app`update products set title = 'Silver Ring', status = 'published', updated_at = now() where id = 'prd_ring' and shop_id = 'shp_b'`
+    await app`delete from products where id = 'prd_ring' and shop_id = 'shp_b'`
+  })
+  await blocked('cannot delete a listing that has orders', /order_items_product_id_fkey/, () => app`delete from products where id = 'prd_mug'`)
+  await blocked('status change without an actor is refused', /VBX_ACTOR_REQUIRED/, () => app`update vendor_orders set status = 'cancelled' where id = 'VB-T1-1'`)
+  await blocked('shipping without tracking is refused', /shipped_needs_tracking/, () => app.begin(async (tx) => { await actor(tx, 'seller@test.dev', 'seller'); await tx`update vendor_orders set status = 'shipped' where id = 'VB-T1-1'` }))
+  await ok('mark shipped with tracking -> history row with metadata', () => app.begin(async (tx) => {
+    await actor(tx, 'seller@test.dev', 'seller')
+    await tx`update vendor_orders set status = 'shipped', carrier = 'USPS', tracking = '9400111' where id = 'VB-T1-1' and shop_id = 'shp_a'`
+    const [h] = await tx`select from_status, to_status, metadata from order_status_history where vendor_order_id = 'VB-T1-1' and event = 'status_changed'`
+    expect(h.from_status === 'awaiting_shipment' && h.to_status === 'shipped' && h.metadata.tracking === '9400111', JSON.stringify(h))
+  }))
+  await blocked('invalid transition shipped -> awaiting_shipment', /Invalid vendor order transition/, () => app.begin(async (tx) => { await actor(tx, 'seller@test.dev', 'seller'); await tx`update vendor_orders set status = 'awaiting_shipment' where id = 'VB-T1-1'` }))
+  await ok('mark delivered', () => app.begin(async (tx) => { await actor(tx, 'seller@test.dev', 'seller'); await tx`update vendor_orders set status = 'delivered' where id = 'VB-T1-1'` }))
+  await ok('verified-purchase review, then seller reply', async () => {
+    await app`insert into reviews (id, product_id, shop_id, vendor_order_id, user_id, author_name, rating, body) values ('rev_1', 'prd_mug', 'shp_a', 'VB-T1-1', 'usr_buyer', 'Bea B.', 5, 'Lovely')`
+    expect((await app`update reviews set reply = 'Thank you!' where id = 'rev_1' and shop_id = 'shp_a' and reply is null returning id`).length === 1, 'reply')
+  })
+  await blocked('review attributed to another shop is refused', /reviews_vendor_order_fkey/, () =>
+    app`insert into reviews (id, product_id, shop_id, vendor_order_id, author_name, rating) values ('rev_x', 'prd_bowl', 'shp_b', 'VB-T1-1', 'X', 1)`)
+
+  group = 'Marketplace Admin (as the API role)'
+  await ok('approve seller, moderate listing, manage staff', async () => {
+    await app`update shops set status = 'approved', status_reason = '' where id = 'shp_b'`
+    await app`update products set status = 'removed', moderation_reason = 'Prohibited' where id = 'prd_bowl'`
+    await app`update users set role = 'admin', staff_role = 'support' where id = 'usr_new'`
+  })
+  await ok('settings upsert + audit append', async () => {
+    await app`insert into settings (key, value) values ('foundingQuota', ${JSON.stringify(100)}::text::jsonb) on conflict (key) do update set value = excluded.value`
+    await app`insert into audit_log (actor, action) values ('admin@test.dev', 'Settings updated')`
+  })
+  const t2 = await placeOrder('VB-T2', { provider: 'none', delivery: 'pickup' })
+  await ok('partial refund: reserved pending, then succeeded', async () => {
+    await app`insert into refunds (id, order_id, vendor_order_id, payment_id, amount_cents, reason, actor, idempotency_key) values ('rfd_1', 'VB-T2', 'VB-T2-1', 'pay_VB-T2', 500, 'Chipped', 'admin@test.dev', 'refund:rfd_1')`
+    await app`update refunds set status = 'succeeded' where id = 'rfd_1'`
+  })
+  await ok('concurrent refunds cannot exceed the total (row lock)', async () => {
+    const each = Math.ceil((t2 - 500) * 0.6), a = open(appUrl), b = open(appUrl)
+    try {
+      const first = a.begin(async (tx) => {
+        await tx`insert into refunds (id, order_id, vendor_order_id, payment_id, amount_cents, reason, actor, idempotency_key) values ('rfd_a', 'VB-T2', 'VB-T2-1', 'pay_VB-T2', ${each}, 'Race A', 'admin@test.dev', 'refund:rfd_a')`
+        await tx`select pg_sleep(1.5)`
+      })
+      await Bun.sleep(300)
+      const second = b.begin(async (tx) => {
+        await tx`insert into refunds (id, order_id, vendor_order_id, payment_id, amount_cents, reason, actor, idempotency_key) values ('rfd_b', 'VB-T2', 'VB-T2-1', 'pay_VB-T2', ${each}, 'Race B', 'admin@test.dev', 'refund:rfd_b')`
+      })
+      const [ra, rb] = await Promise.allSettled([first, second])
+      expect(ra.status === 'fulfilled', 'first commits')
+      expect(rb.status === 'rejected' && /VBX_REFUND_EXCEEDS_TOTAL/.test(clean((rb as PromiseRejectedResult).reason)), 'second rejected after the lock')
+    } finally { await a.close(); await b.close() }
+  })
+  await ok('full refund marks the vendor order refunded, recorded with staff actor', () => app.begin(async (tx) => {
+    await actor(tx, 'admin@test.dev', 'staff', 'Customer request')
+    await tx`update vendor_orders set status = 'refunded' where id = 'VB-T2-1'`
+    const [h] = await tx`select actor_type, reason from order_status_history where vendor_order_id = 'VB-T2-1' and to_status = 'refunded'`
+    expect(h.actor_type === 'staff' && h.reason === 'Customer request', JSON.stringify(h))
+  }))
+
+  group = 'Payments, webhooks, transfers (as the API role)'
+  const t3 = await placeOrder('VB-T3', { provider: 'stripe' })
+  await ok('Stripe attempt starts unpaid', async () => {
+    await app`insert into payments (id, order_id, provider, amount_cents, status, idempotency_key) values ('pay_s1', 'VB-T3', 'stripe', ${t3}, 'requires_payment', 'order:VB-T3:1')`
+    await app`update payments set provider_payment_id = 'pi_test_1' where id = 'pay_s1'`
+    expect((await app`select payment_status from orders where id = 'VB-T3'`)[0].payment_status === 'requires_payment', 'unpaid')
+  })
+  await blocked('second active attempt for the same order is refused', /payments_one_active_per_order/, () =>
+    app`insert into payments (id, order_id, provider, amount_cents, status, idempotency_key) values ('pay_s2', 'VB-T3', 'stripe', ${t3}, 'requires_payment', 'order:VB-T3:2')`)
+  await blocked('payment amount different from the order total is refused', /must equal the order total/, () =>
+    app`insert into payments (id, order_id, provider, amount_cents, status, idempotency_key) values ('pay_s3', 'VB-T1', 'stripe', 1, 'requires_payment', 'order:VB-T1:x')`)
+  await ok('webhook event is stored once (duplicate delivery returns no row)', async () => {
+    const ins = () => app`insert into payment_events (provider, provider_event_id, event_type, livemode, object_id, payment_id, payload)
+      values ('stripe', 'evt_1', 'payment_intent.succeeded', false, 'pi_test_1', 'pay_s1', ${{ amount: t3, status: 'succeeded' }})
+      on conflict (provider, provider_event_id) do nothing returning id`
+    expect((await ins()).length === 1 && (await ins()).length === 0, 'deduplicated')
+  })
+  await ok('processing -> succeeded marks the order paid; event marked processed', () => app.begin(async (tx) => {
+    await tx`select id from payments where id = 'pay_s1' for update`
+    await tx`update payments set status = 'processing' where id = 'pay_s1'`
+    await tx`update payments set status = 'succeeded', provider_charge_id = 'ch_test_1' where id = 'pay_s1'`
+    await tx`update payment_events set processed_at = now(), attempts = attempts + 1 where provider = 'stripe' and provider_event_id = 'evt_1'`
+    const [o] = await tx`select payment_status, paid_at from orders where id = 'VB-T3'`
+    expect(o.payment_status === 'paid' && o.paid_at != null, 'paid')
+  }))
+  await blocked('out-of-order event (succeeded -> processing) is refused', /Invalid payment transition/, () => app`update payments set status = 'processing' where id = 'pay_s1'`)
+  await blocked('payment amount cannot be updated', /permission denied/, () => app`update payments set amount_cents = 1 where id = 'pay_s1'`)
+  await blocked('API cannot write orders.payment_status directly', /permission denied/, () => app`update orders set payment_status = 'paid' where id = 'VB-T3'`)
+  await blocked('API cannot forge status history', /permission denied/, () =>
+    app`insert into order_status_history (order_id, vendor_order_id, event, from_status, to_status, actor, actor_type) values ('VB-T3', 'VB-T3-1', 'status_changed', 'shipped', 'delivered', 'x', 'system')`)
+  await blocked('payout transfer before delivery is refused', /only after delivery/, () =>
+    app`insert into payout_transfers (id, vendor_order_id, shop_id, payment_id, amount_cents, destination_account, idempotency_key) values ('tr_x', 'VB-T3-1', 'shp_a', 'pay_s1', 100, 'acct_test_a', 'transfer:VB-T3-1:1')`)
+  await ok('payout transfer after delivery (pending -> paid)', async () => {
+    const [vo] = await app`select payout_cents from vendor_orders where id = 'VB-T1-1'`
+    await app`insert into payout_transfers (id, vendor_order_id, shop_id, payment_id, amount_cents, destination_account, idempotency_key) values ('trf_1', 'VB-T1-1', 'shp_a', 'pay_VB-T1', ${vo.payout_cents}, 'acct_test_a', 'transfer:VB-T1-1:1')`
+    await app`update payout_transfers set status = 'paid', provider_transfer_id = 'tr_test_1' where id = 'trf_1'`
+  })
+  await blocked('a second live transfer for the same vendor order is refused', /payout_transfers_one_live_per_vendor_order/, () =>
+    app`insert into payout_transfers (id, vendor_order_id, shop_id, payment_id, amount_cents, destination_account, idempotency_key) values ('trf_2', 'VB-T1-1', 'shp_a', 'pay_VB-T1', 100, 'acct_test_a', 'transfer:VB-T1-1:2')`)
+
+  group = 'Least privilege (as the API role)'
+  for (const [label, q] of [['TRUNCATE', 'truncate orders'], ['CREATE TABLE', 'create table hack (id int)'], ['UPDATE audit_log', "update audit_log set action = 'x'"],
+      ['DELETE audit_log', 'delete from audit_log'], ['DELETE orders', "delete from orders where id = 'VB-T1'"], ['UPDATE order_items', 'update order_items set unit_cents = 1'],
+      ['DELETE users', "delete from users where id = 'usr_buyer'"], ['call a trigger function directly', 'select vbx_sync_order_payment_status()'],
+      ['change the ledger', "update vbx_schema_migrations set target_id = 'x'"]] as const)
+    await blocked(label, /permission denied|trigger functions can only be called/, () => app.unsafe(q))
+  await app.close()
+  await owner.close()
+
+  // ── 6. Rollback ownership and data safety (R2-01) ──
+  group = 'Rollback ownership and data safety (R2-01)'
+  // Roles are cluster-wide, so this database gets its own API role name.
+  const RB_SETTINGS = { ...SETTINGS, 'vbx.app_role': `voxbazaar_app_test_${RUN}rb` }
+  const RB2 = await newDb('rb')
+  await apply(RB2, [M1, M2], RB_SETTINGS)
+  const rbData = async (sqlText: string, label: string, re: RegExp) => {
+    await withDb(RB2, (c) => c.unsafe(sqlText))
+    await blocked(label, re, () => apply(RB2, [RB], RB_SETTINGS))
+  }
+  await rbData(`insert into reports (id, target_type, target_id, target, reason, reporter) values ('rpt_only', 'product', 'p', 'P', 'spam', 'a@b.c')`,
+    'reports-only data blocks rollback', /tables hold data \(reports\)/)
+  await ok('reports row still present after the refused rollback', () => withDb(RB2, async (c) => expect((await c`select 1 from reports where id = 'rpt_only'`).length === 1, 'row kept')))
+  await withDb(RB2, (c) => c`delete from reports`)
+  await rbData(`insert into audit_log (actor, action) values ('x', 'y')`, 'audit_log-only data blocks rollback', /tables hold data \(audit_log\)/)
+  await withDb(RB2, (c) => c`delete from audit_log`)
+  await rbData(`insert into settings (key, value) values ('foundingQuota', '1')`, 'settings-only data blocks rollback', /tables hold data \(settings\)/)
+  await withDb(RB2, (c) => c`delete from settings`)
+  await rbData(`create table public.customer_notes (id int)`, 'a table R2 did not create blocks rollback', /did not create \(customer_notes\)/)
+  await ok('the foreign table is left untouched', () => withDb(RB2, async (c) => { expect(await c`select to_regclass('public.customer_notes') r`.then((r: any) => r[0].r), 'kept'); await c`drop table public.customer_notes` }))
+  await rbData(`comment on table public.reports is null`, 'a table without this target\'s marker blocks rollback', /reports does not carry/)
+  await withDb(RB2, (c) => c.unsafe(`comment on table public.reports is 'vbx-r2:${TARGET}'`))
+  await admin.unsafe(`comment on role "voxbazaar_app_test_${RUN}rb" is null`)
+  await blocked('an API role without the R2 ownership marker blocks rollback', /was not created by R2/, () => apply(RB2, [RB], RB_SETTINGS))
+  await admin.unsafe(`comment on role "voxbazaar_app_test_${RUN}rb" is 'vbx-r2-owned:${TARGET}'`)
+  await blocked('a different target id blocks rollback', /unknown target/, () => apply(RB2, [RB], { ...RB_SETTINGS, 'vbx.target_id': 'r2-other-target' }))
+  await ok('clean rollback removes every R2 object and its role, and keeps the database claim', async () => {
+    await apply(RB2, [RB], RB_SETTINGS)
+    await withDb(RB2, async (c) => {
+      const [r] = await c`select (select count(*) from pg_class where relnamespace = 'public'::regnamespace)::int rels,
+        (select count(*) from pg_proc where pronamespace = 'public'::regnamespace)::int funcs,
+        (select count(*) from pg_roles where rolname = ${'voxbazaar_app_test_' + RUN + 'rb'})::int roles,
+        shobj_description((select oid from pg_database where datname = current_database()), 'pg_database') claim`
+      expect(r.rels === 0 && r.funcs === 0 && r.roles === 0 && r.claim === 'vbx-r2-target:' + TARGET, JSON.stringify(r))
+    })
+  })
+  await ok('re-apply after rollback, then roll back again', () => apply(RB2, [M1, M2, RB], RB_SETTINGS))
+  await blocked('main database with data refuses rollback without confirmation', /tables hold data/, () => apply(MAIN, [RB]))
+  await ok('confirmed rollback of the main database succeeds', () => apply(MAIN, [RB], { ...SETTINGS, 'vbx.allow_data_loss': 'on' }))
+} catch (e) {
+  results.push({ group, name: 'suite aborted', ok: false, note: clean(e) })
+} finally {
+  // ── Cleanup: only what this run created, verified by marker ──
+  group = 'Cleanup'
+  if (admin) {
+    for (const db of owned.resetDbs) { try { await dropLocalTestDatabase(dbUrl(db), resetEnv) } catch (e) { results.push({ group, name: 'drop ' + db, ok: false, note: clean(e) }) } }
+    for (const db of owned.rawDbs) if (db.includes(RUN)) await admin.unsafe(`drop database if exists "${db}" with (force)`)
+    const r2Roles = await admin`select rolname, shobj_description(oid, 'pg_authid') c from pg_roles where rolname like ${'%' + RUN + '%'}`
+    for (const r of r2Roles) {
+      if (r.c === TEST_MARK || r.c === 'vbx-r2-owned:' + TARGET) await admin.unsafe(`drop role "${r.rolname}"`)
+      else results.push({ group, name: 'role ' + r.rolname + ' left in place (no marker)', ok: false, note: '' })
+    }
+    if (initial) await ok('cluster databases and roles match the pre-run snapshot', async () => {
+      const [now] = await snapshot(admin!)
+      expect(now.dbs === initial.dbs && now.roles === initial.roles, `before ${initial.dbs} | ${initial.roles}; after ${now.dbs} | ${now.roles}`)
+    })
+    await admin.close()
+  }
+  if (started) try { spawn([exe('pg_ctl'), '-D', dataDir, '-m', 'fast', '-w', 'stop'], true) } catch (e) { results.push({ group, name: 'stop cluster', ok: false, note: clean(e) }) }
+  const inTemp = resolve(workDir).startsWith(resolve(tmpdir()) + sep)
+  if (inTemp && existsSync(markerFile) && readFileSync(markerFile, 'utf8') === RUN) rmSync(workDir, { recursive: true, force: true })
+  results.push({ group, name: 'temporary cluster stopped and its directory removed', ok: !existsSync(workDir), note: existsSync(workDir) ? 'left at ' + workDir : '' })
+}
+
+let current = ''
+for (const r of results) {
+  if (r.group !== current) { current = r.group; console.log('\n' + current) }
+  console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : '  -> ' + r.note}`)
+}
+const failed = results.filter((r) => !r.ok).length
+console.log(`\n${results.length - failed}/${results.length} passed (run ${RUN})`)
+process.exitCode = failed ? 1 : 0

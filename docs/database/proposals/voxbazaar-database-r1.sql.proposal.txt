@@ -1,0 +1,665 @@
+-- =====================================================================
+-- VoxBazaar — Database R1 (marketplace), PostgreSQL 16
+-- Jalankan di pgAdmin: klik database "voxbazaar" → Tools → Query Tool →
+-- buka file ini → tekan F5. Semua berjalan dalam satu transaksi:
+-- jika ada error, tidak ada yang berubah.
+--
+-- PERHATIAN: bagian 0 MENGHAPUS SEMUA TABEL di schema public
+-- (tabel event lama, tabel lama, dan akun demo). Jangan dijalankan di database
+-- yang berisi data asli.
+-- =====================================================================
+
+BEGIN;
+
+-- ───────────── 0. Bersihkan database ─────────────
+DROP SCHEMA IF EXISTS public CASCADE;
+CREATE SCHEMA public;
+GRANT ALL ON SCHEMA public TO public;
+
+-- ───────────── 1. Tabel, enum, relasi (migrasi 20261102000000_init) ─────────────
+-- Generated from schema.prisma (Prisma Migrate naming)
+CREATE TYPE "user_status" AS ENUM ('active', 'suspended', 'deactivated', 'deleted');
+CREATE TYPE "role_scope" AS ENUM ('global', 'booth');
+CREATE TYPE "verification_status" AS ENUM ('unverified', 'pending', 'verified', 'rejected');
+CREATE TYPE "booth_status" AS ENUM ('draft', 'active', 'paused', 'closed');
+CREATE TYPE "listing_status" AS ENUM ('draft', 'published', 'unpublished', 'archived');
+CREATE TYPE "moderation_status" AS ENUM ('pending', 'approved', 'rejected', 'removed');
+CREATE TYPE "media_visibility" AS ENUM ('public', 'private');
+CREATE TYPE "media_purpose" AS ENUM ('product', 'project', 'booth_logo', 'booth_banner', 'avatar', 'vendor_verification', 'cms');
+CREATE TYPE "media_processing_status" AS ENUM ('pending', 'processing', 'ready', 'failed');
+CREATE TYPE "subject_type" AS ENUM ('user', 'vendor_profile', 'booth', 'product', 'project', 'media_asset');
+CREATE TYPE "moderation_source" AS ENUM ('automatic', 'report', 'manual', 'publish_review');
+CREATE TYPE "moderation_case_status" AS ENUM ('open', 'in_review', 'resolved', 'dismissed');
+CREATE TYPE "moderation_decision" AS ENUM ('approved', 'rejected', 'removed', 'suspended', 'warned');
+CREATE TYPE "report_reason" AS ENUM ('spam', 'prohibited_item', 'intellectual_property', 'offensive', 'fraud', 'misleading', 'other');
+CREATE TYPE "report_status" AS ENUM ('open', 'linked', 'closed');
+CREATE TYPE "notification_status" AS ENUM ('pending', 'sent', 'failed');
+CREATE TYPE "featured_placement" AS ENUM ('home_hero', 'home_featured_booths', 'home_featured_listings', 'category_page');
+CREATE TYPE "platform" AS ENUM ('web', 'ios', 'android');
+CREATE TYPE "token_purpose" AS ENUM ('email_verification', 'password_reset', 'email_change');
+CREATE TYPE "mfa_type" AS ENUM ('totp', 'recovery_codes', 'webauthn');
+CREATE TYPE "auth_provider" AS ENUM ('apple', 'google');
+CREATE TYPE "support_category" AS ENUM ('account', 'vendor_onboarding', 'listing', 'report_followup', 'privacy_request', 'other');
+CREATE TYPE "support_status" AS ENUM ('open', 'in_progress', 'waiting_on_user', 'resolved', 'closed');
+CREATE TYPE "cms_status" AS ENUM ('draft', 'published', 'archived');
+CREATE TABLE "users" (
+    "id" UUID NOT NULL,
+    "email" VARCHAR(320) NOT NULL,
+    "email_verified_at" TIMESTAMPTZ(3),
+    "password_hash" TEXT,
+    "display_name" VARCHAR(80) NOT NULL,
+    "avatar_media_id" UUID,
+    "locale" VARCHAR(16) NOT NULL DEFAULT 'en-US',
+    "time_zone" VARCHAR(64) NOT NULL DEFAULT 'UTC',
+    "status" "user_status" NOT NULL DEFAULT 'active',
+    "last_login_at" TIMESTAMPTZ(3),
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL,
+    "deleted_at" TIMESTAMPTZ(3),
+    "version" INTEGER NOT NULL DEFAULT 1,
+    CONSTRAINT "users_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "roles" (
+    "id" UUID NOT NULL,
+    "key" VARCHAR(32) NOT NULL,
+    "name" VARCHAR(64) NOT NULL,
+    "description" TEXT,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "roles_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "user_roles" (
+    "id" UUID NOT NULL,
+    "user_id" UUID NOT NULL,
+    "role_id" UUID NOT NULL,
+    "scope" "role_scope" NOT NULL DEFAULT 'global',
+    "scope_id" UUID,
+    "granted_by_id" UUID,
+    "granted_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "revoked_at" TIMESTAMPTZ(3),
+    CONSTRAINT "user_roles_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "sessions" (
+    "id" UUID NOT NULL,
+    "user_id" UUID NOT NULL,
+    "refresh_token_hash" VARCHAR(128) NOT NULL,
+    "platform" "platform" NOT NULL,
+    "device_name" VARCHAR(120),
+    "user_agent" VARCHAR(512),
+    "ip_hash" VARCHAR(128),
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "last_used_at" TIMESTAMPTZ(3),
+    "expires_at" TIMESTAMPTZ(3) NOT NULL,
+    "revoked_at" TIMESTAMPTZ(3),
+    "replaced_by_id" UUID,
+    CONSTRAINT "sessions_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "verification_tokens" (
+    "id" UUID NOT NULL,
+    "user_id" UUID NOT NULL,
+    "purpose" "token_purpose" NOT NULL,
+    "token_hash" VARCHAR(128) NOT NULL,
+    "new_email" VARCHAR(320),
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "expires_at" TIMESTAMPTZ(3) NOT NULL,
+    "consumed_at" TIMESTAMPTZ(3),
+    CONSTRAINT "verification_tokens_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "mfa_credentials" (
+    "id" UUID NOT NULL,
+    "user_id" UUID NOT NULL,
+    "type" "mfa_type" NOT NULL,
+    "label" VARCHAR(80),
+    "secret_encrypted" BYTEA NOT NULL,
+    "confirmed_at" TIMESTAMPTZ(3),
+    "last_used_at" TIMESTAMPTZ(3),
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "revoked_at" TIMESTAMPTZ(3),
+    CONSTRAINT "mfa_credentials_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "auth_identities" (
+    "id" UUID NOT NULL,
+    "user_id" UUID NOT NULL,
+    "provider" "auth_provider" NOT NULL,
+    "provider_user_id" VARCHAR(255) NOT NULL,
+    "provider_email" VARCHAR(320),
+    "is_private_relay" BOOLEAN NOT NULL DEFAULT false,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "last_used_at" TIMESTAMPTZ(3),
+    CONSTRAINT "auth_identities_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "user_blocks" (
+    "id" UUID NOT NULL,
+    "blocker_id" UUID NOT NULL,
+    "blocked_user_id" UUID NOT NULL,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "user_blocks_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "vendor_profiles" (
+    "id" UUID NOT NULL,
+    "user_id" UUID NOT NULL,
+    "display_name" VARCHAR(80) NOT NULL,
+    "legal_name" VARCHAR(160),
+    "bio" VARCHAR(2000),
+    "country_code" CHAR(2),
+    "verification_status" "verification_status" NOT NULL DEFAULT 'unverified',
+    "verified_at" TIMESTAMPTZ(3),
+    "onboarded_at" TIMESTAMPTZ(3),
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL,
+    "deleted_at" TIMESTAMPTZ(3),
+    "version" INTEGER NOT NULL DEFAULT 1,
+    CONSTRAINT "vendor_profiles_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "booths" (
+    "id" UUID NOT NULL,
+    "vendor_profile_id" UUID NOT NULL,
+    "name" VARCHAR(80) NOT NULL,
+    "slug" VARCHAR(80) NOT NULL,
+    "tagline" VARCHAR(140),
+    "description" VARCHAR(5000),
+    "logo_media_id" UUID,
+    "banner_media_id" UUID,
+    "country_code" CHAR(2),
+    "city" VARCHAR(80),
+    "status" "booth_status" NOT NULL DEFAULT 'draft',
+    "moderation_status" "moderation_status" NOT NULL DEFAULT 'pending',
+    "published_at" TIMESTAMPTZ(3),
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL,
+    "deleted_at" TIMESTAMPTZ(3),
+    "version" INTEGER NOT NULL DEFAULT 1,
+    CONSTRAINT "booths_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "categories" (
+    "id" UUID NOT NULL,
+    "parent_id" UUID,
+    "name" VARCHAR(80) NOT NULL,
+    "slug" VARCHAR(80) NOT NULL,
+    "description" VARCHAR(500),
+    "is_active" BOOLEAN NOT NULL DEFAULT true,
+    "sort_order" INTEGER NOT NULL DEFAULT 0,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL,
+    "deleted_at" TIMESTAMPTZ(3),
+    "version" INTEGER NOT NULL DEFAULT 1,
+    CONSTRAINT "categories_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "products" (
+    "id" UUID NOT NULL,
+    "booth_id" UUID NOT NULL,
+    "category_id" UUID NOT NULL,
+    "title" VARCHAR(140) NOT NULL,
+    "slug" VARCHAR(140) NOT NULL,
+    "description" VARCHAR(10000),
+    "price_amount" INTEGER,
+    "currency" CHAR(3) NOT NULL DEFAULT 'USD',
+    "materials" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+    "tags" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+    "status" "listing_status" NOT NULL DEFAULT 'draft',
+    "moderation_status" "moderation_status" NOT NULL DEFAULT 'pending',
+    "published_at" TIMESTAMPTZ(3),
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL,
+    "deleted_at" TIMESTAMPTZ(3),
+    "version" INTEGER NOT NULL DEFAULT 1,
+    CONSTRAINT "products_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "product_media" (
+    "id" UUID NOT NULL,
+    "product_id" UUID NOT NULL,
+    "media_asset_id" UUID NOT NULL,
+    "sort_order" INTEGER NOT NULL DEFAULT 0,
+    "alt_text" VARCHAR(250),
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "product_media_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "projects" (
+    "id" UUID NOT NULL,
+    "booth_id" UUID NOT NULL,
+    "category_id" UUID,
+    "title" VARCHAR(140) NOT NULL,
+    "slug" VARCHAR(140) NOT NULL,
+    "summary" VARCHAR(280),
+    "description" VARCHAR(10000),
+    "accepts_commissions" BOOLEAN NOT NULL DEFAULT false,
+    "completed_on" DATE,
+    "tags" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+    "status" "listing_status" NOT NULL DEFAULT 'draft',
+    "moderation_status" "moderation_status" NOT NULL DEFAULT 'pending',
+    "published_at" TIMESTAMPTZ(3),
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL,
+    "deleted_at" TIMESTAMPTZ(3),
+    "version" INTEGER NOT NULL DEFAULT 1,
+    CONSTRAINT "projects_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "project_media" (
+    "id" UUID NOT NULL,
+    "project_id" UUID NOT NULL,
+    "media_asset_id" UUID NOT NULL,
+    "sort_order" INTEGER NOT NULL DEFAULT 0,
+    "alt_text" VARCHAR(250),
+    "caption" VARCHAR(280),
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "project_media_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "media_assets" (
+    "id" UUID NOT NULL,
+    "owner_user_id" UUID NOT NULL,
+    "storage_key" VARCHAR(512) NOT NULL,
+    "mime_type" VARCHAR(100) NOT NULL,
+    "size_bytes" INTEGER NOT NULL,
+    "width" INTEGER,
+    "height" INTEGER,
+    "checksum_sha256" CHAR(64),
+    "purpose" "media_purpose" NOT NULL,
+    "visibility" "media_visibility" NOT NULL DEFAULT 'public',
+    "processing_status" "media_processing_status" NOT NULL DEFAULT 'pending',
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL,
+    "deleted_at" TIMESTAMPTZ(3),
+    CONSTRAINT "media_assets_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "moderation_cases" (
+    "id" UUID NOT NULL,
+    "subject_type" "subject_type" NOT NULL,
+    "subject_id" UUID NOT NULL,
+    "source" "moderation_source" NOT NULL,
+    "status" "moderation_case_status" NOT NULL DEFAULT 'open',
+    "decision" "moderation_decision",
+    "reason_code" VARCHAR(64),
+    "internal_note" VARCHAR(5000),
+    "assigned_to_id" UUID,
+    "resolved_by_id" UUID,
+    "resolved_at" TIMESTAMPTZ(3),
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL,
+    "version" INTEGER NOT NULL DEFAULT 1,
+    CONSTRAINT "moderation_cases_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "content_reports" (
+    "id" UUID NOT NULL,
+    "reporter_id" UUID,
+    "reporter_email" VARCHAR(320),
+    "subject_type" "subject_type" NOT NULL,
+    "subject_id" UUID NOT NULL,
+    "reason" "report_reason" NOT NULL,
+    "details" VARCHAR(2000),
+    "status" "report_status" NOT NULL DEFAULT 'open',
+    "moderation_case_id" UUID,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL,
+    CONSTRAINT "content_reports_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "notifications" (
+    "id" UUID NOT NULL,
+    "user_id" UUID NOT NULL,
+    "type" VARCHAR(64) NOT NULL,
+    "payload" JSONB NOT NULL DEFAULT '{}'::jsonb,
+    "status" "notification_status" NOT NULL DEFAULT 'pending',
+    "read_at" TIMESTAMPTZ(3),
+    "sent_at" TIMESTAMPTZ(3),
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "notifications_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "featured_slots" (
+    "id" UUID NOT NULL,
+    "placement" "featured_placement" NOT NULL,
+    "category_id" UUID,
+    "subject_type" "subject_type" NOT NULL,
+    "subject_id" UUID NOT NULL,
+    "position" INTEGER NOT NULL,
+    "starts_at" TIMESTAMPTZ(3) NOT NULL,
+    "ends_at" TIMESTAMPTZ(3),
+    "created_by_id" UUID,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL,
+    "deleted_at" TIMESTAMPTZ(3),
+    "version" INTEGER NOT NULL DEFAULT 1,
+    CONSTRAINT "featured_slots_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "support_requests" (
+    "id" UUID NOT NULL,
+    "requester_id" UUID,
+    "contact_email" VARCHAR(320) NOT NULL,
+    "category" "support_category" NOT NULL,
+    "subject" VARCHAR(160) NOT NULL,
+    "message" VARCHAR(5000) NOT NULL,
+    "related_type" "subject_type",
+    "related_id" UUID,
+    "status" "support_status" NOT NULL DEFAULT 'open',
+    "assigned_to_id" UUID,
+    "resolved_at" TIMESTAMPTZ(3),
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL,
+    "version" INTEGER NOT NULL DEFAULT 1,
+    CONSTRAINT "support_requests_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "cms_pages" (
+    "id" UUID NOT NULL,
+    "slug" VARCHAR(120) NOT NULL,
+    "title" VARCHAR(160) NOT NULL,
+    "body" TEXT NOT NULL,
+    "status" "cms_status" NOT NULL DEFAULT 'draft',
+    "published_at" TIMESTAMPTZ(3),
+    "updated_by_id" UUID,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL,
+    "deleted_at" TIMESTAMPTZ(3),
+    "version" INTEGER NOT NULL DEFAULT 1,
+    CONSTRAINT "cms_pages_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "audit_logs" (
+    "id" UUID NOT NULL,
+    "actor_user_id" UUID,
+    "action" VARCHAR(64) NOT NULL,
+    "entity_type" VARCHAR(64) NOT NULL,
+    "entity_id" UUID,
+    "metadata" JSONB NOT NULL DEFAULT '{}'::jsonb,
+    "ip_hash" VARCHAR(128),
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "audit_logs_pkey" PRIMARY KEY ("id")
+);
+CREATE TABLE "analytics_events" (
+    "id" BIGSERIAL NOT NULL,
+    "name" VARCHAR(64) NOT NULL,
+    "user_id" UUID,
+    "anonymous_id" VARCHAR(64),
+    "session_key" VARCHAR(64),
+    "platform" "platform" NOT NULL,
+    "app_version" VARCHAR(32),
+    "properties" JSONB NOT NULL DEFAULT '{}'::jsonb,
+    "occurred_at" TIMESTAMPTZ(3) NOT NULL,
+    "received_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "analytics_events_pkey" PRIMARY KEY ("id")
+);
+CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
+CREATE INDEX "users_status_idx" ON "users"("status");
+CREATE UNIQUE INDEX "roles_key_key" ON "roles"("key");
+CREATE INDEX "user_roles_user_id_idx" ON "user_roles"("user_id");
+CREATE INDEX "user_roles_role_id_idx" ON "user_roles"("role_id");
+CREATE UNIQUE INDEX "sessions_refresh_token_hash_key" ON "sessions"("refresh_token_hash");
+CREATE UNIQUE INDEX "sessions_replaced_by_id_key" ON "sessions"("replaced_by_id");
+CREATE INDEX "sessions_user_id_idx" ON "sessions"("user_id");
+CREATE INDEX "sessions_expires_at_idx" ON "sessions"("expires_at");
+CREATE UNIQUE INDEX "verification_tokens_token_hash_key" ON "verification_tokens"("token_hash");
+CREATE INDEX "verification_tokens_user_id_purpose_idx" ON "verification_tokens"("user_id", "purpose");
+CREATE INDEX "mfa_credentials_user_id_idx" ON "mfa_credentials"("user_id");
+CREATE UNIQUE INDEX "auth_identities_provider_provider_user_id_key" ON "auth_identities"("provider", "provider_user_id");
+CREATE INDEX "auth_identities_user_id_idx" ON "auth_identities"("user_id");
+CREATE UNIQUE INDEX "user_blocks_blocker_id_blocked_user_id_key" ON "user_blocks"("blocker_id", "blocked_user_id");
+CREATE INDEX "user_blocks_blocked_user_id_idx" ON "user_blocks"("blocked_user_id");
+CREATE UNIQUE INDEX "vendor_profiles_user_id_key" ON "vendor_profiles"("user_id");
+CREATE INDEX "vendor_profiles_verification_status_idx" ON "vendor_profiles"("verification_status");
+CREATE INDEX "booths_vendor_profile_id_idx" ON "booths"("vendor_profile_id");
+CREATE INDEX "booths_status_moderation_status_idx" ON "booths"("status", "moderation_status");
+CREATE INDEX "categories_parent_id_sort_order_idx" ON "categories"("parent_id", "sort_order");
+CREATE INDEX "products_booth_id_idx" ON "products"("booth_id");
+CREATE INDEX "products_category_id_idx" ON "products"("category_id");
+CREATE INDEX "products_moderation_status_created_at_idx" ON "products"("moderation_status", "created_at");
+CREATE UNIQUE INDEX "product_media_product_id_media_asset_id_key" ON "product_media"("product_id", "media_asset_id");
+CREATE INDEX "product_media_product_id_sort_order_idx" ON "product_media"("product_id", "sort_order");
+CREATE INDEX "projects_booth_id_idx" ON "projects"("booth_id");
+CREATE INDEX "projects_category_id_idx" ON "projects"("category_id");
+CREATE INDEX "projects_moderation_status_created_at_idx" ON "projects"("moderation_status", "created_at");
+CREATE UNIQUE INDEX "project_media_project_id_media_asset_id_key" ON "project_media"("project_id", "media_asset_id");
+CREATE INDEX "project_media_project_id_sort_order_idx" ON "project_media"("project_id", "sort_order");
+CREATE UNIQUE INDEX "media_assets_storage_key_key" ON "media_assets"("storage_key");
+CREATE INDEX "media_assets_owner_user_id_idx" ON "media_assets"("owner_user_id");
+CREATE INDEX "media_assets_processing_status_idx" ON "media_assets"("processing_status");
+CREATE INDEX "moderation_cases_status_created_at_idx" ON "moderation_cases"("status", "created_at");
+CREATE INDEX "moderation_cases_subject_type_subject_id_idx" ON "moderation_cases"("subject_type", "subject_id");
+CREATE INDEX "moderation_cases_assigned_to_id_status_idx" ON "moderation_cases"("assigned_to_id", "status");
+CREATE INDEX "content_reports_subject_type_subject_id_idx" ON "content_reports"("subject_type", "subject_id");
+CREATE INDEX "content_reports_status_created_at_idx" ON "content_reports"("status", "created_at");
+CREATE INDEX "notifications_user_id_read_at_created_at_idx" ON "notifications"("user_id", "read_at", "created_at" DESC);
+CREATE INDEX "featured_slots_placement_category_id_starts_at_idx" ON "featured_slots"("placement", "category_id", "starts_at");
+CREATE INDEX "support_requests_status_created_at_idx" ON "support_requests"("status", "created_at");
+CREATE INDEX "support_requests_requester_id_idx" ON "support_requests"("requester_id");
+CREATE INDEX "audit_logs_entity_type_entity_id_created_at_idx" ON "audit_logs"("entity_type", "entity_id", "created_at");
+CREATE INDEX "audit_logs_actor_user_id_created_at_idx" ON "audit_logs"("actor_user_id", "created_at");
+CREATE INDEX "analytics_events_name_occurred_at_idx" ON "analytics_events"("name", "occurred_at");
+CREATE INDEX "analytics_events_user_id_occurred_at_idx" ON "analytics_events"("user_id", "occurred_at");
+ALTER TABLE "users" ADD CONSTRAINT "users_avatar_media_id_fkey" FOREIGN KEY ("avatar_media_id") REFERENCES "media_assets"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "user_roles" ADD CONSTRAINT "user_roles_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "user_roles" ADD CONSTRAINT "user_roles_role_id_fkey" FOREIGN KEY ("role_id") REFERENCES "roles"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "user_roles" ADD CONSTRAINT "user_roles_granted_by_id_fkey" FOREIGN KEY ("granted_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "sessions" ADD CONSTRAINT "sessions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "sessions" ADD CONSTRAINT "sessions_replaced_by_id_fkey" FOREIGN KEY ("replaced_by_id") REFERENCES "sessions"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "verification_tokens" ADD CONSTRAINT "verification_tokens_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "mfa_credentials" ADD CONSTRAINT "mfa_credentials_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "auth_identities" ADD CONSTRAINT "auth_identities_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "user_blocks" ADD CONSTRAINT "user_blocks_blocker_id_fkey" FOREIGN KEY ("blocker_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "user_blocks" ADD CONSTRAINT "user_blocks_blocked_user_id_fkey" FOREIGN KEY ("blocked_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "vendor_profiles" ADD CONSTRAINT "vendor_profiles_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "booths" ADD CONSTRAINT "booths_vendor_profile_id_fkey" FOREIGN KEY ("vendor_profile_id") REFERENCES "vendor_profiles"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "booths" ADD CONSTRAINT "booths_logo_media_id_fkey" FOREIGN KEY ("logo_media_id") REFERENCES "media_assets"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "booths" ADD CONSTRAINT "booths_banner_media_id_fkey" FOREIGN KEY ("banner_media_id") REFERENCES "media_assets"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "categories" ADD CONSTRAINT "categories_parent_id_fkey" FOREIGN KEY ("parent_id") REFERENCES "categories"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "products" ADD CONSTRAINT "products_booth_id_fkey" FOREIGN KEY ("booth_id") REFERENCES "booths"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "products" ADD CONSTRAINT "products_category_id_fkey" FOREIGN KEY ("category_id") REFERENCES "categories"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "product_media" ADD CONSTRAINT "product_media_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "product_media" ADD CONSTRAINT "product_media_media_asset_id_fkey" FOREIGN KEY ("media_asset_id") REFERENCES "media_assets"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "projects" ADD CONSTRAINT "projects_booth_id_fkey" FOREIGN KEY ("booth_id") REFERENCES "booths"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "projects" ADD CONSTRAINT "projects_category_id_fkey" FOREIGN KEY ("category_id") REFERENCES "categories"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "project_media" ADD CONSTRAINT "project_media_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "projects"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "project_media" ADD CONSTRAINT "project_media_media_asset_id_fkey" FOREIGN KEY ("media_asset_id") REFERENCES "media_assets"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "media_assets" ADD CONSTRAINT "media_assets_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "moderation_cases" ADD CONSTRAINT "moderation_cases_assigned_to_id_fkey" FOREIGN KEY ("assigned_to_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "moderation_cases" ADD CONSTRAINT "moderation_cases_resolved_by_id_fkey" FOREIGN KEY ("resolved_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "content_reports" ADD CONSTRAINT "content_reports_reporter_id_fkey" FOREIGN KEY ("reporter_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "content_reports" ADD CONSTRAINT "content_reports_moderation_case_id_fkey" FOREIGN KEY ("moderation_case_id") REFERENCES "moderation_cases"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "notifications" ADD CONSTRAINT "notifications_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "featured_slots" ADD CONSTRAINT "featured_slots_category_id_fkey" FOREIGN KEY ("category_id") REFERENCES "categories"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "featured_slots" ADD CONSTRAINT "featured_slots_created_by_id_fkey" FOREIGN KEY ("created_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "support_requests" ADD CONSTRAINT "support_requests_requester_id_fkey" FOREIGN KEY ("requester_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "support_requests" ADD CONSTRAINT "support_requests_assigned_to_id_fkey" FOREIGN KEY ("assigned_to_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "cms_pages" ADD CONSTRAINT "cms_pages_updated_by_id_fkey" FOREIGN KEY ("updated_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "audit_logs" ADD CONSTRAINT "audit_logs_actor_user_id_fkey" FOREIGN KEY ("actor_user_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "analytics_events" ADD CONSTRAINT "analytics_events_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- ───────────── 2. Constraint, trigger, full-text (migrasi 20261102000100_r1_constraints) ─────────────
+-- VoxBazaar R1 — constraint, index, dan trigger yang tidak bisa ditulis di schema.prisma.
+-- Jalankan SETELAH migrasi init Prisma. Idempoten tidak dijamin: jalankan sekali lewat `prisma migrate`.
+-- Catatan: `prisma migrate dev` bisa mengusulkan DROP untuk partial/expression index di bawah.
+-- Periksa setiap migrasi baru dan hapus baris DROP tersebut sebelum commit.
+
+-- ───────────── 1. Identitas (DB-032) ─────────────
+
+-- Email unik case-insensitive: aplikasi menyimpan lowercase, DB menolak selain itu.
+ALTER TABLE users
+  ADD CONSTRAINT users_email_lowercase_chk CHECK (email = lower(email)),
+  ADD CONSTRAINT users_email_format_chk CHECK (email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+  ADD CONSTRAINT users_locale_chk CHECK (locale ~ '^[a-z]{2,3}(-[A-Z]{2})?$');
+
+-- Satu role aktif per user per scope. COALESCE karena NULL dianggap berbeda oleh unique index.
+ALTER TABLE user_roles
+  ADD CONSTRAINT user_roles_scope_chk CHECK (
+    (scope = 'global' AND scope_id IS NULL) OR (scope = 'booth' AND scope_id IS NOT NULL));
+CREATE UNIQUE INDEX user_roles_active_key
+  ON user_roles (user_id, role_id, COALESCE(scope_id, '00000000-0000-0000-0000-000000000000'::uuid))
+  WHERE revoked_at IS NULL;
+
+ALTER TABLE sessions
+  ADD CONSTRAINT sessions_expiry_chk CHECK (expires_at > created_at);
+ALTER TABLE verification_tokens
+  ADD CONSTRAINT verification_tokens_expiry_chk CHECK (expires_at > created_at),
+  ADD CONSTRAINT verification_tokens_new_email_chk CHECK ((purpose = 'email_change') = (new_email IS NOT NULL));
+ALTER TABLE user_blocks
+  ADD CONSTRAINT user_blocks_not_self_chk CHECK (blocker_id <> blocked_user_id);
+
+-- ───────────── 2. Slug unik per namespace (DB-033) ─────────────
+-- Slug disimpan lowercase-kebab; unik hanya di antara baris yang belum dihapus.
+
+ALTER TABLE booths     ADD CONSTRAINT booths_slug_format_chk     CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$');
+ALTER TABLE categories ADD CONSTRAINT categories_slug_format_chk CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$');
+ALTER TABLE products   ADD CONSTRAINT products_slug_format_chk   CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$');
+ALTER TABLE projects   ADD CONSTRAINT projects_slug_format_chk   CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$');
+ALTER TABLE cms_pages  ADD CONSTRAINT cms_pages_slug_format_chk  CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$');
+
+CREATE UNIQUE INDEX booths_slug_active_key     ON booths (slug)              WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX categories_slug_active_key ON categories (slug)          WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX products_slug_active_key   ON products (booth_id, slug)  WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX projects_slug_active_key   ON projects (booth_id, slug)  WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX cms_pages_slug_active_key  ON cms_pages (slug)           WHERE deleted_at IS NULL;
+
+-- ───────────── 3. Aturan data listing, booth, media ─────────────
+
+ALTER TABLE categories
+  ADD CONSTRAINT categories_not_own_parent_chk CHECK (parent_id IS NULL OR parent_id <> id);
+
+ALTER TABLE products
+  ADD CONSTRAINT products_price_chk     CHECK (price_amount IS NULL OR price_amount >= 0),
+  ADD CONSTRAINT products_currency_chk  CHECK (currency ~ '^[A-Z]{3}$'),
+  ADD CONSTRAINT products_published_chk CHECK (status <> 'published' OR published_at IS NOT NULL);
+ALTER TABLE projects
+  ADD CONSTRAINT projects_published_chk CHECK (status <> 'published' OR published_at IS NOT NULL);
+ALTER TABLE booths
+  ADD CONSTRAINT booths_published_chk   CHECK (status = 'draft' OR published_at IS NOT NULL);
+ALTER TABLE cms_pages
+  ADD CONSTRAINT cms_pages_published_chk CHECK (status <> 'published' OR published_at IS NOT NULL);
+
+ALTER TABLE vendor_profiles
+  ADD CONSTRAINT vendor_profiles_verified_chk CHECK (verification_status <> 'verified' OR verified_at IS NOT NULL);
+
+ALTER TABLE media_assets
+  ADD CONSTRAINT media_assets_size_chk  CHECK (size_bytes > 0),
+  ADD CONSTRAINT media_assets_dims_chk  CHECK ((width IS NULL OR width > 0) AND (height IS NULL OR height > 0)),
+  ADD CONSTRAINT media_assets_private_verification_chk CHECK (purpose <> 'vendor_verification' OR visibility = 'private');
+ALTER TABLE product_media ADD CONSTRAINT product_media_sort_chk CHECK (sort_order >= 0);
+ALTER TABLE project_media ADD CONSTRAINT project_media_sort_chk CHECK (sort_order >= 0);
+
+ALTER TABLE featured_slots
+  ADD CONSTRAINT featured_slots_subject_chk  CHECK (subject_type IN ('booth', 'product', 'project')),
+  ADD CONSTRAINT featured_slots_category_chk CHECK ((placement = 'category_page') = (category_id IS NOT NULL)),
+  ADD CONSTRAINT featured_slots_window_chk   CHECK (ends_at IS NULL OR ends_at > starts_at),
+  ADD CONSTRAINT featured_slots_position_chk CHECK (position >= 0);
+
+ALTER TABLE moderation_cases
+  ADD CONSTRAINT moderation_cases_resolution_chk CHECK (
+    (status IN ('resolved', 'dismissed')) = (resolved_at IS NOT NULL)
+    AND (status <> 'resolved' OR decision IS NOT NULL));
+
+ALTER TABLE analytics_events
+  ADD CONSTRAINT analytics_events_identity_chk CHECK (user_id IS NOT NULL OR anonymous_id IS NOT NULL);
+
+-- ───────────── 4. Transisi status yang sah (DB-035) ─────────────
+
+CREATE FUNCTION vb_check_transition() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  allowed text[];
+  edge text := OLD.status::text || '>' || NEW.status::text;
+BEGIN
+  IF NEW.status = OLD.status THEN RETURN NEW; END IF;
+  allowed := CASE TG_TABLE_NAME
+    WHEN 'products' THEN ARRAY['draft>published','draft>archived','published>unpublished','published>archived',
+                               'unpublished>published','unpublished>draft','unpublished>archived','archived>draft']
+    WHEN 'projects' THEN ARRAY['draft>published','draft>archived','published>unpublished','published>archived',
+                               'unpublished>published','unpublished>draft','unpublished>archived','archived>draft']
+    WHEN 'booths'   THEN ARRAY['draft>active','active>paused','paused>active','active>closed','paused>closed']
+    WHEN 'moderation_cases' THEN ARRAY['open>in_review','open>resolved','open>dismissed',
+                                       'in_review>resolved','in_review>dismissed','in_review>open']
+  END;
+  IF NOT edge = ANY (allowed) THEN
+    RAISE EXCEPTION 'Transisi status tidak sah di %: %', TG_TABLE_NAME, edge
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER products_status_transition BEFORE UPDATE OF status ON products
+  FOR EACH ROW EXECUTE FUNCTION vb_check_transition();
+CREATE TRIGGER projects_status_transition BEFORE UPDATE OF status ON projects
+  FOR EACH ROW EXECUTE FUNCTION vb_check_transition();
+CREATE TRIGGER booths_status_transition BEFORE UPDATE OF status ON booths
+  FOR EACH ROW EXECUTE FUNCTION vb_check_transition();
+CREATE TRIGGER moderation_cases_status_transition BEFORE UPDATE OF status ON moderation_cases
+  FOR EACH ROW EXECUTE FUNCTION vb_check_transition();
+
+-- ───────────── 5. Optimistic locking (DB-038) ─────────────
+-- DB menaikkan `version` sendiri. Aplikasi: UPDATE … WHERE id = $1 AND version = $2;
+-- 0 baris terpengaruh = data sudah diubah orang lain → kirim 409 Conflict.
+
+CREATE FUNCTION vb_bump_version() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.version := OLD.version + 1;
+  RETURN NEW;
+END $$;
+
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['users','vendor_profiles','booths','categories','products','projects',
+                           'moderation_cases','featured_slots','support_requests','cms_pages'] LOOP
+    EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION vb_bump_version()',
+                   t || '_bump_version', t);
+  END LOOP;
+END $$;
+
+-- ───────────── 6. Audit log append-only (DB-023) ─────────────
+-- Satu-satunya UPDATE yang diizinkan: actor_user_id menjadi NULL (FK ON DELETE SET NULL).
+
+CREATE FUNCTION vb_audit_logs_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND NEW.actor_user_id IS NULL
+     AND (to_jsonb(NEW) - 'actor_user_id') = (to_jsonb(OLD) - 'actor_user_id') THEN
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'audit_logs bersifat append-only' USING ERRCODE = 'insufficient_privilege';
+END $$;
+
+CREATE TRIGGER audit_logs_append_only BEFORE UPDATE OR DELETE ON audit_logs
+  FOR EACH ROW EXECUTE FUNCTION vb_audit_logs_append_only();
+
+-- ───────────── 7. Full-text search (DB-036) dan index listing publik (DB-037) ─────────────
+-- Konfigurasi 'english' karena konten berkarakter global/US. Query harus memakai ekspresi yang sama.
+
+-- plpgsql (bukan sql) agar tidak di-inline planner; query WHERE vb_tsv(...) @@ ... lalu cocok dengan index.
+CREATE FUNCTION vb_tsv(a text, b text DEFAULT NULL, c text DEFAULT NULL)
+RETURNS tsvector LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE AS $$
+BEGIN
+  RETURN setweight(to_tsvector('english'::regconfig, coalesce(a, '')), 'A')
+      || setweight(to_tsvector('english'::regconfig, coalesce(b, '')), 'B')
+      || setweight(to_tsvector('english'::regconfig, coalesce(c, '')), 'C');
+END $$;
+
+-- array_to_string bertanda STABLE; untuk text[] hasilnya pasti, jadi dibungkus IMMUTABLE agar bisa di-index.
+CREATE FUNCTION vb_tags_text(tags text[])
+RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT array_to_string(tags, ' ') $$;
+
+CREATE INDEX products_search_idx   ON products   USING gin (vb_tsv(title, vb_tags_text(tags), description))         WHERE deleted_at IS NULL;
+CREATE INDEX projects_search_idx   ON projects   USING gin (vb_tsv(title, summary, description))                    WHERE deleted_at IS NULL;
+CREATE INDEX booths_search_idx     ON booths     USING gin (vb_tsv(name, tagline, description))                     WHERE deleted_at IS NULL;
+CREATE INDEX categories_search_idx ON categories USING gin (vb_tsv(name, description))                              WHERE deleted_at IS NULL;
+
+-- Jalur listing publik: hanya yang published + approved + belum dihapus.
+CREATE INDEX products_public_feed_idx ON products (published_at DESC, id)
+  WHERE status = 'published' AND moderation_status = 'approved' AND deleted_at IS NULL;
+CREATE INDEX products_public_category_idx ON products (category_id, published_at DESC)
+  WHERE status = 'published' AND moderation_status = 'approved' AND deleted_at IS NULL;
+CREATE INDEX products_public_price_idx ON products (price_amount, id)
+  WHERE status = 'published' AND moderation_status = 'approved' AND deleted_at IS NULL;
+CREATE INDEX projects_public_feed_idx ON projects (published_at DESC, id)
+  WHERE status = 'published' AND moderation_status = 'approved' AND deleted_at IS NULL;
+CREATE INDEX booths_public_idx ON booths (published_at DESC, id)
+  WHERE status = 'active' AND moderation_status = 'approved' AND deleted_at IS NULL;
+
+-- ───────────── 3. Catatan migrasi untuk Prisma (dipakai tim backend nanti) ─────────────
+CREATE TABLE "_prisma_migrations" (
+    "id" VARCHAR(36) PRIMARY KEY NOT NULL,
+    "checksum" VARCHAR(64) NOT NULL,
+    "finished_at" TIMESTAMPTZ,
+    "migration_name" VARCHAR(255) NOT NULL,
+    "logs" TEXT,
+    "rolled_back_at" TIMESTAMPTZ,
+    "started_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
+    "applied_steps_count" INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO "_prisma_migrations" (id, checksum, finished_at, migration_name, applied_steps_count) VALUES (gen_random_uuid()::text, '5525eeb1721499d2c4b5bee4a85dd50926d80c0b2e461e33abb647f1f6ad8690', now(), '20261102000000_init', 1);
+INSERT INTO "_prisma_migrations" (id, checksum, finished_at, migration_name, applied_steps_count) VALUES (gen_random_uuid()::text, '3a3dc080270d57a5da343b60ae5027e64c62cc394d402736097a1e757a148fa9', now(), '20261102000100_r1_constraints', 1);
+
+COMMIT;
+
+-- Cek hasil: harus 24 tabel (tanpa _prisma_migrations)
+SELECT count(*) AS jumlah_tabel FROM information_schema.tables
+WHERE table_schema = 'public' AND table_name <> '_prisma_migrations';

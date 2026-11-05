@@ -1,0 +1,118 @@
+// PROPOSAL (B3): replacement for `bun db/seed.ts --reset`, which runs DROP SCHEMA public CASCADE.
+// Recreates one LOCAL, DISPOSABLE TEST DATABASE and applies migrations. Fail-closed rules:
+//   * explicit opt-in: VBX_ALLOW_LOCAL_TEST_RESET=1, and NODE_ENV must not be production
+//   * URL host must be loopback, and the server must report a loopback address after connecting
+//   * strict database name (validateTestDatabaseName): ASCII, at most 48 bytes, ends in _test
+//   * a database is dropped ONLY if this tool created it (database setting vbx.disposable_test_db=on);
+//     a preexisting database with the same name is never dropped, replaced or adopted
+//   * no schema is ever dropped; there is no exported way to run SQL without these checks
+import { SQL } from 'bun'
+
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+const LOOPBACK_ADDRS = new Set(['127.0.0.1', '::1'])
+const MAX_NAME_BYTES = 48                    // PostgreSQL truncates identifiers at 63 bytes (NAMEDATALEN - 1)
+const NAME_RE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*_test(?:_[a-z0-9]+)?$/
+const RESERVED = new Set(['postgres', 'template0', 'template1'])
+const MARKER = 'vbx.disposable_test_db'
+const SETTING_KEYS = new Set(['vbx.target_id', 'vbx.app_role', 'vbx.data_api_roles', 'vbx.allow_data_loss'])
+const SETTING_VALUE = /^[a-z0-9][a-z0-9_,-]{0,127}$/
+
+export function validateTestDatabaseName(name: string): string {
+  if (typeof name !== 'string') throw new Error('RESET_REFUSED: database name must be a string')
+  const bytes = Buffer.byteLength(name, 'utf8')
+  if (bytes > MAX_NAME_BYTES) throw new Error(`RESET_REFUSED: database name is ${bytes} bytes; the limit is ${MAX_NAME_BYTES} (PostgreSQL truncates at 63)`)
+  if (!NAME_RE.test(name)) throw new Error('RESET_REFUSED: database name must be lowercase ASCII words joined by single underscores and end in _test or _test_<suffix>')
+  if (RESERVED.has(name) || name.startsWith('pg_')) throw new Error('RESET_REFUSED: reserved database name')
+  return name
+}
+
+export function assertLocalTestTarget(url: string, env: Record<string, string | undefined>) {
+  if (env.VBX_ALLOW_LOCAL_TEST_RESET !== '1') throw new Error('RESET_REFUSED: set VBX_ALLOW_LOCAL_TEST_RESET=1 to allow resetting a local test database')
+  if (env.NODE_ENV === 'production') throw new Error('RESET_REFUSED: NODE_ENV is production')
+  let u: URL
+  try { u = new URL(url) } catch { throw new Error('RESET_REFUSED: not a valid PostgreSQL URL') }
+  if (!['postgres:', 'postgresql:'].includes(u.protocol)) throw new Error('RESET_REFUSED: not a PostgreSQL URL')
+  if (!LOOPBACK_HOSTS.has(u.hostname.toLowerCase())) throw new Error('RESET_REFUSED: only loopback hosts can be reset')
+  if ([...u.searchParams.keys()].length || u.hash) throw new Error('RESET_REFUSED: URL parameters are not allowed')
+  const db = validateTestDatabaseName(decodeURIComponent(u.pathname.slice(1)))
+  const admin = new URL(u.toString()); admin.pathname = '/postgres'
+  return { db, url: u.toString(), adminUrl: admin.toString() }
+}
+
+/** Removes connection URLs and any listed secret from an error before it is shown. */
+export function sanitizeError(error: unknown, secrets: string[] = []): string {
+  let m = String((error as any)?.message ?? error)
+  for (const s of secrets) if (s && s.length >= 4) m = m.split(s).join('[redacted]')
+  return m.replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[url]').replace(/password=\S+/gi, 'password=[redacted]').replace(/\s+/g, ' ').slice(0, 300)
+}
+
+const connect = (url: string) => new SQL({ url, tls: false, max: 1, idleTimeout: 1, connectionTimeout: 10 }) // loopback only, enforced above
+
+async function assertLoopbackServer(c: SQL) {
+  const [r] = await c`select host(inet_server_addr()) as addr`
+  if (r.addr !== null && !LOOPBACK_ADDRS.has(r.addr)) throw new Error('RESET_REFUSED: server is not on a loopback address')
+}
+
+async function databaseState(admin: SQL, db: string): Promise<'absent' | 'owned' | 'foreign'> {
+  const [d] = await admin`select oid from pg_database where datname = ${db}`
+  if (!d) return 'absent'
+  const [m] = await admin`select 1 from pg_db_role_setting s where s.setdatabase = ${d.oid} and s.setrole = 0
+    and ${MARKER + '=on'} = any (s.setconfig)`
+  return m ? 'owned' : 'foreign'
+}
+
+function settingsPreamble(settings: Record<string, string>) {
+  return Object.entries(settings).map(([k, v]) => {
+    if (!SETTING_KEYS.has(k) || !SETTING_VALUE.test(v)) throw new Error('RESET_REFUSED: unsupported migration setting ' + k)
+    return `set ${k} = '${v}';\n`
+  }).join('')
+}
+
+async function applyFiles(url: string, files: string[], settings: Record<string, string>) {
+  const preamble = settingsPreamble(settings)
+  for (const file of files) {
+    const c = connect(url)
+    try { await c.unsafe(preamble + (await Bun.file(file).text())) }
+    catch (error) { try { await c.unsafe('rollback') } catch {} throw new Error(sanitizeError(error, [new URL(url).password])) }
+    finally { await c.close({ timeout: 5 }) }
+  }
+}
+
+/** Creates (or recreates, if this tool created it) a disposable local test database, then applies files. */
+export async function resetLocalTestDatabase(url: string, files: string[], settings: Record<string, string>, env: Record<string, string | undefined>) {
+  const t = assertLocalTestTarget(url, env)
+  const admin = connect(t.adminUrl)
+  try {
+    await assertLoopbackServer(admin)
+    const state = await databaseState(admin, t.db)
+    if (state === 'foreign') throw new Error(`RESET_REFUSED: database ${t.db} already exists and was not created by this tool; it is left untouched`)
+    if (state === 'owned') await admin.unsafe(`drop database "${t.db}" with (force)`)  // name validated: [a-z0-9_] only
+    await admin.unsafe(`create database "${t.db}"`)
+    await admin.unsafe(`alter database "${t.db}" set ${MARKER} = 'on'`)
+  } catch (error) { throw new Error(sanitizeError(error, [new URL(url).password])) }
+  finally { await admin.close({ timeout: 5 }) }
+  await applyFiles(t.url, files, settings)
+}
+
+/** Applies files to a database previously created by resetLocalTestDatabase. */
+export async function applyToLocalTestDatabase(url: string, files: string[], settings: Record<string, string>, env: Record<string, string | undefined>) {
+  const t = assertLocalTestTarget(url, env)
+  const admin = connect(t.adminUrl)
+  try {
+    await assertLoopbackServer(admin)
+    if ((await databaseState(admin, t.db)) !== 'owned') throw new Error(`RESET_REFUSED: ${t.db} was not created by this tool`)
+  } finally { await admin.close({ timeout: 5 }) }
+  await applyFiles(t.url, files, settings)
+}
+
+/** Drops a database only if this tool created it. Returns false (and touches nothing) otherwise. */
+export async function dropLocalTestDatabase(url: string, env: Record<string, string | undefined>): Promise<boolean> {
+  const t = assertLocalTestTarget(url, env)
+  const admin = connect(t.adminUrl)
+  try {
+    await assertLoopbackServer(admin)
+    if ((await databaseState(admin, t.db)) !== 'owned') return false
+    await admin.unsafe(`drop database "${t.db}" with (force)`)
+    return true
+  } finally { await admin.close({ timeout: 5 }) }
+}
