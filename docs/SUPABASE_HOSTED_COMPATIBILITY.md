@@ -122,7 +122,7 @@ Do not run standalone migration SQL through Dashboard as a substitute for this p
 
 ## Connection configuration
 
-The repository supports DATABASE_SCHEMA=voxbazaar, DATABASE_CONNECTION_MODE=direct or session, DATABASE_SSL_MODE=verify-full and an optional DATABASE_SSL_CA_FILE. URL sslrootcert/options overrides are rejected; use the supported CA-file setting, with no Windows trust-store changes. Validate the certificate chain AND the exact endpoint hostname; never disable rejectUnauthorized or substitute an IP while losing hostname verification.
+The repository supports DATABASE_SCHEMA=voxbazaar, DATABASE_CONNECTION_MODE=direct or session, DATABASE_SSL_MODE=verify-full and DATABASE_SSL_CA_FILE. DATABASE_SSL_CA_FILE is required before connecting to any Supabase host; it must be an absolute path to a file containing only PEM CA certificates and no private key. Offline planning does not read it. URL sslrootcert/options overrides are rejected; use the supported CA-file setting, with no Windows trust-store changes. Validate the certificate chain AND the exact endpoint hostname; never disable rejectUnauthorized or substitute an IP while losing hostname verification.
 
 Direct migration connectivity on 5432 is preferred. The protocol requires session affinity, not necessarily a direct physical endpoint; a shared Session Pooler may be suitable only after validating stable backend PID, advisory-lock lifecycle, SET LOCAL ROLE, transactions, role defaults/startup search_path, identity and reconnection. Never use transaction mode/6543. An environment label or port is not proof of session affinity.
 

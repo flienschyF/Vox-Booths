@@ -3,7 +3,8 @@ import { loadEnv } from '../src/lib/env'
 import { cookie, corsHeaders } from '../src/lib/http'
 
 // Pure configuration checks: no database, network or module mocks. `bun test` runs with NODE_ENV=test.
-const SECRET = 'unit-test-jwt-secret-0123456789abcdef'
+// Generated per run (never a literal): deployed JWT secrets that are patterned or contain placeholder words are rejected.
+const SECRET = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '')
 const deployed = (nodeEnv: string, extra: Record<string, string> = {}) => ({ NODE_ENV: nodeEnv, JWT_SECRET: SECRET, DATABASE_URL: 'postgres://vb_app:synthetic@db.example.test/postgres', ...extra })
 const message = (fn: () => unknown) => { try { fn() } catch (e: any) { return String(e.message) } return '' }
 

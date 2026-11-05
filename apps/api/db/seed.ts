@@ -13,7 +13,7 @@ export async function seedLocal(e = process.env, accounts?: SeedAccount[]): Prom
   accounts ??= prepareSeedAccounts()
   const migrations = await loadMigrations()
   const { createDatabaseClient } = await import('../src/lib/database-client')
-  const sql = createDatabaseClient(config)
+  const sql = createDatabaseClient(config, e)
   const textArray = (a: string[]) => '{' + a.map(s => '"' + String(s).replace(/["\\]/g, '') + '"').join(',') + '}'
   try {
   await sql.begin(async tx => {

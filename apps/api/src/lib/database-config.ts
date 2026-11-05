@@ -14,6 +14,13 @@ const integer = (value: string | undefined, fallback: number, max: number, name:
   return Number(value)
 }
 export function parseDatabaseUrl(value: string, setting = 'DATABASE_URL'): URL {
+  // An unencoded / ? # in a password ends the authority early, so the parser would report a misleading
+  // "missing user". An @ after the first / ? # means the credentials were not percent-encoded.
+  const afterScheme = /^[a-z][a-z0-9+.-]*:\/\/(.*)$/is.exec(value)?.[1]
+  if (afterScheme) {
+    const end = afterScheme.search(/[/?#]/)
+    if (end >= 0 && afterScheme.indexOf('@', end) > end) return invalid(setting + ' credentials must be percent-encoded (reserved characters such as @ : / ? # in the user or password)')
+  }
   let url: URL
   try { url = new URL(value) } catch { return invalid(setting + ' must be a PostgreSQL URL') }
   if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname || !url.username || !url.pathname.slice(1) || url.hash)

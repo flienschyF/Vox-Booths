@@ -16,7 +16,7 @@ export async function main(args = process.argv.slice(2), e = process.env) {
   const config = loadDatabaseConfig(e, 'migration')
   const { createDatabaseClient } = await import('../src/lib/database-client')
   const { migrationDriver } = await import('./migration-driver')
-  const client = createDatabaseClient(config)
+  const client = createDatabaseClient(config, e)
   try {
     await verifyDisposableConnection(client, target)
     const applied = await executeMigrations(migrationDriver(client), migrations)
