@@ -7,7 +7,8 @@
 //   5. the migration connection is vb_migrator.<ref> over the pinned Session pooler, port 5432, TLS verify-full.
 // After connecting it verifies identity read-only, then the driver checks live privileges against the policy.
 // Output never includes URLs, hosts, passwords, the plain project reference or provider error text.
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, writeFile, lstat } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
 import type { SQL } from 'bun'
 import { loadMigrations, executeMigrations, pendingMigrations, type Migration } from './migration-plan'
 import { migrationDriver, type ReservedConnection } from './migration-driver'
@@ -18,7 +19,7 @@ import { readTrustPolicyRecord, assertActiveTrustPolicy, assessHostedPrivileges,
 import { loadDatabaseConfig, type DatabaseConfig, type DatabaseEnvironment } from '../src/lib/database-config'
 
 export type RefusalCategory = 'ARGUMENTS' | 'TARGET_REVIEW' | 'DIGEST_MISMATCH' | 'TRUST_POLICY_NOT_ACTIVE' |
-  'CONNECTION_REVIEW' | 'CONNECTION' | 'IDENTITY' | 'PRIVILEGES' | 'MIGRATION' | 'VERIFICATION'
+  'CONNECTION_REVIEW' | 'CONNECTION' | 'IDENTITY' | 'PRIVILEGES' | 'MIGRATION' | 'VERIFICATION' | 'EVIDENCE'
 /** `details` are safe, fixed-vocabulary strings (role names, violation codes); never secrets or provider text. */
 export class HostedApplyRefusal extends Error {
   constructor(readonly category: RefusalCategory, readonly details: string[] = []) {
@@ -160,8 +161,24 @@ export async function applyHosted(parsed: HostedApplyArgs, e: DatabaseEnvironmen
   }
 }
 
+/**
+ * The evidence file is written only after the apply. Check up front that it can be created, so a successful
+ * apply is never reported as a failure and an existing file is never touched. Paths are never echoed.
+ */
+export async function assertEvidencePathAvailable(path: string) {
+  const target = resolve(path)
+  try { await lstat(target) } catch (error: any) {
+    if (error?.code !== 'ENOENT') return refuse('EVIDENCE')
+    try { if ((await lstat(dirname(target))).isDirectory()) return } catch { /* refused below */ }
+    return refuse('EVIDENCE')
+  }
+  return refuse('EVIDENCE') // already exists (file, directory or link)
+}
+
 export async function main(args = process.argv.slice(2), e: DatabaseEnvironment = process.env, deps: HostedApplyDeps = {}) {
   const parsed = parseHostedApplyArgs(args)
+  // Before any target, policy or connection work, and outside the try so no REFUSED record is written either.
+  if (parsed.evidenceFile) await assertEvidencePathAvailable(parsed.evidenceFile)
   const writeEvidence = async (record: object) => {
     if (parsed.evidenceFile) await writeFile(parsed.evidenceFile, JSON.stringify(record, null, 2) + '\n', { mode: 0o600, flag: 'wx' })
   }

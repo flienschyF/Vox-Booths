@@ -206,6 +206,40 @@ describe('hosted executor gates run in order and refuse before connecting', () =
   })
 })
 
+describe('evidence path is validated before any connection or migration', () => {
+  // An ACTIVE synthetic policy and a valid target, so only the evidence check can stop the run.
+  const live = { pin, trustPolicy: approved, now: () => NOW }
+  test('an existing evidence file is refused before connecting and left untouched', () => withTarget(async (dir, file, digest) => {
+    const evidence = join(dir, 'existing-evidence.json'), original = '{"keep":"exactly this"}\n'
+    await writeFile(evidence, original)
+    let connects = 0
+    const e = await refusal(() => applyMain(args(file, digest, ['--evidence-file', evidence]), sessionEnv,
+      { ...live, connect: async () => { connects++; throw new Error('must not connect') } }))
+    expect(e.category).toBe('EVIDENCE'); expect(connects).toBe(0)
+    expect(await readFile(evidence, 'utf8')).toBe(original)
+    expect(e.message).not.toContain(dir); expect(e.message).not.toContain('existing-evidence')
+  }))
+  test('an existing directory at the evidence path is refused before connecting', () => withTarget(async (dir, file, digest) => {
+    let connects = 0
+    const e = await refusal(() => applyMain(args(file, digest, ['--evidence-file', dir]), sessionEnv,
+      { ...live, connect: async () => { connects++; throw new Error('must not connect') } }))
+    expect(e.category).toBe('EVIDENCE'); expect(connects).toBe(0)
+  }))
+  test('a missing parent directory is refused before connecting (the later write would fail after the apply)', () => withTarget(async (dir, file, digest) => {
+    let connects = 0
+    const e = await refusal(() => applyMain(args(file, digest, ['--evidence-file', join(dir, 'missing', 'evidence.json')]), sessionEnv,
+      { ...live, connect: async () => { connects++; throw new Error('must not connect') } }))
+    expect(e.category).toBe('EVIDENCE'); expect(connects).toBe(0)
+  }))
+  test('a new path in an existing directory passes the check and later refusals still record evidence', () => withTarget(async (dir, file, digest) => {
+    const evidence = join(dir, 'new-evidence.json')
+    const e = await refusal(() => applyMain(args(file, digest, ['--evidence-file', evidence]), sessionEnv,
+      { ...live, connect: async () => { throw new Error('provider failure') } }))
+    expect(e.category).toBe('CONNECTION')
+    expect(JSON.parse(await readFile(evidence, 'utf8'))).toMatchObject({ result: 'REFUSED', category: 'CONNECTION', exitCode: 1 })
+  }))
+})
+
 describe('secret-safe output', () => {
   test('refusals and evidence never contain the password, URL, host or plain reference', () => withTarget(async (dir, file, digest) => {
     const evidence = join(dir, 'evidence.json')
