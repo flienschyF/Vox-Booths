@@ -62,7 +62,7 @@ export function Home() {
         </div>
       </div>
       <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-photo md:aspect-[16/9] lg:aspect-[5/4]">
-        <Media eager src={stitch.desktopHome[0]} alt="An independent maker shaping a pot on a wheel in their studio" className="size-full" />
+        <Media eager src="/images/visitor-hero-artisan.webp" alt="Artisan in her studio with handmade ceramics, candles and wrapped gifts" className="size-full [&_img]:object-[85%_50%]" />
         <div className="absolute bottom-3 left-3 max-w-[16rem] rounded-xl bg-white/95 px-4 py-3 shadow-[0_3px_18px_rgba(0,0,0,.12)]">
           <span className="block text-[10px] font-bold tracking-[.12em] text-vb-link">MEET THE MAKERS</span>
           <b className="mt-1 block text-sm text-ink">Every maker has a story.</b>
