@@ -86,6 +86,40 @@ describe('committed development-only trust policy record', () => {
   })
 })
 
+describe('proposed activation of the committed record (ACTIVATION.md); nothing here approves it', () => {
+  // A placeholder login and dates exist only inside this test; the committed record stays NOT_APPROVED.
+  const activate = (record: any, days = 30) => ({ ...record, status: 'APPROVED', approvedBy: 'placeholder-approver-for-tests',
+    approvedAt: '2026-11-09T00:00:00Z', expiresAt: new Date(Date.parse('2026-11-09T00:00:00Z') + days * 86400_000).toISOString().replace(/\.\d+Z$/, 'Z') })
+  test('activation changes exactly status, approvedBy, approvedAt and expiresAt and is then accepted with the committed pin', async () => {
+    const record: any = await readTrustPolicyRecord(), activated = activate(record)
+    expect(Object.keys(activated).filter(k => JSON.stringify(activated[k]) !== JSON.stringify(record[k])).sort())
+      .toEqual(['approvedAt', 'approvedBy', 'expiresAt', 'status'])
+    expect(assertActiveTrustPolicy(activated, HOSTED_IDENTITY_PIN, NOW)).toEqual({ projectName: 'voxbazaar-development-us-east-1',
+      projectRefSha256: HOSTED_IDENTITY_PIN.projectRefSha256, operatorRole: 'postgres', bootstrapSuperuser: 'supabase_admin', expiresAt: activated.expiresAt })
+  })
+  test('the committed record activates for at most 90 days and only within its window', async () => {
+    const record: any = await readTrustPolicyRecord()
+    expect(() => assertActiveTrustPolicy(activate(record, 90), HOSTED_IDENTITY_PIN, NOW)).not.toThrow()
+    expect(() => assertActiveTrustPolicy(activate(record, 91), HOSTED_IDENTITY_PIN, NOW)).toThrow('approval window not current')
+    expect(() => assertActiveTrustPolicy(activate(record, 30), HOSTED_IDENTITY_PIN, new Date('2026-12-10T00:00:00Z'))).toThrow('approval window not current')
+  })
+  test.each([
+    ['production scope', { scope: 'production' }], ['production allowed', { productionExcluded: false }],
+    ['another project name', { projectName: 'voxbazaar-development' }], ['another reference hash', { projectRefSha256: 'f'.repeat(64) }],
+    ['another operator', { operatorRole: 'vb_bootstrap_operator' }], ['another superuser', { bootstrapSuperuser: 'postgres_admin' }],
+    ['narrowed acceptance', { accepted: { publicTempInheritance: true, creatorAdminMemberships: false } }],
+  ])('activation that also changes %s is refused', async (_label, change) => {
+    const record: any = await readTrustPolicyRecord()
+    expect(() => assertActiveTrustPolicy({ ...activate(record), ...change }, HOSTED_IDENTITY_PIN, NOW)).toThrow('Hosted trust policy is not active')
+  })
+  test('the committed record keeps the SHA-256 binding and production exclusion and is not approved', async () => {
+    const record: any = await readTrustPolicyRecord()
+    expect(record).toMatchObject({ status: 'NOT_APPROVED', approvedBy: null, approvedAt: null, expiresAt: null, scope: 'development',
+      productionExcluded: true, projectRefSha256: HOSTED_IDENTITY_PIN.projectRefSha256, projectName: HOSTED_IDENTITY_PIN.projectName })
+    expect(record.notes).toContain('INACTIVE')
+  })
+})
+
 describe('hosted privilege assessment keeps every local denial and accepts only the exact shape', () => {
   test('the expected bootstrap shape passes', () => {
     expect(assessHostedPrivileges(goodFacts(), policy)).toEqual({ violations: [], hostedPrivilegeChecksPassed: true })

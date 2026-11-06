@@ -14,5 +14,5 @@
   "approvedBy": null,
   "approvedAt": null,
   "expiresAt": null,
-  "notes": "INACTIVE. Prepared structure only; the owner has not approved this policy. Activation requires a separate, owner-approved pull request that sets status to APPROVED with approvedBy, approvedAt and an expiresAt at most 90 days later. Development project only; never valid for production."
+  "notes": "INACTIVE. Proposed for activation (see ACTIVATION.md); the owner has not approved this policy. Activation changes only status, approvedBy, approvedAt and expiresAt (at most 90 days after approvedAt; 30 days recommended), and only on the owner's explicit approval. Development project only; never valid for production."
 }
