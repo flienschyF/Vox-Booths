@@ -4,7 +4,16 @@ import { assessMigrationPrivileges } from './migration-privileges'
 
 // One stable database-local advisory lock, held by ONE reserved session across all commits.
 export const MIGRATION_LOCK = [198616, 3001] as const
-export function migrationDriver(client: SQL): MigrationDriver {
+export type ReservedConnection = Awaited<ReturnType<SQL['reserve']>>
+export interface MigrationDriverOptions {
+  /**
+   * Only the separately approved hosted executor (db/apply-hosted.ts) passes this. It must throw unless the live
+   * privileges match the active, owner-approved hosted trust policy. Without it, the strict local-disposable
+   * policy applies unchanged.
+   */
+  hostedPrivilegeGate?: (connection: ReservedConnection, localFacts: Record<string, boolean>) => Promise<void>
+}
+export function migrationDriver(client: SQL, options: MigrationDriverOptions = {}): MigrationDriver {
   return {
     async locked(fn) {
       const connection = await client.reserve()
@@ -38,8 +47,9 @@ export function migrationDriver(client: SQL): MigrationDriver {
               exists (select 1 from pg_catalog.pg_namespace ns where pg_catalog.has_schema_privilege('vb_app',ns.oid,'CREATE')) as app_other_ddl,
               pg_catalog.has_database_privilege('vb_app',current_database(),'CREATE') as app_db_ddl,
               pg_catalog.has_database_privilege('vb_app',current_database(),'TEMP') as app_temp`
-            // This executable path remains LOCAL and strict, irrespective of hosted-looking configuration.
-            if (!assessMigrationPrivileges(grants, 'local-disposable').localPrivilegeChecksPassed)
+            // Without an explicit hosted gate this path remains LOCAL and strict, irrespective of hosted-looking configuration.
+            if (options.hostedPrivilegeGate) await options.hostedPrivilegeGate(connection, grants)
+            else if (!assessMigrationPrivileges(grants, 'local-disposable').localPrivilegeChecksPassed)
               throw new Error('Runtime/migrator privileges require separate bootstrap review (including inherited PUBLIC TEMP)')
             const [legacy] = await connection`select count(*)::int as n from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
               where n.nspname='public' and c.relname in ('users','shops','products','orders','vendor_orders','stripe_webhook_events','seller_transfer_operations')`

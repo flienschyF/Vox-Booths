@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { assessMigrationPrivileges, type MigrationPrivilegeFacts } from '../db/migration-privileges'
-import { validateHostedTargetReview, prepareHostedMigrationPlan, reviewHostedMigrationConnection } from '../db/hosted-migration-plan'
+import { validateHostedTargetReview, prepareHostedMigrationPlan, reviewHostedMigrationConnection,
+  projectRefSha256, HOSTED_IDENTITY_PIN, type HostedIdentityPin } from '../db/hosted-migration-plan'
 import { main as hostedMain } from '../db/migrate-hosted'
 import { main as localMain } from '../db/migrate'
 import { loadMigrations, executeMigrations } from '../db/migration-plan'
@@ -12,16 +13,19 @@ import { databaseOptions } from '../src/lib/database-client'
 import { loadDatabaseConfig } from '../src/lib/database-config'
 
 // Deliberately fake, format-only metadata. No real project, password or database is contacted.
+// The real project reference is never committed; these tests use a synthetic reference and its own pin.
 const target = {
-  format: 'voxbazaar-supabase-review-v1', projectName: 'voxbazaar-development',
+  format: 'voxbazaar-supabase-review-v1', projectName: 'voxbazaar-development-us-east-1',
   projectRef: 'abcdefghijklmnopqrst', region: 'us-east-1', environment: 'development',
   dedicatedProject: true, database: 'postgres', schema: 'voxbazaar',
   directHostname: 'db.abcdefghijklmnopqrst.supabase.co',
   sessionPoolerHostname: 'aws-0-us-east-1.pooler.supabase.com',
 }
+const pin: HostedIdentityPin = { projectName: target.projectName, projectRefSha256: projectRefSha256(target.projectRef),
+  sessionPoolerHostname: target.sessionPoolerHostname }
 const candidate = {
-  NODE_ENV:'staging', DATABASE_SCHEMA:'voxbazaar',
-  MIGRATION_DATABASE_URL:'postgres://vb_migrator:synthetic-unit-only@' + target.directHostname + ':5432/postgres',
+  NODE_ENV:'staging', DATABASE_SCHEMA:'voxbazaar', DATABASE_CONNECTION_MODE:'session',
+  MIGRATION_DATABASE_URL:'postgres://vb_migrator.' + target.projectRef + ':synthetic-unit-only@' + target.sessionPoolerHostname + ':5432/postgres',
 }
 const facts: MigrationPrivilegeFacts = {
   migrator_owner:true, app_owner:false, app_migrator:false, app_memberships:false,
@@ -70,63 +74,73 @@ describe('TEMP policies: pure assessments, not PostgreSQL verification', () => {
 
 describe('offline target metadata is not proof of project identity', () => {
   test('valid target is copied/frozen and still cannot enable execution', async () => {
-    const copy = {...target}, accepted = validateHostedTargetReview(copy)
+    const copy = {...target}, accepted = validateHostedTargetReview(copy, pin)
     copy.projectRef = 'z'.repeat(20)
     expect(accepted.projectRef).toBe(target.projectRef)
     expect(Object.isFrozen(accepted)).toBe(true)
-    const plan = prepareHostedMigrationPlan(await loadMigrations(),target)
+    const plan = prepareHostedMigrationPlan(await loadMigrations(),target,pin)
     expect(plan.executionAuthorized).toBe(false); expect(plan.databaseContacted).toBe(false)
     expect(plan.status).toBe('BLOCKED'); expect(plan.pending.length).toBeGreaterThan(5)
   })
   test.each([
     null, [], 'supabase', {}, {...target,projectName:'voxbazaar-production'},
+    {...target,projectName:'voxbazaar-development'}, // the former placeholder name is no longer accepted
     {...target,region:'us-east-2'}, {...target,environment:'production'}, {...target,dedicatedProject:false},
-    {...target,projectRef:'supabase'}, {...target,database:'vb_disposable_test'}, {...target,schema:'public'},
+    {...target,projectRef:'supabase'}, {...target,projectRef:'z'.repeat(20),directHostname:'db.'+'z'.repeat(20)+'.supabase.co'},
+    {...target,database:'vb_disposable_test'}, {...target,schema:'public'},
     {...target,directHostname:'db.'+'z'.repeat(20)+'.supabase.co'},
     {...target,sessionPoolerHostname:'localhost'}, {...target,sessionPoolerHostname:'aws-0-us-west-2.pooler.supabase.com'}, {...target,sessionPoolerHostname:'pooler.supabase.com.evil.test'},
+    {...target,sessionPoolerHostname:'aws-1-us-east-1.pooler.supabase.com'}, // valid format, but not the pinned host
+    {...target,sessionPoolerHostname:undefined}, // direct-only review: the approved mode is the Session pooler
     {...target,password:'synthetic-should-not-be-accepted'}, {...target,approval:'yes'},
     {...target,directHostname:undefined,sessionPoolerHostname:undefined},
   ].map(input => [input]))('rejects ambiguous, unknown, shared, production or secret-bearing input %j', input => {
-    expect(() => validateHostedTargetReview(input)).toThrow('Invalid hosted review')
+    expect(() => validateHostedTargetReview(input, pin)).toThrow('Invalid hosted review')
+  })
+  test('the committed pin is the exact new project and refuses the synthetic fixture reference', () => {
+    expect(HOSTED_IDENTITY_PIN.projectName).toBe('voxbazaar-development-us-east-1')
+    expect(HOSTED_IDENTITY_PIN.sessionPoolerHostname).toBe('aws-0-us-east-1.pooler.supabase.com')
+    expect(HOSTED_IDENTITY_PIN.projectRefSha256).toMatch(/^[a-f0-9]{64}$/)
+    expect(HOSTED_IDENTITY_PIN.projectRefSha256).not.toBe(pin.projectRefSha256)
+    expect(Object.isFrozen(HOSTED_IDENTITY_PIN)).toBe(true)
+    expect(() => validateHostedTargetReview(target)).toThrow('Invalid hosted review')
   })
   test('review digest binds target and exact migration metadata but is not a signature or approval', async () => {
-    const migrations=await loadMigrations(), plan=prepareHostedMigrationPlan(migrations,target)
+    const migrations=await loadMigrations(), plan=prepareHostedMigrationPlan(migrations,target,pin)
     const reordered=Object.fromEntries(Object.entries(target).reverse())
-    expect(prepareHostedMigrationPlan(migrations,reordered).reviewDigest).toBe(plan.reviewDigest)
-    expect(prepareHostedMigrationPlan(migrations,{...target,sessionPoolerHostname:'aws-1-us-east-1.pooler.supabase.com'}).reviewDigest).not.toBe(plan.reviewDigest)
-    expect(prepareHostedMigrationPlan(migrations.map((m,i)=>i?m:{...m,sha256:'a'.repeat(64)}),target).reviewDigest).not.toBe(plan.reviewDigest)
+    expect(prepareHostedMigrationPlan(migrations,reordered,pin).reviewDigest).toBe(plan.reviewDigest)
+    expect(prepareHostedMigrationPlan(migrations,{...target,directHostname:undefined},pin).reviewDigest).not.toBe(plan.reviewDigest)
+    expect(prepareHostedMigrationPlan(migrations.map((m,i)=>i?m:{...m,sha256:'a'.repeat(64)}),target,pin).reviewDigest).not.toBe(plan.reviewDigest)
     expect(prepareHostedMigrationPlan(migrations).target).toBeNull()
   })
 })
 
-describe('hosted connection parsing: never connects and never returns secrets', () => {
-  test('direct and Session Pooler candidate formats use the dedicated exact role', () => {
-    expect(reviewHostedMigrationConnection(candidate,target)).toMatchObject({mode:'direct',role:'vb_migrator',poolMax:1,identityVerified:false,executionAuthorized:false})
-    const session={...candidate,DATABASE_CONNECTION_MODE:'session',
-      MIGRATION_DATABASE_URL:'postgres://vb_migrator.'+target.projectRef+':synthetic-unit-only@'+target.sessionPoolerHostname+':5432/postgres'}
-    expect(reviewHostedMigrationConnection(session,target).mode).toBe('session')
-    expect(JSON.stringify(reviewHostedMigrationConnection(session,target))).not.toContain('synthetic-unit-only')
+describe('hosted connection parsing: Session pooler only, never connects and never returns secrets', () => {
+  test('the pinned Session pooler candidate uses the dedicated exact role', () => {
+    expect(reviewHostedMigrationConnection(candidate,target,pin)).toMatchObject({mode:'session',role:'vb_migrator',poolMax:1,identityVerified:false,executionAuthorized:false})
+    expect(JSON.stringify(reviewHostedMigrationConnection(candidate,target,pin))).not.toContain('synthetic-unit-only')
   })
   test.each([
     {MIGRATION_DATABASE_URL:undefined}, {DATABASE_URL:'postgres://vb_app:synthetic@localhost/test'},
     {LOCAL_DISPOSABLE_TEST:'true'}, {DISPOSABLE_DATABASE_EVIDENCE:'fake.json'},
     {LOCAL_DATABASE_WRITE_APPROVAL:'migration:vb_disposable_test'}, {DISPOSABLE_DATABASE_NAME:'vb_disposable_test'},
     {DATABASE_SCHEMA:undefined}, {DATABASE_SCHEMA:'public'}, {DATABASE_SSL_MODE:'disable'},
-    {DATABASE_CONNECTION_MODE:'transaction'},
+    {DATABASE_CONNECTION_MODE:'transaction'}, {DATABASE_CONNECTION_MODE:'direct'}, {DATABASE_CONNECTION_MODE:undefined},
     {MIGRATION_DATABASE_URL:'postgres://vb_migrator:synthetic@localhost:55432/vb_disposable_test'},
     {MIGRATION_DATABASE_URL:candidate.MIGRATION_DATABASE_URL.replace(':5432',':6543')},
-    {MIGRATION_DATABASE_URL:candidate.MIGRATION_DATABASE_URL.replace('vb_migrator:','postgres:')},
-    {MIGRATION_DATABASE_URL:candidate.MIGRATION_DATABASE_URL.replace('vb_migrator:','vb_app:')},
-    {MIGRATION_DATABASE_URL:candidate.MIGRATION_DATABASE_URL.replace(target.directHostname,'db.'+'z'.repeat(20)+'.supabase.co')},
+    {MIGRATION_DATABASE_URL:candidate.MIGRATION_DATABASE_URL.replace('vb_migrator.','postgres.')},
+    {MIGRATION_DATABASE_URL:candidate.MIGRATION_DATABASE_URL.replace('vb_migrator.','vb_app.')},
+    {MIGRATION_DATABASE_URL:candidate.MIGRATION_DATABASE_URL.replace(target.sessionPoolerHostname,'aws-1-us-east-1.pooler.supabase.com')},
+    {MIGRATION_DATABASE_URL:candidate.MIGRATION_DATABASE_URL.replace(target.sessionPoolerHostname,target.directHostname)},
+    {MIGRATION_DATABASE_URL:'postgres://vb_migrator:synthetic-unit-only@'+target.directHostname+':5432/postgres'},
     {MIGRATION_DATABASE_URL:candidate.MIGRATION_DATABASE_URL+'?options=-c%20role=postgres'},
     {MIGRATION_DATABASE_URL:candidate.MIGRATION_DATABASE_URL.replace(':synthetic-unit-only@','@')},
-    {DATABASE_CONNECTION_MODE:'session'}, // A direct hostname/role must not pass as Session Pooler.
-  ])('refuses local, elevated, mixed credentials or unsafe mode: %p', extra => {
-    expect(() => reviewHostedMigrationConnection({...candidate,...extra},target)).toThrow()
+  ])('refuses local, elevated, mixed credentials, direct or unsafe mode: %p', extra => {
+    expect(() => reviewHostedMigrationConnection({...candidate,...extra},target,pin)).toThrow()
   })
   test('pooler username project suffix must match the independent review input', () => {
-    expect(() => reviewHostedMigrationConnection({...candidate,DATABASE_CONNECTION_MODE:'session',
-      MIGRATION_DATABASE_URL:'postgres://vb_migrator.'+'z'.repeat(20)+':synthetic@'+target.sessionPoolerHostname+':5432/postgres'},target)).toThrow()
+    expect(() => reviewHostedMigrationConnection({...candidate,
+      MIGRATION_DATABASE_URL:'postgres://vb_migrator.'+'z'.repeat(20)+':synthetic@'+target.sessionPoolerHostname+':5432/postgres'},target,pin)).toThrow()
   })
 })
 
@@ -185,13 +199,13 @@ test('temporary schema is last in startup, bootstrap defaults and migration tran
 
 describe('approved North Virginia metadata remains non-executing',()=>{
   test('us-east-1 and its Session Pooler format are accepted for offline review only',async()=>{
-    const plan=prepareHostedMigrationPlan(await loadMigrations(),target)
+    const plan=prepareHostedMigrationPlan(await loadMigrations(),target,pin)
     expect(plan.target?.region).toBe('us-east-1');expect(plan.executionAuthorized).toBe(false);expect(plan.databaseContacted).toBe(false)
   })
   test('the former Ohio target is rejected',()=>{
-    expect(()=>validateHostedTargetReview({...target,region:'us-east-2',sessionPoolerHostname:'aws-0-us-east-2.pooler.supabase.com'})).toThrow()
+    expect(()=>validateHostedTargetReview({...target,region:'us-east-2',sessionPoolerHostname:'aws-0-us-east-2.pooler.supabase.com'},pin)).toThrow()
   })
   test('an Ohio pooler cannot be mislabeled as North Virginia',()=>{
-    expect(()=>validateHostedTargetReview({...target,sessionPoolerHostname:'aws-0-us-east-2.pooler.supabase.com'})).toThrow()
+    expect(()=>validateHostedTargetReview({...target,sessionPoolerHostname:'aws-0-us-east-2.pooler.supabase.com'},pin)).toThrow()
   })
 })

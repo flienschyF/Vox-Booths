@@ -125,7 +125,7 @@ async function main(args: string[]) {
         exists(select 1 from pg_catalog.pg_namespace n where pg_catalog.has_schema_privilege('vb_app',n.oid,'CREATE')) as schema_create`
       assert.equal(r.temp,false);assert.equal(r.db_create,false);assert.equal(r.schema_create,false);details.runtimeAcl=r
     },true)
-    await check('Guarded local migration command applies 0001-0004',async()=>{
+    await check('Guarded local migration command applies every manifest migration',async()=>{
       await migrate(['--apply','--confirm-reviewed-migrations'],e)
       const history=await app`select id,name,sha256 from schema_migrations order by id`
       assert.deepEqual([...history].map(({id,name,sha256}:any)=>({id,name,sha256})),migrations.map(({id,name,sha256})=>({id,name,sha256})))
@@ -139,7 +139,8 @@ async function main(args: string[]) {
     await check('All application tables/sequence/history remain vb_owner-owned',async()=>{
       const rows=await target`select c.relname,pg_catalog.pg_get_userbyid(c.relowner) as owner,c.relrowsecurity as rls
         from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace where n.nspname='voxbazaar' and c.relkind in ('r','S')`
-      assert.equal(rows.length,19);for(const r of rows){assert.equal(r.owner,'vb_owner');assert.equal(r.rls,false)}
+      assert.equal(rows.length,23); // 19 before 0005-0006 added two tables and their identity sequences
+      for(const r of rows){assert.equal(r.owner,'vb_owner');assert.equal(r.rls,false)}
     })
     await check('Bootstrap role defaults and raw/runtime startup paths explicitly put pg_temp last',async()=>{
       for(const [role,password] of [['vb_app',c.appPassword],['vb_migrator',c.migratorPassword]]) {
@@ -240,7 +241,7 @@ async function main(args: string[]) {
       const [identity]=await probe`select current_user as role,current_setting('search_path') as path`;assert.equal(identity.role,'vb_shadow_probe')
       assert.equal(normalizeSearchPath(identity.path),'pg_catalog,voxbazaar,pg_temp')
       const rows=await probe`select id from users`;assert.deepEqual([...rows].map((r:any)=>r.id),['usr_pg_compat'])
-      assert.equal((await probe`select id from schema_migrations`).length,4)
+      assert.equal((await probe`select id from schema_migrations`).length,migrations.length)
       const [schemas]=await probe`select current_schemas(true) as path`
       const tempIndex=schemas.path.findIndex((p:string)=>p.startsWith('pg_temp_'))
       assert(tempIndex>schemas.path.indexOf('voxbazaar'));details.shadowSchemas=schemas.path
@@ -274,7 +275,7 @@ async function main(args: string[]) {
     await check('Final migration rerun and effective local TEMP=false survive shadow probes',async()=>{
       await migrate(['--apply','--confirm-reviewed-migrations'],e)
       const [r]=await target`select pg_catalog.has_database_privilege('vb_app',current_database(),'TEMP') as temp`;assert.equal(r.temp,false)
-      assert.equal((await app`select id from users`).length,1);assert.equal((await app`select id from schema_migrations`).length,4)
+      assert.equal((await app`select id from users`).length,1);assert.equal((await app`select id from schema_migrations`).length,migrations.length)
     })
     await check('Hosted planner --apply rejects locally without constructing a hosted client',async()=>{
       await assert.rejects(()=>hostedPlan(['--apply']),/Hosted execution is unavailable/)
