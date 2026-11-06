@@ -1,6 +1,6 @@
 {
   "format": "voxbazaar-dev-admin-temp-acceptance-v1",
-  "status": "NOT_APPROVED",
+  "status": "APPROVED",
   "scope": "development",
   "productionExcluded": true,
   "projectName": "voxbazaar-development-us-east-1",
@@ -11,8 +11,8 @@
     "publicTempInheritance": true,
     "creatorAdminMemberships": true
   },
-  "approvedBy": null,
-  "approvedAt": null,
-  "expiresAt": null,
+  "approvedBy": "flienschyF",
+  "approvedAt": "2026-11-06T13:44:00Z",
+  "expiresAt": "2026-12-06T13:44:00Z",
   "notes": "INACTIVE. Proposed for activation (see ACTIVATION.md); the owner has not approved this policy. Activation changes only status, approvedBy, approvedAt and expiresAt (at most 90 days after approvedAt; 30 days recommended), and only on the owner's explicit approval. Development project only; never valid for production."
 }

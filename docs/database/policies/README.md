@@ -2,7 +2,7 @@
 
 ## `dev-admin-temp-acceptance.json`: development-only ADMIN/TEMP acceptance
 
-**Status: NOT APPROVED (inactive).** The hosted migration executor (`apps/api/db/apply-hosted.ts`) refuses to run until this record is approved. Activation is proposed in [ACTIVATION.md](ACTIVATION.md), which sets out the exact conditions, residual risks, owner checklist and the four-field activation edit.
+**Status: APPROVED for development only** by the owner `flienschyF` at 2026-11-06T13:44:00Z, expiring 2026-12-06T13:44:00Z. Effective only once the activation PR is merged on `main`. The approval lets `apps/api/db/apply-hosted.ts` pass its trust-policy gate for the pinned development project; every hosted step still needs its own approval. Conditions, residual risks and the four-field edit are in [ACTIVATION.md](ACTIVATION.md); operating rules and the vendor authorization checklist are in [DEV_ACTIVATION_SECURITY.md](DEV_ACTIVATION_SECURITY.md).
 
 **Why the record exists.** Two Supabase behaviours conflict with the strict local migration policy:
 

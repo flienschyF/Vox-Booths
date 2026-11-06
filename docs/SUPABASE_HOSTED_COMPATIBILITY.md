@@ -1,6 +1,6 @@
 # VoxBazaar v3 - Supabase hosted compatibility preparation
 
-Current update (2026-11-07, issue #4): the target is the new development project `voxbazaar-development-us-east-1` (us-east-1, PostgreSQL 17.11, Session pooler). Its reference is pinned in code by SHA-256 only; the plain reference is never committed. A read-only preflight against it found a clean, empty project; the evidence is kept privately outside Git. The hosted executor `apps/api/db/apply-hosted.ts` is implemented and rehearsed on local PostgreSQL 17, but it **cannot run**: the development-only ADMIN/TEMP trust policy record is committed as `NOT_APPROVED`. See [Hosted executor](#hosted-executor-dbapply-hostedts-implemented-not-authorized-to-run). No hosted bootstrap, role, password, migration or seed has been performed.
+Current update (2026-11-07, issue #4): the target is the new development project `voxbazaar-development-us-east-1` (us-east-1, PostgreSQL 17.11, Session pooler). Its reference is pinned in code by SHA-256 only; the plain reference is never committed. A read-only preflight against it found a clean, empty project; the evidence is kept privately outside Git. The hosted executor `apps/api/db/apply-hosted.ts` is implemented and rehearsed on local PostgreSQL 17, but it **cannot run** until the owner-approved development-only ADMIN/TEMP activation (approved 2026-11-06T13:44:00Z, expires 2026-12-06T13:44:00Z) is merged, and even then each hosted step below needs its own approval. See [Hosted executor](#hosted-executor-dbapply-hostedts-implemented-not-authorized-to-run). No hosted bootstrap, role, password, migration or seed has been performed.
 
 Earlier update (2026-11-06): the approved target is a NEW North Virginia project (us-east-1). Legacy Ohio metadata is excluded. PostgreSQL 17 local rehearsal is now documented in [POSTGRESQL_17_COMPATIBILITY_RESULTS.md](POSTGRESQL_17_COMPATIBILITY_RESULTS.md); hosted behavior remains unverified and all ADMIN/TEMP approvals remain pending. Statements below about the original offline preparation are historical unless marked current.
 
@@ -16,7 +16,7 @@ This document proposes policy; it does NOT accept the creator ADMIN or runtime T
 | Managed PUBLIC TEMP and PG16 creator ADMIN behavior | SUPPORTED BY DOCUMENTATION |
 | Development project identity, region, Session pooler endpoint, CA | VERIFIED by owner Dashboard values and a read-only preflight (2026-11-06); reference pinned by SHA-256 |
 | Hosted PostgreSQL version, roles, memberships, TEMP/ADMIN facts, extensions, default ACLs (pre-bootstrap) | OBSERVED READ-ONLY: PostgreSQL 17.11; no vb_* roles; empty public; PUBLIC TEMP; pg_net/pg_cron not installed |
-| Development-only ADMIN/TEMP trust policy | PREPARED, **NOT APPROVED** (`docs/database/policies/dev-admin-temp-acceptance.json`) |
+| Development-only ADMIN/TEMP trust policy | **APPROVED by owner** for development only, 2026-11-06T13:44:00Z to 2026-12-06T13:44:00Z, effective on merge (`docs/database/policies/dev-admin-temp-acceptance.json`) |
 | Hosted executor | IMPLEMENTED and rehearsed locally on PostgreSQL 17.11; refuses to run until the policy record is approved |
 | SSL enforcement, bootstrap, passwords, hosted apply, remote seeding | NOT PERFORMED; each needs separate approval |
 

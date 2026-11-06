@@ -1,6 +1,6 @@
 # Proposal: activate the development-only ADMIN/TEMP trust policy
 
-**Status: PROPOSED, NOT APPROVED.** This document and its pull request do not approve anything. `dev-admin-temp-acceptance.json` stays `NOT_APPROVED`, with no approver and no dates, until the project owner explicitly approves activation. Until then, `apps/api/db/apply-hosted.ts` refuses to run (`TRUST_POLICY_NOT_ACTIVE`).
+**Status: APPROVED by the owner (`flienschyF`) on 2026-11-06T13:44:00Z for the development project only, expiring 2026-12-06T13:44:00Z.** The approval takes effect only when the activation PR is merged on `main`. It authorizes nothing hosted by itself; see [DEV_ACTIVATION_SECURITY.md](DEV_ACTIVATION_SECURITY.md) for operating rules and the remaining approvals. This document was proposed in PR #50; the text below is unchanged apart from this status.
 
 ## What activation would accept
 

@@ -133,7 +133,12 @@ try {
   }
   const historyExists = async () => (await su`select to_regclass('voxbazaar.schema_migrations') is not null as present`)[0].present
 
-  await check('The committed NOT_APPROVED record blocks the executor before any connection', async () => {
+  await check('A NOT_APPROVED record blocks the executor before any connection', async () => {
+    const before = connects
+    await expectRefusal('TRUST_POLICY_NOT_ACTIVE', null, { trustPolicy: { ...approved, status: 'NOT_APPROVED', approvedBy: null, approvedAt: null, expiresAt: null }, connect: localMigrator() })
+    assert.equal(connects, before); assert.equal(await historyExists(), false)
+  })
+  await check('The committed approval does not authorize the rehearsal project before any connection', async () => {
     const before = connects
     await expectRefusal('TRUST_POLICY_NOT_ACTIVE', null, { connect: localMigrator() })
     assert.equal(connects, before); assert.equal(await historyExists(), false)
