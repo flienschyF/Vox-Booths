@@ -92,7 +92,7 @@ Final local verification: 413 offline API tests; 26 web tests; 114 primary Postg
 
 ## Unresolved risks
 
-1. **No PostgreSQL 17 test yet.** Supabase runs PostgreSQL 17, and only 16.15 was available locally.
+1. **Hosted version/behavior unverified.** PostgreSQL 17.11 has now passed a separate local rehearsal (see ../POSTGRESQL_17_COMPATIBILITY_RESULTS.md). This does not verify any Supabase-managed instance.
 2. **Status rules duplicated.** The transition list exists in both `packages/shared` and 0005. A test compares them, but a flow change needs a new migration in the same PR.
 3. **Deferred totals check at commit.** A future flow that inserts an order's vendor orders across several transactions would be refused.
 4. **History unattributed** until the API sets `vbx.actor`.
@@ -105,4 +105,4 @@ Final local verification: 413 offline API tests; 26 web tests; 114 primary Postg
 3. Store credentials only in the private environment folder, outside Git. Use separate `DATABASE_URL` (`vb_app`) and `MIGRATION_DATABASE_URL` (`vb_migrator`) values with strong random passwords, plus `DATABASE_SSL_CA_FILE` pointing to the Supabase root CA. The old `SUPABASE_CA_CERT_PATH` name is ignored by `main`.
 4. Run the read-only preflight in `docs/SUPABASE_HOSTED_COMPATIBILITY.md` to confirm the project is empty and to record PostgreSQL version, roles, default privileges and extensions. Run it with separate approval.
 5. Decide how hosted migrations are applied: an executor meeting the listed controls, or an approved manual procedure. Accept or replace the bootstrap ADMIN-grant policy.
-6. Rehearse 0001-0007 locally on PostgreSQL 17 before any hosted apply.
+6. Review the completed local PostgreSQL 17 rehearsal, verify the actual new hosted version/extensions, and retain separate hosted execution approval before any apply.

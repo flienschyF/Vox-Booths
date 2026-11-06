@@ -1,5 +1,7 @@
 # VoxBazaar v3 - Supabase hosted compatibility preparation
 
+Current update (2026-11-06): the approved target is a NEW North Virginia project (us-east-1). Legacy Ohio metadata is excluded. PostgreSQL 17 local rehearsal is now documented in [POSTGRESQL_17_COMPATIBILITY_RESULTS.md](POSTGRESQL_17_COMPATIBILITY_RESULTS.md); hosted behavior remains unverified and all ADMIN/TEMP approvals remain pending. Statements below about the original offline preparation are historical unless marked current.
+
 Prepared offline, 2026-11-05. Integration base: ab6da0550ee44be60a1caf81797f106a0d7b9e57.
 No hosted connection, SQL, bootstrap, migration, seed, service startup or Stripe call was performed.
 This document proposes policy; it does NOT accept the creator ADMIN or runtime TEMP risks.
@@ -14,7 +16,7 @@ This document proposes policy; it does NOT accept the creator ADMIN or runtime T
 | ADMIN operator and hosted TEMP policies; future read-only access and later writes | REQUIRES EXPLICIT USER APPROVAL |
 | Hosted apply, bootstrap and remote seeding | BLOCKED; no hosted executor is enabled |
 
-The only intended hosted project is the user-provisioned voxbazaar-development, specific region East US (Ohio), us-east-2. Its real project reference and endpoints have NOT been supplied or independently verified. No real hostname is invented here.
+The intended hosted target is a new, empty voxbazaar-development project in East US (North Virginia), us-east-1. Its NEW project reference and exact Dashboard endpoints have not been supplied or independently verified. Never reuse the legacy Ohio project, endpoints or credentials. Project name and input-file assertions alone do not establish identity.
 
 The existing local migrate/seed/database integration paths remain tied to their independently enrolled Windows-native PostgreSQL 16 cluster on [::1]:55432. No hosted variable selects a different policy in those commands. Their native filesystem, cluster, process, credential, SQL identity and action-approval checks remain intact. Reset remains disabled. The four migration files and manifest are unchanged.
 
@@ -64,7 +66,7 @@ An optional --target-review-file accepts a credential-free JSON review record co
 
 - projectRef: the actual 20-character project reference from Dashboard, not an example
 
-- region: us-east-2
+- region: us-east-1
 
 - environment: development
 

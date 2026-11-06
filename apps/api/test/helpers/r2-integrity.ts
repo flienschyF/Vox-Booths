@@ -11,7 +11,7 @@ export async function r2IntegrityChecks(context: {
   verifyCluster(): Promise<void>
 }) {
   const { admin, migrations, check } = context
-  assert.match(context.databasePrefix, /^vb_isolated_[a-f0-9]{12}$/)
+  assert.match(context.databasePrefix, /^vb_(?:isolated_|pg17_disposable_)[a-f0-9]{12}$/)
   let sequence = 0
   let active: SQL[] = []
   async function database() {
@@ -19,7 +19,7 @@ export async function r2IntegrityChecks(context: {
     active = []
     await context.verifyCluster()
     const name = context.databasePrefix + '_r2_' + (++sequence)
-    assert.match(name, /^vb_isolated_[a-f0-9]{12}_r2_[0-9]+$/)
+    assert.match(name, /^vb_(?:isolated_|pg17_disposable_)[a-f0-9]{12}_r2_[0-9]+$/)
     await admin.unsafe('CREATE DATABASE "' + name + '"')
     const owner = context.connect('admin', name), app = context.connect('runtime', name), migrator = context.connect('migration', name)
     active = [owner,app,migrator]

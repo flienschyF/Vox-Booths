@@ -2,6 +2,7 @@
 // Run only against a newly initialized private cluster with a matching control/PID/system identifier.
 import { SQL } from 'bun'
 import { r2IntegrityChecks } from './helpers/r2-integrity'
+import { pg17CompatibilityChecks } from './helpers/postgres17-compatibility'
 import { readFileSync, writeFileSync, realpathSync } from 'node:fs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
@@ -20,11 +21,25 @@ if (!import.meta.main || !process.argv.includes('--run')) {
 const controlPath = process.argv.find(a => a.startsWith('--control-file='))?.slice('--control-file='.length)
 if (!controlPath) throw new Error('A private control file is required')
 const c = JSON.parse(readFileSync(controlPath, 'utf8'))
+const pg17 = process.argv.includes('--profile=pg17')
+const major = pg17 ? 17 : 16
+if (process.argv.some(a => a.startsWith('--profile=') && a !== '--profile=pg17')) throw new Error('Unsupported database test profile')
+if (pg17) {
+  const safety = await import('../db/safety-pg17')
+  const environment = JSON.parse(readFileSync(join(c.root,'environment.json'),'utf8'))
+  const target = safety.assertPg17DatabaseWrite(environment,'migration')
+  assert.equal(c.bin.replace(/\\/g,'/'),safety.POSTGRES17_BIN.replace(/\\/g,'/'))
+  assert.equal(target.database,c.database);assert.equal(target.pid,c.pid)
+  assert.equal(target.systemIdentifier,c.systemIdentifier)
+  assert.equal(realpathSync(target.dataDirectory),realpathSync(c.data))
+  assert.equal(realpathSync(dirname(environment.DISPOSABLE_DATABASE_EVIDENCE)),realpathSync(c.root))
+  assert.equal(c.root.replace(/\\/g,'/').split('/').at(-1),'voxbazaar-pg17-native-'+c.run)
+}
 const normalized = (p: string) => realpathSync(p).replace(/\\/g, '/').toLowerCase()
 assert.match(c.run, /^[a-f0-9]{32}$/)
 assert.equal(c.host, '::1')
 assert.equal(c.port, 55432)
-assert.equal(c.database, 'vb_isolated_' + c.run.slice(0,12))
+assert.equal(c.database, (pg17 ? 'vb_pg17_disposable_' : 'vb_isolated_') + c.run.slice(0,12))
 assert.equal(normalized(dirname(c.root)), normalized(tmpdir()))
 assert.equal(normalized(c.data), normalized(join(c.root,'cluster')))
 assert.equal(readFileSync(join(c.root,'isolation-marker.txt'),'utf8').trim(), c.run)
@@ -39,7 +54,7 @@ assert.equal(nativeMetadata.match(/Database system identifier:\s*(\d+)/)?.[1], c
 const recheck = process.argv.includes('--recheck')
 const postflight = process.argv.includes('--postflight')
 const results: {name:string;status:'PASS'|'FAIL'|'SKIP'|'RISK';detail?:string;code?:string}[] = []
-const secrets: string[] = [c.adminPassword,c.migratorPassword,c.appPassword,c.operatorPassword].filter(Boolean)
+const secrets: string[] = [c.adminPassword,c.migratorPassword,c.appPassword,c.operatorPassword,c.shadowPassword].filter(Boolean)
 const redact = (input: unknown) => {
   let s=String(input)
   for(const value of secrets) s=s.split(value).join('[REDACTED]')
@@ -145,8 +160,8 @@ async function main() {
     (select system_identifier::text from pg_control_system()) as system_id`
   assert.equal(provenance.role,c.adminUser);assert.equal(provenance.database,'postgres')
   assert(['::1','::1/128'].includes(provenance.host), 'Unexpected server address');assert.equal(provenance.port,c.port);assert.equal(provenance.system_id,c.systemIdentifier)
-  assert(provenance.version>=160000&&provenance.version<170000);assert.equal(normalized(provenance.data),normalized(c.data))
-  results.push({name:'Native and SQL server provenance matches the fresh PostgreSQL 16 cluster',status:'PASS'})
+  assert(provenance.version>=major*10000&&provenance.version<(major+1)*10000);assert.equal(normalized(provenance.data),normalized(c.data))
+  results.push({name:'Native and SQL server provenance matches the fresh PostgreSQL ' + major + ' cluster',status:'PASS'})
   if(postflight) {
     target=rawClient(c.adminUser,c.adminPassword,c.database)
     const roles=await target`select rolname,rolcanlogin,rolinherit,rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls
@@ -169,7 +184,7 @@ async function main() {
       grantor.oid::int as grantor_oid,m.admin_option,m.inherit_option,m.set_option from pg_auth_members m join pg_roles parent on parent.oid=m.roleid
       join pg_roles member on member.oid=m.member join pg_roles grantor on grantor.oid=m.grantor
       where parent.rolname='vb_owner' and member.rolname='vb_bootstrap_operator'`
-    await check('Bootstrap owner membership exactly matches the PG16 automatic creator ADMIN grant',async()=>{
+    await check('Bootstrap owner membership exactly matches the PostgreSQL 16+ automatic creator ADMIN grant',async()=>{
       assert.equal(membership.operator_owner,true)
       assert.equal(creatorGrants.length,1)
       const grant=creatorGrants[0]!
@@ -304,8 +319,18 @@ async function main() {
   await check('Private-database TEMP resolution removes the runtime DDL path',async()=>{
     const [r]=await target`select has_database_privilege('vb_app',current_database(),'TEMP') as temp`;assert.equal(r.temp,false)
   })
+  if(pg17) await check('PG17: runtime and migration SQL identities match independent native enrollment',async()=>{
+    const safety=await import('../db/safety-pg17'),e=JSON.parse(readFileSync(join(c.root,'environment.json'),'utf8'))
+    await safety.verifyPg17Connection(migrator,safety.assertPg17DatabaseWrite(e,'migration'))
+    const runtime={...e,DATABASE_URL:uri('vb_app',c.appPassword),LOCAL_DATABASE_WRITE_APPROVAL:'integration:'+c.database}
+    await safety.verifyPg17Connection(app,safety.assertPg17DatabaseWrite(runtime,'integration'))
+  })
   schemaReady=await check('Apply the exact committed migrations in manifest order',async()=>{
-    assert.deepEqual(await executeMigrations(migrationDriver(migrator),migrations),migrations.map(m=>m.name))
+    if(pg17) {
+      const {main}=await import('../db/migrate-pg17')
+      await main(['--apply','--confirm-reviewed-migrations'],JSON.parse(readFileSync(join(c.root,'environment.json'),'utf8')))
+      assert.deepEqual([...await app`select name from schema_migrations order by id`].map(r=>r.name),migrations.map(m=>m.name))
+    } else assert.deepEqual(await executeMigrations(migrationDriver(migrator),migrations),migrations.map(m=>m.name))
   })
   if(!schemaReady)return
   await check('Migration history and SHA-256 receipts match the committed manifest',async()=>{
@@ -683,6 +708,20 @@ async function main() {
       assert.equal(r.definer,!['vendor_orders_check_transition','validate_existing_financials'].includes(r.proname),r.proname)
     }
   })
+  if (pg17) await pg17CompatibilityChecks({admin,owner:target,app,migrator,database:c.database,shadowPassword:c.shadowPassword,migrations,check,
+    connect(role,database=c.database) {
+      if(role==='admin')return rawClient(c.adminUser,c.adminPassword,database)
+      if(role==='shadow')return rawClient('vb_pg17_shadow',c.shadowPassword,database)
+      const client=createDatabaseClient(loadDatabaseConfig({NODE_ENV:'test',DATABASE_SCHEMA:'voxbazaar',DATABASE_SSL_MODE:'disable',
+        DATABASE_URL:uri('vb_app',c.appPassword,database),MIGRATION_DATABASE_URL:uri('vb_migrator',c.migratorPassword,database)},role))
+      pools.push(client);return client
+    },
+    async verifyCluster() {
+      const [r]=await admin`select (select system_identifier::text from pg_control_system()) as id,current_setting('data_directory') as data,
+        current_setting('server_version_num')::int as major,inet_server_port() as port`
+      assert.equal(r.id,c.systemIdentifier);assert.equal(normalized(r.data),normalized(c.data));assert(r.major>=170000&&r.major<180000);assert.equal(r.port,55432)
+    }
+  })
   await check('No external fetch/Stripe API was invoked',async()=>assert.equal(externalCalls,0))
 
 }
@@ -736,7 +775,7 @@ try {
   if(!recheck && !postflight && schemaReady)try{await tlsChecks()}catch(e:any){results.push({name:'TLS prerequisite',status:'FAIL',detail:redact(e?.message||e)})}
   else if(!recheck && !postflight) skip('TLS and later runtime checks','Migration/schema prerequisites did not complete.')
   await Promise.allSettled(pools.map(pool=>pool.close({timeout:3})))
-  const report={environment:{postgres:'16.15',host:'::1',port:c.port,pid:c.pid,database:c.database,systemIdentifier:c.systemIdentifier,
+  const report={environment:{postgres:pg17?'17.11':'16.15',host:'::1',port:c.port,pid:c.pid,database:c.database,systemIdentifier:c.systemIdentifier,
       dataDirectory:c.data,bootstrapSource:'apps/api/db/bootstrap/roles.sql',head:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim()},
     migrations:migrations.map(({id,name,sha256})=>({id,name,sha256})),results,
     totals:{pass:results.filter(r=>r.status==='PASS').length,fail:results.filter(r=>r.status==='FAIL').length,skip:results.filter(r=>r.status==='SKIP').length,risk:results.filter(r=>r.status==='RISK').length}}

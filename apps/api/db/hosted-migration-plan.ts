@@ -7,7 +7,7 @@ export interface HostedTargetReview {
   format: 'voxbazaar-supabase-review-v1'
   projectName: 'voxbazaar-development'
   projectRef: string
-  region: 'us-east-2'
+  region: 'us-east-1'
   environment: 'development'
   dedicatedProject: true
   database: 'postgres'
@@ -23,12 +23,12 @@ export function validateHostedTargetReview(value: unknown): HostedTargetReview {
   if (Object.keys(t).some(k => !allowed.includes(k)) ||
       t.format !== 'voxbazaar-supabase-review-v1' || t.projectName !== 'voxbazaar-development' ||
       typeof t.projectRef !== 'string' || !/^[a-z0-9]{20}$/.test(t.projectRef) ||
-      t.region !== 'us-east-2' || t.environment !== 'development' || t.dedicatedProject !== true ||
+      t.region !== 'us-east-1' || t.environment !== 'development' || t.dedicatedProject !== true ||
       t.database !== 'postgres' || t.schema !== 'voxbazaar' || (!t.directHostname && !t.sessionPoolerHostname)) return refuse()
   // Validate supplied endpoint metadata; never infer a pooler host from the region.
   if (t.directHostname !== undefined && t.directHostname !== 'db.' + t.projectRef + '.supabase.co') return refuse()
   if (t.sessionPoolerHostname !== undefined && (typeof t.sessionPoolerHostname !== 'string' ||
-      !/^aws-[0-9]+-us-east-2\.pooler\.supabase\.com$/.test(t.sessionPoolerHostname))) return refuse()
+      !/^aws-[0-9]+-us-east-1\.pooler\.supabase\.com$/.test(t.sessionPoolerHostname))) return refuse()
   // Return a copy so subsequent mutation of the input cannot change a prepared review.
   return Object.freeze({ ...t })
 }
