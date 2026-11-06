@@ -16,6 +16,10 @@ import { assessMigrationPrivileges, type MigrationPrivilegeFacts } from './migra
 
 export const TRUST_POLICY_PATH = new URL('../../../docs/database/policies/dev-admin-temp-acceptance.json', import.meta.url)
 export const MAX_APPROVAL_DAYS = 90
+// The only operator and bootstrap superuser observed on the pinned project (read-only preflight, 2026-11-06).
+// Pinned so an approval record cannot quietly accept a different role's creator-ADMIN grants.
+export const HOSTED_OPERATOR_ROLE = 'postgres'
+export const HOSTED_BOOTSTRAP_SUPERUSER = 'supabase_admin'
 const APP_ROLES = ['vb_owner', 'vb_migrator', 'vb_app'] as const
 const ROLE_NAME = /^[a-z_][a-z0-9_]{0,62}$/
 
@@ -61,6 +65,7 @@ export function assertActiveTrustPolicy(value: unknown, expected: { projectName:
   if (typeof r.operatorRole !== 'string' || !ROLE_NAME.test(r.operatorRole) || typeof r.bootstrapSuperuser !== 'string' ||
       !ROLE_NAME.test(r.bootstrapSuperuser) || r.operatorRole === r.bootstrapSuperuser ||
       (APP_ROLES as readonly string[]).includes(r.operatorRole)) return fail('invalid roles')
+  if (r.operatorRole !== HOSTED_OPERATOR_ROLE || r.bootstrapSuperuser !== HOSTED_BOOTSTRAP_SUPERUSER) return fail('invalid roles')
   if (!r.accepted || r.accepted.publicTempInheritance !== true || r.accepted.creatorAdminMemberships !== true ||
       Object.keys(r.accepted).length !== 2) return fail('accepted facts incomplete')
   if (typeof r.approvedBy !== 'string' || !r.approvedBy.trim() || r.approvedBy.length > 100) return fail('approver missing')
