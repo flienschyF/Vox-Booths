@@ -55,7 +55,8 @@ const pin: HostedIdentityPin = { projectName: target.projectName, projectRefSha2
 const now = new Date()
 const approved = { format: 'voxbazaar-dev-admin-temp-acceptance-v1', status: 'APPROVED', scope: 'development', productionExcluded: true,
   projectName: pin.projectName, projectRefSha256: pin.projectRefSha256, operatorRole: 'postgres', bootstrapSuperuser: 'supabase_admin',
-  accepted: { publicTempInheritance: true, creatorAdminMemberships: true }, approvedBy: 'local-rehearsal-only',
+  // Synthetic record for the synthetic rehearsal project only; the validator accepts only the owner as approver.
+  accepted: { publicTempInheritance: true, creatorAdminMemberships: true }, approvedBy: 'flienschyF',
   approvedAt: new Date(now.getTime() - 60_000).toISOString().replace(/\.\d+Z$/, 'Z'), expiresAt: new Date(now.getTime() + 86400_000).toISOString().replace(/\.\d+Z$/, 'Z') }
 const hostedEnv = { NODE_ENV: 'staging', DATABASE_SCHEMA: 'voxbazaar', DATABASE_CONNECTION_MODE: 'session', DATABASE_SSL_CA_FILE: join(root, 'unused-ca.crt'),
   MIGRATION_DATABASE_URL: `postgres://vb_migrator.${REF}:${encodeURIComponent(secrets.migrator)}@${target.sessionPoolerHostname}:5432/postgres` }
@@ -133,7 +134,7 @@ try {
   }
   const historyExists = async () => (await su`select to_regclass('voxbazaar.schema_migrations') is not null as present`)[0].present
 
-  await check('The committed NOT_APPROVED record blocks the executor before any connection', async () => {
+  await check('The committed record (bound to the real project) cannot authorize the rehearsal project; refused before any connection', async () => {
     const before = connects
     await expectRefusal('TRUST_POLICY_NOT_ACTIVE', null, { connect: localMigrator() })
     assert.equal(connects, before); assert.equal(await historyExists(), false)

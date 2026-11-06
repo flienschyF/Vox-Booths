@@ -20,6 +20,20 @@ export const MAX_APPROVAL_DAYS = 90
 // Pinned so an approval record cannot quietly accept a different role's creator-ADMIN grants.
 export const HOSTED_OPERATOR_ROLE = 'postgres'
 export const HOSTED_BOOTSTRAP_SUPERUSER = 'supabase_admin'
+// Only the project owner may approve this development risk acceptance. Changing this list is itself a reviewed change.
+export const POLICY_APPROVERS: readonly string[] = Object.freeze(['flienschyF'])
+const GITHUB_LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
+// Whole-second UTC only, e.g. 2026-11-06T13:30:00Z. No offsets, no fractional seconds, no date-only values.
+const UTC_SECOND = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})Z$/
+/** Parses a whole-second UTC timestamp, rejecting impossible dates such as 2026-02-30T00:00:00Z. */
+export function parseUtcSecond(value: unknown): number | null {
+  if (typeof value !== 'string') return null
+  const m = UTC_SECOND.exec(value)
+  if (!m) return null
+  const ms = Date.parse(value)
+  if (!Number.isFinite(ms) || new Date(ms).toISOString() !== value.slice(0, 19) + '.000Z') return null
+  return ms
+}
 const APP_ROLES = ['vb_owner', 'vb_migrator', 'vb_app'] as const
 const ROLE_NAME = /^[a-z_][a-z0-9_]{0,62}$/
 
@@ -68,13 +82,13 @@ export function assertActiveTrustPolicy(value: unknown, expected: { projectName:
   if (r.operatorRole !== HOSTED_OPERATOR_ROLE || r.bootstrapSuperuser !== HOSTED_BOOTSTRAP_SUPERUSER) return fail('invalid roles')
   if (!r.accepted || r.accepted.publicTempInheritance !== true || r.accepted.creatorAdminMemberships !== true ||
       Object.keys(r.accepted).length !== 2) return fail('accepted facts incomplete')
-  if (typeof r.approvedBy !== 'string' || !r.approvedBy.trim() || r.approvedBy.length > 100) return fail('approver missing')
-  const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/
-  if (typeof r.approvedAt !== 'string' || typeof r.expiresAt !== 'string' || !iso.test(r.approvedAt) || !iso.test(r.expiresAt)) return fail('invalid approval window')
-  const approved = Date.parse(r.approvedAt), expires = Date.parse(r.expiresAt), at = now.getTime()
-  if (!(approved <= at) || !(at < expires) || expires - approved > MAX_APPROVAL_DAYS * 86400_000) return fail('approval window not current')
+  if (typeof r.approvedBy !== 'string' || !GITHUB_LOGIN.test(r.approvedBy) || !POLICY_APPROVERS.includes(r.approvedBy)) return fail('approver not authorized')
+  const approved = parseUtcSecond(r.approvedAt), expires = parseUtcSecond(r.expiresAt), at = now.getTime()
+  if (approved === null || expires === null || !(expires > approved)) return fail('invalid approval window')
+  if (expires - approved > MAX_APPROVAL_DAYS * 86400_000) return fail('approval window longer than ' + MAX_APPROVAL_DAYS + ' days')
+  if (!Number.isFinite(at) || !(approved <= at) || !(at < expires)) return fail('approval window not current')
   return Object.freeze({ projectName: r.projectName, projectRefSha256: r.projectRefSha256, operatorRole: r.operatorRole,
-    bootstrapSuperuser: r.bootstrapSuperuser, expiresAt: r.expiresAt })
+    bootstrapSuperuser: r.bootstrapSuperuser, expiresAt: r.expiresAt as string }) // validated by parseUtcSecond above
 }
 
 export interface MembershipFact { role: string; member: string; grantor: string; admin_option: boolean; set_option: boolean; inherit_option: boolean }
