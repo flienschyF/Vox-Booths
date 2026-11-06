@@ -1,6 +1,7 @@
 // Explicit operator-only REAL PostgreSQL checks. Never discovered by the default offline test suite.
 // Run only against a newly initialized private cluster with a matching control/PID/system identifier.
 import { SQL } from 'bun'
+import { r2IntegrityChecks } from './helpers/r2-integrity'
 import { readFileSync, writeFileSync, realpathSync } from 'node:fs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
@@ -359,7 +360,21 @@ async function main() {
   })
 
   await permissionChecks()
-  skip('Existing 14 database integration cases','Their unchanged safety guard requires loopback port 5432, which belongs to an existing service. No guard bypass or existing-database access was attempted.')
+  await r2IntegrityChecks({admin, databasePrefix:c.database, migrations, check,
+    connect(role, database) {
+      if(role==='admin') return rawClient(c.adminUser,c.adminPassword,database)
+      const client=createDatabaseClient(loadDatabaseConfig({NODE_ENV:'test',DATABASE_SCHEMA:'voxbazaar',DATABASE_SSL_MODE:'disable',
+        DATABASE_URL:uri('vb_app',c.appPassword,database),MIGRATION_DATABASE_URL:uri('vb_migrator',c.migratorPassword,database)},role))
+      pools.push(client);return client
+    },
+    async verifyCluster() {
+      const [row]=await admin`select current_setting('data_directory') as data,(select system_identifier::text from pg_control_system()) as system_id,
+        inet_server_addr()::text as host,inet_server_port() as port`
+      assert.equal(normalized(row.data),normalized(c.data));assert.equal(row.system_id,c.systemIdentifier)
+      assert(['::1','::1/128'].includes(row.host));assert.equal(row.port,55432)
+    }
+  })
+  skip('Separate seed-based API suite','Requires its own enrolled synthetic seed target; this in-process harness does not execute that suite.')
   Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:uri('vb_app',c.appPassword),DATABASE_SCHEMA:'voxbazaar',
     DATABASE_CONNECTION_MODE:'direct',DATABASE_SSL_MODE:'disable',DATABASE_SSL_CA_FILE:'',DATABASE_POOL_MAX:'4',
     MIGRATION_DATABASE_URL:'',JWT_SECRET:password(),CORS_ORIGINS:'http://test',PUBLIC_API_URL:'http://test',WEB_URL:'http://test',
@@ -437,6 +452,15 @@ async function main() {
     assert.equal(buyerOrder.order.vendorOrders.length,2)
     assert.equal(buyerOrder.order.buyerId,id('buyer_a'))
     assert.equal((await app`select stock from products where id=${id('product_a')}`)[0].stock,19)
+  })
+  await check('R2 numeric compatibility: real checkout accepts a ten-digit line amount',async()=>{
+    await app`insert into products(id,slug,shop_id,title,category,price_cents,variants,status)
+      values(${id('large_variant')},${id('large-variant')},${id('shop_a')},'Synthetic large amount','isolated-test',100,${app.json({name:'Size',options:[{label:'Large',priceCents:20000000}]})},'published')`
+    const reply=await call('POST','/api/orders',buyerA,{...orderBody,items:[{productId:id('large_variant'),quantity:50,variant:'Large'}]})
+    assert.equal(reply.status,201,JSON.stringify(reply.payload).slice(0,300))
+    assert.equal(reply.payload.data.order.itemsCents,1000000000)
+    const [line]=await app`select line_cents from order_items where order_id=${reply.payload.data.order.id}`
+    assert.equal(line.line_cents,1000000000)
   })
   if(buyerOrder) {
     await check('Another buyer cannot claim an order by matching its contact email',async()=>{
@@ -652,11 +676,11 @@ async function main() {
       has_function_privilege('vb_app',p.oid,'EXECUTE') as app_exec,
       exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE') as public_exec
       from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='voxbazaar' order by p.proname`
-    assert.deepEqual([...rows].map((r:any)=>r.proname),['derive_order_items','orders_check_totals','refunds_check_cap','vendor_orders_check_transition','vendor_orders_derive_items','vendor_orders_record_status'])
+    assert.deepEqual([...rows].map((r:any)=>r.proname),['derive_order_items','orders_check_totals','refunds_check_cap','validate_existing_financials','vendor_orders_check_transition','vendor_orders_derive_items','vendor_orders_record_status'])
     for(const r of rows){
       assert.equal(r.owner,'vb_owner');assert.equal(r.app_exec,false,r.proname);assert.equal(r.public_exec,false,r.proname)
       assert.deepEqual(r.config,['search_path=pg_catalog, voxbazaar, pg_temp'],r.proname)
-      assert.equal(r.definer,r.proname!=='vendor_orders_check_transition',r.proname)
+      assert.equal(r.definer,!['vendor_orders_check_transition','validate_existing_financials'].includes(r.proname),r.proname)
     }
   })
   await check('No external fetch/Stripe API was invoked',async()=>assert.equal(externalCalls,0))
@@ -713,7 +737,7 @@ try {
   else if(!recheck && !postflight) skip('TLS and later runtime checks','Migration/schema prerequisites did not complete.')
   await Promise.allSettled(pools.map(pool=>pool.close({timeout:3})))
   const report={environment:{postgres:'16.15',host:'::1',port:c.port,pid:c.pid,database:c.database,systemIdentifier:c.systemIdentifier,
-      dataDirectory:c.data,bootstrapSource:'apps/api/db/bootstrap/roles.sql',head:'95cfbf48ef1962325795809760ab119a833f9153'},
+      dataDirectory:c.data,bootstrapSource:'apps/api/db/bootstrap/roles.sql',head:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim()},
     migrations:migrations.map(({id,name,sha256})=>({id,name,sha256})),results,
     totals:{pass:results.filter(r=>r.status==='PASS').length,fail:results.filter(r=>r.status==='FAIL').length,skip:results.filter(r=>r.status==='SKIP').length,risk:results.filter(r=>r.status==='RISK').length}}
   writeFileSync(join(c.root,postflight?'results-role-validation.json':recheck?'results-recheck.json':'results.json'),JSON.stringify(report,null,2)+'\n',{mode:0o600})

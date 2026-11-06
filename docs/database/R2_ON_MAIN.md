@@ -27,12 +27,12 @@ Issue #3 settled how the reviewed R2 schema proposal (`docs/database/proposals/r
 | Migration | Adds | Enforced by |
 | --- | --- | --- |
 | `0005_vendor_order_status_integrity.sql` | Allowed status values, and status matching delivery type (ship or pickup). Status **changes** limited to what the API does: the shared `VENDOR_ORDER_FLOW`, cancellation of an open order, and a full refund from any non-terminal or fulfilled status. An append-only `order_status_history` gets one row per insert and per status change, including carrier and tracking. | CHECK constraints; `BEFORE UPDATE OF status` trigger; `SECURITY DEFINER` history trigger |
-| `0006_order_items.sql` | `order_items`, copied from each new vendor order's `items`. Every line must have whole-number `quantity`, `unitCents` and `lineCents` with `line = unit × quantity`; the product must belong to the vendor order's shop; and the lines must add up to `subtotal_cents`. A product with orders can't be deleted, matching the API's archive-instead-of-delete rule. | `SECURITY DEFINER` insert trigger; foreign keys; CHECK constraints |
+| `0006_order_items.sql` | `order_items`, copied from each new vendor order's `items`. Every line must have whole-number JSON numeric `quantity`, `unitCents` and `lineCents` with `line = unit × quantity`; the product must belong to the vendor order's shop; and the lines must add up to `subtotal_cents`. A product with orders can't be deleted, matching the API's archive-instead-of-delete rule. | `SECURITY DEFINER` insert trigger; foreign keys; CHECK constraints |
 | `0007_financial_integrity.sql` | Non-negative amounts; `total = items + shipping + tax`; `payout = subtotal + shipping − platform fee` (tax is never paid out); the payment JSON's provider is `none` or `stripe` and its status `requires_payment`, `paid` or `failed`. Refunds are positive and capped at what the buyer paid for that vendor order, under a row lock, and must reference the vendor order's parent order. Each order's totals must equal the sum of its vendor orders, checked at commit. | CHECK constraints; `BEFORE INSERT` refund trigger; deferred constraint trigger |
 
 **Permissions.** `vb_app` gets `SELECT` only on the new tables. It cannot insert into, update or remove rows from either table, cannot run the trigger functions directly, and already cannot change `vendor_orders.items` (0004). All functions are owned by `vb_owner`, pin `search_path = pg_catalog, voxbazaar, pg_temp`, and grant no `EXECUTE` to `PUBLIC`.
 
-**Existing data.** The migrations validate existing rows. 0005 records one baseline history row per existing vendor order. 0006 copies existing items with the same validation. Inconsistent data stops the migration, and the runner discards it as a whole.
+**Existing data.** The migrations validate existing rows, including parent/vendor aggregates and accumulated refunds in 0007. The runner is atomic per migration, not across the entire batch: if 0007 fails, successful 0005/0006 receipts remain, and 0007 leaves no receipt or partial DDL. No automatic repair occurs. 0005 records one baseline history row per existing vendor order. 0006 copies existing items with the same validation. Inconsistent data stops the migration, and the runner discards it as a whole.
 
 **Recording who changed a status.** The history trigger reads optional transaction-local settings:
 
@@ -46,12 +46,13 @@ The API does not set these yet, so its changes are recorded as `unattributed`. S
 
 ## Migration guard change
 
-`db/migration-plan.ts` used to refuse any migration containing `begin`, which ruled out PL/pgSQL, the only way to write trigger functions. The guard now allows `BEGIN ... END` **only inside** a `CREATE FUNCTION` body written in `plpgsql` or `sql`. The rest of the policy is unchanged or stricter:
+The initial draft's regex policy was blocked by independent review. It is replaced by the SQL-aware tokenizer and conservative declaration parser in `db/migration-sql-policy.ts` (called by `migration-plan.ts`).
 
-- `DROP`, `TRUNCATE`, `DELETE FROM`, `COMMIT`, `ROLLBACK` and `CONCURRENTLY` stay forbidden everywhere, including inside function bodies.
-- Function bodies may not use dynamic `EXECUTE`.
-- Dollar-quoted code outside a function definition, such as a `DO` block, is refused.
-- Every `SECURITY DEFINER` function must pin `search_path = pg_catalog, voxbazaar, pg_temp`.
+- Strings, quoted identifiers, dollar-quoted bodies, line comments and nested block comments are lexed separately. Quoted values do not hide executable statements following them.
+- Destructive/transaction statements, dynamic `EXECUTE`, anonymous `DO` blocks and procedures are refused. Trigger `EXECUTE FUNCTION` and ACL `EXECUTE` privileges remain supported.
+- Function declarations must match the supported narrow grammar: private-schema function name, simple arguments/return type, LANGUAGE plpgsql/sql, a dollar-quoted body and recognized options only. Unsupported forms, ambiguous escapes and unterminated syntax fail closed.
+- Every SECURITY DEFINER declaration requires exactly `pg_catalog, voxbazaar, pg_temp`; comments cannot supply a pin, and trailing/duplicate path settings fail. Function bodies cannot change settings through SET, RESET or set_config.
+- The policy is a review aid, not a sandbox for an attacker authorized to author migrations or control vb_migrator. Manual review remains required.
 
 ## Security implications
 
@@ -64,7 +65,7 @@ RLS stays disabled, as `main` documents. The tenant boundary is API-side authori
 
 ## Testing
 
-Run on 2026-11-06, PostgreSQL 16.15, Windows:
+Initial draft checkpoint (historical; superseded by the independent-review fixes below), 2026-11-06, PostgreSQL 16.15, Windows:
 
 - **Offline API suite:** `bun run test:offline`, 382/382 passed, including 16 new tests:
   - guard policy cases;
@@ -82,6 +83,12 @@ Run on 2026-11-06, PostgreSQL 16.15, Windows:
   The cluster was created for the run and deleted afterwards.
 
 The harness needs a private control file describing a freshly created cluster. Provision one as described in `docs/WINDOWS_POSTGRESQL_INTEGRATION_RESULTS.md`: `initdb` with SCRAM, listening only on `[::1]:55432`, with an isolation marker. Never point it at an existing database.
+
+## Independent-review corrections
+
+All four PR #47 findings are resolved in the follow-up: token-aware policy enforcement; NULL-safe payment JSON checks (provider none only with paid); transactional historical aggregate validation plus a deferred parent-insert check; and full PostgreSQL integer item ranges with bigint multiplication. Migrations 0001-0005 are unchanged. Only draft 0006/0007 checksums change. An existing receipt for an older draft is deliberately refused; do not alter receipts or disable checksum verification. This task performed no hosted application.
+
+Final local verification: 413 offline API tests; 26 web tests; 114 primary PostgreSQL checks; 33 concurrent-migration/ACL rechecks; 13 role checks; and 13 separately enrolled, seeded API tests passed. The primary harness retains one separate-suite marker; that API suite was actually executed independently, with zero skips. The role run retains one explicit, unaccepted ADMIN risk. See [PR47_REVIEW_FIX_RESULTS.md](PR47_REVIEW_FIX_RESULTS.md) for scope, checksums, earlier failures and limitations.
 
 ## Unresolved risks
 

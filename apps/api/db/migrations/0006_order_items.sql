@@ -17,7 +17,7 @@ CREATE TABLE voxbazaar.order_items (
   unit_cents      integer NOT NULL CHECK (unit_cents >= 0),
   line_cents      integer NOT NULL,
   UNIQUE (vendor_order_id, line_no),
-  CHECK (line_cents = unit_cents * quantity)
+  CHECK (line_cents::bigint = unit_cents::bigint * quantity)
 );
 CREATE INDEX order_items_order_idx ON voxbazaar.order_items (order_id);
 CREATE INDEX order_items_product_idx ON voxbazaar.order_items (product_id);
@@ -41,10 +41,19 @@ BEGIN
     line_number := line_number + 1;
     IF jsonb_typeof(item) IS DISTINCT FROM 'object'
        OR jsonb_typeof(item->'productId') IS DISTINCT FROM 'string'
-       OR coalesce(item->>'quantity', '') !~ '^[0-9]{1,9}$'
-       OR coalesce(item->>'unitCents', '') !~ '^[0-9]{1,9}$'
-       OR coalesce(item->>'lineCents', '') !~ '^[0-9]{1,9}$' THEN
+       OR jsonb_typeof(item->'quantity') IS DISTINCT FROM 'number'
+       OR jsonb_typeof(item->'unitCents') IS DISTINCT FROM 'number'
+       OR jsonb_typeof(item->'lineCents') IS DISTINCT FROM 'number'
+       OR coalesce(item->>'quantity', '') !~ '^[0-9]{1,10}$'
+       OR coalesce(item->>'unitCents', '') !~ '^[0-9]{1,10}$'
+       OR coalesce(item->>'lineCents', '') !~ '^[0-9]{1,10}$' THEN
       RAISE EXCEPTION 'VBX_INVALID_ITEMS: vendor order % line % is incomplete', vo.id, line_number USING ERRCODE = '23514';
+    END IF;
+    -- Check before integer casts; bigint arithmetic avoids overflow in the line multiplication.
+    IF (item->>'quantity')::bigint NOT BETWEEN 1 AND 2147483647
+       OR (item->>'unitCents')::bigint NOT BETWEEN 0 AND 2147483647
+       OR (item->>'lineCents')::bigint NOT BETWEEN 0 AND 2147483647 THEN
+      RAISE EXCEPTION 'VBX_INVALID_ITEMS: vendor order % line % exceeds integer range', vo.id, line_number USING ERRCODE = '23514';
     END IF;
     SELECT p.shop_id INTO product_shop FROM voxbazaar.products p WHERE p.id = item->>'productId';
     IF product_shop IS DISTINCT FROM vo.shop_id THEN

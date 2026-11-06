@@ -122,10 +122,10 @@ describe('offline migration plan/checksum and schema compatibility', () => {
       'GRANT SELECT ON TABLE voxbazaar.order_status_history TO vb_app;',
       'GRANT SELECT ON TABLE voxbazaar.order_items TO vb_app;'])
     const functions=later.match(/CREATE FUNCTION [\s\S]*?\bAS \$fn\$/g)!
-    expect(functions).toHaveLength(6)
+    expect(functions).toHaveLength(7)
     for(const f of functions)expect(f).toContain('SET search_path = pg_catalog, voxbazaar, pg_temp')
     for(const name of ['vendor_orders_check_transition()','vendor_orders_record_status()','derive_order_items(voxbazaar.vendor_orders)',
-      'vendor_orders_derive_items()','refunds_check_cap()','orders_check_totals()'])
+      'vendor_orders_derive_items()','refunds_check_cap()','orders_check_totals()','validate_existing_financials()'])
       expect(later).toContain('REVOKE ALL ON FUNCTION voxbazaar.'+name+' FROM PUBLIC;')
   })
   test('the database transition rules match the shared vendor order flow plus cancellation and full refunds', async () => {

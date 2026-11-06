@@ -27,11 +27,11 @@
   {
     "id": "0006",
     "name": "0006_order_items.sql",
-    "sha256": "d819288a80aea931963f5b33b0a34771ee74146cc32d3893905e88486d468ee2"
+    "sha256": "5b4750277368343a3ff31e0acc8489e29ae14df0a06294f371841d47e767e4b7"
   },
   {
     "id": "0007",
     "name": "0007_financial_integrity.sql",
-    "sha256": "762fbdc9ee306664177ead1465058544dcffa934a4bc6021956684e5a016a0db"
+    "sha256": "09a99d6aeef7523b85b154c634dcda9cd61d5bbf4dcad6fb024dfa23ee9b3834"
   }
 ]
