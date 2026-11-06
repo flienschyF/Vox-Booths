@@ -1,8 +1,19 @@
-# Proposal: activate the development-only ADMIN/TEMP trust policy
+# Development-only ADMIN/TEMP trust policy: activation
 
-**Status: PROPOSED, NOT APPROVED.** This document and its pull request do not approve anything. `dev-admin-temp-acceptance.json` stays `NOT_APPROVED`, with no approver and no dates, until the project owner explicitly approves activation. Until then, `apps/api/db/apply-hosted.ts` refuses to run (`TRUST_POLICY_NOT_ACTIVE`).
+**Status: APPROVED by the project owner, effective only once merged to `main`.**
 
-## What activation would accept
+| | |
+| --- | --- |
+| Approver | `flienschyF` (GitHub), the only login the validator accepts |
+| Approved at | `2026-11-06T13:47:30Z` |
+| Expires at | `2026-12-06T13:47:30Z` (30 days) |
+| Scope | Development project `voxbazaar-development-us-east-1` only; never production |
+
+The 30-day window counts from the approval time above, not from the merge. If this change merges later, fewer days remain. After expiry, `apps/api/db/apply-hosted.ts` refuses again on its own.
+
+**What the approval does not authorize.** It does not run anything and is not permission for any hosted step. SSL enforcement, preflight #2, bootstrap, passwords, digest approval, the apply and verification each still need the owner's separate approval, as listed in `docs/SUPABASE_HOSTED_COMPATIBILITY.md`.
+
+## What the activation accepts
 
 Activation applies only to the dedicated development project **`voxbazaar-development-us-east-1`**. The project reference is bound by its SHA-256 (`7762fd6c…596b`), the region is us-east-1, and the connection is the Session pooler. Production is excluded: `scope: "development"` and `productionExcluded: true` cannot change.
 

@@ -16,8 +16,8 @@ This document proposes policy; it does NOT accept the creator ADMIN or runtime T
 | Managed PUBLIC TEMP and PG16 creator ADMIN behavior | SUPPORTED BY DOCUMENTATION |
 | Development project identity, region, Session pooler endpoint, CA | VERIFIED by owner Dashboard values and a read-only preflight (2026-11-06); reference pinned by SHA-256 |
 | Hosted PostgreSQL version, roles, memberships, TEMP/ADMIN facts, extensions, default ACLs (pre-bootstrap) | OBSERVED READ-ONLY: PostgreSQL 17.11; no vb_* roles; empty public; PUBLIC TEMP; pg_net/pg_cron not installed |
-| Development-only ADMIN/TEMP trust policy | PREPARED, **NOT APPROVED** (`docs/database/policies/dev-admin-temp-acceptance.json`) |
-| Hosted executor | IMPLEMENTED and rehearsed locally on PostgreSQL 17.11; refuses to run until the policy record is approved |
+| Development-only ADMIN/TEMP trust policy | APPROVED by the owner (`flienschyF`), development only, `2026-11-06T13:47:30Z` to `2026-12-06T13:47:30Z`, effective once merged (`docs/database/policies/dev-admin-temp-acceptance.json`) |
+| Hosted executor | IMPLEMENTED and rehearsed locally on PostgreSQL 17.11. Usable only inside the approval window, and only after the separately approved SSL enforcement, bootstrap and digest steps |
 | SSL enforcement, bootstrap, passwords, hosted apply, remote seeding | NOT PERFORMED; each needs separate approval |
 
 The hosted target is the new, empty `voxbazaar-development-us-east-1` project in East US (North Virginia), us-east-1, reached through the Session pooler `aws-0-us-east-1.pooler.supabase.com:5432`. The code accepts only this name, this pooler host and a reference whose SHA-256 equals the committed pin. Never reuse the legacy Ohio project, endpoints or credentials. Project name and input-file assertions alone do not establish identity; the pin and the read-only preflight do.

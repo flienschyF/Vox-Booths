@@ -7,6 +7,7 @@ import { loadMigrations, executeMigrations } from '../db/migration-plan'
 import { migrationDriver } from '../db/migration-driver'
 import { HOSTED_IDENTITY_PIN, prepareHostedMigrationPlan, projectRefSha256, type HostedIdentityPin } from '../db/hosted-migration-plan'
 import { assertActiveTrustPolicy, assessHostedPrivileges, expectedMemberships, readTrustPolicyRecord, MAX_APPROVAL_DAYS,
+  POLICY_APPROVERS, parseUtcSecond,
   type ActiveTrustPolicy, type HostedPrivilegeFacts } from '../db/hosted-trust-policy'
 import { applyHosted, main as applyMain, parseHostedApplyArgs, hostedPrivilegeGate, verifyHostedIdentity, HostedApplyRefusal } from '../db/apply-hosted'
 import { fakeMigrationClient } from './helpers/migration-client'
@@ -23,7 +24,7 @@ const approved = {
   format: 'voxbazaar-dev-admin-temp-acceptance-v1', status: 'APPROVED', scope: 'development', productionExcluded: true,
   projectName: pin.projectName, projectRefSha256: pin.projectRefSha256, operatorRole: 'postgres', bootstrapSuperuser: 'supabase_admin',
   accepted: { publicTempInheritance: true, creatorAdminMemberships: true },
-  approvedBy: 'synthetic-owner', approvedAt: '2026-11-09T00:00:00Z', expiresAt: '2026-12-09T00:00:00Z',
+  approvedBy: 'flienschyF', approvedAt: '2026-11-09T00:00:00Z', expiresAt: '2026-12-09T00:00:00Z',
 }
 const sessionEnv = {
   NODE_ENV: 'staging', DATABASE_SCHEMA: 'voxbazaar', DATABASE_CONNECTION_MODE: 'session', DATABASE_SSL_CA_FILE: 'C:\\synthetic\\root-ca.crt',
@@ -51,15 +52,30 @@ async function refusal(fn: () => Promise<unknown>) {
   throw new Error('Expected a hosted refusal')
 }
 
-describe('committed development-only trust policy record', () => {
-  test('is present but INACTIVE: not approved, no approver, no window', async () => {
+describe('committed development-only trust policy record (owner approval, 2026-11-06)', () => {
+  const APPROVED_AT = '2026-11-06T13:47:30Z', EXPIRES_AT = '2026-12-06T13:47:30Z'
+  test('is exactly the owner-approved development record: protected fields unchanged, 30-day window', async () => {
     const record: any = await readTrustPolicyRecord()
-    expect(record.status).toBe('NOT_APPROVED')
-    expect(record.approvedBy).toBeNull(); expect(record.approvedAt).toBeNull(); expect(record.expiresAt).toBeNull()
-    expect(record.scope).toBe('development'); expect(record.productionExcluded).toBe(true)
-    expect(record.projectName).toBe(HOSTED_IDENTITY_PIN.projectName)
-    expect(record.projectRefSha256).toBe(HOSTED_IDENTITY_PIN.projectRefSha256)
-    expect(() => assertActiveTrustPolicy(record, HOSTED_IDENTITY_PIN, NOW)).toThrow('status is not APPROVED')
+    expect(record).toMatchObject({
+      format: 'voxbazaar-dev-admin-temp-acceptance-v1', status: 'APPROVED', scope: 'development', productionExcluded: true,
+      projectName: HOSTED_IDENTITY_PIN.projectName, projectRefSha256: HOSTED_IDENTITY_PIN.projectRefSha256,
+      operatorRole: 'postgres', bootstrapSuperuser: 'supabase_admin',
+      accepted: { publicTempInheritance: true, creatorAdminMemberships: true },
+      approvedBy: 'flienschyF', approvedAt: APPROVED_AT, expiresAt: EXPIRES_AT,
+    })
+    expect(Object.keys(record).sort()).toEqual(['accepted','approvedAt','approvedBy','bootstrapSuperuser','expiresAt','format','notes',
+      'operatorRole','productionExcluded','projectName','projectRefSha256','scope','status'])
+    expect(Date.parse(EXPIRES_AT) - Date.parse(APPROVED_AT)).toBe(30 * 86400_000)
+  })
+  test('is active only inside its window and only for the pinned project', async () => {
+    const record: any = await readTrustPolicyRecord(), at = (iso: string) => new Date(iso)
+    expect(assertActiveTrustPolicy(record, HOSTED_IDENTITY_PIN, at('2026-11-20T00:00:00Z'))).toEqual({ projectName: HOSTED_IDENTITY_PIN.projectName,
+      projectRefSha256: HOSTED_IDENTITY_PIN.projectRefSha256, operatorRole: 'postgres', bootstrapSuperuser: 'supabase_admin', expiresAt: EXPIRES_AT })
+    expect(() => assertActiveTrustPolicy(record, HOSTED_IDENTITY_PIN, at(APPROVED_AT))).not.toThrow()
+    expect(() => assertActiveTrustPolicy(record, HOSTED_IDENTITY_PIN, at('2026-11-06T13:47:29Z'))).toThrow('approval window not current')
+    expect(() => assertActiveTrustPolicy(record, HOSTED_IDENTITY_PIN, at(EXPIRES_AT))).toThrow('approval window not current')
+    expect(() => assertActiveTrustPolicy(record, HOSTED_IDENTITY_PIN, at('2027-01-01T00:00:00Z'))).toThrow('approval window not current')
+    expect(() => assertActiveTrustPolicy(record, pin, at('2026-11-20T00:00:00Z'))).toThrow('project mismatch')
   })
   test('a complete, current, development-only approval for the exact project is accepted', () => {
     expect(policy).toMatchObject({ operatorRole: 'postgres', bootstrapSuperuser: 'supabase_admin', expiresAt: approved.expiresAt })
@@ -70,8 +86,15 @@ describe('committed development-only trust policy record', () => {
     ['production scope', { scope: 'production' }], ['production not excluded', { productionExcluded: false }],
     ['other project name', { projectName: 'voxbazaar-development' }], ['other reference', { projectRefSha256: 'a'.repeat(64) }],
     ['no approver', { approvedBy: null }], ['blank approver', { approvedBy: '  ' }],
+    ['unauthorized approver', { approvedBy: 'someone-else' }], ['approver with different case', { approvedBy: 'FlienschyF' }],
+    ['approver with spaces', { approvedBy: ' flienschyF' }], ['approver as e-mail', { approvedBy: 'flienschy007@gmail.com' }],
     ['approval in the future', { approvedAt: '2026-11-11T00:00:00Z' }], ['expired', { expiresAt: '2026-11-09T12:00:00Z' }],
     ['window longer than 90 days', { expiresAt: '2027-03-01T00:00:00Z' }], ['non-UTC timestamp', { expiresAt: '2026-12-09' }],
+    ['fractional seconds', { approvedAt: '2026-11-09T00:00:00.500Z' }], ['offset timestamp', { approvedAt: '2026-11-09T08:00:00+08:00' }],
+    ['impossible date', { expiresAt: '2026-11-31T00:00:00Z' }], ['impossible time', { approvedAt: '2026-11-09T24:00:00Z' }],
+    ['expiry before approval', { approvedAt: '2026-11-09T00:00:00Z', expiresAt: '2026-11-08T00:00:00Z' }],
+    ['expiry equal to approval', { approvedAt: '2026-11-09T00:00:00Z', expiresAt: '2026-11-09T00:00:00Z' }],
+    ['numeric timestamps', { approvedAt: 1794000000000 }],
     ['operator is an app role', { operatorRole: 'vb_owner' }], ['operator equals superuser', { operatorRole: 'supabase_admin' }],
     ['invalid role name', { bootstrapSuperuser: 'Supabase Admin' }],
     ['partial acceptance', { accepted: { publicTempInheritance: true } }],
@@ -86,37 +109,33 @@ describe('committed development-only trust policy record', () => {
   })
 })
 
-describe('proposed activation of the committed record (ACTIVATION.md); nothing here approves it', () => {
-  // A placeholder login and dates exist only inside this test; the committed record stays NOT_APPROVED.
-  const activate = (record: any, days = 30) => ({ ...record, status: 'APPROVED', approvedBy: 'placeholder-approver-for-tests',
-    approvedAt: '2026-11-09T00:00:00Z', expiresAt: new Date(Date.parse('2026-11-09T00:00:00Z') + days * 86400_000).toISOString().replace(/\.\d+Z$/, 'Z') })
-  test('activation changes exactly status, approvedBy, approvedAt and expiresAt and is then accepted with the committed pin', async () => {
-    const record: any = await readTrustPolicyRecord(), activated = activate(record)
-    expect(Object.keys(activated).filter(k => JSON.stringify(activated[k]) !== JSON.stringify(record[k])).sort())
-      .toEqual(['approvedAt', 'approvedBy', 'expiresAt', 'status'])
-    expect(assertActiveTrustPolicy(activated, HOSTED_IDENTITY_PIN, NOW)).toEqual({ projectName: 'voxbazaar-development-us-east-1',
-      projectRefSha256: HOSTED_IDENTITY_PIN.projectRefSha256, operatorRole: 'postgres', bootstrapSuperuser: 'supabase_admin', expiresAt: activated.expiresAt })
-  })
-  test('the committed record activates for at most 90 days and only within its window', async () => {
+describe('the committed approval cannot be stretched or repurposed', () => {
+  const INSIDE = new Date('2026-11-20T00:00:00Z')
+  const withDates = (record: any, approvedAt: string, days: number) => ({ ...record, approvedAt,
+    expiresAt: new Date(Date.parse(approvedAt) + days * 86400_000).toISOString().replace(/\.\d+Z$/, 'Z') })
+  test('a window of 90 days is the maximum; 91 days is refused', async () => {
     const record: any = await readTrustPolicyRecord()
-    expect(() => assertActiveTrustPolicy(activate(record, 90), HOSTED_IDENTITY_PIN, NOW)).not.toThrow()
-    expect(() => assertActiveTrustPolicy(activate(record, 91), HOSTED_IDENTITY_PIN, NOW)).toThrow('approval window not current')
-    expect(() => assertActiveTrustPolicy(activate(record, 30), HOSTED_IDENTITY_PIN, new Date('2026-12-10T00:00:00Z'))).toThrow('approval window not current')
+    expect(() => assertActiveTrustPolicy(withDates(record, '2026-11-06T13:47:30Z', 90), HOSTED_IDENTITY_PIN, INSIDE)).not.toThrow()
+    expect(() => assertActiveTrustPolicy(withDates(record, '2026-11-06T13:47:30Z', 91), HOSTED_IDENTITY_PIN, INSIDE)).toThrow('longer than 90 days')
   })
   test.each([
     ['production scope', { scope: 'production' }], ['production allowed', { productionExcluded: false }],
     ['another project name', { projectName: 'voxbazaar-development' }], ['another reference hash', { projectRefSha256: 'f'.repeat(64) }],
     ['another operator', { operatorRole: 'vb_bootstrap_operator' }], ['another superuser', { bootstrapSuperuser: 'postgres_admin' }],
     ['narrowed acceptance', { accepted: { publicTempInheritance: true, creatorAdminMemberships: false } }],
-  ])('activation that also changes %s is refused', async (_label, change) => {
+    ['another approver', { approvedBy: 'teammate' }], ['revoked', { status: 'NOT_APPROVED' }],
+  ])('the committed record with %s is refused', async (_label, change) => {
     const record: any = await readTrustPolicyRecord()
-    expect(() => assertActiveTrustPolicy({ ...activate(record), ...change }, HOSTED_IDENTITY_PIN, NOW)).toThrow('Hosted trust policy is not active')
+    expect(() => assertActiveTrustPolicy({ ...record, ...change }, HOSTED_IDENTITY_PIN, INSIDE)).toThrow('Hosted trust policy is not active')
   })
-  test('the committed record keeps the SHA-256 binding and production exclusion and is not approved', async () => {
-    const record: any = await readTrustPolicyRecord()
-    expect(record).toMatchObject({ status: 'NOT_APPROVED', approvedBy: null, approvedAt: null, expiresAt: null, scope: 'development',
-      productionExcluded: true, projectRefSha256: HOSTED_IDENTITY_PIN.projectRefSha256, projectName: HOSTED_IDENTITY_PIN.projectName })
-    expect(record.notes).toContain('INACTIVE')
+  test('the approver allow-list is exactly the project owner and is frozen', () => {
+    expect([...POLICY_APPROVERS]).toEqual(['flienschyF'])
+    expect(Object.isFrozen(POLICY_APPROVERS)).toBe(true)
+  })
+  test('whole-second UTC parsing rejects impossible and non-canonical timestamps', () => {
+    expect(parseUtcSecond('2026-11-06T13:47:30Z')).toBe(Date.parse('2026-11-06T13:47:30Z'))
+    for (const bad of ['2026-02-30T00:00:00Z', '2026-11-06T13:47:30.000Z', '2026-11-06 13:47:30Z', '2026-11-06T13:47:30', '', null, 0])
+      expect(parseUtcSecond(bad)).toBeNull()
   })
 })
 
@@ -201,7 +220,7 @@ describe('hosted executor gates run in order and refuse before connecting', () =
     const e = await refusal(() => applyHosted(parseHostedApplyArgs(args(file, 'c'.repeat(64))), sessionEnv, { pin, trustPolicy: approved, connect: never, now: () => NOW }))
     expect(e.category).toBe('DIGEST_MISMATCH')
   }))
-  test('the committed NOT_APPROVED record blocks execution', () => withTarget(async (_d, file, digest) => {
+  test('the committed record, bound to the real project, cannot authorize another project', () => withTarget(async (_d, file, digest) => {
     const e = await refusal(() => applyHosted(parseHostedApplyArgs(args(file, digest)), sessionEnv, { pin, connect: never, now: () => NOW }))
     expect(e.category).toBe('TRUST_POLICY_NOT_ACTIVE')
   }))
