@@ -1,6 +1,8 @@
 # VoxBazaar v3 - Supabase hosted compatibility preparation
 
-Current update (2026-11-06): the approved target is a NEW North Virginia project (us-east-1). Legacy Ohio metadata is excluded. PostgreSQL 17 local rehearsal is now documented in [POSTGRESQL_17_COMPATIBILITY_RESULTS.md](POSTGRESQL_17_COMPATIBILITY_RESULTS.md); hosted behavior remains unverified and all ADMIN/TEMP approvals remain pending. Statements below about the original offline preparation are historical unless marked current.
+Current update (2026-11-07, issue #4): the target is the new development project `voxbazaar-development-us-east-1` (us-east-1, PostgreSQL 17.11, Session pooler). Its reference is pinned in code by SHA-256 only; the plain reference is never committed. A read-only preflight against it found a clean, empty project; the evidence is kept privately outside Git. The hosted executor `apps/api/db/apply-hosted.ts` is implemented and rehearsed on local PostgreSQL 17, but it **cannot run**: the development-only ADMIN/TEMP trust policy record is committed as `NOT_APPROVED`. See [Hosted executor](#hosted-executor-dbapply-hostedts-implemented-not-authorized-to-run). No hosted bootstrap, role, password, migration or seed has been performed.
+
+Earlier update (2026-11-06): the approved target is a NEW North Virginia project (us-east-1). Legacy Ohio metadata is excluded. PostgreSQL 17 local rehearsal is now documented in [POSTGRESQL_17_COMPATIBILITY_RESULTS.md](POSTGRESQL_17_COMPATIBILITY_RESULTS.md); hosted behavior remains unverified and all ADMIN/TEMP approvals remain pending. Statements below about the original offline preparation are historical unless marked current.
 
 Prepared offline, 2026-11-05. Integration base: ab6da0550ee44be60a1caf81797f106a0d7b9e57.
 No hosted connection, SQL, bootstrap, migration, seed, service startup or Stripe call was performed.
@@ -12,13 +14,15 @@ This document proposes policy; it does NOT accept the creator ADMIN or runtime T
 | --- | --- |
 | Earlier PostgreSQL 16.15/local full-stack evidence | VERIFIED LOCAL, historical; not repeated here |
 | Managed PUBLIC TEMP and PG16 creator ADMIN behavior | SUPPORTED BY DOCUMENTATION |
-| Actual development project metadata, version, roles, TLS, default/extension ACLs | REQUIRES SUPABASE VERIFICATION |
-| ADMIN operator and hosted TEMP policies; future read-only access and later writes | REQUIRES EXPLICIT USER APPROVAL |
-| Hosted apply, bootstrap and remote seeding | BLOCKED; no hosted executor is enabled |
+| Development project identity, region, Session pooler endpoint, CA | VERIFIED by owner Dashboard values and a read-only preflight (2026-11-06); reference pinned by SHA-256 |
+| Hosted PostgreSQL version, roles, memberships, TEMP/ADMIN facts, extensions, default ACLs (pre-bootstrap) | OBSERVED READ-ONLY: PostgreSQL 17.11; no vb_* roles; empty public; PUBLIC TEMP; pg_net/pg_cron not installed |
+| Development-only ADMIN/TEMP trust policy | PREPARED, **NOT APPROVED** (`docs/database/policies/dev-admin-temp-acceptance.json`) |
+| Hosted executor | IMPLEMENTED and rehearsed locally on PostgreSQL 17.11; refuses to run until the policy record is approved |
+| SSL enforcement, bootstrap, passwords, hosted apply, remote seeding | NOT PERFORMED; each needs separate approval |
 
-The intended hosted target is a new, empty voxbazaar-development project in East US (North Virginia), us-east-1. Its NEW project reference and exact Dashboard endpoints have not been supplied or independently verified. Never reuse the legacy Ohio project, endpoints or credentials. Project name and input-file assertions alone do not establish identity.
+The hosted target is the new, empty `voxbazaar-development-us-east-1` project in East US (North Virginia), us-east-1, reached through the Session pooler `aws-0-us-east-1.pooler.supabase.com:5432`. The code accepts only this name, this pooler host and a reference whose SHA-256 equals the committed pin. Never reuse the legacy Ohio project, endpoints or credentials. Project name and input-file assertions alone do not establish identity; the pin and the read-only preflight do.
 
-The existing local migrate/seed/database integration paths remain tied to their independently enrolled Windows-native PostgreSQL 16 cluster on [::1]:55432. No hosted variable selects a different policy in those commands. Their native filesystem, cluster, process, credential, SQL identity and action-approval checks remain intact. Reset remains disabled. The four migration files and manifest are unchanged.
+The existing local migrate/seed/database integration paths remain tied to their independently enrolled Windows-native PostgreSQL 16 cluster on [::1]:55432. No hosted variable selects a different policy in those commands. Their native filesystem, cluster, process, credential, SQL identity and action-approval checks remain intact. Reset remains disabled. The seven migration files (0001-0007) and manifest are unchanged by the hosted work.
 
 ## PUBLIC TEMP compatibility
 
@@ -32,7 +36,7 @@ The pure assessMigrationPrivileges function distinguishes:
 
 For a future hosted assessment, app_other_ddl must describe persistent namespaces; record session temporary namespaces separately. Do not blindly reuse an all-namespace CREATE probe as proof about persistent DDL.
 
-Only the strict local policy is wired into the executable migration driver. The hosted assessment is preparation for a future separately reviewed executor; it is not live verification and cannot grant permission. It does not claim to verify history/TRUNCATE/column ACLs from a limited fact set: those remain mandatory independent hosted gates.
+By default the executable migration driver applies only the strict local policy. Only the hosted executor passes an explicit hosted privilege gate, and that gate passes only with an APPROVED trust policy record and live catalog facts matching it exactly (see below). The pure hosted assessment alone is not live verification and cannot grant permission. It does not claim to verify history/TRUNCATE/column ACLs from a limited fact set: those remain mandatory independent hosted gates.
 
 Runtime/startup, bootstrap role defaults and migration transactions now explicitly use pg_catalog,voxbazaar,pg_temp. Explicit pg_temp LAST avoids PostgreSQL's implicit temporary-relation precedence over application tables. Existing role defaults will require an independently approved change if already installed; merely updating source does not alter any database. The legacy local public path similarly becomes pg_catalog,public,pg_temp.
 
@@ -62,9 +66,9 @@ An optional --target-review-file accepts a credential-free JSON review record co
 
 - format: voxbazaar-supabase-review-v1
 
-- projectName: voxbazaar-development
+- projectName: voxbazaar-development-us-east-1
 
-- projectRef: the actual 20-character project reference from Dashboard, not an example
+- projectRef: the actual 20-character project reference from Dashboard. Its SHA-256 must equal the committed pin in `hosted-migration-plan.ts`; the plain reference stays in the private review file only
 
 - region: us-east-1
 
@@ -76,17 +80,79 @@ An optional --target-review-file accepts a credential-free JSON review record co
 
 - schema: voxbazaar
 
-- directHostname and/or sessionPoolerHostname: exact supplied Connect-dialog hostnames
+- sessionPoolerHostname: required, exactly `aws-0-us-east-1.pooler.supabase.com` (the approved connection mode)
+
+- directHostname: optional and for reference only; if present it must be `db.<projectRef>.supabase.co`. It is never used to connect
 
 Store that review record privately outside Git. Do not put a URL, password, token, approval flag or certificate private key in it. Unknown fields and conflicting names/regions/endpoint formats are refused. Endpoint-format matching and a self-authored dedicatedProject field are NOT identity proof. The planner copies/freezes metadata and hashes its canonical contents with the exact migration metadata. That digest is a review binding, not a signature, trust root or execution approval.
 
-reviewHostedMigrationConnection is a pure helper for future connection review: only a dedicated vb_migrator login, matching reviewed endpoint/project suffix, explicit private schema, port 5432 and verify-full are accepted. It refuses runtime/local-disposable configuration mixed into the operator context. It returns no URL/password and never connects. Even a matching candidate returns identityVerified=false and executionAuthorized=false. The offline CLI needs no credentials and ignores ambient database URLs.
+reviewHostedMigrationConnection is a pure helper for connection review, now Session pooler only: only `DATABASE_CONNECTION_MODE=session`, the pinned pooler host, username `vb_migrator.<projectRef>`, explicit private schema, port 5432 and verify-full are accepted. Direct and transaction-pooler connections are refused. It refuses runtime/local-disposable configuration mixed into the operator context. It returns no URL/password and never connects. Even a matching candidate returns identityVerified=false and executionAuthorized=false. The offline CLI needs no credentials and ignores ambient database URLs.
 
 All --apply, --force, supposed approval flags and ambiguous options are refused before target-file loading. There is no automatic retry, bootstrap, seed or startup hook. An environment value containing supabase, a hostname, port, review digest or confirmation string cannot unlock execution.
 
-## Future hosted executor requirements - NOT implemented or approved
+## Hosted executor: db/apply-hosted.ts (implemented; NOT authorized to run)
 
-Because exact project identity and hosted role authority cannot be proven offline, an executable hosted apply path is deliberately unavailable. Before implementing/enabling one, require independent controls together:
+`db/migrate-hosted.ts` stays offline-only and still refuses `--apply`. Hosted apply is a separate command:
+
+~~~text
+bun --no-env-file db/apply-hosted.ts --apply --confirm-reviewed-migrations \
+  --target-review-file <private review JSON> --review-digest <64-hex digest from db:plan:hosted> \
+  [--evidence-file <new private file>]
+~~~
+
+**Before connecting**, it refuses unless every gate passes, in this order:
+
+1. **Arguments.** Every flag is given exactly once. Unknown flags, approval or force flags, and policy-file overrides are refused.
+2. **Target review.** The private review file matches the committed pin: the name, the reference's SHA-256, us-east-1, the exact Session pooler host, database `postgres` and schema `voxbazaar`.
+3. **Digest.** `--review-digest` equals the digest `db:plan:hosted --target-review-file` prints for that same file and the current migration manifest. Any change to the target or to any migration checksum invalidates it.
+4. **Trust policy.** The committed record `docs/database/policies/dev-admin-temp-acceptance.json` is `APPROVED`: development scope, production excluded, an approver, a current window of at most 90 days, and this exact project. It is read from the repository only.
+5. **Connection review.** `MIGRATION_DATABASE_URL` is `vb_migrator.<ref>` at the pinned pooler on port 5432 with `verify-full`. `DATABASE_CONNECTION_MODE=session` and `DATABASE_SSL_CA_FILE` (the Supabase root CA) are required, and no runtime `DATABASE_URL` or local-disposable variables may be present. The client then applies PR #2's checks: a CA file is required for Supabase hosts, plus password strength and `NODE_TLS_REJECT_UNAUTHORIZED`.
+
+**After connecting**, it checks read-only:
+- `current_user` and `session_user` are `vb_migrator`;
+- the database is `postgres` on PostgreSQL 17.x;
+- `voxbazaar` is owned by `vb_owner`;
+- `anon`, `authenticated`, `service_role` and `authenticator` have no USAGE or CREATE on `voxbazaar`.
+
+It then runs the unchanged `executeMigrations` / `migrationDriver` protocol: one reserved session and advisory lock, checksums, and one transaction per migration under `SET LOCAL ROLE vb_owner`. The driver receives a **hosted privilege gate** instead of the local TEMP rule. The gate passes only when:
+- every local denial still holds;
+- `vb_app` has TEMP only through PUBLIC, with no direct grant;
+- the memberships involving `vb_*` roles are exactly the creator-ADMIN rows from the bootstrap superuser plus `vb_migrator` → `vb_owner` (SET on; ADMIN and INHERIT off).
+
+Afterwards it re-reads the history in a READ ONLY transaction and requires it to equal the manifest.
+
+**Output.** Errors print one fixed category (for example `TRUST_POLICY_NOT_ACTIVE`), never provider text, URLs, hosts, passwords or the plain reference. The optional evidence file is created new (never overwritten), readable only by its owner, and records the result, applied migration names, server version, digest, reference hash, the policy expiry, and `exitCode`.
+
+**What it deliberately does not do:** bootstrap roles, set passwords, enable SSL enforcement, seed, retry, or run against any other project. The local migrate and seed commands and their PG16 and PG17 enrollment checks are unchanged.
+
+**Local rehearsal** (`test/hosted-executor.rehearsal.ts`, PostgreSQL 17.11, throwaway cluster) imitates the relevant Supabase setup: a `supabase_admin` bootstrap superuser, a non-superuser CREATEROLE `postgres` operator, the API roles, PUBLIC TEMP, default ACLs and a PostgREST-style DDL event trigger. It runs the real `roles.sql` and the real executor with a synthetic approval. It does not imitate Supavisor, TLS hostname verification or provider-managed roles beyond these.
+
+### Separate approvals required before any hosted write
+
+1. **Trust policy:** a PR activating `dev-admin-temp-acceptance.json` (`APPROVED`, approver, approval and expiry dates), reviewed and merged by the owner.
+2. **SSL enforcement:** turned ON in the Dashboard (this restarts the database briefly). Then:
+   - rerun the read-only preflight with `verify-full`; it must succeed and record its exit code;
+   - confirm a `sslmode=disable` attempt with `-w` (no password sent) is refused.
+3. **Read-only preflight #2**, with the exit code captured, compared against the first.
+4. **Bootstrap:** `bootstrap/roles.sql` run as `postgres` over the Session pooler with `verify-full`, as one transaction. Then `\password vb_migrator` and `\password vb_app`. `\password` sends a SCRAM verifier, so no plain password appears in SQL or logs.
+5. **Read-only post-bootstrap check** of the role attributes and the exact membership and TEMP shape.
+6. **Login checks** as `vb_migrator.<ref>` and `vb_app.<ref>` through the pooler (`SELECT current_user`).
+7. **Digest approval:** run `db:plan:hosted --target-review-file`; the owner approves the printed `reviewDigest`.
+8. **Apply:** run `db/apply-hosted.ts` with that digest.
+9. **Read-only post-migration verification**, plus evidence recorded outside Git.
+
+Seeding, API deployment and production remain out of scope.
+
+### Rollback limitations
+
+- **Bootstrap** is one transaction. Once committed, undoing it means dropping the schema and roles, which is destructive and needs separate approval. For this empty development project the simplest fallback is a new project.
+- **The creator ADMIN grant** is recorded by `supabase_admin` and cannot be revoked by `postgres`.
+- **Migrations** are forward-only and each one is all-or-nothing. Partial progress resumes on rerun; fixes ship as new migrations. After any failure, inspect history read-only before retrying.
+- **SSL enforcement** can be switched back off, but every change restarts the database.
+
+## Hosted executor requirements (original list; addressed by db/apply-hosted.ts as described above)
+
+Because exact project identity and hosted role authority cannot be proven offline, an executable hosted apply path was deliberately unavailable. These controls were required together:
 
 1. Pin the exact Dashboard project reference, dedicated development purpose, region, database, endpoints, reviewed source commit and migration manifest.
 
@@ -134,7 +200,9 @@ Bun runtime pool defaults to 4 (configurable 1..20), idle timeout 30s, connectio
 
 On Windows, direct Supabase endpoints normally need IPv6 unless an IPv4 add-on is present. The shared Session Pooler offers IPv4. Future approved checks can use existing Windows DNS/network tools and installed clients; no Docker, WSL, VM, software install, firewall, service or OS change is needed. Obtain actual endpoints from Connect, never construct a pooler hostname from the region.
 
-## Exact future read-only preflight procedure - NOT run here
+## Exact read-only preflight procedure
+
+Performed once by the owner on 2026-11-06 against `voxbazaar-development-us-east-1` (read-only transaction ending in ROLLBACK; evidence kept privately outside Git). Repeat it after SSL enforcement is enabled and after bootstrap, as listed in the approval sequence above.
 
 Obtain separate approval for READ-ONLY access before any step below that contacts the project. Keep local seed/integration flags and credentials unset. Do not invoke local native test harnesses or bootstrap/migration/seed scripts.
 

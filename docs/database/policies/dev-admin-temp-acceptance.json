@@ -1,0 +1,18 @@
+{
+  "format": "voxbazaar-dev-admin-temp-acceptance-v1",
+  "status": "NOT_APPROVED",
+  "scope": "development",
+  "productionExcluded": true,
+  "projectName": "voxbazaar-development-us-east-1",
+  "projectRefSha256": "7762fd6c04b815fb794364d90bef7d680099da562cf2d161710c689e973c596b",
+  "operatorRole": "postgres",
+  "bootstrapSuperuser": "supabase_admin",
+  "accepted": {
+    "publicTempInheritance": true,
+    "creatorAdminMemberships": true
+  },
+  "approvedBy": null,
+  "approvedAt": null,
+  "expiresAt": null,
+  "notes": "INACTIVE. Prepared structure only; the owner has not approved this policy. Activation requires a separate, owner-approved pull request that sets status to APPROVED with approvedBy, approvedAt and an expiresAt at most 90 days later. Development project only; never valid for production."
+}
