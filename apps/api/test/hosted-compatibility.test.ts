@@ -14,10 +14,10 @@ import { loadDatabaseConfig } from '../src/lib/database-config'
 // Deliberately fake, format-only metadata. No real project, password or database is contacted.
 const target = {
   format: 'voxbazaar-supabase-review-v1', projectName: 'voxbazaar-development',
-  projectRef: 'abcdefghijklmnopqrst', region: 'us-east-2', environment: 'development',
+  projectRef: 'abcdefghijklmnopqrst', region: 'us-east-1', environment: 'development',
   dedicatedProject: true, database: 'postgres', schema: 'voxbazaar',
   directHostname: 'db.abcdefghijklmnopqrst.supabase.co',
-  sessionPoolerHostname: 'aws-0-us-east-2.pooler.supabase.com',
+  sessionPoolerHostname: 'aws-0-us-east-1.pooler.supabase.com',
 }
 const candidate = {
   NODE_ENV:'staging', DATABASE_SCHEMA:'voxbazaar',
@@ -80,7 +80,7 @@ describe('offline target metadata is not proof of project identity', () => {
   })
   test.each([
     null, [], 'supabase', {}, {...target,projectName:'voxbazaar-production'},
-    {...target,region:'us-east-1'}, {...target,environment:'production'}, {...target,dedicatedProject:false},
+    {...target,region:'us-east-2'}, {...target,environment:'production'}, {...target,dedicatedProject:false},
     {...target,projectRef:'supabase'}, {...target,database:'vb_disposable_test'}, {...target,schema:'public'},
     {...target,directHostname:'db.'+'z'.repeat(20)+'.supabase.co'},
     {...target,sessionPoolerHostname:'localhost'}, {...target,sessionPoolerHostname:'aws-0-us-west-2.pooler.supabase.com'}, {...target,sessionPoolerHostname:'pooler.supabase.com.evil.test'},
@@ -93,7 +93,7 @@ describe('offline target metadata is not proof of project identity', () => {
     const migrations=await loadMigrations(), plan=prepareHostedMigrationPlan(migrations,target)
     const reordered=Object.fromEntries(Object.entries(target).reverse())
     expect(prepareHostedMigrationPlan(migrations,reordered).reviewDigest).toBe(plan.reviewDigest)
-    expect(prepareHostedMigrationPlan(migrations,{...target,sessionPoolerHostname:'aws-1-us-east-2.pooler.supabase.com'}).reviewDigest).not.toBe(plan.reviewDigest)
+    expect(prepareHostedMigrationPlan(migrations,{...target,sessionPoolerHostname:'aws-1-us-east-1.pooler.supabase.com'}).reviewDigest).not.toBe(plan.reviewDigest)
     expect(prepareHostedMigrationPlan(migrations.map((m,i)=>i?m:{...m,sha256:'a'.repeat(64)}),target).reviewDigest).not.toBe(plan.reviewDigest)
     expect(prepareHostedMigrationPlan(migrations).target).toBeNull()
   })
@@ -181,4 +181,17 @@ test('temporary schema is last in startup, bootstrap defaults and migration tran
   const fake=fakeMigrationClient()
   await executeMigrations(migrationDriver(fake.client),await loadMigrations())
   expect(fake.events).toContain('set local search_path = pg_catalog, voxbazaar, pg_temp')
+})
+
+describe('approved North Virginia metadata remains non-executing',()=>{
+  test('us-east-1 and its Session Pooler format are accepted for offline review only',async()=>{
+    const plan=prepareHostedMigrationPlan(await loadMigrations(),target)
+    expect(plan.target?.region).toBe('us-east-1');expect(plan.executionAuthorized).toBe(false);expect(plan.databaseContacted).toBe(false)
+  })
+  test('the former Ohio target is rejected',()=>{
+    expect(()=>validateHostedTargetReview({...target,region:'us-east-2',sessionPoolerHostname:'aws-0-us-east-2.pooler.supabase.com'})).toThrow()
+  })
+  test('an Ohio pooler cannot be mislabeled as North Virginia',()=>{
+    expect(()=>validateHostedTargetReview({...target,sessionPoolerHostname:'aws-0-us-east-2.pooler.supabase.com'})).toThrow()
+  })
 })

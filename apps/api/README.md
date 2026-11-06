@@ -34,6 +34,20 @@ Credentials in a URL must be percent-encoded. Deployed JWT_SECRET values that ar
 
 The seven versioned files (0001-0007) and SHA-256 manifest are in `db/migrations`; 0005-0007 add database integrity checks adapted from R2 (see `docs/database/R2_ON_MAIN.md`). Dry-run verifies local ordering/checksums only; it does not inspect remote history. Execution requires `--apply --confirm-reviewed-migrations`, a reviewed bootstrap and separate approval. The CLI now additionally requires the enrolled Windows-native disposable target; hosted apply remains unavailable. The separate db:plan:hosted command validates only local review inputs/manifest and never imports a SQL client. See [SUPABASE_HOSTED_COMPATIBILITY.md](../../docs/SUPABASE_HOSTED_COMPATIBILITY.md) for PUBLIC TEMP compatibility, unaccepted ADMIN policy and the future read-only preflight. Neither a review file nor a hosted environment flag authorizes execution. Migrations refuse unversioned private data, legacy public commerce objects, unknown history or changed checksums.
 
+## Explicit PostgreSQL 17 compatibility profile
+
+The existing PG16 guard and migrate/seed/reset entry points are unchanged. PG17 has a separate archive-pinned Windows profile, native evidence format and private database namespace. A profile flag, URL or port alone never authorizes SQL. The hosted planner now accepts only approved North Virginia (us-east-1) review metadata; hosted apply remains disabled.
+
+After separate approval, from the repository root, the operator-only provisioner is:
+
+~~~powershell
+powershell.exe -NoProfile -NonInteractive -File apps/api/test/run-postgres17.ps1 -Run
+~~~
+
+It verifies the EDB ZIP and 68 pinned executable/DLL hashes, creates a fresh private cluster on [::1]:55432, generates synthetic credentials outside Git, runs the PG17 profile and stops only its cluster. It never registers a service or modifies PG16. Without -Run it does not connect or start a server. It requires the reviewed user-local binaries; it does not download software.
+
+From apps/api, db:plan:pg17 is offline only; db/migrate-pg17.ts --apply --confirm-reviewed-migrations accepts only positively enrolled PG17 targets. The ordinary PG16 seed/API suite is not repointed at PG17. See [PG17 results and commands](../../docs/POSTGRESQL_17_COMPATIBILITY_RESULTS.md) for exact coverage and limitations.
+
 ## Synthetic local seed and integration tests
 
 No account is created by the default seed command. There are no fixed seed passwords. Approved local execution generates independent 192-bit random passwords at runtime for Buyer A/B, synthetic sellers and all three staff roles. Additional catalog sellers retain existing fixture relationships. Passwords are hashed with the same Argon2id implementation as authentication. Explicit CLI credential export is exclusive, never logged, outside every Git checkout and requires a caller-reviewed private directory ACL on Windows.
