@@ -1,6 +1,7 @@
 // Explicit operator-only REAL PostgreSQL checks. Never discovered by the default offline test suite.
 // Run only against a newly initialized private cluster with a matching control/PID/system identifier.
 import { SQL } from 'bun'
+import { r2IntegrityChecks } from './helpers/r2-integrity'
 import { readFileSync, writeFileSync, realpathSync } from 'node:fs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
@@ -84,7 +85,7 @@ async function permissionChecks() {
   await check('All private tables and sequences are owned by vb_owner; RLS is not accidentally enabled',async()=>{
     const rows=await target`select c.relname,pg_get_userbyid(c.relowner) as owner,c.relrowsecurity as rls
       from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='voxbazaar' and c.relkind in ('r','S')`
-    assert.equal(rows.filter((r:any)=>r.relname!=='audit_log_id_seq').length,18)
+    assert.equal(rows.filter((r:any)=>r.relname!=='audit_log_id_seq').length,22) // 18 before 0005; plus order_status_history, order_items and their identity sequences
     for(const row of rows){assert.equal(row.owner,'vb_owner');assert.equal(row.rls,false)}
   })
   await check('Effective vb_app grants have no schema/database CREATE, TEMP or owner membership',async()=>{
@@ -115,6 +116,15 @@ async function permissionChecks() {
     ['UPDATE transfer amount','UPDATE voxbazaar.seller_transfer_operations SET amount_cents=1 WHERE false'],
     ['UPDATE transfer key',"UPDATE voxbazaar.seller_transfer_operations SET idempotency_key='forbidden' WHERE false"],
     ['UPDATE webhook identity',"UPDATE voxbazaar.stripe_webhook_events SET event_id='evt_forbidden' WHERE false"],
+    // 0005-0007: history and line items are written only by vb_owner triggers.
+    ['INSERT status history',"INSERT INTO voxbazaar.order_status_history(vendor_order_id,order_id,to_status,actor,actor_type) VALUES ('x','x','shipped','forged','system')"],
+    ['UPDATE status history',"UPDATE voxbazaar.order_status_history SET actor='forged' WHERE false"],
+    ['DELETE status history','DELETE FROM voxbazaar.order_status_history WHERE false'],
+    ['INSERT order items',"INSERT INTO voxbazaar.order_items(vendor_order_id,order_id,shop_id,line_no,product_id,title,quantity,unit_cents,line_cents) VALUES ('x','x','x',1,'x','x',1,1,1)"],
+    ['UPDATE order items','UPDATE voxbazaar.order_items SET unit_cents=0 WHERE false'],
+    ['DELETE order items','DELETE FROM voxbazaar.order_items WHERE false'],
+    ['UPDATE vendor order items','UPDATE voxbazaar.vendor_orders SET items=items WHERE false'],
+    ['Call item derivation directly','SELECT voxbazaar.derive_order_items(NULL::voxbazaar.vendor_orders)'],
   ]
   for(const [label,statement]of deniedQueries)await check('Runtime denied: '+label,async()=>{
     await denied(()=>app.begin(async tx=>{await tx.unsafe(statement!);throw new Error('Unexpected privilege; rolling back test probe')}))
@@ -257,9 +267,9 @@ async function main() {
       const first=make(),second=make()
       const settled=await Promise.allSettled([executeMigrations(migrationDriver(first),migrations),executeMigrations(migrationDriver(second),migrations)])
       const applied=settled.flatMap(r=>r.status==='fulfilled'?r.value:[])
-      assert.equal(applied.length,4)
+      assert.equal(applied.length,migrations.length)
       for(const r of settled)if(r.status==='rejected')assert.match(String(r.reason),/advisory lock/)
-      assert.equal((await fresh`select id from voxbazaar.schema_migrations`).length,4)
+      assert.equal((await fresh`select id from voxbazaar.schema_migrations`).length,migrations.length)
     })
     return
   }
@@ -294,7 +304,7 @@ async function main() {
   await check('Private-database TEMP resolution removes the runtime DDL path',async()=>{
     const [r]=await target`select has_database_privilege('vb_app',current_database(),'TEMP') as temp`;assert.equal(r.temp,false)
   })
-  schemaReady=await check('Apply the exact committed migrations 0001-0004',async()=>{
+  schemaReady=await check('Apply the exact committed migrations in manifest order',async()=>{
     assert.deepEqual(await executeMigrations(migrationDriver(migrator),migrations),migrations.map(m=>m.name))
   })
   if(!schemaReady)return
@@ -304,13 +314,13 @@ async function main() {
   })
   await check('Safe no-op rerun preserves vb_app SELECT on migration history',async()=>{
     assert.deepEqual(await executeMigrations(migrationDriver(migrator),migrations),[])
-    assert.equal((await app`select id from schema_migrations`).length,4)
+    assert.equal((await app`select id from schema_migrations`).length,migrations.length)
   })
   await check('Applied checksum mismatch fails closed and preserves readiness SELECT',async()=>{
     try {
       await target`update voxbazaar.schema_migrations set sha256 = ${'0'.repeat(64)} where id='0001'`
       await assert.rejects(()=>executeMigrations(migrationDriver(migrator),migrations),/checksum/)
-      assert.equal((await app`select id from schema_migrations`).length,4)
+      assert.equal((await app`select id from schema_migrations`).length,migrations.length)
     } finally {
       await target`update voxbazaar.schema_migrations set sha256 = ${migrations[0]!.sha256} where id='0001'`
     }
@@ -329,7 +339,7 @@ async function main() {
       await tx.unsafe('REVOKE ALL ON TABLE voxbazaar.schema_migrations FROM vb_app')
       await tx.unsafe('SELECT 1/0')
     }))
-    assert.equal((await app`select id from schema_migrations`).length,4)
+    assert.equal((await app`select id from schema_migrations`).length,migrations.length)
   })
   await check('A held advisory lock rejects another migrator without changing history',async()=>{
     const reserved=await target.reserve()
@@ -339,18 +349,32 @@ async function main() {
     } finally {
       await reserved`select pg_advisory_unlock(${MIGRATION_LOCK[0]},${MIGRATION_LOCK[1]})`;reserved.release()
     }
-    assert.equal((await app`select id from schema_migrations`).length,4)
+    assert.equal((await app`select id from schema_migrations`).length,migrations.length)
   })
   await check('Concurrent independent migrators serialize or reject safely',async()=>{
     const second=configuredClient('migration')
     const results=await Promise.allSettled([executeMigrations(migrationDriver(migrator),migrations),executeMigrations(migrationDriver(second),migrations)])
     assert(results.some(r=>r.status==='fulfilled'))
     for(const result of results)if(result.status==='rejected')assert.match(String(result.reason),/advisory lock/)
-    assert.equal((await app`select id from schema_migrations`).length,4)
+    assert.equal((await app`select id from schema_migrations`).length,migrations.length)
   })
 
   await permissionChecks()
-  skip('Existing 14 database integration cases','Their unchanged safety guard requires loopback port 5432, which belongs to an existing service. No guard bypass or existing-database access was attempted.')
+  await r2IntegrityChecks({admin, databasePrefix:c.database, migrations, check,
+    connect(role, database) {
+      if(role==='admin') return rawClient(c.adminUser,c.adminPassword,database)
+      const client=createDatabaseClient(loadDatabaseConfig({NODE_ENV:'test',DATABASE_SCHEMA:'voxbazaar',DATABASE_SSL_MODE:'disable',
+        DATABASE_URL:uri('vb_app',c.appPassword,database),MIGRATION_DATABASE_URL:uri('vb_migrator',c.migratorPassword,database)},role))
+      pools.push(client);return client
+    },
+    async verifyCluster() {
+      const [row]=await admin`select current_setting('data_directory') as data,(select system_identifier::text from pg_control_system()) as system_id,
+        inet_server_addr()::text as host,inet_server_port() as port`
+      assert.equal(normalized(row.data),normalized(c.data));assert.equal(row.system_id,c.systemIdentifier)
+      assert(['::1','::1/128'].includes(row.host));assert.equal(row.port,55432)
+    }
+  })
+  skip('Separate seed-based API suite','Requires its own enrolled synthetic seed target; this in-process harness does not execute that suite.')
   Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:uri('vb_app',c.appPassword),DATABASE_SCHEMA:'voxbazaar',
     DATABASE_CONNECTION_MODE:'direct',DATABASE_SSL_MODE:'disable',DATABASE_SSL_CA_FILE:'',DATABASE_POOL_MAX:'4',
     MIGRATION_DATABASE_URL:'',JWT_SECRET:password(),CORS_ORIGINS:'http://test',PUBLIC_API_URL:'http://test',WEB_URL:'http://test',
@@ -429,6 +453,15 @@ async function main() {
     assert.equal(buyerOrder.order.buyerId,id('buyer_a'))
     assert.equal((await app`select stock from products where id=${id('product_a')}`)[0].stock,19)
   })
+  await check('R2 numeric compatibility: real checkout accepts a ten-digit line amount',async()=>{
+    await app`insert into products(id,slug,shop_id,title,category,price_cents,variants,status)
+      values(${id('large_variant')},${id('large-variant')},${id('shop_a')},'Synthetic large amount','isolated-test',100,${app.json({name:'Size',options:[{label:'Large',priceCents:20000000}]})},'published')`
+    const reply=await call('POST','/api/orders',buyerA,{...orderBody,items:[{productId:id('large_variant'),quantity:50,variant:'Large'}]})
+    assert.equal(reply.status,201,JSON.stringify(reply.payload).slice(0,300))
+    assert.equal(reply.payload.data.order.itemsCents,1000000000)
+    const [line]=await app`select line_cents from order_items where order_id=${reply.payload.data.order.id}`
+    assert.equal(line.line_cents,1000000000)
+  })
   if(buyerOrder) {
     await check('Another buyer cannot claim an order by matching its contact email',async()=>{
       assert.equal((await call('GET','/api/orders/'+buyerOrder.order.id,buyerB)).status,403)
@@ -472,7 +505,7 @@ async function main() {
         values(${orderId},'synthetic@example.test',${randomBytes(16).toString('hex')},${app.json({fullName:'Synthetic financial fixture'})},1000,100,60,1160,
         ${app.json({provider:'stripe',status,intentId:intent,...(status==='paid'?{chargeId:'ch_'+label+'_'+suffix}:{})})})`
       await tx`insert into vendor_orders(id,order_id,shop_id,items,delivery,processing_days,subtotal_cents,shipping_cents,tax_cents,platform_fee_cents,payout_cents,status,history)
-        values(${vendorId},${orderId},${id('shop_a')},${app.json([{productId:id('product_a'),title:'Synthetic Product',quantity:1}])},'ship',
+        values(${vendorId},${orderId},${id('shop_a')},${app.json([{productId:id('product_a'),title:'Synthetic Product',quantity:1,unitCents:1000,lineCents:1000}])},'ship',
         ${app.json([1,2])},1000,100,60,50,1050,${vendorStatus},${app.json([])})`
     })
     return{orderId,vendorId,intent}
@@ -539,6 +572,117 @@ async function main() {
     const refunds=createRefundService(paymentStore,(async()=>{throw new Error('No provider call expected')}) as any)
     await assert.rejects(()=>refunds.refund({orderId:f.orderId,vendorOrderId:f.vendorId,kind:'admin',amountCents:100,reason:'Synthetic race',actor:'test'}),(e:any)=>e.code==='REFUND_REQUIRES_RECONCILIATION')
   })
+  // ---------------- Migrations 0005-0007: R2-derived integrity on main's architecture (issue #3) ----------------
+  async function constraintViolation(fn:()=>Promise<unknown>,message?:RegExp) {
+    try {await fn()} catch(e:any) {assert.equal(e.errno,'23514',redact(e.message));if(message)assert.match(String(e.message),message);return}
+    throw new Error('Expected PostgreSQL check_violation (23514)')
+  }
+  const vendorOrdersOf=async(orderId:string)=>[...await app`select id,status,subtotal_cents,items from vendor_orders where order_id=${orderId} order by id`]
+  if(buyerOrder) {
+    await check('0006: real checkout derives order_items that match each vendor order',async()=>{
+      for(const vo of await vendorOrdersOf(buyerOrder.order.id)){
+        const lines=await app`select line_no,product_id,quantity,unit_cents,line_cents from order_items where vendor_order_id=${vo.id} order by line_no`
+        assert.equal(lines.length,vo.items.length)
+        assert.equal(lines.reduce((a:number,l:any)=>a+l.line_cents,0),vo.subtotal_cents)
+        lines.forEach((l:any,i:number)=>{assert.equal(l.product_id,vo.items[i].productId);assert.equal(l.line_cents,vo.items[i].lineCents);assert.equal(l.unit_cents*l.quantity,l.line_cents)})
+      }
+    })
+    await check('0005: real checkout records an initial status row per vendor order',async()=>{
+      for(const vo of await vendorOrdersOf(buyerOrder.order.id)){
+        const rows=await app`select from_status,to_status,actor,actor_type from order_status_history where vendor_order_id=${vo.id} order by id`
+        assert.deepEqual([...rows].map((r:any)=>({...r})),[{from_status:null,to_status:vo.status,actor:'unattributed',actor_type:'unattributed'}])
+      }
+    })
+    await check('0005: seller shipping through the real API appends history; the database refuses invalid transitions',async()=>{
+      const own=buyerOrder.order.vendorOrders.find((v:any)=>v.shopId===id('shop_a'))
+      const reply=await call('PATCH','/api/seller/orders/'+own.id,tokens.get(id('seller_a')),{status:'shipped',carrier:'USPS',tracking:'synthetic-track'})
+      assert.equal(reply.status,200,JSON.stringify(reply.payload).slice(0,300))
+      const [last]=await app`select from_status,to_status,carrier,tracking from order_status_history where vendor_order_id=${own.id} order by id desc limit 1`
+      assert.deepEqual({...last},{from_status:'awaiting_shipment',to_status:'shipped',carrier:'USPS',tracking:'synthetic-track'})
+      await constraintViolation(()=>app`update vendor_orders set status='awaiting_shipment' where id=${own.id}`,/VBX_INVALID_TRANSITION/)
+      await constraintViolation(()=>app`update vendor_orders set status='ready_for_pickup' where id=${own.id}`)
+      await constraintViolation(()=>app`update vendor_orders set status='lost' where id=${own.id}`)
+      assert.equal((await app`select status from vendor_orders where id=${own.id}`)[0].status,'shipped')
+    })
+    await check('0005: transaction-local actor settings are recorded; unknown actor types are refused',async()=>{
+      const own=buyerOrder.order.vendorOrders.find((v:any)=>v.shopId===id('shop_a'))
+      await app.begin(async tx=>{
+        await tx`select set_config('vbx.actor',${id('seller_a')+'@example.test'},true),set_config('vbx.actor_type','seller',true),set_config('vbx.reason','Delivered by courier',true)`
+        await tx`update vendor_orders set status='delivered' where id=${own.id}`
+      })
+      const [last]=await app`select from_status,to_status,actor,actor_type,reason from order_status_history where vendor_order_id=${own.id} order by id desc limit 1`
+      assert.deepEqual({...last},{from_status:'shipped',to_status:'delivered',actor:id('seller_a')+'@example.test',actor_type:'seller',reason:'Delivered by courier'})
+      const other=buyerOrder.order.vendorOrders.find((v:any)=>v.shopId===id('shop_b'))
+      await constraintViolation(()=>app.begin(async tx=>{
+        await tx`select set_config('vbx.actor','someone',true),set_config('vbx.actor_type','robot',true)`
+        await tx`update vendor_orders set status='shipped',carrier='USPS',tracking='t' where id=${other.id}`
+      }))
+      assert.equal((await app`select status from vendor_orders where id=${other.id}`)[0].status,'awaiting_shipment')
+    })
+  }
+  await check('0005: payment cancellation and refunds are recorded in status history',async()=>{
+    for(const [label,status] of [['cancel','cancelled'],['refund','refunded']] as const){
+      const rows=await app`select from_status,to_status from order_status_history where vendor_order_id=${id('vo_'+label)} order by id`
+      assert.deepEqual([...rows].map((r:any)=>({...r})),[{from_status:null,to_status:'awaiting_shipment'},{from_status:'awaiting_shipment',to_status:status}])
+    }
+  })
+  await check('0007: the database caps refunds and rejects refunds for the wrong order',async()=>{
+    const f=await financialFixture('cap','paid')
+    const refund=(amount:number,orderId=f.orderId)=>app`insert into refunds(id,order_id,vendor_order_id,amount_cents,reason,actor)
+      values(${'rfd_'+randomBytes(6).toString('hex')},${orderId},${f.vendorId},${amount},'Synthetic cap','isolated-test')`
+    await refund(1000)
+    await constraintViolation(()=>refund(161),/VBX_REFUND_EXCEEDS_TOTAL/)
+    await constraintViolation(()=>refund(0))
+    await constraintViolation(()=>refund(10,id('order_refund')),/VBX_REFUND_ORDER_MISMATCH/)
+    await refund(160)
+    assert.equal((await app`select coalesce(sum(amount_cents),0)::int as total from refunds where vendor_order_id=${f.vendorId}`)[0].total,1160)
+  })
+  await check('0007: concurrent direct refunds serialize on the vendor order and never exceed the total',async()=>{
+    const f=await financialFixture('caprace','paid')
+    const attempt=()=>app.begin(async tx=>{await tx`insert into refunds(id,order_id,vendor_order_id,amount_cents,reason,actor)
+      values(${'rfd_'+randomBytes(6).toString('hex')},${f.orderId},${f.vendorId},700,'Synthetic race','isolated-test')`;await Bun.sleep(50)})
+    const settled=await Promise.allSettled([attempt(),attempt()])
+    assert.equal(settled.filter(r=>r.status==='fulfilled').length,1)
+    const failure=settled.find(r=>r.status==='rejected') as PromiseRejectedResult
+    assert.equal(failure.reason?.errno,'23514');assert.match(String(failure.reason?.message),/VBX_REFUND_EXCEEDS_TOTAL/)
+  })
+  await check('0006-0007: inconsistent orders, items and payment shapes are refused',async()=>{
+    const order=(suffixId:string,extra:{total?:number,payment?:unknown}={})=>({id:id('bad_'+suffixId),total:extra.total??1160,
+      payment:extra.payment??{provider:'stripe',status:'requires_payment',intentId:'pi_bad_'+suffixId}})
+    const insertOrder=(tx:any,o:any)=>tx`insert into orders(id,email,access_key,contact,items_cents,shipping_cents,tax_cents,total_cents,payment)
+      values(${o.id},'synthetic@example.test',${randomBytes(16).toString('hex')},${app.json({fullName:'Synthetic'})},1000,100,60,${o.total},${app.json(o.payment)})`
+    const insertVendor=(tx:any,orderId:string,v:{items?:unknown,subtotal?:number,payout?:number}={})=>tx`insert into vendor_orders(id,order_id,shop_id,items,delivery,processing_days,
+      subtotal_cents,shipping_cents,tax_cents,platform_fee_cents,payout_cents,status,history)
+      values(${orderId+'-1'},${orderId},${id('shop_a')},${app.json(v.items??[{productId:id('product_a'),title:'Synthetic',quantity:1,unitCents:1000,lineCents:1000}])},'ship',
+      ${app.json([1,2])},${v.subtotal??1000},100,60,50,${v.payout??1050},'awaiting_shipment',${app.json([])})`
+    await constraintViolation(()=>app.begin(async tx=>insertOrder(tx,order('total',{total:999}))))
+    await constraintViolation(()=>app.begin(async tx=>insertOrder(tx,order('payment',{payment:{provider:'stripe',status:'bogus'}}))))
+    await constraintViolation(()=>app.begin(async tx=>{const o=order('payout');await insertOrder(tx,o);await insertVendor(tx,o.id,{payout:1110})}))
+    await constraintViolation(()=>app.begin(async tx=>{const o=order('lines');await insertOrder(tx,o);
+      await insertVendor(tx,o.id,{items:[{productId:id('product_a'),title:'Synthetic',quantity:2,unitCents:1000,lineCents:2000}]})}),/VBX_SUBTOTAL_MISMATCH/)
+    await constraintViolation(()=>app.begin(async tx=>{const o=order('shop');await insertOrder(tx,o);
+      await insertVendor(tx,o.id,{items:[{productId:id('product_b'),title:'Other shop',quantity:1,unitCents:1000,lineCents:1000}]})}),/VBX_INVALID_ITEMS/)
+    await constraintViolation(()=>app.begin(async tx=>{const o=order('incomplete');await insertOrder(tx,o);
+      await insertVendor(tx,o.id,{items:[{productId:id('product_a'),title:'No prices',quantity:1}]})}),/VBX_INVALID_ITEMS/)
+    await constraintViolation(()=>app.begin(async tx=>{const o=order('totals');await insertOrder(tx,o);
+      await insertVendor(tx,o.id,{subtotal:1000});await tx`insert into vendor_orders(id,order_id,shop_id,items,delivery,processing_days,
+        subtotal_cents,shipping_cents,tax_cents,platform_fee_cents,payout_cents,status,history)
+        values(${o.id+'-2'},${o.id},${id('shop_b')},${app.json([{productId:id('product_b'),title:'Second shop',quantity:1,unitCents:1000,lineCents:1000}])},'ship',
+        ${app.json([1,2])},1000,0,0,50,950,'awaiting_shipment',${app.json([])})`}),/VBX_ORDER_TOTAL_MISMATCH/)
+    assert.equal((await app`select id from orders where id ~ ${'^bad_[a-z]+_'+suffix+'$'}`).length,0)
+  })
+  await check('0005-0007: trigger functions are owned by vb_owner, pin search_path, and are not executable by PUBLIC or vb_app',async()=>{
+    const rows=await target`select p.proname,pg_get_userbyid(p.proowner) as owner,p.prosecdef as definer,p.proconfig as config,
+      has_function_privilege('vb_app',p.oid,'EXECUTE') as app_exec,
+      exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE') as public_exec
+      from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='voxbazaar' order by p.proname`
+    assert.deepEqual([...rows].map((r:any)=>r.proname),['derive_order_items','orders_check_totals','refunds_check_cap','validate_existing_financials','vendor_orders_check_transition','vendor_orders_derive_items','vendor_orders_record_status'])
+    for(const r of rows){
+      assert.equal(r.owner,'vb_owner');assert.equal(r.app_exec,false,r.proname);assert.equal(r.public_exec,false,r.proname)
+      assert.deepEqual(r.config,['search_path=pg_catalog, voxbazaar, pg_temp'],r.proname)
+      assert.equal(r.definer,!['vendor_orders_check_transition','validate_existing_financials'].includes(r.proname),r.proname)
+    }
+  })
   await check('No external fetch/Stripe API was invoked',async()=>assert.equal(externalCalls,0))
 
 }
@@ -593,7 +737,7 @@ try {
   else if(!recheck && !postflight) skip('TLS and later runtime checks','Migration/schema prerequisites did not complete.')
   await Promise.allSettled(pools.map(pool=>pool.close({timeout:3})))
   const report={environment:{postgres:'16.15',host:'::1',port:c.port,pid:c.pid,database:c.database,systemIdentifier:c.systemIdentifier,
-      dataDirectory:c.data,bootstrapSource:'apps/api/db/bootstrap/roles.sql',head:'95cfbf48ef1962325795809760ab119a833f9153'},
+      dataDirectory:c.data,bootstrapSource:'apps/api/db/bootstrap/roles.sql',head:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim()},
     migrations:migrations.map(({id,name,sha256})=>({id,name,sha256})),results,
     totals:{pass:results.filter(r=>r.status==='PASS').length,fail:results.filter(r=>r.status==='FAIL').length,skip:results.filter(r=>r.status==='SKIP').length,risk:results.filter(r=>r.status==='RISK').length}}
   writeFileSync(join(c.root,postflight?'results-role-validation.json':recheck?'results-recheck.json':'results.json'),JSON.stringify(report,null,2)+'\n',{mode:0o600})

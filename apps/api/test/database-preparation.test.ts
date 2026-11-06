@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { loadDatabaseConfig } from '../src/lib/database-config'
 import { databaseOptions } from '../src/lib/database-client'
 import { assertLocalDatabaseWrite, rejectReset } from '../db/safety'
-import { digest, loadMigrations, pendingMigrations, executeMigrations } from '../db/migration-plan'
+import { digest, loadMigrations, pendingMigrations, executeMigrations, assertMigrationPolicy } from '../db/migration-plan'
 import { main as migrationMain } from '../db/migrate'
 import { main as seedMain } from '../db/seed'
 import { prepareSeedAccounts } from '../db/seed-accounts'
@@ -104,13 +104,39 @@ describe('seed/integration guards before any database import', () => {
 })
 
 describe('offline migration plan/checksum and schema compatibility', () => {
-  test('exactly the four ordered manifests are loaded; original proposal/legacy SQL cannot be discovered', async () => {
+  test('exactly the seven ordered manifests are loaded; original proposal/legacy SQL cannot be discovered', async () => {
     const migrations=await loadMigrations()
-    expect(migrations.map(m=>m.id)).toEqual(['0001','0002','0003','0004'])
+    expect(migrations.map(m=>m.id)).toEqual(['0001','0002','0003','0004','0005','0006','0007'])
     expect(migrations.every(m=>m.name.startsWith(m.id+'_'))).toBe(true)
     expect(migrations.every(m=>!m.sql.includes('public.'))).toBe(true)
     expect(migrations[0]!.sql.match(/CREATE TABLE voxbazaar\./g)).toHaveLength(15)
     expect(migrations[1]!.sql.match(/CREATE TABLE voxbazaar\./g)).toHaveLength(2)
+    expect(migrations[4]!.sql.match(/CREATE TABLE voxbazaar\./g)).toEqual(['CREATE TABLE voxbazaar.'])
+    expect(migrations[5]!.sql.match(/CREATE TABLE voxbazaar\./g)).toEqual(['CREATE TABLE voxbazaar.'])
+  })
+  test('0005-0007 keep RLS off, grant vb_app read-only access to new tables and pin every function search_path', async () => {
+    const later=(await loadMigrations()).slice(4).map(m=>m.sql).join('\n')
+    expect(later).not.toMatch(/ROW LEVEL SECURITY/i)
+    expect(later).not.toMatch(/GRANT\s+(?:ALL|INSERT|UPDATE|DELETE|TRUNCATE)/i)
+    expect(later.match(/GRANT [^;]*;/g)).toEqual([
+      'GRANT SELECT ON TABLE voxbazaar.order_status_history TO vb_app;',
+      'GRANT SELECT ON TABLE voxbazaar.order_items TO vb_app;'])
+    const functions=later.match(/CREATE FUNCTION [\s\S]*?\bAS \$fn\$/g)!
+    expect(functions).toHaveLength(7)
+    for(const f of functions)expect(f).toContain('SET search_path = pg_catalog, voxbazaar, pg_temp')
+    for(const name of ['vendor_orders_check_transition()','vendor_orders_record_status()','derive_order_items(voxbazaar.vendor_orders)',
+      'vendor_orders_derive_items()','refunds_check_cap()','orders_check_totals()','validate_existing_financials()'])
+      expect(later).toContain('REVOKE ALL ON FUNCTION voxbazaar.'+name+' FROM PUBLIC;')
+  })
+  test('the database transition rules match the shared vendor order flow plus cancellation and full refunds', async () => {
+    const { VENDOR_ORDER_FLOW } = await import('@voxbazaar/shared')
+    const sql=(await loadMigrations())[4]!.sql
+    const pairs=[...sql.matchAll(/\('([a-z_]+)', '([a-z_]+)'\)/g)].map(m=>m[1]+'>'+m[2])
+    const expected=new Set<string>()
+    for(const [from,to] of Object.entries(VENDOR_ORDER_FLOW as Record<string,string[]>))for(const next of to)expected.add(from+'>'+next)
+    for(const from of ['awaiting_shipment','preparing_pickup'])expected.add(from+'>cancelled')
+    for(const from of ['awaiting_shipment','shipped','delivered','preparing_pickup','ready_for_pickup','picked_up'])expected.add(from+'>refunded')
+    expect(new Set(pairs)).toEqual(expected)
   })
   test('baseline/payment definitions match their preserved sources after explicit namespace/transaction adaptation', async () => {
     const migrations=await loadMigrations()
@@ -123,9 +149,38 @@ describe('offline migration plan/checksum and schema compatibility', () => {
     expect(migrations[1]!.sql.trim()).toBe(old.replace(/\r\n/g,'\n').replace(/^--.*\n/gm,'')
       .replace(/^BEGIN;\n|^SET LOCAL lock_timeout = '5s';\n|^COMMIT;\n?/gm,'').replace(/public\./g,'voxbazaar.').trim())
   })
+  describe('migration policy guard', () => {
+    const fn = (body: string, options = 'LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, voxbazaar, pg_temp') =>
+      `CREATE FUNCTION voxbazaar.probe() RETURNS trigger ${options}\nAS $fn$\n${body}\n$fn$;\n`
+    const ok = 'BEGIN\n  RETURN NEW;\nEND'
+    test('a PL/pgSQL function body may use BEGIN ... END', () => {
+      expect(() => assertMigrationPolicy('0005_probe.sql', fn(ok))).not.toThrow()
+      expect(() => assertMigrationPolicy('0005_probe.sql', fn(ok, 'LANGUAGE plpgsql SET search_path = pg_catalog, voxbazaar, pg_temp'))).not.toThrow()
+    })
+    test.each([
+      ['transaction control outside a function', 'BEGIN;\nCREATE TABLE voxbazaar.t (id int);\nCOMMIT;\n'],
+      ['an anonymous DO block', "DO $$\nBEGIN\n  RAISE NOTICE 'x';\nEND\n$$;\n"],
+      ['DROP outside a function', 'DROP TABLE voxbazaar.t;\n'],
+      ['DELETE FROM outside a function', 'DELETE FROM voxbazaar.t;\n'],
+      ['TRUNCATE inside a function body', fn('BEGIN\n  TRUNCATE voxbazaar.t;\n  RETURN NEW;\nEND')],
+      ['DROP inside a function body', fn('BEGIN\n  DROP TABLE voxbazaar.t;\n  RETURN NEW;\nEND')],
+      ['DELETE FROM inside a function body', fn('BEGIN\n  DELETE FROM voxbazaar.t;\n  RETURN NEW;\nEND')],
+      ['COMMIT inside a function body', fn('BEGIN\n  COMMIT;\n  RETURN NEW;\nEND')],
+      ['dynamic EXECUTE inside a function body', fn("BEGIN\n  EXECUTE 'select 1';\n  RETURN NEW;\nEND")],
+      ['SECURITY DEFINER without a pinned search_path', fn(ok, 'LANGUAGE plpgsql SECURITY DEFINER')],
+      ['SECURITY DEFINER with a different search_path', fn(ok, 'LANGUAGE plpgsql SECURITY DEFINER SET search_path = voxbazaar, public')],
+      ['a function in another language', fn(ok, "LANGUAGE c SET search_path = pg_catalog, voxbazaar, pg_temp")],
+    ])('%s is refused', (_label, sql) => {
+      expect(() => assertMigrationPolicy('0005_probe.sql', sql)).toThrow('Unsupported destructive/nontransactional migration: 0005_probe.sql')
+    })
+    test('comments may mention forbidden words without affecting the guard', () => {
+      expect(() => assertMigrationPolicy('0005_probe.sql', '-- never DROP or TRUNCATE here; no BEGIN/COMMIT\nCREATE TABLE voxbazaar.t (id int);\n')).not.toThrow()
+    })
+  })
   test('unknown/gapped/changed database receipts prevent execution', async () => {
     const m=await loadMigrations()
-    expect(pendingMigrations(m,[])).toHaveLength(4)
+    expect(pendingMigrations(m,[])).toHaveLength(7)
+    expect(pendingMigrations(m,m.slice(0,4)).map(x=>x.id)).toEqual(['0005','0006','0007'])
     expect(pendingMigrations(m,m)).toEqual([])
     expect(()=>pendingMigrations(m,[{...m[0]!,sha256:'f'.repeat(64)}])).toThrow('checksum')
     expect(()=>pendingMigrations(m,[m[1]!])).toThrow('ordered prefix')
@@ -163,8 +218,8 @@ describe('offline migration plan/checksum and schema compatibility', () => {
 describe('migration transactions against a fake driver (not PostgreSQL)', () => {
   test('one reserved session holds the advisory lock, with atomic SQL/history and safe reruns', async () => {
     const fake=fakeMigrationClient(), migrations=await loadMigrations()
-    expect(await executeMigrations(migrationDriver(fake.client),migrations)).toHaveLength(4)
-    expect(fake.receipts).toHaveLength(4)
+    expect(await executeMigrations(migrationDriver(fake.client),migrations)).toHaveLength(migrations.length)
+    expect(fake.receipts).toHaveLength(migrations.length)
     expect(fake.state.released).toBe(true);expect(fake.state.locked).toBe(false)
     const first=fake.executed.length
     await executeMigrations(migrationDriver(fake.client),migrations)
@@ -179,7 +234,7 @@ describe('migration transactions against a fake driver (not PostgreSQL)', () => 
     expect(fake.receipts.map(r=>r.id)).toEqual(['0001','0002'])
     expect(fake.events).toContain('rollback');expect(fake.state.locked).toBe(false)
     fake.state.failId=''
-    expect(await executeMigrations(migrationDriver(fake.client),migrations)).toHaveLength(2)
+    expect(await executeMigrations(migrationDriver(fake.client),migrations)).toHaveLength(migrations.length-2)
   })
   test('checksum mismatch in history stops further migration SQL', async () => {
     const fake=fakeMigrationClient(),migrations=await loadMigrations()

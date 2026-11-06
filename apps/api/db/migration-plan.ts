@@ -12,6 +12,9 @@ export interface MigrationDatabase {
 export interface MigrationDriver { locked<T>(fn: (db: MigrationDatabase) => Promise<T>): Promise<T> }
 export const digest = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
+export { assertMigrationPolicy } from './migration-sql-policy'
+import { assertMigrationPolicy } from './migration-sql-policy'
+
 /** Offline only: no environment loading, Bun SQL, or network imports. */
 export async function loadMigrations(directory = new URL('./migrations/', import.meta.url)): Promise<Migration[]> {
   const manifest = JSON.parse(await readFile(new URL('manifest.json', directory), 'utf8'))
@@ -26,9 +29,7 @@ export async function loadMigrations(directory = new URL('./migrations/', import
     const bytes = await readFile(new URL(item.name, directory))
     if (digest(bytes) !== item.sha256) throw new Error('Migration file checksum mismatch: ' + item.name)
     const sql = bytes.toString('utf8')
-    // These versioned files are transactional/additive by policy. This is a guard, not a SQL parser.
-    const code = sql.replace(/--[^\n]*/g, '')
-    if (/\b(?:drop|truncate|commit|rollback|begin|concurrently)\b|\bdelete\s+from\b/i.test(code)) throw new Error('Unsupported destructive/nontransactional migration: ' + item.name)
+    assertMigrationPolicy(item.name, sql)
     migrations.push({ id, name: item.name, sha256: item.sha256, sql })
   }
   return migrations

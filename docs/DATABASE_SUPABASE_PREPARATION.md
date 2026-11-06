@@ -99,7 +99,7 @@ Payment safety remains disabled by default. Preserve Claude's refund recovery an
 ## Required before any Supabase connection
 
 1. Approve this diff and the separate disposable PostgreSQL integration phase. Do not initialize voxbazaar-development yet.
-2. Review exact four SQL files, role bootstrap, deployment version and current Supabase role/default privileges. Resolve PUBLIC TEMP/CREATE and operator authority with an approved service-role permission plan.
+2. Review the exact versioned SQL files (currently 0001-0007), role bootstrap, deployment version and current Supabase role/default privileges. Resolve PUBLIC TEMP/CREATE and operator authority with an approved service-role permission plan.
 3. Provision a new isolated local disposable PostgreSQL instance and distinct login secrets privately. Verify the target is not a forwarded remote service and contains no real data.
 4. Separately approve bootstrap/migration execution there. Test initial apply, safe rerun, checksum tampering, process loss, competing migrators, invalid data rollback, owner/role ACLs, runtime DDL/TRUNCATE denial, audit/financial immutability and all API query privileges.
 5. Verify guarded synthetic seeding and the opt-in integration suite using its private generated credentials. Resolve all integration failures before remote access.
