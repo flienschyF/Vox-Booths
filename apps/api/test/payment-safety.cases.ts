@@ -53,7 +53,7 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
     result = [{ status: 'active', stripe_account_id: 'acct_mocked_test', shop_status: 'approved' }]
   } else if (text.startsWith('insert into orders')) {
     const [id, buyer_id, email, access_key, contact, address, items_cents, shipping_cents, tax_cents, total_cents, payment] = values
-    persistedOrders.set(id, { id, buyer_id, email, access_key, contact, address, items_cents, shipping_cents, tax_cents, total_cents, payment, created_at: '2026-11-02T00:00:00Z' })
+    persistedOrders.set(id, { id, buyer_id, email, access_key, contact, address, items_cents, shipping_cents, tax_cents, total_cents, payment, created_at: new Date().toISOString() })
   } else if (text.startsWith('insert into vendor_orders')) {
     const [id, order_id, shop_id, items, delivery, processing_days, subtotal_cents, shipping_cents, tax_cents, platform_fee_cents, payout_cents, status, history] = values
     persistedVendorOrders.push({ id, order_id, shop_id, items, delivery, processing_days, subtotal_cents, shipping_cents, tax_cents, platform_fee_cents, payout_cents, status, history })
@@ -94,7 +94,7 @@ const refundReply = (params: any): any => ({ id: 're_mocked_test', object: 'refu
 let onRefund = refundReply
 const stripe = mock(async (path: string, params: any, ..._rest: any[]) => {
   operations.push('STRIPE ' + path)
-  return path === '/refunds' ? onRefund(params) : { id: 'pi_mocked_test', client_secret: 'mocked-client-secret' }
+  return path === '/refunds' ? onRefund(params) : { id: 'pi_mocked_test', client_secret: 'mocked-client-secret', amount: params.amount, currency: params.currency, metadata: params.metadata, livemode: false, status: 'requires_payment_method' }
 })
 const sendMail = mock(async () => {})
 const audit = mock(async () => {})

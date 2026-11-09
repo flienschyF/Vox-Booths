@@ -20,13 +20,22 @@ describe('plain-language API errors (unit)', () => {
   const apiError = { status: 503, code: 'PAYMENTS_NOT_CONFIGURED', message: 'Payments are not configured.', details: [{ field: 'x', message: 'y' }] }
   test('a mapped code gets the friendly message and keeps status, code and details', () => {
     const shown = errors.explainError(apiError, errors.CHECKOUT_ERRORS)
-    assert.match(shown.message, /No order was placed, you weren’t charged, and your bag is saved/)
+    assert.match(shown.message, /Your bag is saved/)
+    assert.doesNotMatch(shown.message, /No order was placed|weren.t charged/)
     assert.deepEqual([shown.status, shown.code, shown.details], [503, 'PAYMENTS_NOT_CONFIGURED', apiError.details])
   })
   test('unmapped codes keep the server message unchanged', () => {
     const shopError = { status: 403, code: 'SHOP_NOT_ACTIVE', message: 'Your shop is suspended. This action isn’t available right now.' }
     assert.equal(errors.explainError(shopError, errors.SELLER_ORDER_ERRORS), shopError)
     assert.equal(errors.explainError(null, errors.SELLER_ORDER_ERRORS), null)
+  })
+  test('payment-configuration failures on resume acknowledge the existing order', () => {
+    for (const code of ['PAYMENTS_NOT_CONFIGURED', 'PAYMENT_SAFETY_DISABLED']) {
+      const shown = errors.explainError({ ...apiError, code }, errors.CHECKOUT_RESUME_ERRORS)
+      assert.match(shown.message, /existing order is saved/)
+      assert.doesNotMatch(shown.message, /No order was placed|weren.t charged/)
+      assert.equal(shown.code, code)
+    }
   })
   test('refund and cancellation messages never claim the money moved', () => {
     for (const map of [errors.SELLER_ORDER_ERRORS, errors.ADMIN_REFUND_ERRORS]) {

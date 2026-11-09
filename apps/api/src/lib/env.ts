@@ -44,6 +44,20 @@ export function loadEnv(e: Record<string, string | undefined> = process.env) {
   if (!cookieSameSite) problems.push('COOKIE_SAMESITE must be Lax, Strict or None')
   else if (cookieSameSite === 'None' && !cookieSecure) problems.push('COOKIE_SAMESITE=None requires COOKIE_SECURE=true')
 
+  const whole = (name: string, fallback: number, min: number, max: number) => {
+    const raw = e[name]?.trim()
+    if (!raw) return fallback
+    if (!/^\d{1,6}$/.test(raw) || Number(raw) < min || Number(raw) > max) { problems.push(`${name} must be a whole number from ${min} to ${max}`); return fallback }
+    return Number(raw)
+  }
+  // Reservation duration does not extend provider idempotency retention. Checkout/expiry independently enforce a
+  // 23-hour unlinked-recovery cutoff; old ambiguous attempts require reconciliation after outages or long holds.
+  const checkoutReservationMinutes = whole('CHECKOUT_RESERVATION_MINUTES', 60, 15, 1380)
+  // Requests per 10 minutes for POST /api/orders; 0 disables a check. Behind a proxy, set the per-IP limit with care:
+  // every buyer may appear to come from the proxy address.
+  const checkoutRateLimitPerIp = whole('CHECKOUT_RATE_LIMIT_PER_IP', 30, 0, 100000)
+  const checkoutRateLimitPerIdentity = whole('CHECKOUT_RATE_LIMIT_PER_IDENTITY', 10, 0, 100000)
+
   if (problems.length) throw new Error('Unsafe API configuration:\n- ' + [...new Set(problems)].join('\n- '))
 
   const database = loadDatabaseConfig(e)
@@ -64,6 +78,9 @@ export function loadEnv(e: Record<string, string | undefined> = process.env) {
     stripeWebhookSecret: e.STRIPE_WEBHOOK_SECRET || '',
     paymentSafetyEnabled: e.PAYMENT_SAFETY_ENABLED === 'true',
     allowUnpaidTestOrders: local && e.ALLOW_UNPAID_TEST_ORDERS === 'true',
+    checkoutReservationMinutes,
+    checkoutRateLimitPerIp,
+    checkoutRateLimitPerIdentity,
     resendApiKey: e.RESEND_API_KEY || '',
     mailFrom: e.MAIL_FROM || 'VoxBazaar <orders@voxbazaar.com>',
     s3: { bucket: e.S3_BUCKET || '', endpoint: e.S3_ENDPOINT || '', accessKeyId: e.S3_ACCESS_KEY_ID || '', secretAccessKey: e.S3_SECRET_ACCESS_KEY || '', publicBaseUrl: (e.S3_PUBLIC_BASE_URL || '').replace(/\/$/, '') },

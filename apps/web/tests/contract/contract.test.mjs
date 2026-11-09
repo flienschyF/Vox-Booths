@@ -7,11 +7,12 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { backendDtos, backendRoutes, missingFields } from '../support/contract.mjs'
+const checkoutSafety = JSON.parse(readFileSync(new URL('./checkout-safety.additive.json', import.meta.url), 'utf8'))
 import { FIXTURE_PASSWORD, startFixtureApi } from '../support/fixture-api/server.mjs'
 
 const SRC = fileURLToPath(new URL('../../src/', import.meta.url))
 const source = (p) => readFileSync(join(SRC, p), 'utf8')
-const routeMatchers = backendRoutes.routes.map((r) => { const [method, path] = r.split(' '); return { route: r, method, re: new RegExp('^' + path.replace(/:[^/]+/g, '[^/]+') + '$') } })
+const routeMatchers = [...backendRoutes.routes, ...checkoutSafety.routes].map((r) => { const [method, path] = r.split(' '); return { route: r, method, re: new RegExp('^' + path.replace(/:[^/]+/g, '[^/]+') + '$') } })
 const matchRoute = (method, path) => routeMatchers.find((r) => r.method === method && r.re.test(path))
 
 /** Every API call the web client makes: http.<verb>('path' + id) or `template/${id}`, plus the client's own refresh. */
@@ -52,7 +53,7 @@ describe('error codes handled by the web (contract)', () => {
   for (const c of ['PAYMENTS_NOT_CONFIGURED', 'PAYMENT_SAFETY_DISABLED']) if (source('lib/apiErrors.ts').includes(`${c}:`)) handled.add(c)
 
   test('every error code the web reacts to is one the backend can return', () => {
-    const unknown = [...handled].filter((c) => !backendRoutes.errorCodes[c] && !backendDtos.clientOnlyCodes.includes(c))
+    const unknown = [...handled].filter((c) => !backendRoutes.errorCodes[c] && !checkoutSafety.errorCodes[c] && !backendDtos.clientOnlyCodes.includes(c) && !checkoutSafety.clientOnlyCodes.includes(c))
     assert.deepEqual(unknown, [])
     assert.ok(handled.has('PRODUCT_CHANGED') && handled.has('REFUND_REQUIRES_RECONCILIATION'), 'scan found the known handlers')
   })

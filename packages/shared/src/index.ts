@@ -1,5 +1,6 @@
 // @voxbazaar/shared — constants, types, permissions and formatting used by
 // apps/api, apps/web and apps/mobile. Keep this package dependency-free.
+export { checkoutState } from './checkout'
 
 export const US_STATES: Record<string, string> = {
   AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware',

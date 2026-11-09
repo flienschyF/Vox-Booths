@@ -1,13 +1,18 @@
 import { isEmail, isZip, US_STATES, formatCents, COMPLETED_VENDOR_STATUSES, can } from '@voxbazaar/shared'
-import { Router, fail, invalid, notFound, type Ctx } from '../lib/http'
+import { Router, fail, invalid, notFound, json, corsHeaders, type Ctx } from '../lib/http'
 import { sql, uid, audit, getSettings, type Tx } from '../lib/db'
 import { currentUser, requireUser } from '../lib/auth'
 import { buildQuote } from '../lib/quote'
 import { env } from '../lib/env'
-import { stripe, sendMail, mailLayout } from '../lib/services'
+import { sendMail, mailLayout } from '../lib/services'
 import { checkoutPaymentMode } from '../lib/payment-policy'
 import { assertShopAccess } from '../lib/shop-policy'
 import { adjustStock } from '../lib/inventory'
+import { createRateLimiter } from '../lib/rate-limit'
+import {
+  INTERNAL_PAYMENT_KEYS, advisoryLockId, checkoutFingerprint, checkoutIdempotencyKey, checkoutKeyHash,
+  resumeCheckoutPayment, reservationMinutes,
+} from '../lib/checkout-safety'
 import { toReview } from './catalog'
 
 export const toVendorOrder = (v: any, shop?: any) => ({
@@ -32,8 +37,30 @@ export async function loadOrder(id: string, tx: Tx = sql) {
   }
 }
 const strip = (o: any) => { const { _accessKey, ...rest } = o; return rest }
-// An in-flight refund (lib/refunds.ts) holds its idempotency key, reason and staff actor; none of it is for clients.
-const publicPayment = (p: any) => { if (!p || typeof p !== 'object') return p; const { pendingRefund, ...rest } = p; return rest }
+// An in-flight refund (lib/refunds.ts) holds its idempotency key, reason and staff actor, and checkout keeps its key
+// hash, request fingerprint and reservation expiry (lib/checkout-safety.ts); none of it is for clients.
+const publicPayment = (p: any) => {
+  if (!p || typeof p !== 'object') return p
+  const rest = { ...p }
+  for (const key of INTERNAL_PAYMENT_KEYS) delete rest[key]
+  return rest
+}
+
+// POST /api/orders limits per client address and per buyer (account or guest email), each per 10 minutes.
+const checkoutLimits = createRateLimiter({ windowMs: 10 * 60_000 })
+function limitCheckout(ip: string, identity: string | null) {
+  const ipAllowed = checkoutLimits.hit('ip:' + ip, env.checkoutRateLimitPerIp ?? 30)
+  const identityAllowed = identity === null || checkoutLimits.hit('id:' + identity, env.checkoutRateLimitPerIdentity ?? 10)
+  if (!ipAllowed || !identityAllowed) fail(429, 'RATE_LIMITED', 'Too many checkout attempts. Please wait a few minutes and try again.')
+}
+/** Answers a repeated checkout (same key and content) with the original order. It never creates a second order. */
+async function replayCheckout(id: string) {
+  const order = await loadOrder(id)
+  if (!order) return notFound('Order')
+  const payment = order.payment?.provider === 'stripe' ? await resumeCheckoutPayment(id) : { mode: 'none' }
+  const fresh = (await loadOrder(id))!
+  return { order: strip(fresh), accessKey: fresh._accessKey, payment }
+}
 
 export { adjustStock } from '../lib/inventory'
 
@@ -65,11 +92,28 @@ export function orderRoutes(r: Router) {
     const user = await currentUser(ctx)
     const details: any[] = []
     const email = String(contact.email || user?.email || '').trim().toLowerCase()
+    limitCheckout(ctx.ip, user ? 'user:' + user.id : isEmail(email) ? 'email:' + email : null)
+    const idempotencyKey = checkoutIdempotencyKey(ctx.req.headers.get('idempotency-key'))
+    const keyHash = idempotencyKey ? checkoutKeyHash(user, email, idempotencyKey) : null
+    const fingerprint = idempotencyKey ? checkoutFingerprint(ctx.body, email) : null
+    // Recovery is scoped exactly like checkout and uses the same fingerprint. It can never reserve new stock.
+    const recoveryOnly = ctx.query.get('recover') === '1'
+    if (recoveryOnly && !idempotencyKey) fail(400, 'CHECKOUT_RECOVERY_KEY_REQUIRED', 'The original checkout key is required to recover an order.')
     if (!isEmail(email)) details.push({ field: 'email', message: 'Enter a valid email address' })
     if (!String(contact.fullName || '').trim()) details.push({ field: 'fullName', message: 'Enter your full name' })
     const settings = await getSettings()
 
     const result = await sql.begin(async (tx) => {
+      if (keyHash) {
+        // Serializes concurrent requests with one key, so a double submit creates one order and one stock hold.
+        await tx`select pg_advisory_xact_lock(${advisoryLockId(keyHash)}::bigint)`
+        const [prior] = await tx`select id, payment from orders where payment->>'checkoutKeyHash' = ${keyHash} limit 1`
+        if (prior) {
+          if (prior.payment?.checkoutFingerprint !== fingerprint) fail(409, 'IDEMPOTENCY_KEY_REUSED', 'This checkout key was already used for a different order.')
+          return { id: prior.id as string, total: 0, paid: false, replay: true }
+        }
+      }
+      if (recoveryOnly) fail(409, 'CHECKOUT_RECOVERY_NOT_FOUND', 'No matching checkout was found. Use the original bag and contact details, or review your bag.')
       const quote = await buildQuote({ items, destination: { state: address.state, zip: address.zip }, delivery }, tx)
       if (!quote.shops.length && !quote.errors.length) details.push({ field: 'items', message: 'Your bag is empty' })
       const needsAddress = quote.shops.some((s) => s.delivery === 'ship')
@@ -84,7 +128,9 @@ export function orderRoutes(r: Router) {
 
       const id = 'VB-' + Date.now().toString(36).toUpperCase().slice(-6) + Math.random().toString(36).slice(2, 4).toUpperCase()
       const paid = paymentMode === 'none'
-      const payment = paid ? { status: 'paid', provider: 'none', paidAt: new Date().toISOString() } : { status: 'requires_payment', provider: 'stripe' }
+      const idempotency = keyHash ? { checkoutKeyHash: keyHash, checkoutFingerprint: fingerprint } : {}
+      const payment = paid ? { status: 'paid', provider: 'none', paidAt: new Date().toISOString(), ...idempotency }
+        : { status: 'requires_payment', provider: 'stripe', reservationExpiresAt: new Date(Date.now() + reservationMinutes() * 60_000).toISOString(), ...idempotency }
       const addr = needsAddress
         ? { line1: String(address.line1).trim(), line2: String(address.line2 || '').trim(), city: String(address.city).trim(), state: address.state, zip: String(address.zip).trim() }
         : { state: address.state, zip: String(address.zip).trim() }
@@ -101,21 +147,27 @@ export function orderRoutes(r: Router) {
         await adjustStock(tx, g.items, -1)
       }
       await audit(email, `Order ${id} placed (${quote.shops.length} shops, ${formatCents(quote.totalCents)})`, tx)
-      return { id, total: quote.totalCents, paid }
+      return { id, total: quote.totalCents, paid, replay: false }
     })
 
+    if (result.replay) return replayCheckout(result.id)
     let paymentOut: any = { mode: 'none' }
-    if (!result.paid) {
-      const pi = await stripe('/payment_intents', {
-        amount: result.total, currency: 'usd', receipt_email: email, transfer_group: result.id,
-        automatic_payment_methods: { enabled: true }, metadata: { order_id: result.id },
-      }, 'POST', { idempotencyKey: `vb-order-${result.id}-payment-v1` })
-      const [o] = await sql`select payment from orders where id = ${result.id}`
-      await sql`update orders set payment = ${{ ...o.payment, intentId: pi.id }} where id = ${result.id}`
-      paymentOut = { mode: 'stripe', clientSecret: pi.client_secret }
-    } else notifyPaid(result.id)
+    if (!result.paid) paymentOut = await resumeCheckoutPayment(result.id)
+    else notifyPaid(result.id)
     const order = await loadOrder(result.id)
     return { order: strip(order), accessKey: order!._accessKey, payment: paymentOut }
+  })
+
+  // Only the buyer or holder of this order's existing access key can resume. No new order is created.
+  r.post('/api/orders/:id/payment', async (ctx) => {
+    checkoutPaymentMode()
+    const o = await loadOrder(ctx.params.id)
+    if (!o) return notFound('Order')
+    const user = await currentUser(ctx)
+    if (!(o.buyerId && user?.id === o.buyerId) && !(typeof ctx.body?.key === 'string' && ctx.body.key === o._accessKey))
+      fail(403, 'FORBIDDEN', 'You do not have access to this order.')
+    limitCheckout(ctx.ip, user ? 'user:' + user.id : 'email:' + o.email)
+    return json(200, { data: await replayCheckout(o.id) }, corsHeaders(ctx.req.headers.get('origin')))
   })
 
   r.get('/api/orders/:id', async (ctx) => {
