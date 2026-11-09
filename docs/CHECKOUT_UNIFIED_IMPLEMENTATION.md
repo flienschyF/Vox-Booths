@@ -28,6 +28,29 @@ Base payment services, database configuration/client, migration driver, refunds,
 
 Outer backend totals include wrappers and must not be summed with child counts as unique cases. Exact log paths and hashes are in CHECKOUT_UNIFIED_EVIDENCE.json. Offline rerun: node scripts/validate-checkout-offline.mjs <installed-bun> --browser. Local PostgreSQL rerun: node scripts/validate-checkout-postgres.mjs <installed-bun>. The latter explicitly initializes a NEW loopback-only cluster, verifies its actual data_directory, uses minimal fixture tables and a provider mock, and stops its own cluster. No repository migration, seed or reset script runs. It does not prove hosted permissions, full-schema integration, PG17 behavior or production performance.
 
+## Reproducing the verification
+
+Run every check from a **Git checkout or worktree** of the integration branch (not a `git archive` export), reached by its normal long path:
+
+1. `corepack pnpm install --frozen-lockfile`
+2. Unset `DATABASE_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `PAYMENT_SAFETY_ENABLED` in the shell. Nothing here may reach a real database or Stripe.
+3. `node scripts/validate-checkout-offline.mjs <path-to-bun> --browser`
+
+Expected: `"allPassed":true`; backend offline 624 pass / 0 fail across 17 files (the checkout-safety child suite alone is 66); API, web and shared typechecks pass; web unit + contract 74/74; production build 41/41 pages; checkout browser suite 15/15. The full browser set (`VB_OFFLINE_BROWSER=1 node --test --test-concurrency=1 "tests/e2e/*.test.mjs"` in `apps/web`, after that build) is 53/53. `apps/api` `test:offline` alone now runs the same 17 files.
+
+**Limitations outside a Git checkout** (found by the independent review; none is a product defect):
+
+- `apps/api/test/database-preparation.test.ts` ("credential export rejects all Git checkout paths") needs the working directory to be inside a Git checkout. In an export, or anywhere under the system temp directory, that one base test fails (623/624). The validation script runs the browser stage only when every earlier stage passes, so it then skips the browser checks.
+- On Windows, a tree reached through an 8.3 short path (for example `C:\Users\ABCDEF~1\...`) can make `next build` stop with `InvariantError: Expected workUnitAsyncStorage to have a store` while prerendering. Use the long path, or build with `corepack pnpm --filter @voxbazaar/web build`.
+- `git archive` and a `git apply` run outside a repository follow the global `core.autocrlf`, so files may get CRLF endings. For byte-for-byte provenance checks use `git -c core.autocrlf=false archive …` and `git -c core.autocrlf=false apply …`. The repository itself forces LF (`.gitattributes`).
+- For an export, the manual equivalent is: `bun run typecheck` and `bun run test:offline` in `apps/api` (expect only the Git-checkout test above to fail); `corepack pnpm typecheck`, `corepack pnpm test` and `corepack pnpm build` in `apps/web` (for the browser suite, build with `API_URL=http://127.0.0.1:1` and a synthetic `pk_test_` value, never a real key); then the e2e command above with `VB_OFFLINE_BROWSER=1`.
+
+**Post-review integration changes.** These supersede the evidence hashes for the two files concerned. Everything else is byte-identical to the reviewed patch (SHA-256 `a9e260b7f68214c7b9181105844e3612a5367c476e5e987ae732e66bd928853f`).
+
+- `apps/api/package.json`: `test:offline` now includes `./test/checkout-cors.test.ts` (sha256 `aa31d41bd7707863c96114ce387a73fc333832ead8ea0b39f9be9fb5fc929a4e`).
+- `scripts/validate-checkout-offline.mjs`: appends the CORS test only when `test:offline` does not already list it, so it runs once (sha256 `4f6412253ada0f9dff1b9b7b58c44e3c4207969f51e32fffe7da17549450a5d9`).
+- This section.
+
 Development attempts: sandbox dependency reads and pg_ctl token creation required local execution permission; early attempts were not counted as passing. A temporary JSX edit, a test's relative refresh URL and PostgreSQL fixture schema qualification were corrected before final verification. The earlier successfully started cluster and final successful cluster both have confirmed stop exits; the denied-start sandbox attempt created no listener. Nonfatal module-format/nested-workspace tracing warnings remain.
 
 ## Remaining prerequisites and risks
