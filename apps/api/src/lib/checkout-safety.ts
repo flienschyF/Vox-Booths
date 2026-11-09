@@ -15,7 +15,7 @@ export const DEFAULT_RESERVATION_MINUTES = 60
 export const reservationMinutes = () => env.checkoutReservationMinutes ?? DEFAULT_RESERVATION_MINUTES
 /** Keys of `orders.payment` that are server-only and never returned to clients. */
 export const INTERNAL_PAYMENT_KEYS = ['pendingRefund', 'checkoutKeyHash', 'checkoutFingerprint', 'reservationExpiresAt', 'releaseReason',
-  'expiryNextAttemptAtMs', 'expiryLastAttemptAtMs', 'expiryAttemptCount', 'expiryClaimToken'] as const
+  'expiryNextAttemptAtMs', 'expiryLastAttemptAtMs', 'expiryAttemptCount', 'expiryClaimToken', 'paymentMonitor'] as const
 
 // Conservatively anchor to order creation, before the first provider POST. Never extend this window on retry.
 export const PAYMENT_RECOVERY_WINDOW_MS = 23 * 60 * 60_000

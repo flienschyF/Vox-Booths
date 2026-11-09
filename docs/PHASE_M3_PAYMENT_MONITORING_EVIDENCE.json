@@ -1,0 +1,309 @@
+{
+  "date": "2026-11-10",
+  "timezone": "Asia/Irkutsk",
+  "phase": "M3-review-fixes",
+  "base": "3d58a2ec1973e21980158bd4f0e3e59c1287db65",
+  "worktree": "C:\\PROJECT VBAZAAR\\voxbazaar\\tmp\\payment-monitoring-m3",
+  "verifiedPR": {
+    "number": 54,
+    "state": "OPEN",
+    "head": "3d58a2ec1973e21980158bd4f0e3e59c1287db65",
+    "branch": "feature/unified-checkout-integration",
+    "ci": "SUCCESS",
+    "check": "verify",
+    "completedAt": "2026-11-09T14:30:16Z",
+    "url": "https://github.com/flienschyF/VoxBazaar/pull/54"
+  },
+  "files": [
+    {
+      "file": "apps/api/.env.example",
+      "sha256": "a453b5e15bdfd0264940deadb2d050f5444634556e9e74e33843f976966d8155"
+    },
+    {
+      "file": "apps/api/package.json",
+      "sha256": "5131885658157236540058b80ffe8a395dbe9a82e885db3facd7b5e1f26088d9"
+    },
+    {
+      "file": "apps/api/src/jobs/monitor-payments.ts",
+      "sha256": "5e2c95b26633b5928a321bc7ed3562ad4f54a52479902f80530f9c60f66c7830"
+    },
+    {
+      "file": "apps/api/src/lib/checkout-safety.ts",
+      "sha256": "c59b1af6b20bba69056cf3902039d6a3499bb37f41b1c6adaee12e82769c0ce0"
+    },
+    {
+      "file": "apps/api/src/lib/payment-monitor-config.ts",
+      "sha256": "6194d3855d762ebc7dcdf1819a25e3189551d5c1f2973838190c7f8a7d687c7f"
+    },
+    {
+      "file": "apps/api/src/lib/payment-monitor-store.ts",
+      "sha256": "1512db181fd025d63e67197017641464b7713fcc6a4aa9a892316d8f48941004"
+    },
+    {
+      "file": "apps/api/src/lib/payment-monitor.ts",
+      "sha256": "ae4362866889ddf68fa0e2860e624a996290943df38c5961e35540aedeec7913"
+    },
+    {
+      "file": "apps/api/src/lib/stripe-webhooks.ts",
+      "sha256": "80240b38bd25ac0e8721edef0360bc31522285d110455b539d5a7c2ee57d1f50"
+    },
+    {
+      "file": "apps/api/test/checkout-config.test.ts",
+      "sha256": "6032c9141423301f9edeedf3355019913db276e49dac8cfb53620a4d0d9067fe"
+    },
+    {
+      "file": "apps/api/test/checkout-safety.cases.ts",
+      "sha256": "dbbdef9d74b5388edafde09a8ecb38139556d4bfdd38dfde9d4b266865fb0908"
+    },
+    {
+      "file": "apps/api/test/helpers/payment-monitor-memory-store.ts",
+      "sha256": "9e0d15cf012a9923ecd7c1c145de80f053a74531e57526aa364e9ae07400a58b"
+    },
+    {
+      "file": "apps/api/test/payment-monitor-job.test.ts",
+      "sha256": "057af98b8e56be37ad8b3eec6afd1f608fd7cbe95250df10689b6ba7b4e6f030"
+    },
+    {
+      "file": "apps/api/test/payment-monitor-postgres.integration.ts",
+      "sha256": "465c0fef8d4f64a2515e2893c86b3af7c92591f51d61befff8d0697ce7415838"
+    },
+    {
+      "file": "apps/api/test/payment-monitor.cases.ts",
+      "sha256": "9a415ce8323b9a2d84d82d2c1291f004613a0e753e310834ec9c3b6d81478331"
+    },
+    {
+      "file": "apps/api/test/payment-monitor.test.ts",
+      "sha256": "fdd064783423164c8a4e37f540edfc34cf023f7366b46ec639fe495fca2fd4de"
+    },
+    {
+      "file": "docs/M3_REVIEW_FIXES.md",
+      "sha256": "3c4afb6e8ebf08e73659f3e5ef7c4990b1596f874d18aa5ff09974aaf4a34bd8"
+    },
+    {
+      "file": "docs/PAYMENT_MONITORING_M3_RUNBOOK.md",
+      "sha256": "85af7fc9be0ddbac11be6e770d40947bb73e958c0a1f61054b831cb2f22b30a7"
+    },
+    {
+      "file": "docs/PHASE_M3_PAYMENT_MONITORING.md",
+      "sha256": "568eae7b27dba91bbe63b28bcb79e509849c6fc664924102dbb70ad2d61360a1"
+    },
+    {
+      "file": "scripts/validate-checkout-postgres.mjs",
+      "sha256": "2995d7f1150c90f3084c64c39f283791ec4f4fb9c4fc6596d000532bfee27966"
+    }
+  ],
+  "protectedFiles": [
+    {
+      "file": "apps/api/src/lib/services.ts",
+      "sha256": "047bb53c223c9520e66738b413a68deff04e5c104065a9a175fdebba0a4194ed",
+      "matchesReviewedBase": true
+    },
+    {
+      "file": "apps/api/src/lib/refunds.ts",
+      "sha256": "27309b1bb9f73add8219b22401963a9fda60c108328072732def273fb90c176d",
+      "matchesReviewedBase": true
+    },
+    {
+      "file": "apps/api/src/lib/transfers.ts",
+      "sha256": "b47cef8e23fda9bd6cd2cac6d947a13afdb66f23ff91837803daa5f8bf2d492b",
+      "matchesReviewedBase": true
+    },
+    {
+      "file": "apps/api/src/lib/payment-store.ts",
+      "sha256": "21fecc9feeff7014526ddb9ec90ab3cf7348e486b3e19f2818b4e9038bc91ffe",
+      "matchesReviewedBase": true
+    },
+    {
+      "file": "apps/api/src/lib/payment-policy.ts",
+      "sha256": "03f211f549c2750da64f704e9f58b46775690399627e649f099f10f4781dab11",
+      "matchesReviewedBase": true
+    },
+    {
+      "file": "apps/api/src/lib/database-client.ts",
+      "sha256": "e2856d5c43ba7545533f3e13d57db741a36c11870b9829d954f0067107440ac0",
+      "matchesReviewedBase": true
+    },
+    {
+      "file": "apps/api/db/migrations/manifest.json",
+      "sha256": "ec3968d3bd5e7de3ac3b90ee0b4d9751bda1483c4f22bf7e5571236f35e70762",
+      "matchesReviewedBase": true
+    },
+    {
+      "file": "apps/web/src/views/Checkout.tsx",
+      "sha256": "c1b575a6bb30ecd7b41ebcba2953d3a3ff89dc4f4ca9fbc126acf9f0e4f418ae",
+      "matchesReviewedBase": true
+    },
+    {
+      "file": "apps/web/src/lib/checkoutSubmission.ts",
+      "sha256": "248ba64a133e3b47017cb79ba65d7938160de468025b2230bc2fc3ca8397894c",
+      "matchesReviewedBase": true
+    },
+    {
+      "file": "apps/web/src/lib/secureRandom.ts",
+      "sha256": "07cfb5539138df1f3b79ea2e3b5ffe0526da442d531a6120c222b8fa82f267cb",
+      "matchesReviewedBase": true
+    },
+    {
+      "file": "apps/web/src/state/cart.tsx",
+      "sha256": "c2d1af9a3c2a2ff142b67d5e7754f77b291b4e2b95bdadf5e36ea9eb07ffd5c6",
+      "matchesReviewedBase": true
+    }
+  ],
+  "preservation": [
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar",
+      "head": "33ace43bf957d9eb081e60037fbdc34e2cddd744",
+      "checked": 284,
+      "changed": []
+    },
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar\\tmp\\phase16-checkout-reliability",
+      "head": "de52f03605f92d9d5edd7b09cb2e4ab2e2af1ab4",
+      "checked": 367,
+      "changed": []
+    },
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar-p0-checkout-safety",
+      "head": "de52f03605f92d9d5edd7b09cb2e4ab2e2af1ab4",
+      "checked": 351,
+      "changed": []
+    }
+  ],
+  "reviewedWorktree": {
+    "path": "C:\\PROJECT VBAZAAR\\voxbazaar-unified-checkout",
+    "head": "3d58a2ec1973e21980158bd4f0e3e59c1287db65",
+    "status": "clean"
+  },
+  "logs": [
+    {
+      "path": "tmp/validation-1794241297721/backend-offline.log",
+      "sha256": "8510cf00fa7e3709d710f5652c1cd2ef846e75bbd404f4bef937eaf26752c1a9"
+    },
+    {
+      "path": "tmp/validation-1794241297721/api-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tmp/validation-1794241297721/web-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tmp/validation-1794241297721/shared-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tmp/validation-1794241297721/web-unit-contract.log",
+      "sha256": "6404c789767316f3d0aa809d367cab8b04336301b5d2a69fad49953216630184"
+    },
+    {
+      "path": "tmp/validation-1794241297721/results.json",
+      "sha256": "b29be55d2b8748c780b5e225078d35881b48bf83445a1c5ca5a0786f966e2dd5"
+    },
+    {
+      "path": "tmp/postgres-checkout-1794241349587/checkout-integration.log",
+      "sha256": "061008c7b63ef283ead84eeb7a4b3cad106d4aea387ef21fdef5760cb2bfc6ed"
+    },
+    {
+      "path": "tmp/postgres-checkout-1794241349587/results.json",
+      "sha256": "850f569dda2f3e67d8e0d67a6c11ea7fa178453340756b0439dda8333ac77cd5"
+    },
+    {
+      "path": "tmp/postgres-checkout-1794241349587/stop.log",
+      "sha256": "3589d2bd01f8295cc7c9ec3f5e07625fcd347ccb6f33f2d80edafe5f5217c1fb"
+    },
+    {
+      "path": "tmp/postgres-checkout-1794241429166/checkout-integration.log",
+      "sha256": "c5f1d82593992c90d95e6dd610ac3efe206a202d4e58530c09e09d4463c194a2"
+    },
+    {
+      "path": "tmp/postgres-checkout-1794241429166/results.json",
+      "sha256": "17b97d70f9651c64a06c6a7841bc277448a7e970a8553cae162a021d33db6cb4"
+    },
+    {
+      "path": "tmp/postgres-checkout-1794241429166/stop.log",
+      "sha256": "3589d2bd01f8295cc7c9ec3f5e07625fcd347ccb6f33f2d80edafe5f5217c1fb"
+    }
+  ],
+  "results": {
+    "backendOuter": {
+      "passed": 629,
+      "failed": 0,
+      "files": 19
+    },
+    "backendChildren": {
+      "monitor": 39,
+      "existing": [
+        42,
+        47,
+        88,
+        66,
+        46
+      ]
+    },
+    "frontend": {
+      "passed": 74,
+      "failed": 0,
+      "skipped": 0
+    },
+    "typescript": [
+      "api",
+      "web",
+      "shared"
+    ],
+    "postgresM3": {
+      "version": "17.11",
+      "checks": 15,
+      "failed": 0,
+      "role": "restricted fixture runtime with negative privilege checks",
+      "providerCalls": 0,
+      "migrationsExecuted": false
+    },
+    "postgresCheckout": {
+      "version": "16.15",
+      "checks": 3,
+      "failed": 0,
+      "migrationsExecuted": false
+    }
+  },
+  "decision": {
+    "review": "GO FOR INDEPENDENT RE-REVIEW",
+    "hostedActivation": "BLOCKED",
+    "reason": "F2 card-only activation restriction not yet enforced/verified; independent review, hosted readiness and operational authorization pending"
+  },
+  "boundaries": {
+    "featureEnabled": false,
+    "supabaseConnections": false,
+    "stripeCalls": false,
+    "migrationsExecuted": false,
+    "existingCredentialsModified": false,
+    "PR54Modified": false,
+    "commits": false,
+    "pushes": false,
+    "merges": false,
+    "deployments": false
+  },
+  "patch": {
+    "path": "tmp/m3-review-fixes-full.patch",
+    "sha256": "1bb2bcfe0bc1ade03223519a852a4b06e57156861885a90cffe888056876061b",
+    "base": "3d58a2ec1973e21980158bd4f0e3e59c1287db65",
+    "excludes": [
+      "docs/PHASE_M3_PAYMENT_MONITORING_EVIDENCE.json"
+    ],
+    "reverseCheck": "PASS",
+    "priorPatchPreserved": "tmp/m3-review.patch"
+  },
+  "shippingPreservation": {
+    "files": 17,
+    "mismatches": 0
+  },
+  "reviewFixes": {
+    "F1": "stored reservation plus 30-minute allowance and active expiry retry lease",
+    "F2": "explicit card-only activation gate; automatic methods remain unverified",
+    "F3": "active unresolved review rows only",
+    "F4": "order identity persisted privately",
+    "F5": "database time for production decisions",
+    "F6": "worker configuration isolated from API startup",
+    "F7": "connected identity and effective privilege gate; hosted checks pending"
+  },
+  "evidenceSelfExcluded": true
+}

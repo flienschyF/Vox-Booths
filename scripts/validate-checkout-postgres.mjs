@@ -15,7 +15,8 @@ try{
  writeFileSync(join(data,'pg_hba.conf'),'host all all 127.0.0.1/32 trust\n')
  run('start',join(bin,'pg_ctl.exe'),['-D',data,'-l',join(out,'server.log'),'-o',`-h 127.0.0.1 -p ${port}`,'-w','start']);started=true
  const pid=readFileSync(join(data,'postmaster.pid'),'utf8').split(/\r?\n/);if(Number(pid[3])!==port)throw new Error('Private port mismatch')
- run('checkout-integration',process.argv[2],['--no-env-file','apps/api/test/checkout-postgres.integration.ts','--private-cluster='+data],{
+ const fixture=process.argv.includes('--monitor')?'apps/api/test/payment-monitor-postgres.integration.ts':'apps/api/test/checkout-postgres.integration.ts'
+ run('checkout-integration',process.argv[2],['--no-env-file',fixture,'--private-cluster='+data],{
  NODE_ENV:'test',DATABASE_URL:`postgres://checkout_fixture@127.0.0.1:${port}/postgres`,DATABASE_SCHEMA:'public',DATABASE_SSL_MODE:'disable',
  JWT_SECRET:'private-cluster-checkout-fixture',PAYMENT_SAFETY_ENABLED:'true',STRIPE_SECRET_KEY:'sk_test_offline_fixture',STRIPE_WEBHOOK_SECRET:'whsec_offline_fixture'})
 }finally{

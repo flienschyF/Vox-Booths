@@ -2,9 +2,23 @@ import { describe, expect, test } from 'bun:test'
 import { loadEnv } from '../src/lib/env'
 import { createRateLimiter } from '../src/lib/rate-limit'
 import { advisoryLockId, checkoutFingerprint, checkoutKeyHash } from '../src/lib/checkout-safety'
+import { loadPaymentMonitorConfig } from '../src/lib/payment-monitor-config'
 
 // Pure checks: no database, network or module mocks. `bun test` runs with NODE_ENV=test.
 describe('checkout configuration', () => {
+  test('monitoring defaults disabled and validates threshold order without enabling Stripe', () => {
+    const e = loadPaymentMonitorConfig({})
+    expect([e.enabled,e.warnMinutes,e.reconcileMinutes,e.recheckMinutes]).toEqual([false,60,180,15])
+    expect(loadEnv({NODE_ENV:'test'}).stripeSecretKey).toBe('')
+    const enabled = loadPaymentMonitorConfig({PAYMENT_MONITOR_ENABLED:'true',PAYMENT_MONITOR_WARN_MINUTES:'30',PAYMENT_MONITOR_RECONCILE_MINUTES:'90',PAYMENT_MONITOR_RECHECK_MINUTES:'5'})
+    expect([enabled.enabled,enabled.warnMinutes,enabled.reconcileMinutes]).toEqual([true,30,90])
+    for (const value of ['0','NaN','-1','43201']) expect(()=>loadPaymentMonitorConfig({PAYMENT_MONITOR_WARN_MINUTES:value})).toThrow()
+    expect(()=>loadPaymentMonitorConfig({PAYMENT_MONITOR_RECONCILE_MINUTES:'60'})).toThrow()
+    expect(()=>loadPaymentMonitorConfig({PAYMENT_MONITOR_ENABLED:'yes'})).toThrow()
+    expect(()=>loadPaymentMonitorConfig({CHECKOUT_RESERVATION_MINUTES:'1380'})).toThrow()
+    expect(()=>loadPaymentMonitorConfig({CHECKOUT_RESERVATION_MINUTES:'1380',PAYMENT_MONITOR_RECONCILE_MINUTES:'1410'})).not.toThrow()
+    expect(()=>loadEnv({NODE_ENV:'test',PAYMENT_MONITOR_ENABLED:'bad',PAYMENT_MONITOR_WARN_MINUTES:'bad'})).not.toThrow()
+  })
   test('defaults: 60-minute reservations, 30 checkouts per address and 10 per buyer every 10 minutes', () => {
     const e = loadEnv({ NODE_ENV: 'test' })
     expect([e.checkoutReservationMinutes, e.checkoutRateLimitPerIp, e.checkoutRateLimitPerIdentity]).toEqual([60, 30, 10])
