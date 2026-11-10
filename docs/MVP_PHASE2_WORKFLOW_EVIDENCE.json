@@ -1,0 +1,384 @@
+{
+  "date": "2026-11-10",
+  "phase": "MVP Phase 2",
+  "branch": "feature/mvp-integration-readiness",
+  "worktree": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration",
+  "reviewedCommit": "31b316d526f01654b16798fdeff7137b5082e87b",
+  "head": "31b316d526f01654b16798fdeff7137b5082e87b",
+  "selfExcluded": "docs/MVP_PHASE2_WORKFLOW_EVIDENCE.json",
+  "files": [
+    {
+      "file": "apps/api/package.json",
+      "sha256": "d3c78ea8d749f328d0e2afcb89233a06bb950cdc1f4b50ce5c1c3a92bb56a066"
+    },
+    {
+      "file": "apps/api/test/helpers/mvp-schema.sql",
+      "sha256": "054d49fa8afeb66a115eaf3ada27206f7e68b6124d049d557853df7d67c5956b"
+    },
+    {
+      "file": "apps/api/test/mvp-acceptance.ts",
+      "sha256": "f68b26c111a166560b657b54509c1582382c0beca022005a644a245dcbcdb330"
+    },
+    {
+      "file": "apps/api/test/mvp-fixture.ts",
+      "sha256": "1340d43b4bb6273e7f2892806c85c872c1893ae6bbc01152af1b98b03329ad58"
+    },
+    {
+      "file": "apps/api/test/mvp-gate-policy.test.ts",
+      "sha256": "fcef9c55758493084224bca6763bc0ff7da4dbbf4941affaee949c3c45a6c1f4"
+    },
+    {
+      "file": "apps/api/test/mvp-server.ts",
+      "sha256": "a386580f087a6a319f6c48a10fe953e9995fba0318e0cd6c174e275000384ab7"
+    },
+    {
+      "file": "apps/api/test/mvp-workflows.ts",
+      "sha256": "ee36952cfb69f26ebb1dd61f470f1b5f666f1054d3ae224afa95ca47742e6ab8"
+    },
+    {
+      "file": "apps/web/src/admin/Orders.tsx",
+      "sha256": "b1c0e727ce734c6542648742d65ddcc37c6cd725098e45faceb2be1d655c5384"
+    },
+    {
+      "file": "apps/web/src/views/Account.jsx",
+      "sha256": "1fd187975d48322e2b55cfed21860a8af559bef2ea667b5342e7e2955fad9a4c"
+    },
+    {
+      "file": "apps/web/src/views/Shop.tsx",
+      "sha256": "e948e8dd3732748cb8d7604c424a456da20b23806bfb4247ef27ea6fad790df9"
+    },
+    {
+      "file": "apps/web/tests/integration/real-backend.test.mjs",
+      "sha256": "db984def2fe5c2a8e3f2a1bdb62b61d75d9dd02367d3ef3986280598e7808403"
+    },
+    {
+      "file": "docs/MVP_PHASE1_REAL_BACKEND_EVIDENCE.json",
+      "sha256": "776c684a13aadcf64b19a9190a266222ede644031752cf47952c91c1adddd091"
+    },
+    {
+      "file": "docs/MVP_PHASE1_REAL_BACKEND_GATE.md",
+      "sha256": "fe11143900e77585e77030aeafece04dabeba58c2c2ed3ba0cabed8692881909"
+    },
+    {
+      "file": "docs/MVP_PHASE2_WORKFLOWS.md",
+      "sha256": "d3bf030cf5e3ee206417587603e9924389f348c60531f9392f691145b79134de"
+    },
+    {
+      "file": "scripts/mvp-browser-workflows.mjs",
+      "sha256": "0ac9bdd020ace34332ce4ca904d37d42e0e605f9a102280286c8451d0df12594"
+    },
+    {
+      "file": "scripts/mvp-gate-policy.mjs",
+      "sha256": "6e61d2cc26d4dc941605642c3dcf925878f3a27051524da79b2e137641fa0804"
+    },
+    {
+      "file": "scripts/mvp-node-network-guard.mjs",
+      "sha256": "8c9aa0a63d3361bdba1c2bcfda5fe6f0eff4db83c519643f259b341c2ef1027f"
+    },
+    {
+      "file": "scripts/validate-mvp-real-backend.mjs",
+      "sha256": "33a3701d4db6e3601693df3a0712394e696cd99a0149bf4e1c8ce64ca9c01bd3"
+    },
+    {
+      "file": "scripts/validate-mvp-workflows.mjs",
+      "sha256": "616b1cb991884606376a88a35cab3a52640a7715ec252a3bcdbbeefe7bc0ba61"
+    }
+  ],
+  "phase2Files": [
+    "apps/api/test/helpers/mvp-schema.sql",
+    "apps/api/test/mvp-fixture.ts",
+    "apps/api/test/mvp-workflows.ts",
+    "apps/web/src/admin/Orders.tsx",
+    "apps/web/src/views/Account.jsx",
+    "apps/web/src/views/Shop.tsx",
+    "docs/MVP_PHASE2_WORKFLOWS.md",
+    "docs/MVP_PHASE2_WORKFLOW_EVIDENCE.json",
+    "scripts/mvp-browser-workflows.mjs",
+    "scripts/mvp-node-network-guard.mjs",
+    "scripts/validate-mvp-real-backend.mjs",
+    "scripts/validate-mvp-workflows.mjs"
+  ],
+  "phase1": {
+    "archive": "tmp/phase1-preserved",
+    "verifiedArchivedSourceHashes": 10,
+    "unchangedReports": true,
+    "extendedFiles": [
+      "apps/api/test/helpers/mvp-schema.sql",
+      "apps/api/test/mvp-fixture.ts",
+      "scripts/validate-mvp-real-backend.mjs"
+    ],
+    "checkoutAcceptancePassed": 11,
+    "existingRealBackendPassed": 10
+  },
+  "preservation": [
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar",
+      "checked": 284,
+      "mismatches": []
+    },
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar\\tmp\\phase16-checkout-reliability",
+      "checked": 367,
+      "mismatches": []
+    },
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar-p0-checkout-safety",
+      "checked": 351,
+      "mismatches": []
+    },
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar\\tmp\\payment-monitoring-m3",
+      "checked": 20,
+      "mismatches": []
+    },
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar\\tmp\\shipping-preparation",
+      "checked": 26,
+      "mismatches": []
+    },
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar-m3-integration",
+      "head": "31b316d526f01654b16798fdeff7137b5082e87b",
+      "gitStatus": "clean"
+    },
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar-unified-checkout",
+      "head": "3d58a2ec1973e21980158bd4f0e3e59c1287db65",
+      "gitStatus": "clean"
+    }
+  ],
+  "productionChanges": [
+    "apps/web/src/admin/Orders.tsx",
+    "apps/web/src/views/Account.jsx",
+    "apps/web/src/views/Shop.tsx"
+  ],
+  "results": {
+    "gate": "PASS",
+    "workflow": {
+      "status": "PASS",
+      "checks": [
+        "account registration and login use real session contracts",
+        "seller application promotes buyer and remains privately pending",
+        "booth details and verification submit through existing contracts",
+        "pending maker can create a draft that is not publicly visible",
+        "admin approval publishes booth while product stays a draft",
+        "seller publishes and edits product with server version protection",
+        "moderation blocks seller bypass and enforces admin write permissions",
+        "flat shipping and pickup settings drive authoritative quotes",
+        "seller shipping transitions require tracking and reject invalid jumps",
+        "buyer history shows manual tracking and permits a completed-purchase review",
+        "pickup skips shipping charge and follows ready then picked-up transitions",
+        "buyer and seller messages persist and remain tenant scoped",
+        "admin sees actual orders, fulfillment history and private audit records"
+      ],
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "externalAttempts": 0,
+      "shopId": "shp_cd7294a48bc84fda",
+      "productSlug": "phase-two-synthetic-bowl",
+      "orderId": "VB-A4X5PO6B"
+    },
+    "acceptance": {
+      "status": "PASS",
+      "checks": [
+        "frontend authentication and live catalog",
+        "three-maker authoritative quote",
+        "twelve concurrent same-key requests return one order",
+        "PostgreSQL inventory allocated exactly once",
+        "changed intent with same key conflicts and writes nothing",
+        "last-item committed response can be lost and recovered through frontend adapter",
+        "wrong and missing recovery keys cannot return an order",
+        "buyer identity scopes recovery and private order reads",
+        "guest order access credentials are required and never echoed by GET",
+        "payment resume rejects missing and incorrect ownership without provider access",
+        "owner retries survive a fresh adapter token state"
+      ],
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0,
+      "externalAttempts": 0,
+      "failedCheck": null,
+      "frontendAdapter": true,
+      "realHttp": true,
+      "realPostgres": true,
+      "noChargeMode": true
+    },
+    "browser": {
+      "status": "PASS",
+      "checks": [
+        "browser login cookie restore and actual buyer order history",
+        "inbox network failure is explicit and retry loads real messages",
+        "makers network failure is explicit and retry loads real shops",
+        "local shops and products failures have independent retry states",
+        "saved product failure remains visible and can retry",
+        "admin review label takes precedence over failed payment status",
+        "admin order request failure exposes retry and recovers real rows",
+        "genuine empty maker results remain an empty state, not an error"
+      ],
+      "failures": [],
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "pageErrors": 0,
+      "providerAttempts": 0,
+      "realApi": true,
+      "mockResponses": 0,
+      "faultInjection": "abort selected requests only",
+      "webStopped": true
+    },
+    "existingRealBackend": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "backendOffline": {
+      "passed": 637,
+      "failed": 0,
+      "files": 20
+    },
+    "frontendUnitContract": {
+      "passed": 74,
+      "failed": 0,
+      "skipped": 0
+    },
+    "typescript": [
+      "api",
+      "web",
+      "shared"
+    ],
+    "productionBuild": "PASS",
+    "missingPrerequisite": "EXPECTED FAILURE VERIFIED",
+    "api": {
+      "run": "7f80d167-0cca-4573-8b9d-31b1d5b31bc4",
+      "status": "PASS",
+      "externalAttempts": 0,
+      "apiErrors": 0,
+      "role": "vb_app"
+    },
+    "cleanup": "API/web/PG stopped; synthetic account file removed"
+  },
+  "environment": {
+    "node": "v24.21.0",
+    "bun": "1.4.4",
+    "postgres": "17.11",
+    "postgresBinaryHashesVerified": true,
+    "apiRole": "vb_app",
+    "observerRole": "mvp_observer",
+    "schemaProfile": "test-owned fixture; migrations 0001-0007 NOT executed",
+    "fixtureSha256": "054d49fa8afeb66a115eaf3ada27206f7e68b6124d049d557853df7d67c5956b"
+  },
+  "logs": [
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-7f80d167-0cca-4573-8b9d-31b1d5b31bc4\\results.json",
+      "sha256": "42e589121892be1fe0c5b99a937b16e70cc2724e0fbb9b343f75fc6dacec401a"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-7f80d167-0cca-4573-8b9d-31b1d5b31bc4\\source.json",
+      "sha256": "cba3e8aea5a8aabc73075bc9462f35e8566c8af15f40425f41f035b3bc8fd8bd"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-7f80d167-0cca-4573-8b9d-31b1d5b31bc4\\acceptance-result.json",
+      "sha256": "e95fedb5a29d344a6378441c67908e9c66df2e2197a87461145f1bad05d91c77"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-7f80d167-0cca-4573-8b9d-31b1d5b31bc4\\workflow-result.json",
+      "sha256": "9966c13fd0907fc3daa89629c27b56a3dd0cc7f2b21f677190596f53686c1b04"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-7f80d167-0cca-4573-8b9d-31b1d5b31bc4\\browser-result.json",
+      "sha256": "95b5b38983880856c4bf38f0f67cd3cb5f5c3b7bcb741d4a6554127bfb5bf2ca"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-7f80d167-0cca-4573-8b9d-31b1d5b31bc4\\api-result.json",
+      "sha256": "108cc62d1c7cdfebb1f6d9832a576b7c5086b61ed5e4a2c705e7e05c00c45155"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-7f80d167-0cca-4573-8b9d-31b1d5b31bc4\\acceptance.log",
+      "sha256": "6b288894404e851f424fa8519768909d2fb6398018c421a3ac291d201356f0e9"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-7f80d167-0cca-4573-8b9d-31b1d5b31bc4\\existing-real-backend.log",
+      "sha256": "64fbd5b5d1c9f84438ad72150bdc15a3fcdcb3e6c7d0626fe827c25742f39515"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-7f80d167-0cca-4573-8b9d-31b1d5b31bc4\\real-api-workflows.log",
+      "sha256": "2cf3fadb05364e14a5abd3745512fa6bf650770b7b85f58cafd2997babd1a034"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-7f80d167-0cca-4573-8b9d-31b1d5b31bc4\\real-browser-workflows.log",
+      "sha256": "deaf21cd448db5d857a1e46531694fa1c6d523e65326fea780f23d157a063137"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-7f80d167-0cca-4573-8b9d-31b1d5b31bc4\\negative-prerequisite.log",
+      "sha256": "35f0179e8e5415b6f5c6051fa04d8fc416f73ee11327ffaa827ff48a3d998cbf"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-7f80d167-0cca-4573-8b9d-31b1d5b31bc4\\web-build.log",
+      "sha256": "cc58456774473416d91a8d75780bf4a9ccfad66b623b89720a52fd9a29a20f6d"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-7f80d167-0cca-4573-8b9d-31b1d5b31bc4\\web-server.log",
+      "sha256": "a13a07713dd190c0db186edd8332f20ffcf5530bbb73ac58e6f56b8749dbdc23"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-7f80d167-0cca-4573-8b9d-31b1d5b31bc4\\stop.log",
+      "sha256": "3589d2bd01f8295cc7c9ec3f5e07625fcd347ccb6f33f2d80edafe5f5217c1fb"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\validation-1794281433258\\backend-offline.log",
+      "sha256": "a32fe791779852fac7ddecc8104bd2fd906b3c492717b8e1a8337d91c7e43c37"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\validation-1794281433258\\api-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\validation-1794281433258\\web-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\validation-1794281433258\\shared-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\validation-1794281433258\\web-unit-contract.log",
+      "sha256": "9b9e9ab9587f5e51e9a938173fc7042b01bc80c12cc731c04596c5f4ef6f8265"
+    }
+  ],
+  "patch": {
+    "path": "tmp/mvp-phase2-combined-review.patch",
+    "sha256": "abc3c148ce4e82e2e60f7fed373add33a777b15cccf7c83e5832d674d31a0eb4",
+    "base": "31b316d526f01654b16798fdeff7137b5082e87b",
+    "excludes": [
+      "docs/MVP_PHASE2_WORKFLOW_EVIDENCE.json"
+    ],
+    "reverseCheck": "PASS"
+  },
+  "boundaries": {
+    "providerCalls": 0,
+    "supabaseConnections": false,
+    "migrationsExecuted": false,
+    "productionBackendModified": false,
+    "checkoutSharedContractsModified": false,
+    "otherWorktreesModified": false,
+    "PR54Modified": false,
+    "PR55Modified": false,
+    "shippingActivated": false,
+    "commits": false,
+    "pushes": false,
+    "merges": false,
+    "deployments": false
+  },
+  "limitations": [
+    "test-owned schema, not hosted migration/RLS readiness",
+    "no-charge fixtures; no provider authorization",
+    "seller/admin writes use real frontend HTTP adapter, not full browser forms",
+    "upload/email/storage and every admin action not accepted",
+    "browser faults abort selected local requests; no mocked responses"
+  ],
+  "decision": {
+    "independentReview": "GO",
+    "hostedOrPaymentActivation": "BLOCKED pending separate verification and authorization"
+  }
+}

@@ -1,5 +1,5 @@
 import { isEmail, isStrongPassword } from '@voxbazaar/shared'
-import { Router, fail, invalid, cookie, type Ctx } from '../lib/http'
+import { Router, fail, invalid, cookie, requireCookieOrigin, type Ctx } from '../lib/http'
 import { sql, uid, audit } from '../lib/db'
 import { env } from '../lib/env'
 import { signAccess, issueRefresh, rotateRefresh, revokeRefresh, hashPassword, checkPassword, publicUser, requireUser } from '../lib/auth'
@@ -54,6 +54,7 @@ export function authRoutes(r: Router) {
   r.post('/api/auth/refresh', async (ctx) => {
     const token = ctx.body?.refreshToken || ctx.cookies[REFRESH]
     if (!token) fail(401, 'UNAUTHENTICATED', 'No session')
+    if (!ctx.body?.refreshToken) requireCookieOrigin(ctx)
     const rotated = await rotateRefresh(token)
     if (!rotated) fail(401, 'UNAUTHENTICATED', 'Session expired')
     const [u] = await sql`select * from users where id = ${rotated!.userId}`
@@ -63,9 +64,13 @@ export function authRoutes(r: Router) {
   })
 
   r.post('/api/auth/logout', async (ctx) => {
-    const token = ctx.body?.refreshToken || ctx.cookies[REFRESH]
+    const native = !!ctx.body?.refreshToken
+    // An explicit native token may revoke that token, but never mutate browser cookies.
+    // Browser requests carrying Origin still need the trusted-origin check in either mode.
+    if (!native || ctx.req.headers.has('origin')) requireCookieOrigin(ctx)
+    const token = native ? ctx.body.refreshToken : ctx.cookies[REFRESH]
     if (token) await revokeRefresh(token)
-    ctx.setCookie.push(cookie(REFRESH, '', 0))
+    if (!native) ctx.setCookie.push(cookie(REFRESH, '', 0))
     return { signedOut: true }
   })
 

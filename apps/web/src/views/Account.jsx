@@ -5,7 +5,7 @@ import { api } from '../api'
 import { useResource } from '../lib/useResource'
 import { PageIntro } from '../components/Layout'
 import { ProductCard } from '../components/Cards'
-import { Async, EmptyState, FormAlert, LoadingGrid, statusLabel } from '../components/ui'
+import { Async, EmptyState, ErrorState, FormAlert, LoadingGrid, statusLabel } from '../components/ui'
 import { useSaved } from '../state/saved'
 import { useSession } from '../state/session'
 import { formatCents, formatDate } from '../lib/format'
@@ -33,7 +33,8 @@ export function AccountOrders() {
 
 function SavedItem({ slug }) {
   const res = useResource(() => api.catalog.product(slug), [slug])
-  if (res.loading || res.error) return null
+  if (res.loading) return <LoadingGrid count={1} />
+  if (res.error) return <ErrorState error={res.error} onRetry={res.reload} />
   return <ProductCard product={res.data.product} />
 }
 export function AccountSaved() {
@@ -56,6 +57,7 @@ export function Threads({ seller = false }) {
     try { const updated = await api.messages.reply(t.id, reply); res.setData((list) => list.map((x) => (x.id === t.id ? updated : x))); setReply('') } catch (e) { setError(e) }
   }
   if (res.loading) return <LoadingGrid count={2} />
+  if (res.error) return <ErrorState error={res.error} onRetry={res.reload} />
   if (!res.data?.length) return <EmptyState icon={MessageCircle} title="No messages yet" body={seller ? 'Questions from buyers will appear here.' : 'Questions you send to makers will appear here.'} />
   return <div className="vb-threads">{res.data.map((t) => <article key={t.id} className="vb-commerce-card vb-thread">
     <button type="button" className="vb-thread-head" onClick={() => setOpen(open === t.id ? null : t.id)} aria-expanded={open === t.id}>
