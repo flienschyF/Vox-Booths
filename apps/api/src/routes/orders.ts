@@ -6,6 +6,7 @@ import { buildQuote } from '../lib/quote'
 import { env } from '../lib/env'
 import { sendMail, mailLayout } from '../lib/services'
 import { checkoutPaymentMode } from '../lib/payment-policy'
+import { CARD_PAYMENT_PROFILE } from '../lib/stripe-payment-profile'
 import { assertShopAccess } from '../lib/shop-policy'
 import { adjustStock } from '../lib/inventory'
 import { createRateLimiter } from '../lib/rate-limit'
@@ -130,7 +131,7 @@ export function orderRoutes(r: Router) {
       const paid = paymentMode === 'none'
       const idempotency = keyHash ? { checkoutKeyHash: keyHash, checkoutFingerprint: fingerprint } : {}
       const payment = paid ? { status: 'paid', provider: 'none', paidAt: new Date().toISOString(), ...idempotency }
-        : { status: 'requires_payment', provider: 'stripe', reservationExpiresAt: new Date(Date.now() + reservationMinutes() * 60_000).toISOString(), ...idempotency }
+        : { status: 'requires_payment', provider: 'stripe', paymentRequestProfile: CARD_PAYMENT_PROFILE, reservationExpiresAt: new Date(Date.now() + reservationMinutes() * 60_000).toISOString(), ...idempotency }
       const addr = needsAddress
         ? { line1: String(address.line1).trim(), line2: String(address.line2 || '').trim(), city: String(address.city).trim(), state: address.state, zip: String(address.zip).trim() }
         : { state: address.state, zip: String(address.zip).trim() }

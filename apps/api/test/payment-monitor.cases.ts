@@ -1,3 +1,4 @@
+import { stripeTestCredentialDigest } from '../src/lib/stripe-test-config'
 import { beforeEach, expect, mock, test } from 'bun:test'
 import { createPaymentMonitor, runPaymentMonitorBatch, validateMonitorPolicy, MONITOR_LEASE_MS } from '../src/lib/payment-monitor'
 import { MemoryPaymentMonitorStore } from './helpers/payment-monitor-memory-store'
@@ -5,7 +6,8 @@ import { MemoryPaymentMonitorStore } from './helpers/payment-monitor-memory-stor
 const store = new MemoryPaymentMonitorStore(), base = Date.parse('2026-11-09T12:00:00Z')
 const policy = { warnMinutes: 60, reconcileMinutes: 180, recheckMinutes: 15 }
 let providerCalls = 0, notifications = 0, signatureValid = true
-mock.module('../src/lib/env', () => ({ env: { paymentSafetyEnabled: true, stripeSecretKey: 'sk_test_m3_fixture', stripeWebhookSecret: 'whsec_m3_fixture', checkoutReservationMinutes: 60 } }))
+const stripeFixture:any={paymentSafetyEnabled:true,stripeSecretKey:'sk_test_m3_fixture',stripeWebhookSecret:'whsec_m3_fixture',checkoutReservationMinutes:60,stripeTestPublishableKey:'pk_test_m3_fixture',stripeTestAccountId:'acct_m3fixture'};stripeFixture.stripeTestCredentialDigest=stripeTestCredentialDigest(stripeFixture)
+mock.module('../src/lib/env',()=>({env:stripeFixture}))
 mock.module('../src/lib/payment-store', () => ({ paymentStore: store }))
 mock.module('../src/lib/db', () => ({ sql: () => { throw new Error('Database access forbidden') }, uid: () => crypto.randomUUID(), audit: async () => {} }))
 mock.module('../src/lib/services', () => ({ stripe: async () => { providerCalls++; throw new Error('Provider access forbidden') }, verifyStripeSignature: async () => signatureValid }))

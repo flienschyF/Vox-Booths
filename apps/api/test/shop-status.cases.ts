@@ -1,3 +1,4 @@
+import { stripeTestCredentialDigest } from '../src/lib/stripe-test-config'
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 
 // Imported only in the child process. All data is synthetic and in memory; unknown SQL fails.
@@ -60,6 +61,8 @@ sql.unsafe = () => { throw new Error('Raw SQL is forbidden in this suite') }
 const audit = mock(async () => {})
 const stripe = mock(async (path: string) => path === '/accounts' ? { id: 'acct_mocked_test' } : { url: 'https://connect.stripe.test/onboarding' })
 const forbiddenExternal = mock(async () => { throw new Error('External calls are forbidden in this suite') })
+Object.assign(config,{stripeTestPublishableKey:'pk_test_fixture',stripeTestAccountId:'acct_fixture'})
+Object.defineProperty(config,'stripeTestCredentialDigest',{get:()=>stripeTestCredentialDigest({stripeSecretKey:config.stripeSecretKey,stripeWebhookSecret:config.stripeWebhookSecret,stripeTestPublishableKey:'pk_test_fixture',stripeTestAccountId:'acct_fixture'})})
 mock.module('../src/lib/env', () => ({ env: config }))
 mock.module('../src/lib/db', () => ({
   sql, uid: (prefix: string) => `${prefix}_fixture`, audit, getSettings: async () => ({ platformFeeRate: 0.05 }), DEFAULT_SETTINGS: {}, textArray: (v: unknown) => v, j: (v: unknown) => v,
@@ -75,7 +78,7 @@ const { signAccess } = await import('../src/lib/auth')
 const LOCAL_TEST_MODE = { nodeEnv: 'test', allowUnpaidTestOrders: true, stripeSecretKey: '', stripeWebhookSecret: '', paymentSafetyEnabled: false }
 beforeEach(() => {
   for (const k of Object.keys(config)) delete config[k]
-  Object.assign(config, { jwtSecret: 'shop-status-unit-tests-only', accessTtlSec: 900, refreshTtlSec: 3600, corsOrigins: ['http://test'], webUrl: 'http://test', cookieSameSite: 'Lax', cookieSecure: false }, LOCAL_TEST_MODE)
+  Object.assign(config, { stripeTestPublishableKey:'pk_test_fixture',stripeTestAccountId:'acct_fixture',jwtSecret: 'shop-status-unit-tests-only', accessTtlSec: 900, refreshTtlSec: 3600, corsOrigins: ['http://test'], webUrl: 'http://test', cookieSameSite: 'Lax', cookieSecure: false }, LOCAL_TEST_MODE)
   users.clear(); shops.clear(); products.clear(); removeDuringSave = false; queries.length = 0; transactions = 0; audit.mockClear(); stripe.mockClear(); forbiddenExternal.mockClear()
   for (const status of [...STATUSES, 'unknown']) {
     users.set(`seller-${status}`, { id: `seller-${status}`, email: `${status}@example.test`, full_name: 'Test Maker', role: 'seller', staff_role: null, shop_id: `shop-${status}`, status: 'active' })
