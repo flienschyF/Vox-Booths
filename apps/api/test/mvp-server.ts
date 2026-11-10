@@ -12,7 +12,7 @@ async function main(){
   const [role]=await sql`select rolsuper,rolbypassrls from pg_roles where rolname=current_user`
   if(identity.current_user!=='vb_app'||identity.run!==c.run||Number(identity.port)!==c.pgPort||role.rolsuper||role.rolbypassrls)throw Error('SERVER_IDENTITY')
   const {handle}=await import('../src/index')
-  const server=Bun.serve({hostname:'127.0.0.1',port:0,fetch:(request,srv)=>handle(request,srv)})
+  const server=Bun.serve({hostname:'127.0.0.1',port:c.apiPort||0,fetch:(request,srv)=>handle(request,srv)})
   writeFileSync(c.readyFile,JSON.stringify({run:c.run,url:server.url.origin,pid:process.pid,role:'vb_app'}))
   for await(const chunk of process.stdin){if(chunk.toString().trim()==='shutdown:'+c.run)break}
   await server.stop(true);await sql.close({timeout:5})
