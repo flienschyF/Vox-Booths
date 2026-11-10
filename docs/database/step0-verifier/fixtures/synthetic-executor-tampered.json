@@ -1,0 +1,21 @@
+{
+  "format": "voxbazaar-hosted-apply-evidence-v1",
+  "result": "APPLIED",
+  "observedAt": "2026-11-09T13:54:48.666Z",
+  "projectName": "voxbazaar-development-us-east-1",
+  "projectRefSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "reviewDigest": "8d2020718d53a1d8e18c9543bc0732085b7b4c273130bce5d235bd5181b11c5d",
+  "serverVersionNum": 170011,
+  "migrationsApplied": [
+    "0001_backend_baseline.sql",
+    "0002_payment_safety.sql",
+    "0003_integrity_indexes.sql",
+    "0004_runtime_privileges.sql",
+    "0005_vendor_order_status_integrity.sql",
+    "0006_order_items.sql",
+    "0007_financial_integrity.sql"
+  ],
+  "historyMatchesManifest": true,
+  "trustPolicyExpiresAt": "2026-12-06T13:47:30Z",
+  "exitCode": 0
+}
