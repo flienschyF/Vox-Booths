@@ -1,0 +1,20 @@
+-- REVERSE DRAFT for proposed 0008. Removes staff second factor, staff sessions, account functions and account shape
+-- rules. Refuses while 0009 is applied (reverse 0010, then 0009, first). Second-factor enrollments and staff sessions
+-- are lost (staff would have to enroll again after a re-apply); accounts themselves are untouched.
+DO $g$ BEGIN
+  IF to_regprocedure('voxbazaar.rotate_login_session(text)') IS NOT NULL THEN
+    RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: 0009 is applied; reverse 0010 and 0009 first';
+  END IF;
+  IF to_regprocedure('voxbazaar.staff_actor(text,text[])') IS NULL THEN RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: 0008 is not present'; END IF;
+END $g$;
+DROP FUNCTION voxbazaar.operator_issue_staff_enrollment(text, text), voxbazaar.bootstrap_super_admin(text, text, text, text),
+  voxbazaar.become_seller(text, text), voxbazaar.reset_staff_mfa(text, text, text), voxbazaar.set_user_status(text, text, text, text),
+  voxbazaar.set_staff_role(text, text, text, text), voxbazaar.create_staff_user(text, text, text, text, text, text),
+  voxbazaar.close_staff_session(text), voxbazaar.open_staff_session(text, text), voxbazaar.staff_mfa_confirm(text, text),
+  voxbazaar.staff_mfa_begin(text), voxbazaar.issue_staff_enrollment(text), voxbazaar.require_reason(text),
+  voxbazaar.assert_keeps_super_admin(text), voxbazaar.staff_actor(text, text[]), voxbazaar.totp_match(bytea, text, bigint),
+  voxbazaar.totp_at(bytea, bigint), voxbazaar.base32(bytea), voxbazaar.new_token(), voxbazaar.token_hash(text);
+DROP TABLE voxbazaar.staff_sessions, voxbazaar.staff_mfa;
+ALTER TABLE voxbazaar.users DROP CONSTRAINT users_shop_owned_fk, DROP CONSTRAINT users_password_hash_format,
+  DROP CONSTRAINT users_seller_has_shop, DROP CONSTRAINT users_staff_role_matches_role;
+ALTER TABLE voxbazaar.shops DROP CONSTRAINT shops_id_owner_key;

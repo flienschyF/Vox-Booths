@@ -2,7 +2,7 @@
 
 Status: **review and proposal**. Nothing is applied and no hosted change is approved. Evidence comes from a disposable local replica of migrations 0001–0007 (`run-review.sh`).
 
-**Update 2026-11-12:** at the owner's request the high-severity findings (RT01, RT03) are now covered by a concrete, tested remediation proposal (0009a/0009b). See [README.md](README.md). It goes further than the options in section 3: password verification moves into the database (3.2 with RT01 closed instead of only audited), and reset links go only to a mail worker (3.3).
+**Update 2026-11-12 (revision 3):** the remediation is part of the integrated plan in [`../auth/README.md`](../auth/README.md). RT02–RT06 and RT03 are closed by 0009 + 0010. RT01 is narrowed; its full closure is an open owner decision ([assessment](../auth/PASSWORD_VERIFICATION_ASSESSMENT.md)). The database-side bcrypt design from revision 2.1 is withdrawn.
 
 ## 1. How the table is used today
 

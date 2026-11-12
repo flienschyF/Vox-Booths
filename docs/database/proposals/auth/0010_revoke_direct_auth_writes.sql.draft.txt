@@ -1,0 +1,23 @@
+-- PROPOSAL ONLY. Proposed number 0010: REVOCATION (replaces the earlier 0008b and 0009b drafts). Apply only after 0008
+-- and 0009 are applied AND the API release that uses their functions (and the mail worker) is live.
+-- Reverse draft: 0010_revoke_direct_auth_writes.down.sql.draft.txt (re-grants; no data changes).
+DO $pre$
+BEGIN
+  IF to_regprocedure('voxbazaar.rotate_login_session(text)') IS NULL THEN RAISE EXCEPTION 'VBX_PREREQUISITE: apply 0009 first'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM voxbazaar.users u JOIN voxbazaar.staff_mfa m ON m.user_id = u.id AND m.confirmed_at IS NOT NULL
+                  WHERE u.staff_role = 'super_admin' AND u.status = 'active') THEN
+    RAISE EXCEPTION 'VBX_PREREQUISITE: no active Super Admin has confirmed a second factor; revoking now would lock out administration';
+  END IF;
+  IF EXISTS (SELECT 1 FROM voxbazaar.users u WHERE u.role = 'admin' AND u.status = 'active' AND NOT EXISTS (
+               SELECT 1 FROM voxbazaar.staff_mfa m WHERE m.user_id = u.id AND m.confirmed_at IS NOT NULL)) THEN
+    RAISE EXCEPTION 'VBX_PREREQUISITE: some active staff have not confirmed a second factor yet';
+  END IF;
+END
+$pre$;
+-- AUD-01: accounts. vb_app may create only plain buyers and edit names; everything else goes through 0008 functions.
+REVOKE INSERT ON voxbazaar.users FROM vb_app;
+GRANT INSERT (id, email, password_hash, full_name, created_at) ON voxbazaar.users TO vb_app;
+REVOKE UPDATE (password_hash, role, staff_role, status, shop_id) ON voxbazaar.users FROM vb_app;
+-- Sessions and reset tokens: only through 0009 functions.
+REVOKE SELECT, INSERT, UPDATE ON voxbazaar.refresh_tokens FROM vb_app;
+ALTER TABLE voxbazaar.refresh_tokens ADD CONSTRAINT refresh_tokens_login_has_session CHECK (id NOT LIKE 'rt\_%' OR session_id IS NOT NULL);

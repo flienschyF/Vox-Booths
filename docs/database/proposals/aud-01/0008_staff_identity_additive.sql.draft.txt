@@ -1,0 +1,437 @@
+-- PROPOSAL ONLY (AUD-01, revision 3). Not a migration, not in manifest.json, never loaded by any command.
+-- Proposed number 0008. ADDITIVE: adds rules, tables and functions; revokes nothing, so today's API keeps working
+-- (tests C01-C06). Followed by 0009 (sessions, additive), the API transition, and 0010 (revocation).
+-- Plan, numbering and rollback: docs/database/proposals/auth/README.md.
+-- Tested only on disposable local replicas (run-tests.sh). No hosted migration is approved.
+--
+-- Trusted-actor boundary: no privileged function accepts an actor id. The actor is derived inside the database from a
+-- STAFF SESSION token, and a staff session can only be opened with a current TOTP code that the database verifies
+-- against a secret vb_app cannot read. Passing another user's id (or anything else vb_app can read) is never enough.
+--
+-- Prerequisite (checked below): pgcrypto installed in schema "extensions" (as on Supabase) and usable by vb_owner.
+
+DO $pre$
+BEGIN
+  IF to_regprocedure('extensions.hmac(bytea,bytea,text)') IS NULL OR to_regprocedure('extensions.gen_random_bytes(integer)') IS NULL THEN
+    RAISE EXCEPTION 'VBX_PREREQUISITE: pgcrypto must be installed in schema extensions';
+  END IF;
+  IF NOT has_schema_privilege('extensions', 'USAGE')
+     OR NOT has_function_privilege('extensions.hmac(bytea,bytea,text)', 'EXECUTE')
+     OR NOT has_function_privilege('extensions.gen_random_bytes(integer)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'VBX_PREREQUISITE: % needs USAGE on schema extensions and EXECUTE on pgcrypto', current_user;
+  END IF;
+END
+$pre$;
+
+-- 1. Account shape rules (hold for every writer, including the owner). Today's API already satisfies them (C01-C06).
+ALTER TABLE voxbazaar.users
+  ADD CONSTRAINT users_staff_role_matches_role CHECK ((role = 'admin') = (staff_role IS NOT NULL)),
+  ADD CONSTRAINT users_seller_has_shop CHECK ((role = 'seller') = (shop_id IS NOT NULL)),
+  ADD CONSTRAINT users_password_hash_format CHECK (password_hash ~ '^\$argon2id\$');
+ALTER TABLE voxbazaar.shops ADD CONSTRAINT shops_id_owner_key UNIQUE (id, owner_id);
+ALTER TABLE voxbazaar.users ADD CONSTRAINT users_shop_owned_fk
+  FOREIGN KEY (shop_id, id) REFERENCES voxbazaar.shops (id, owner_id) DEFERRABLE INITIALLY DEFERRED;
+
+-- 2. Staff second factor and staff sessions. No privileges for vb_app (default privileges grant nothing).
+CREATE TABLE voxbazaar.staff_mfa (
+  user_id               text PRIMARY KEY REFERENCES voxbazaar.users(id) ON DELETE CASCADE,
+  secret                bytea,                 -- 20 random bytes, set when the staff member opens their enrollment link
+  secret_issued_at      timestamptz,
+  confirmed_at          timestamptz,
+  last_step             bigint NOT NULL DEFAULT 0,  -- highest accepted TOTP step (no code is accepted twice)
+  failed_attempts       integer NOT NULL DEFAULT 0,
+  locked_until          timestamptz,
+  enrollment_token_hash text UNIQUE,
+  enrollment_expires_at timestamptz,
+  updated_at            timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT staff_mfa_secret_size CHECK (secret IS NULL OR octet_length(secret) = 20),
+  CONSTRAINT staff_mfa_secret_issued CHECK ((secret IS NULL) = (secret_issued_at IS NULL)),
+  CONSTRAINT staff_mfa_confirmed_needs_secret CHECK (confirmed_at IS NULL OR secret IS NOT NULL),
+  CONSTRAINT staff_mfa_enrollment_pair CHECK ((enrollment_token_hash IS NULL) = (enrollment_expires_at IS NULL))
+);
+CREATE TABLE voxbazaar.staff_sessions (
+  id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id      text NOT NULL REFERENCES voxbazaar.users(id) ON DELETE CASCADE,
+  token_hash   text NOT NULL UNIQUE,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  last_used_at timestamptz NOT NULL DEFAULT now(),
+  expires_at   timestamptz NOT NULL,
+  revoked_at   timestamptz,
+  CONSTRAINT staff_sessions_window CHECK (expires_at > created_at AND expires_at <= created_at + interval '8 hours')
+);
+CREATE INDEX staff_sessions_user_idx ON voxbazaar.staff_sessions (user_id) WHERE revoked_at IS NULL;
+REVOKE ALL ON voxbazaar.staff_mfa, voxbazaar.staff_sessions FROM PUBLIC;
+
+-- 3. Internal helpers (owner only; not executable by vb_app).
+CREATE FUNCTION voxbazaar.token_hash(p_token text) RETURNS text LANGUAGE sql IMMUTABLE
+  SET search_path = pg_catalog, pg_temp
+AS $$ SELECT encode(sha256(convert_to(p_token, 'UTF8')), 'hex') $$;
+
+CREATE FUNCTION voxbazaar.new_token() RETURNS text LANGUAGE sql VOLATILE
+  SET search_path = pg_catalog, pg_temp
+AS $$ SELECT encode(extensions.gen_random_bytes(32), 'hex') $$;
+
+CREATE FUNCTION voxbazaar.base32(p_bytes bytea) RETURNS text LANGUAGE plpgsql IMMUTABLE
+  SET search_path = pg_catalog, pg_temp
+AS $fn$
+DECLARE alphabet CONSTANT text := 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; bits text := ''; out text := ''; i int;
+BEGIN
+  FOR i IN 0 .. octet_length(p_bytes) - 1 LOOP bits := bits || get_byte(p_bytes, i)::bit(8)::text; END LOOP;
+  bits := rpad(bits, ((length(bits) + 4) / 5) * 5, '0');
+  FOR i IN 0 .. length(bits) / 5 - 1 LOOP
+    out := out || substr(alphabet, ('0' || substr(bits, i * 5 + 1, 5))::bit(6)::int + 1, 1);
+  END LOOP;
+  RETURN out;
+END
+$fn$;
+
+-- RFC 6238 TOTP, HMAC-SHA1, 30-second steps, 6 digits (verified against the RFC test vectors in run-tests.sh).
+CREATE FUNCTION voxbazaar.totp_at(p_secret bytea, p_step bigint) RETURNS text LANGUAGE sql IMMUTABLE
+  SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT lpad(((((get_byte(h, o) & 127)::bigint << 24) | (get_byte(h, o + 1)::bigint << 16)
+               | (get_byte(h, o + 2)::bigint << 8) | get_byte(h, o + 3)) % 1000000)::text, 6, '0')
+  FROM (SELECT extensions.hmac(decode(lpad(to_hex(p_step), 16, '0'), 'hex'), p_secret, 'sha1') AS h) x,
+       LATERAL (SELECT get_byte(h, 19) & 15 AS o) y
+$$;
+
+-- Returns the accepted step (current step +/- 1, strictly newer than p_last_step) or NULL.
+CREATE FUNCTION voxbazaar.totp_match(p_secret bytea, p_code text, p_last_step bigint) RETURNS bigint LANGUAGE sql STABLE
+  SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT s FROM generate_series(floor(extract(epoch FROM clock_timestamp()) / 30)::bigint - 1,
+                                floor(extract(epoch FROM clock_timestamp()) / 30)::bigint + 1) s
+  WHERE p_code ~ '^[0-9]{6}$' AND s > p_last_step AND voxbazaar.totp_at(p_secret, s) = p_code
+  ORDER BY s DESC LIMIT 1
+$$;
+
+-- The acting staff member, derived from a staff session token. Idle timeout 30 minutes, absolute 8 hours.
+-- Role and status are re-checked on every call, so demotion or disabling takes effect immediately.
+CREATE FUNCTION voxbazaar.staff_actor(p_session_token text, p_allowed text[]) RETURNS voxbazaar.users LANGUAGE plpgsql
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE s voxbazaar.staff_sessions; a voxbazaar.users;
+BEGIN
+  SELECT * INTO s FROM voxbazaar.staff_sessions
+   WHERE token_hash = voxbazaar.token_hash(coalesce(p_session_token, '')) FOR NO KEY UPDATE;
+  IF NOT FOUND OR s.revoked_at IS NOT NULL OR s.expires_at <= now() OR s.last_used_at < now() - interval '30 minutes' THEN
+    RAISE EXCEPTION 'VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again' USING ERRCODE = '42501';
+  END IF;
+  SELECT * INTO a FROM voxbazaar.users WHERE id = s.user_id FOR KEY SHARE;
+  IF a.status <> 'active' OR a.role <> 'admin' OR NOT EXISTS (
+       SELECT 1 FROM voxbazaar.staff_mfa m WHERE m.user_id = a.id AND m.confirmed_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'VBX_STAFF_SESSION_INVALID: account is no longer active staff' USING ERRCODE = '42501';
+  END IF;
+  IF NOT (a.staff_role = ANY (p_allowed)) THEN
+    RAISE EXCEPTION 'VBX_FORBIDDEN: % may not perform this change', a.staff_role USING ERRCODE = '42501';
+  END IF;
+  UPDATE voxbazaar.staff_sessions SET last_used_at = now() WHERE id = s.id;
+  RETURN a;
+END
+$fn$;
+
+CREATE FUNCTION voxbazaar.assert_keeps_super_admin(p_target_id text) RETURNS void LANGUAGE plpgsql
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE n bigint;
+BEGIN
+  PERFORM 1 FROM voxbazaar.users WHERE staff_role = 'super_admin' ORDER BY id FOR NO KEY UPDATE;
+  SELECT count(*) INTO n FROM voxbazaar.users u JOIN voxbazaar.staff_mfa m ON m.user_id = u.id AND m.confirmed_at IS NOT NULL
+   WHERE u.staff_role = 'super_admin' AND u.status = 'active' AND u.id <> p_target_id;
+  IF n = 0 THEN
+    RAISE EXCEPTION 'VBX_LAST_SUPER_ADMIN: keep at least one active Super Admin with a second factor' USING ERRCODE = '23514';
+  END IF;
+END
+$fn$;
+
+CREATE FUNCTION voxbazaar.require_reason(p_reason text) RETURNS text LANGUAGE plpgsql IMMUTABLE
+  SET search_path = pg_catalog, pg_temp
+AS $fn$
+BEGIN
+  IF p_reason IS NULL OR length(btrim(p_reason)) < 5 OR length(p_reason) > 500 THEN
+    RAISE EXCEPTION 'VBX_REASON_REQUIRED: give a reason (5-500 characters)' USING ERRCODE = '22023';
+  END IF;
+  RETURN btrim(p_reason);
+END
+$fn$;
+
+-- Revokes every staff session of a user and starts a new second-factor enrollment; returns the one-time link token.
+CREATE FUNCTION voxbazaar.issue_staff_enrollment(p_user_id text) RETURNS text LANGUAGE plpgsql
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE t text := voxbazaar.new_token();
+BEGIN
+  UPDATE voxbazaar.staff_sessions SET revoked_at = now() WHERE user_id = p_user_id AND revoked_at IS NULL;
+  INSERT INTO voxbazaar.staff_mfa (user_id, enrollment_token_hash, enrollment_expires_at)
+  VALUES (p_user_id, voxbazaar.token_hash(t), now() + interval '72 hours')
+  ON CONFLICT (user_id) DO UPDATE SET secret = NULL, secret_issued_at = NULL, confirmed_at = NULL, last_step = 0, failed_attempts = 0,
+    locked_until = NULL, enrollment_token_hash = excluded.enrollment_token_hash,
+    enrollment_expires_at = excluded.enrollment_expires_at, updated_at = now();
+  RETURN t;
+END
+$fn$;
+
+-- 4. Second factor enrollment and staff sign-in (called by the API for the signed-in staff member).
+-- Shows the secret ONCE, to whoever holds the one-time enrollment token (sent to the staff member by email).
+CREATE FUNCTION voxbazaar.staff_mfa_begin(p_enrollment_token text)
+  RETURNS TABLE (user_id text, secret_base32 text, otpauth_uri text) LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE m voxbazaar.staff_mfa; u voxbazaar.users; sec bytea := extensions.gen_random_bytes(20);
+BEGIN
+  SELECT * INTO m FROM voxbazaar.staff_mfa WHERE enrollment_token_hash = voxbazaar.token_hash(coalesce(p_enrollment_token, ''))
+   FOR NO KEY UPDATE;
+  IF NOT FOUND OR m.enrollment_expires_at <= now() OR m.secret IS NOT NULL THEN
+    RAISE EXCEPTION 'VBX_INVALID_TOKEN: enrollment link is invalid, expired or already used' USING ERRCODE = '42501';
+  END IF;
+  SELECT * INTO u FROM voxbazaar.users WHERE id = m.user_id;
+  IF u.status <> 'active' OR u.role <> 'admin' THEN
+    RAISE EXCEPTION 'VBX_FORBIDDEN: account is not active staff' USING ERRCODE = '42501';
+  END IF;
+  UPDATE voxbazaar.staff_mfa SET secret = sec, secret_issued_at = now(), updated_at = now() WHERE staff_mfa.user_id = m.user_id;
+  INSERT INTO voxbazaar.audit_log (actor, action) VALUES (u.email, 'Staff second factor: enrollment started');
+  RETURN QUERY SELECT u.id, voxbazaar.base32(sec),
+    'otpauth://totp/VoxBazaar:' || u.email || '?secret=' || voxbazaar.base32(sec) || '&issuer=VoxBazaar&algorithm=SHA1&digits=6&period=30';
+END
+$fn$;
+
+CREATE FUNCTION voxbazaar.staff_mfa_confirm(p_enrollment_token text, p_code text) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE m voxbazaar.staff_mfa; st bigint;
+BEGIN
+  SELECT * INTO m FROM voxbazaar.staff_mfa WHERE enrollment_token_hash = voxbazaar.token_hash(coalesce(p_enrollment_token, ''))
+   FOR NO KEY UPDATE;
+  IF NOT FOUND OR m.enrollment_expires_at <= now() OR m.secret IS NULL THEN
+    RAISE EXCEPTION 'VBX_INVALID_TOKEN: enrollment link is invalid or expired' USING ERRCODE = '42501';
+  END IF;
+  st := voxbazaar.totp_match(m.secret, p_code, m.last_step);
+  IF st IS NULL THEN RETURN false; END IF;
+  UPDATE voxbazaar.staff_mfa SET confirmed_at = now(), last_step = st, enrollment_token_hash = NULL,
+    enrollment_expires_at = NULL, failed_attempts = 0, locked_until = NULL, updated_at = now()
+   WHERE user_id = m.user_id;
+  INSERT INTO voxbazaar.audit_log (actor, action) SELECT email, 'Staff second factor: confirmed' FROM voxbazaar.users WHERE id = m.user_id;
+  RETURN true;
+END
+$fn$;
+
+-- Opens a staff session after the API has verified the password. A wrong code returns no row (and is counted; the
+-- count commits, so do not call this inside a larger transaction). Five failures lock the second factor for 15 minutes.
+CREATE FUNCTION voxbazaar.open_staff_session(p_user_id text, p_code text)
+  RETURNS TABLE (session_token text, expires_at timestamptz) LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE u voxbazaar.users; m voxbazaar.staff_mfa; st bigint; t text;
+BEGIN
+  SELECT * INTO u FROM voxbazaar.users WHERE id = p_user_id FOR KEY SHARE;
+  SELECT * INTO m FROM voxbazaar.staff_mfa WHERE staff_mfa.user_id = p_user_id FOR NO KEY UPDATE;
+  IF u.id IS NULL OR u.status <> 'active' OR u.role <> 'admin' OR m.user_id IS NULL OR m.confirmed_at IS NULL
+     OR (m.locked_until IS NOT NULL AND m.locked_until > now()) THEN
+    RETURN;
+  END IF;
+  st := voxbazaar.totp_match(m.secret, p_code, m.last_step);
+  IF st IS NULL THEN
+    UPDATE voxbazaar.staff_mfa SET failed_attempts = failed_attempts + 1,
+      locked_until = CASE WHEN failed_attempts + 1 >= 5 THEN now() + interval '15 minutes' ELSE locked_until END,
+      updated_at = now() WHERE staff_mfa.user_id = p_user_id;
+    IF m.failed_attempts + 1 >= 5 THEN
+      INSERT INTO voxbazaar.audit_log (actor, action) VALUES ('system', 'Staff second factor locked after 5 failed codes: ' || u.email);
+    END IF;
+    RETURN;
+  END IF;
+  UPDATE voxbazaar.staff_mfa SET last_step = st, failed_attempts = 0, locked_until = NULL, updated_at = now()
+   WHERE staff_mfa.user_id = p_user_id;
+  t := voxbazaar.new_token();
+  INSERT INTO voxbazaar.staff_sessions (user_id, token_hash, expires_at)
+  VALUES (p_user_id, voxbazaar.token_hash(t), now() + interval '8 hours');
+  INSERT INTO voxbazaar.audit_log (actor, action) VALUES (u.email, 'Staff session opened');
+  RETURN QUERY SELECT t, now() + interval '8 hours';
+END
+$fn$;
+
+CREATE FUNCTION voxbazaar.close_staff_session(p_session_token text) RETURNS void LANGUAGE sql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $$ UPDATE voxbazaar.staff_sessions SET revoked_at = now()
+       WHERE token_hash = voxbazaar.token_hash(coalesce(p_session_token, '')) AND revoked_at IS NULL $$;
+
+-- 5. Privileged account administration. Every function takes the caller's staff session token, never an actor id.
+CREATE FUNCTION voxbazaar.create_staff_user(p_session_token text, p_id text, p_email text, p_password_hash text,
+  p_full_name text, p_staff_role text)
+  RETURNS TABLE (user_id text, enrollment_token text) LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE a voxbazaar.users; u voxbazaar.users;
+BEGIN
+  a := voxbazaar.staff_actor(p_session_token, ARRAY['super_admin']);
+  IF p_staff_role IS NULL OR p_staff_role NOT IN ('super_admin', 'support', 'moderator') THEN
+    RAISE EXCEPTION 'VBX_INVALID: staff role %', coalesce(p_staff_role, '(none)') USING ERRCODE = '22023';
+  END IF;
+  INSERT INTO voxbazaar.users (id, email, password_hash, full_name, role, staff_role)
+  VALUES (p_id, p_email, p_password_hash, p_full_name, 'admin', p_staff_role) RETURNING * INTO u;
+  INSERT INTO voxbazaar.audit_log (actor, action) VALUES (a.email, 'Staff created: ' || u.email || ' as ' || p_staff_role);
+  RETURN QUERY SELECT u.id, voxbazaar.issue_staff_enrollment(u.id);
+END
+$fn$;
+
+-- p_staff_role NULL removes staff access. Status is never changed here: a disabled account stays disabled
+-- (owner policy: no automatic reactivation); use set_user_status with a reason.
+CREATE FUNCTION voxbazaar.set_staff_role(p_session_token text, p_target_id text, p_staff_role text, p_reason text)
+  RETURNS TABLE (user_id text, role text, staff_role text, status text, enrollment_token text) LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE a voxbazaar.users; t voxbazaar.users; why text := voxbazaar.require_reason(p_reason); enr text;
+BEGIN
+  a := voxbazaar.staff_actor(p_session_token, ARRAY['super_admin']);
+  IF p_target_id = a.id THEN RAISE EXCEPTION 'VBX_SELF_CHANGE: you cannot change your own account' USING ERRCODE = '42501'; END IF;
+  IF p_staff_role IS NOT NULL AND p_staff_role NOT IN ('super_admin', 'support', 'moderator') THEN
+    RAISE EXCEPTION 'VBX_INVALID: staff role %', p_staff_role USING ERRCODE = '22023';
+  END IF;
+  SELECT * INTO t FROM voxbazaar.users u WHERE u.id = p_target_id FOR NO KEY UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'VBX_NOT_FOUND: user %', p_target_id USING ERRCODE = 'P0002'; END IF;
+  IF p_staff_role IS NULL AND t.role <> 'admin' THEN
+    RETURN QUERY SELECT t.id, t.role, t.staff_role, t.status, NULL::text; RETURN;
+  END IF;
+  IF t.role = 'seller' THEN RAISE EXCEPTION 'VBX_IS_SELLER: seller accounts cannot be staff' USING ERRCODE = '23514'; END IF;
+  IF t.staff_role = 'super_admin' AND p_staff_role IS DISTINCT FROM 'super_admin' THEN
+    PERFORM voxbazaar.assert_keeps_super_admin(t.id);
+  END IF;
+  UPDATE voxbazaar.users u SET role = CASE WHEN p_staff_role IS NULL THEN 'buyer' ELSE 'admin' END, staff_role = p_staff_role
+   WHERE u.id = t.id RETURNING * INTO t;
+  IF p_staff_role IS NULL THEN
+    UPDATE voxbazaar.staff_sessions s SET revoked_at = now() WHERE s.user_id = t.id AND s.revoked_at IS NULL;
+    DELETE FROM voxbazaar.staff_mfa m WHERE m.user_id = t.id;
+  ELSIF NOT EXISTS (SELECT 1 FROM voxbazaar.staff_mfa m WHERE m.user_id = t.id AND m.confirmed_at IS NOT NULL) THEN
+    enr := voxbazaar.issue_staff_enrollment(t.id);
+  END IF;
+  INSERT INTO voxbazaar.audit_log (actor, action)
+  VALUES (a.email, 'Staff role: ' || t.email || ' -> ' || coalesce(p_staff_role, 'removed') || '. Reason: ' || why);
+  RETURN QUERY SELECT t.id, t.role, t.staff_role, t.status, enr;
+END
+$fn$;
+
+-- Support may change buyer and seller accounts; only a Super Admin may change staff accounts. A reason is required.
+-- Disabling revokes every login and staff session in the same transaction.
+CREATE FUNCTION voxbazaar.set_user_status(p_session_token text, p_target_id text, p_status text, p_reason text)
+  RETURNS voxbazaar.users LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE a voxbazaar.users; t voxbazaar.users; why text := voxbazaar.require_reason(p_reason);
+BEGIN
+  a := voxbazaar.staff_actor(p_session_token, ARRAY['super_admin', 'support']);
+  IF p_target_id = a.id THEN RAISE EXCEPTION 'VBX_SELF_CHANGE: you cannot change your own account' USING ERRCODE = '42501'; END IF;
+  IF p_status IS NULL OR p_status NOT IN ('active', 'disabled') THEN
+    RAISE EXCEPTION 'VBX_INVALID: status %', coalesce(p_status, '(none)') USING ERRCODE = '22023';
+  END IF;
+  SELECT * INTO t FROM voxbazaar.users WHERE id = p_target_id FOR NO KEY UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'VBX_NOT_FOUND: user %', p_target_id USING ERRCODE = 'P0002'; END IF;
+  IF t.role = 'admin' AND a.staff_role <> 'super_admin' THEN
+    RAISE EXCEPTION 'VBX_FORBIDDEN: only a Super Admin can change a staff account' USING ERRCODE = '42501';
+  END IF;
+  IF t.staff_role = 'super_admin' AND p_status = 'disabled' THEN PERFORM voxbazaar.assert_keeps_super_admin(t.id); END IF;
+  UPDATE voxbazaar.users SET status = p_status WHERE id = t.id RETURNING * INTO t;
+  IF p_status = 'disabled' THEN
+    UPDATE voxbazaar.refresh_tokens SET revoked_at = now() WHERE refresh_tokens.user_id = t.id AND revoked_at IS NULL;
+    UPDATE voxbazaar.staff_sessions SET revoked_at = now() WHERE staff_sessions.user_id = t.id AND revoked_at IS NULL;
+  END IF;
+  INSERT INTO voxbazaar.audit_log (actor, action)
+  VALUES (a.email, 'User ' || t.email || ' (' || t.role || '): status ' || p_status || '. Reason: ' || why);
+  RETURN t;
+END
+$fn$;
+
+-- Lost device: a Super Admin restarts another staff member's enrollment (their sessions end immediately).
+CREATE FUNCTION voxbazaar.reset_staff_mfa(p_session_token text, p_target_id text, p_reason text) RETURNS text
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE a voxbazaar.users; t voxbazaar.users; why text := voxbazaar.require_reason(p_reason); enr text;
+BEGIN
+  a := voxbazaar.staff_actor(p_session_token, ARRAY['super_admin']);
+  IF p_target_id = a.id THEN RAISE EXCEPTION 'VBX_SELF_CHANGE: you cannot change your own account' USING ERRCODE = '42501'; END IF;
+  SELECT * INTO t FROM voxbazaar.users WHERE id = p_target_id FOR NO KEY UPDATE;
+  IF NOT FOUND OR t.role <> 'admin' THEN RAISE EXCEPTION 'VBX_NOT_FOUND: staff user %', p_target_id USING ERRCODE = 'P0002'; END IF;
+  IF t.staff_role = 'super_admin' THEN PERFORM voxbazaar.assert_keeps_super_admin(t.id); END IF;
+  enr := voxbazaar.issue_staff_enrollment(t.id);
+  INSERT INTO voxbazaar.audit_log (actor, action) VALUES (a.email, 'Staff second factor reset: ' || t.email || '. Reason: ' || why);
+  RETURN enr;
+END
+$fn$;
+
+-- 6. Non-staff account changes.
+CREATE FUNCTION voxbazaar.become_seller(p_user_id text, p_shop_id text)
+  RETURNS voxbazaar.users LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE u voxbazaar.users;
+BEGIN
+  SELECT * INTO u FROM voxbazaar.users WHERE id = p_user_id FOR NO KEY UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'VBX_NOT_FOUND: user %', p_user_id USING ERRCODE = 'P0002'; END IF;
+  IF u.status <> 'active' OR u.role <> 'buyer' OR u.shop_id IS NOT NULL THEN
+    RAISE EXCEPTION 'VBX_NOT_ELIGIBLE: only an active buyer without a shop can become a seller' USING ERRCODE = '23514';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM voxbazaar.shops WHERE id = p_shop_id AND owner_id = p_user_id) THEN
+    RAISE EXCEPTION 'VBX_FORBIDDEN: shop % is not owned by user %', p_shop_id, p_user_id USING ERRCODE = '42501';
+  END IF;
+  UPDATE voxbazaar.users SET role = 'seller', shop_id = p_shop_id WHERE id = p_user_id RETURNING * INTO u;
+  INSERT INTO voxbazaar.audit_log (actor, action) VALUES (u.email, 'Role: became seller of ' || p_shop_id);
+  RETURN u;
+END
+$fn$;
+
+-- (Password reset moved to 0009: links are created by the database and delivered only through the mail outbox.)
+
+-- 7. First Super Admin: OPERATOR ONLY (login vb_migrator, SET ROLE vb_owner; see OPERATOR_PROCEDURE.md). Not executable by vb_app.
+CREATE FUNCTION voxbazaar.bootstrap_super_admin(p_id text, p_email text, p_password_hash text, p_full_name text)
+  RETURNS TABLE (user_id text, enrollment_token text) LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE u voxbazaar.users;
+BEGIN
+  IF session_user <> 'vb_migrator' THEN
+    RAISE EXCEPTION 'VBX_FORBIDDEN: bootstrap is an operator step (vb_migrator)' USING ERRCODE = '42501';
+  END IF;
+  LOCK TABLE voxbazaar.users IN SHARE ROW EXCLUSIVE MODE;
+  IF EXISTS (SELECT 1 FROM voxbazaar.users WHERE staff_role = 'super_admin') THEN
+    RAISE EXCEPTION 'VBX_FORBIDDEN: a Super Admin already exists' USING ERRCODE = '42501';
+  END IF;
+  INSERT INTO voxbazaar.users (id, email, password_hash, full_name, role, staff_role)
+  VALUES (p_id, p_email, p_password_hash, p_full_name, 'admin', 'super_admin') RETURNING * INTO u;
+  INSERT INTO voxbazaar.audit_log (actor, action) VALUES ('operator:' || session_user, 'First Super Admin created: ' || u.email);
+  RETURN QUERY SELECT u.id, voxbazaar.issue_staff_enrollment(u.id);
+END
+$fn$;
+
+-- Operator path (no staff session needed), used for:
+--   transition: existing staff get their first enrollment link (no reason needed);
+--   recovery:   a staff member who already has a second factor lost it and no Super Admin can help (for example the
+--               last Super Admin lost their phone). Requires a reason; their sessions end at once. Needs owner approval.
+CREATE FUNCTION voxbazaar.operator_issue_staff_enrollment(p_user_id text, p_reason text DEFAULT NULL) RETURNS text
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE u voxbazaar.users; enr text; recovery boolean;
+BEGIN
+  IF session_user <> 'vb_migrator' THEN
+    RAISE EXCEPTION 'VBX_FORBIDDEN: operator step (vb_migrator)' USING ERRCODE = '42501';
+  END IF;
+  SELECT * INTO u FROM voxbazaar.users WHERE id = p_user_id FOR NO KEY UPDATE;
+  IF NOT FOUND OR u.role <> 'admin' OR u.status <> 'active' THEN
+    RAISE EXCEPTION 'VBX_NOT_FOUND: active staff user %', p_user_id USING ERRCODE = 'P0002';
+  END IF;
+  recovery := EXISTS (SELECT 1 FROM voxbazaar.staff_mfa WHERE user_id = p_user_id AND confirmed_at IS NOT NULL);
+  enr := voxbazaar.issue_staff_enrollment(u.id);
+  INSERT INTO voxbazaar.audit_log (actor, action) VALUES ('operator:' || session_user,
+    CASE WHEN recovery THEN 'Staff second factor RECOVERY: ' || u.email || '. Reason: ' || voxbazaar.require_reason(p_reason)
+         ELSE 'Staff enrollment link issued: ' || u.email END);
+  RETURN enr;
+END
+$fn$;
+
+-- 8. EXECUTE grants. Function EXECUTE is not granted to PUBLIC by default for vb_owner (0004).
+GRANT EXECUTE ON FUNCTION voxbazaar.staff_mfa_begin(text), voxbazaar.staff_mfa_confirm(text, text),
+  voxbazaar.open_staff_session(text, text), voxbazaar.close_staff_session(text),
+  voxbazaar.create_staff_user(text, text, text, text, text, text), voxbazaar.set_staff_role(text, text, text, text),
+  voxbazaar.set_user_status(text, text, text, text), voxbazaar.reset_staff_mfa(text, text, text),
+  voxbazaar.become_seller(text, text) TO vb_app;
+-- bootstrap_super_admin and operator_issue_staff_enrollment(text, text) get no grant: only their owner can run them, i.e. an operator
+-- session that logged in as vb_migrator and ran SET ROLE vb_owner (the functions also require session_user = vb_migrator).

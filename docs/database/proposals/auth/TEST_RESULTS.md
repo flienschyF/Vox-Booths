@@ -1,0 +1,391 @@
+# Integrated auth proposals (0008, 0009, 0010): test results
+
+Run: 2026-11-12 with `run-tests.sh` on a new local PostgreSQL 16 cluster (pgcrypto in schema `extensions`, as on Supabase). No hosted database was contacted. Each case line shows `id/stage` (A = after 0008 + 0009, B = after 0010); error cases show the database's message.
+
+```
+== Baseline 0001-0007 with existing accounts and sessions; operator creates vb_mailer
+INFO H01 today vb_app can make a buyer Super Admin with one UPDATE
+INFO H03 today vb_app can mint a 100-year session for a Super Admin
+== 0008 (staff identity, additive)
+PASS M00 0008 refuses without pgcrypto in schema extensions
+PASS T00 test TOTP helper matches the RFC 6238 SHA-1 vectors
+PASS M01 0008 refuses while a user points at a shop they do not own
+PASS M02 0008 applies over existing valid accounts
+PASS T01 draft TOTP and base32 match RFC 6238 and RFC 4648
+== 0009 (sessions, throttle, reset outbox, additive)
+PASS M03 0009 refuses until the operator has created vb_mailer
+PASS M04 0009 applies over existing tokens (backfilled into sessions)
+PASS M05 0010 refuses while no Super Admin has a second factor
+== Transition: existing staff enroll a second factor
+PASS T02 SQL test helper and Python hmac compute the same code
+== Stage A: after 0008 + 0009, before 0010 (legacy API and new functions side by side)
+PASS B01/A | stage=AB | role=vb_migrator | expect=error (VBX_FORBIDDEN) | Operator bootstrap is refused once a Super Admin exists
+    -> ERROR:  VBX_FORBIDDEN: a Super Admin already exists
+PASS B02/A | stage=AB | role=vb_migrator | expect=ok | Operator bootstrap works on a system with no Super Admin and returns an enrollment link (simulated, rolled back)
+PASS C01/A | stage=A | role=vb_app | expect=ok | Legacy register INSERT still works after 0008a
+PASS C02/A | stage=A | role=vb_app | expect=ok | Legacy seller apply (INSERT shop, UPDATE role + shop_id) still works after 0008a
+PASS C03/A | stage=A | role=vb_app | expect=ok | Legacy staff INSERT (role admin + staff_role) still works after 0008a
+PASS C04/A | stage=A | role=vb_app | expect=ok | Legacy status UPDATE still works after 0008a
+PASS C05/A | stage=A | role=vb_app | expect=ok | Legacy password UPDATE still works after 0008a
+PASS C06/A | stage=A | role=vb_app | expect=ok | Legacy staff role UPDATE still works after 0008a
+PASS F01/A | stage=AB | role=vb_app | expect=ok | Seller apply as a new visitor: register, create shop, become seller
+PASS F02/A | stage=AB | role=vb_app | expect=ok | Seller apply as a signed-in buyer
+PASS F03/A | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | Cannot become seller of someone else's shop
+    -> ERROR:  VBX_FORBIDDEN: shop aud_shop_a is not owned by user aud_applicant
+PASS F04/A | stage=AB | role=vb_app | expect=error (VBX_NOT_ELIGIBLE) | A seller cannot take a second shop
+    -> ERROR:  VBX_NOT_ELIGIBLE: only an active buyer without a shop can become a seller
+PASS F05/A | stage=AB | role=vb_app | expect=error (VBX_NOT_ELIGIBLE) | Staff cannot become sellers
+    -> ERROR:  VBX_NOT_ELIGIBLE: only an active buyer without a shop can become a seller
+PASS F06/A | stage=AB | role=vb_app | expect=error (VBX_NOT_ELIGIBLE) | A disabled account cannot become a seller
+    -> ERROR:  VBX_NOT_ELIGIBLE: only an active buyer without a shop can become a seller
+PASS O01/A | stage=AB | role=vb_migrator | expect=error (users_shop_owned_fk) | Even the owner cannot point a user at a shop they do not own
+    -> ERROR:  insert or update on table "users" violates foreign key constraint "users_shop_owned_fk"
+PASS O02/A | stage=AB | role=vb_migrator | expect=error (users_staff_role_matches_role) | Admin without staff role is impossible
+    -> ERROR:  new row for relation "users" violates check constraint "users_staff_role_matches_role"
+PASS O03/A | stage=AB | role=vb_migrator | expect=error (users_seller_has_shop) | Seller without a shop is impossible
+    -> ERROR:  new row for relation "users" violates check constraint "users_seller_has_shop"
+PASS O04/A | stage=AB | role=vb_app | expect=error (users_password_hash_format) | A non-argon2id password hash is rejected
+    -> ERROR:  new row for relation "users" violates check constraint "users_password_hash_format"
+PASS W01/A | stage=AB | role=vb_app | expect=ok | Super Admin creates a Moderator; the Moderator enrolls a second factor and signs in
+PASS W02/A | stage=AB | role=vb_app | expect=ok | Super Admin promotes an active buyer to Support with a reason; an enrollment link is issued
+PASS W03/A | stage=AB | role=vb_app | expect=ok | Promoting a DISABLED account does not re-activate it (owner policy)
+PASS W04/A | stage=AB | role=vb_app | expect=ok | Super Admin explicitly re-activates a disabled staff account, with a reason
+PASS W05/A | stage=AB | role=vb_app | expect=ok | Support disables a seller with a reason; sessions revoked, reason audited (owner policy)
+PASS W06/A | stage=AB | role=vb_app | expect=error (VBX_REASON_REQUIRED) | Support cannot disable a seller without a reason
+    -> ERROR:  VBX_REASON_REQUIRED: give a reason (5-500 characters)
+PASS W07/A | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | Support cannot disable a staff account
+    -> ERROR:  VBX_FORBIDDEN: only a Super Admin can change a staff account
+PASS W08/A | stage=AB | role=vb_app | expect=ok | Support re-enables a disabled buyer with a reason
+PASS W09/A | stage=AB | role=vb_app | expect=ok | Super Admin removes staff access: Moderator becomes buyer, session and second factor removed
+PASS W10/A | stage=AB | role=vb_app | expect=ok | Lost device: Super Admin resets Support's second factor; new enrollment works
+PASS W11/A | stage=AB | role=vb_app | expect=error (VBX_SELF_CHANGE) | Nobody changes their own role
+    -> ERROR:  VBX_SELF_CHANGE: you cannot change your own account
+PASS W12/A | stage=AB | role=vb_app | expect=error (VBX_IS_SELLER) | A seller account cannot become staff
+    -> ERROR:  VBX_IS_SELLER: seller accounts cannot be staff
+PASS W13/A | stage=AB | role=vb_app | expect=error (VBX_REASON_REQUIRED) | Role changes need a reason
+    -> ERROR:  VBX_REASON_REQUIRED: give a reason (5-500 characters)
+PASS W14/A | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | A promoted but still disabled account cannot start second-factor enrollment
+    -> ERROR:  VBX_FORBIDDEN: account is not active staff
+PASS W15/A | stage=AB | role=vb_migrator | expect=ok | Recovery: the operator restarts a Super Admin's lost second factor with a reason; old session ends, new enrollment works
+PASS W16/A | stage=AB | role=vb_migrator | expect=error (VBX_REASON_REQUIRED) | Recovery of an enrolled account is refused without a reason
+    -> ERROR:  VBX_REASON_REQUIRED: give a reason (5-500 characters)
+PASS W17/A | stage=AB | role=vb_app | expect=ok | Support disables a buyer with a reason; the reason is audited (owner decision 1)
+PASS W18/A | stage=AB | role=vb_app | expect=error (VBX_REASON_REQUIRED) | Support cannot disable a buyer without a reason
+    -> ERROR:  VBX_REASON_REQUIRED: give a reason (5-500 characters)
+PASS X01/A | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | A made-up session token is refused
+    -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
+PASS X02/A | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | Passing a Super Admin user id where the session token goes is refused
+    -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
+PASS X03/A | stage=AB | role=vb_app | expect=ok | A Super Admin id with a guessed code opens no session
+PASS X04/A | stage=AB | role=vb_app | expect=ok | A Super Admin id with ANOTHER staff member's valid code opens no session
+PASS X05/A | stage=AB | role=vb_app | expect=ok | A code is accepted once: replaying the same code opens no second session
+PASS X06/A | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | A Moderator session cannot create staff
+    -> ERROR:  VBX_FORBIDDEN: moderator may not perform this change
+PASS X07/A | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | A Support session cannot change staff roles
+    -> ERROR:  VBX_FORBIDDEN: support may not perform this change
+PASS X08/A | stage=AB | role=vb_migrator | expect=error (VBX_STAFF_SESSION_INVALID) | An expired session is refused (8 h absolute)
+    -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
+PASS X09/A | stage=AB | role=vb_migrator | expect=error (VBX_STAFF_SESSION_INVALID) | An idle session is refused (30 min)
+    -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
+PASS X10/A | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | A closed session is refused
+    -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
+PASS X11/A | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | A demoted Super Admin's open session loses the right at once
+    -> ERROR:  VBX_FORBIDDEN: support may not perform this change
+PASS X12/A | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | A disabled staff member's open session stops working at once
+    -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
+PASS X13/A | stage=AB | role=vb_app | expect=ok | Five wrong codes lock the second factor; the right code is then refused too
+PASS X14/A | stage=AB | role=vb_app | expect=error (permission denied) | vb_app cannot read second-factor secrets
+    -> ERROR:  permission denied for table staff_mfa
+PASS X15/A | stage=AB | role=vb_app | expect=error (permission denied) | vb_app cannot insert a staff session
+    -> ERROR:  permission denied for table staff_sessions
+PASS X16/A | stage=AB | role=vb_app | expect=error (permission denied) | vb_app cannot call the internal actor check
+    -> ERROR:  permission denied for function staff_actor
+PASS X17/A | stage=AB | role=vb_app | expect=error (permission denied) | vb_app cannot bootstrap a Super Admin
+    -> ERROR:  permission denied for function bootstrap_super_admin
+PASS X18/A | stage=AB | role=vb_app | expect=error (permission denied) | vb_app cannot issue operator enrollment links
+    -> ERROR:  permission denied for function operator_issue_staff_enrollment
+PASS X19/A | stage=AB | role=vb_app | expect=ok | A staff account without a confirmed second factor cannot open a session
+PASS X20/A | stage=AB | role=vb_app | expect=error (VBX_INVALID_TOKEN) | An enrollment secret is shown only once
+    -> ERROR:  VBX_INVALID_TOKEN: enrollment link is invalid, expired or already used
+PASS X21/A | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | After a second-factor reset, the staff member's open session stops working
+    -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
+PASS X22/A | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | Support cannot reset a staff member's second factor (staff credentials are outside Support's authority)
+    -> ERROR:  VBX_FORBIDDEN: support may not perform this change
+PASS X23/A | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | Support cannot create staff accounts
+    -> ERROR:  VBX_FORBIDDEN: support may not perform this change
+PASS X24/A | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | Support cannot re-enable a disabled staff account
+    -> ERROR:  VBX_FORBIDDEN: only a Super Admin can change a staff account
+# aud-01 stage A: total=60 pass=60 fail=0
+PASS E01/A | stage=AB | role=vb_app | expect=ok | RT03 fix: requesting a reset returns nothing to the API
+PASS E02/A | stage=AB | role=vb_migrator | expect=ok | Unknown email: same empty result, nothing queued (no enumeration)
+PASS E03/A | stage=AB | role=vb_app | expect=error (permission denied) | RT03 fix: vb_app cannot read reset links
+    -> E03.sql:4: ERROR:  permission denied for table password_resets
+PASS E04/A | stage=AB | role=vb_app | expect=error (permission denied) | RT03 fix: vb_app cannot read the mail outbox
+    -> E04.sql:4: ERROR:  permission denied for table mail_outbox
+PASS E05/A | stage=AB | role=vb_migrator | expect=ok | Reset flow: request, worker claims, new Argon2id hash stored, every session and staff session ended, throttle cleared
+PASS E06/A | stage=AB | role=vb_migrator | expect=error (VBX_INVALID_TOKEN) | A reset link works only once
+    -> E06.sql:8: ERROR:  VBX_INVALID_TOKEN: reset link is invalid or expired
+PASS E07/A | stage=AB | role=vb_migrator | expect=error (VBX_INVALID_TOKEN) | An expired reset link is refused
+    -> E07.sql:8: ERROR:  VBX_INVALID_TOKEN: reset link is invalid or expired
+PASS E08/A | stage=AB | role=vb_migrator | expect=ok | At most 3 links per hour; only the newest works; a legitimate first request always succeeds
+PASS E09/A | stage=AB | role=vb_app | expect=error (VBX_INVALID) | Only Argon2id PHC hashes are accepted (no plain passwords reach the database)
+    -> E09.sql:4: ERROR:  VBX_INVALID: password hash must be an Argon2id PHC string
+PASS E10/A | stage=AB | role=vb_migrator | expect=ok | Worker crash after claim: the mail is not re-offered during the 5-minute lease, then it is
+PASS E11/A | stage=AB | role=vb_migrator | expect=ok | A failed send is recorded and re-offered at once
+PASS E12/A | stage=AB | role=vb_migrator | expect=ok | After 5 failed attempts the mail is dead: token cleared, audited, never offered again
+PASS E13/A | stage=AB | role=vb_migrator | expect=ok | A link older than 1 hour is never sent; its token is cleared
+PASS E14/A | stage=AB | role=vb_migrator | expect=ok | Confirming a send clears the token; a second confirmation changes nothing
+PASS E15/A | stage=AB | role=vb_mailer | expect=error (permission denied) | Mail worker isolation: cannot read accounts
+    -> E15.sql:4: ERROR:  permission denied for table users
+PASS E16/A | stage=AB | role=vb_mailer | expect=error (permission denied) | Mail worker isolation: cannot read reset links or sessions
+    -> E16.sql:4: ERROR:  permission denied for table password_resets
+PASS E17/A | stage=AB | role=vb_mailer | expect=error (permission denied) | Mail worker isolation: cannot create reset links
+    -> E17.sql:4: ERROR:  permission denied for function request_password_reset
+PASS E18/A | stage=AB | role=vb_app | expect=error (permission denied) | The API cannot take mail from the outbox
+    -> E18.sql:4: ERROR:  permission denied for function claim_outbox
+PASS G01/A | stage=AB | role=vb_migrator | expect=error (VBX_TOKEN_POLICY) | RT02: a 100-year token is refused (even for the owner)
+    -> ERROR:  VBX_TOKEN_POLICY: token lifetime outside policy
+PASS G02/A | stage=AB | role=vb_migrator | expect=ok | RT02: a backdated creation time is replaced by now()
+PASS G03/A | stage=AB | role=vb_migrator | expect=error (VBX_TOKEN_POLICY) | Unknown token kinds are refused
+    -> ERROR:  VBX_TOKEN_POLICY: unknown token kind xx_g03
+PASS G04/A | stage=AB | role=vb_migrator | expect=error (VBX_TOKEN_POLICY) | RT04: a revoked token cannot be revived
+    -> ERROR:  VBX_TOKEN_POLICY: a token can only be revoked, once
+PASS G05/A | stage=AB | role=vb_migrator | expect=error (VBX_TOKEN_POLICY) | A reset token longer than 1 hour is refused
+    -> ERROR:  VBX_TOKEN_POLICY: token lifetime outside policy
+PASS K01/A | stage=AB | role=vb_app | expect=ok | Two tabs refresh at once: the late duplicate gets nothing, the session survives
+PASS K02/A | stage=AB | role=vb_migrator | expect=ok | Reuse of a rotated token after 10 s is treated as theft: the whole session is revoked
+PASS K03/A | stage=AB | role=vb_app | expect=ok | Logout with the current token ends the session
+PASS K04/A | stage=AB | role=vb_app | expect=ok | P1 fix: logout with an already-rotated token also kills the token a racing refresh issued
+PASS K05/A | stage=AB | role=vb_app | expect=ok | Two devices are independent: logging out one leaves the other signed in
+PASS K06/A | stage=AB | role=vb_app | expect=ok | Sign out everywhere ends every device
+PASS K07/A | stage=AB | role=vb_migrator | expect=ok | A disabled account cannot refresh; its session is revoked
+PASS K08/A | stage=AB | role=vb_migrator | expect=ok | An expired token cannot refresh
+PASS K09/A | stage=AB | role=vb_migrator | expect=ok | Session cap: the 21st sign-in revokes the oldest session; the newest works
+PASS K10/A | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | No session for a disabled account
+    -> ERROR:  VBX_FORBIDDEN: no session for this account
+PASS K11/A | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | No session for an unknown account id
+    -> ERROR:  VBX_FORBIDDEN: no session for this account
+PASS K12/A | stage=AB | role=vb_migrator | expect=ok | Lineage is recorded: each rotation links the old token to its replacement
+PASS K13/A | stage=AB | role=vb_app | expect=error (permission denied) | vb_app cannot read or edit sessions directly
+    -> ERROR:  permission denied for table login_sessions
+PASS K14/A | stage=AB | role=vb_app | expect=ok | A random string never refreshes or logs anything out
+PASS Q01/A | stage=AB | role=vb_app | expect=ok | A legitimate user who mistypes 3 times then signs in: allowed, and the counter is cleared
+PASS Q02/A | stage=AB | role=vb_app | expect=error (VBX_LOCKED) | After 10 failures in 15 minutes sign-in is locked, even with the right password
+    -> ERROR:  VBX_LOCKED: too many failed sign-ins; try again later
+PASS Q03/A | stage=AB | role=vb_migrator | expect=ok | The lock expires after 15 minutes
+PASS Q04/A | stage=AB | role=vb_app | expect=ok | Unknown emails behave exactly like known ones (no account enumeration)
+PASS Q05/A | stage=AB | role=vb_migrator | expect=ok | Failures older than 15 minutes do not count
+PASS Q06/A | stage=AB | role=vb_app | expect=error (permission denied) | vb_app cannot read or reset the throttle
+    -> ERROR:  permission denied for table login_throttle
+PASS Q07/A | stage=AB | role=vb_app | expect=ok | Email case and spaces do not split the counter
+PASS Y01/A | stage=A | role=vb_app | expect=ok | Legacy issueRefresh INSERT still works and is given its own session
+PASS Y02/A | stage=A | role=vb_app | expect=ok | Legacy rotateRefresh (UPDATE then INSERT) still works
+PASS Y03/A | stage=A | role=vb_app | expect=ok | Legacy logout (revoke by hash) still works
+PASS Y04/A | stage=A | role=vb_app | expect=ok | Legacy reset-link INSERT (1 hour) still works and gets no session
+PASS Y05/A | stage=A | role=vb_app | expect=ok | Existing tokens were backfilled into sessions and still rotate through the new function
+# auth stage A: total=49 pass=49 fail=0
+== L19 control: the P1 race with today's statements (rotateRefresh vs revokeRefresh), before 0010
+INFO L19 reproduced: the logout matched nothing and the token issued by the racing refresh is still valid
+== 0010 (revocation)
+PASS M06 0010 applies once every active staff member has a second factor
+== Stage B: after 0010
+PASS B01/B | stage=AB | role=vb_migrator | expect=error (VBX_FORBIDDEN) | Operator bootstrap is refused once a Super Admin exists
+    -> ERROR:  VBX_FORBIDDEN: a Super Admin already exists
+PASS B02/B | stage=AB | role=vb_migrator | expect=ok | Operator bootstrap works on a system with no Super Admin and returns an enrollment link (simulated, rolled back)
+PASS F01/B | stage=AB | role=vb_app | expect=ok | Seller apply as a new visitor: register, create shop, become seller
+PASS F02/B | stage=AB | role=vb_app | expect=ok | Seller apply as a signed-in buyer
+PASS F03/B | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | Cannot become seller of someone else's shop
+    -> ERROR:  VBX_FORBIDDEN: shop aud_shop_a is not owned by user aud_applicant
+PASS F04/B | stage=AB | role=vb_app | expect=error (VBX_NOT_ELIGIBLE) | A seller cannot take a second shop
+    -> ERROR:  VBX_NOT_ELIGIBLE: only an active buyer without a shop can become a seller
+PASS F05/B | stage=AB | role=vb_app | expect=error (VBX_NOT_ELIGIBLE) | Staff cannot become sellers
+    -> ERROR:  VBX_NOT_ELIGIBLE: only an active buyer without a shop can become a seller
+PASS F06/B | stage=AB | role=vb_app | expect=error (VBX_NOT_ELIGIBLE) | A disabled account cannot become a seller
+    -> ERROR:  VBX_NOT_ELIGIBLE: only an active buyer without a shop can become a seller
+PASS O01/B | stage=AB | role=vb_migrator | expect=error (users_shop_owned_fk) | Even the owner cannot point a user at a shop they do not own
+    -> ERROR:  insert or update on table "users" violates foreign key constraint "users_shop_owned_fk"
+PASS O02/B | stage=AB | role=vb_migrator | expect=error (users_staff_role_matches_role) | Admin without staff role is impossible
+    -> ERROR:  new row for relation "users" violates check constraint "users_staff_role_matches_role"
+PASS O03/B | stage=AB | role=vb_migrator | expect=error (users_seller_has_shop) | Seller without a shop is impossible
+    -> ERROR:  new row for relation "users" violates check constraint "users_seller_has_shop"
+PASS O04/B | stage=AB | role=vb_app | expect=error (users_password_hash_format) | A non-argon2id password hash is rejected
+    -> ERROR:  new row for relation "users" violates check constraint "users_password_hash_format"
+PASS P01/B | stage=B | role=vb_app | expect=error (permission denied) | Direct role change is denied
+    -> ERROR:  permission denied for table users
+PASS P02/B | stage=B | role=vb_app | expect=error (permission denied) | Direct staff_role change is denied
+    -> ERROR:  permission denied for table users
+PASS P03/B | stage=B | role=vb_app | expect=error (permission denied) | Direct shop_id change is denied
+    -> ERROR:  permission denied for table users
+PASS P04/B | stage=B | role=vb_app | expect=error (permission denied) | Direct password change is denied
+    -> ERROR:  permission denied for table users
+PASS P05/B | stage=B | role=vb_app | expect=error (permission denied) | Direct status change is denied
+    -> ERROR:  permission denied for table users
+PASS P06/B | stage=B | role=vb_app | expect=error (permission denied) | INSERT with role admin is denied
+    -> ERROR:  permission denied for table users
+PASS P07/B | stage=B | role=vb_app | expect=error (permission denied) | INSERT with staff_role is denied
+    -> ERROR:  permission denied for table users
+PASS P08/B | stage=B | role=vb_app | expect=error (permission denied) | INSERT with shop_id is denied
+    -> ERROR:  permission denied for table users
+PASS P09/B | stage=B | role=vb_app | expect=ok | Registration still works and always creates an active buyer
+PASS P10/B | stage=B | role=vb_app | expect=ok | Profile name changes still work
+PASS W01/B | stage=AB | role=vb_app | expect=ok | Super Admin creates a Moderator; the Moderator enrolls a second factor and signs in
+PASS W02/B | stage=AB | role=vb_app | expect=ok | Super Admin promotes an active buyer to Support with a reason; an enrollment link is issued
+PASS W03/B | stage=AB | role=vb_app | expect=ok | Promoting a DISABLED account does not re-activate it (owner policy)
+PASS W04/B | stage=AB | role=vb_app | expect=ok | Super Admin explicitly re-activates a disabled staff account, with a reason
+PASS W05/B | stage=AB | role=vb_app | expect=ok | Support disables a seller with a reason; sessions revoked, reason audited (owner policy)
+PASS W06/B | stage=AB | role=vb_app | expect=error (VBX_REASON_REQUIRED) | Support cannot disable a seller without a reason
+    -> ERROR:  VBX_REASON_REQUIRED: give a reason (5-500 characters)
+PASS W07/B | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | Support cannot disable a staff account
+    -> ERROR:  VBX_FORBIDDEN: only a Super Admin can change a staff account
+PASS W08/B | stage=AB | role=vb_app | expect=ok | Support re-enables a disabled buyer with a reason
+PASS W09/B | stage=AB | role=vb_app | expect=ok | Super Admin removes staff access: Moderator becomes buyer, session and second factor removed
+PASS W10/B | stage=AB | role=vb_app | expect=ok | Lost device: Super Admin resets Support's second factor; new enrollment works
+PASS W11/B | stage=AB | role=vb_app | expect=error (VBX_SELF_CHANGE) | Nobody changes their own role
+    -> ERROR:  VBX_SELF_CHANGE: you cannot change your own account
+PASS W12/B | stage=AB | role=vb_app | expect=error (VBX_IS_SELLER) | A seller account cannot become staff
+    -> ERROR:  VBX_IS_SELLER: seller accounts cannot be staff
+PASS W13/B | stage=AB | role=vb_app | expect=error (VBX_REASON_REQUIRED) | Role changes need a reason
+    -> ERROR:  VBX_REASON_REQUIRED: give a reason (5-500 characters)
+PASS W14/B | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | A promoted but still disabled account cannot start second-factor enrollment
+    -> ERROR:  VBX_FORBIDDEN: account is not active staff
+PASS W15/B | stage=AB | role=vb_migrator | expect=ok | Recovery: the operator restarts a Super Admin's lost second factor with a reason; old session ends, new enrollment works
+PASS W16/B | stage=AB | role=vb_migrator | expect=error (VBX_REASON_REQUIRED) | Recovery of an enrolled account is refused without a reason
+    -> ERROR:  VBX_REASON_REQUIRED: give a reason (5-500 characters)
+PASS W17/B | stage=AB | role=vb_app | expect=ok | Support disables a buyer with a reason; the reason is audited (owner decision 1)
+PASS W18/B | stage=AB | role=vb_app | expect=error (VBX_REASON_REQUIRED) | Support cannot disable a buyer without a reason
+    -> ERROR:  VBX_REASON_REQUIRED: give a reason (5-500 characters)
+PASS X01/B | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | A made-up session token is refused
+    -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
+PASS X02/B | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | Passing a Super Admin user id where the session token goes is refused
+    -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
+PASS X03/B | stage=AB | role=vb_app | expect=ok | A Super Admin id with a guessed code opens no session
+PASS X04/B | stage=AB | role=vb_app | expect=ok | A Super Admin id with ANOTHER staff member's valid code opens no session
+PASS X05/B | stage=AB | role=vb_app | expect=ok | A code is accepted once: replaying the same code opens no second session
+PASS X06/B | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | A Moderator session cannot create staff
+    -> ERROR:  VBX_FORBIDDEN: moderator may not perform this change
+PASS X07/B | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | A Support session cannot change staff roles
+    -> ERROR:  VBX_FORBIDDEN: support may not perform this change
+PASS X08/B | stage=AB | role=vb_migrator | expect=error (VBX_STAFF_SESSION_INVALID) | An expired session is refused (8 h absolute)
+    -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
+PASS X09/B | stage=AB | role=vb_migrator | expect=error (VBX_STAFF_SESSION_INVALID) | An idle session is refused (30 min)
+    -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
+PASS X10/B | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | A closed session is refused
+    -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
+PASS X11/B | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | A demoted Super Admin's open session loses the right at once
+    -> ERROR:  VBX_FORBIDDEN: support may not perform this change
+PASS X12/B | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | A disabled staff member's open session stops working at once
+    -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
+PASS X13/B | stage=AB | role=vb_app | expect=ok | Five wrong codes lock the second factor; the right code is then refused too
+PASS X14/B | stage=AB | role=vb_app | expect=error (permission denied) | vb_app cannot read second-factor secrets
+    -> ERROR:  permission denied for table staff_mfa
+PASS X15/B | stage=AB | role=vb_app | expect=error (permission denied) | vb_app cannot insert a staff session
+    -> ERROR:  permission denied for table staff_sessions
+PASS X16/B | stage=AB | role=vb_app | expect=error (permission denied) | vb_app cannot call the internal actor check
+    -> ERROR:  permission denied for function staff_actor
+PASS X17/B | stage=AB | role=vb_app | expect=error (permission denied) | vb_app cannot bootstrap a Super Admin
+    -> ERROR:  permission denied for function bootstrap_super_admin
+PASS X18/B | stage=AB | role=vb_app | expect=error (permission denied) | vb_app cannot issue operator enrollment links
+    -> ERROR:  permission denied for function operator_issue_staff_enrollment
+PASS X19/B | stage=AB | role=vb_app | expect=ok | A staff account without a confirmed second factor cannot open a session
+PASS X20/B | stage=AB | role=vb_app | expect=error (VBX_INVALID_TOKEN) | An enrollment secret is shown only once
+    -> ERROR:  VBX_INVALID_TOKEN: enrollment link is invalid, expired or already used
+PASS X21/B | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | After a second-factor reset, the staff member's open session stops working
+    -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
+PASS X22/B | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | Support cannot reset a staff member's second factor (staff credentials are outside Support's authority)
+    -> ERROR:  VBX_FORBIDDEN: support may not perform this change
+PASS X23/B | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | Support cannot create staff accounts
+    -> ERROR:  VBX_FORBIDDEN: support may not perform this change
+PASS X24/B | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | Support cannot re-enable a disabled staff account
+    -> ERROR:  VBX_FORBIDDEN: only a Super Admin can change a staff account
+# aud-01 stage B: total=64 pass=64 fail=0
+PASS E01/B | stage=AB | role=vb_app | expect=ok | RT03 fix: requesting a reset returns nothing to the API
+PASS E02/B | stage=AB | role=vb_migrator | expect=ok | Unknown email: same empty result, nothing queued (no enumeration)
+PASS E03/B | stage=AB | role=vb_app | expect=error (permission denied) | RT03 fix: vb_app cannot read reset links
+    -> E03.sql:4: ERROR:  permission denied for table password_resets
+PASS E04/B | stage=AB | role=vb_app | expect=error (permission denied) | RT03 fix: vb_app cannot read the mail outbox
+    -> E04.sql:4: ERROR:  permission denied for table mail_outbox
+PASS E05/B | stage=AB | role=vb_migrator | expect=ok | Reset flow: request, worker claims, new Argon2id hash stored, every session and staff session ended, throttle cleared
+PASS E06/B | stage=AB | role=vb_migrator | expect=error (VBX_INVALID_TOKEN) | A reset link works only once
+    -> E06.sql:8: ERROR:  VBX_INVALID_TOKEN: reset link is invalid or expired
+PASS E07/B | stage=AB | role=vb_migrator | expect=error (VBX_INVALID_TOKEN) | An expired reset link is refused
+    -> E07.sql:8: ERROR:  VBX_INVALID_TOKEN: reset link is invalid or expired
+PASS E08/B | stage=AB | role=vb_migrator | expect=ok | At most 3 links per hour; only the newest works; a legitimate first request always succeeds
+PASS E09/B | stage=AB | role=vb_app | expect=error (VBX_INVALID) | Only Argon2id PHC hashes are accepted (no plain passwords reach the database)
+    -> E09.sql:4: ERROR:  VBX_INVALID: password hash must be an Argon2id PHC string
+PASS E10/B | stage=AB | role=vb_migrator | expect=ok | Worker crash after claim: the mail is not re-offered during the 5-minute lease, then it is
+PASS E11/B | stage=AB | role=vb_migrator | expect=ok | A failed send is recorded and re-offered at once
+PASS E12/B | stage=AB | role=vb_migrator | expect=ok | After 5 failed attempts the mail is dead: token cleared, audited, never offered again
+PASS E13/B | stage=AB | role=vb_migrator | expect=ok | A link older than 1 hour is never sent; its token is cleared
+PASS E14/B | stage=AB | role=vb_migrator | expect=ok | Confirming a send clears the token; a second confirmation changes nothing
+PASS E15/B | stage=AB | role=vb_mailer | expect=error (permission denied) | Mail worker isolation: cannot read accounts
+    -> E15.sql:4: ERROR:  permission denied for table users
+PASS E16/B | stage=AB | role=vb_mailer | expect=error (permission denied) | Mail worker isolation: cannot read reset links or sessions
+    -> E16.sql:4: ERROR:  permission denied for table password_resets
+PASS E17/B | stage=AB | role=vb_mailer | expect=error (permission denied) | Mail worker isolation: cannot create reset links
+    -> E17.sql:4: ERROR:  permission denied for function request_password_reset
+PASS E18/B | stage=AB | role=vb_app | expect=error (permission denied) | The API cannot take mail from the outbox
+    -> E18.sql:4: ERROR:  permission denied for function claim_outbox
+PASS G01/B | stage=AB | role=vb_migrator | expect=error (VBX_TOKEN_POLICY) | RT02: a 100-year token is refused (even for the owner)
+    -> ERROR:  VBX_TOKEN_POLICY: token lifetime outside policy
+PASS G02/B | stage=AB | role=vb_migrator | expect=ok | RT02: a backdated creation time is replaced by now()
+PASS G03/B | stage=AB | role=vb_migrator | expect=error (VBX_TOKEN_POLICY) | Unknown token kinds are refused
+    -> ERROR:  VBX_TOKEN_POLICY: unknown token kind xx_g03
+PASS G04/B | stage=AB | role=vb_migrator | expect=error (VBX_TOKEN_POLICY) | RT04: a revoked token cannot be revived
+    -> ERROR:  VBX_TOKEN_POLICY: a token can only be revoked, once
+PASS G05/B | stage=AB | role=vb_migrator | expect=error (VBX_TOKEN_POLICY) | A reset token longer than 1 hour is refused
+    -> ERROR:  VBX_TOKEN_POLICY: token lifetime outside policy
+PASS K01/B | stage=AB | role=vb_app | expect=ok | Two tabs refresh at once: the late duplicate gets nothing, the session survives
+PASS K02/B | stage=AB | role=vb_migrator | expect=ok | Reuse of a rotated token after 10 s is treated as theft: the whole session is revoked
+PASS K03/B | stage=AB | role=vb_app | expect=ok | Logout with the current token ends the session
+PASS K04/B | stage=AB | role=vb_app | expect=ok | P1 fix: logout with an already-rotated token also kills the token a racing refresh issued
+PASS K05/B | stage=AB | role=vb_app | expect=ok | Two devices are independent: logging out one leaves the other signed in
+PASS K06/B | stage=AB | role=vb_app | expect=ok | Sign out everywhere ends every device
+PASS K07/B | stage=AB | role=vb_migrator | expect=ok | A disabled account cannot refresh; its session is revoked
+PASS K08/B | stage=AB | role=vb_migrator | expect=ok | An expired token cannot refresh
+PASS K09/B | stage=AB | role=vb_migrator | expect=ok | Session cap: the 21st sign-in revokes the oldest session; the newest works
+PASS K10/B | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | No session for a disabled account
+    -> ERROR:  VBX_FORBIDDEN: no session for this account
+PASS K11/B | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | No session for an unknown account id
+    -> ERROR:  VBX_FORBIDDEN: no session for this account
+PASS K12/B | stage=AB | role=vb_migrator | expect=ok | Lineage is recorded: each rotation links the old token to its replacement
+PASS K13/B | stage=AB | role=vb_app | expect=error (permission denied) | vb_app cannot read or edit sessions directly
+    -> ERROR:  permission denied for table login_sessions
+PASS K14/B | stage=AB | role=vb_app | expect=ok | A random string never refreshes or logs anything out
+PASS Q01/B | stage=AB | role=vb_app | expect=ok | A legitimate user who mistypes 3 times then signs in: allowed, and the counter is cleared
+PASS Q02/B | stage=AB | role=vb_app | expect=error (VBX_LOCKED) | After 10 failures in 15 minutes sign-in is locked, even with the right password
+    -> ERROR:  VBX_LOCKED: too many failed sign-ins; try again later
+PASS Q03/B | stage=AB | role=vb_migrator | expect=ok | The lock expires after 15 minutes
+PASS Q04/B | stage=AB | role=vb_app | expect=ok | Unknown emails behave exactly like known ones (no account enumeration)
+PASS Q05/B | stage=AB | role=vb_migrator | expect=ok | Failures older than 15 minutes do not count
+PASS Q06/B | stage=AB | role=vb_app | expect=error (permission denied) | vb_app cannot read or reset the throttle
+    -> ERROR:  permission denied for table login_throttle
+PASS Q07/B | stage=AB | role=vb_app | expect=ok | Email case and spaces do not split the counter
+PASS Z01/B | stage=B | role=vb_app | expect=error (permission denied) | RT01: vb_app cannot insert a login token
+    -> ERROR:  permission denied for table refresh_tokens
+PASS Z02/B | stage=B | role=vb_app | expect=error (permission denied) | RT03: vb_app cannot insert a reset token
+    -> ERROR:  permission denied for table refresh_tokens
+PASS Z03/B | stage=B | role=vb_app | expect=error (permission denied) | RT05: vb_app cannot read token hashes
+    -> ERROR:  permission denied for table refresh_tokens
+PASS Z04/B | stage=B | role=vb_app | expect=error (permission denied) | RT04: vb_app cannot update tokens
+    -> ERROR:  permission denied for table refresh_tokens
+PASS Z05/B | stage=B | role=vb_app | expect=ok | After 0010 the whole legitimate session life cycle still works through functions
+# auth stage B: total=49 pass=49 fail=0
+== Concurrency (two real sessions each)
+PASS L20 P1 race, refresh first: logout waits for the rotation, then also kills the token the refresh just issued
+PASS L21 P1 race, logout first: the waiting refresh gets nothing
+PASS L22 two tabs refresh the same token at once: one rotation, the other gets nothing, the session stays alive
+PASS L23 two mail workers claim at the same time: disjoint mails (2 + 2), none sent twice
+PASS L01 two Super Admins demote each other at once: one commits, the other gets VBX_LAST_SUPER_ADMIN, one Super Admin remains
+== Earlier evidence re-checked after 0010
+PASS V01 PR #61 probes: S14 (vb_app changes users.role) now denied; the other 31 unchanged
+PASS V02 RT01 (refresh-token review) now refused
+PASS V02 RT02 (refresh-token review) now refused
+PASS V02 RT03 (refresh-token review) now refused
+PASS V02 RT04 (refresh-token review) now refused
+== Rollback round trip (schema fingerprints, migration history excluded)
+PASS RB00 0009 reverse refuses while 0010 is applied
+PASS RB01 0010 reversed: schema and privileges equal the post-0009 state
+PASS RB02 0009 reversed: equal to post-0008 (tokens kept: 10)
+PASS RB03 0008 reversed: equal to the 0001-0007 baseline (accounts kept: 13)
+PASS RB04 re-applying 0008, 0009 (staff re-enrolled) and 0010 reproduces the same schema
+```

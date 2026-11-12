@@ -1,0 +1,11 @@
+-- REVERSE DRAFT for proposed 0010. Restores today's vb_app privileges exactly; no data changes. Run as the executor
+-- would (vb_migrator, SET LOCAL ROLE vb_owner, one transaction), only with written owner approval.
+DO $g$ BEGIN
+  IF to_regprocedure('voxbazaar.rotate_login_session(text)') IS NULL THEN RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: 0009 is not present'; END IF;
+END $g$;
+ALTER TABLE voxbazaar.refresh_tokens DROP CONSTRAINT refresh_tokens_login_has_session;
+GRANT SELECT, INSERT ON voxbazaar.refresh_tokens TO vb_app;
+GRANT UPDATE (revoked_at) ON voxbazaar.refresh_tokens TO vb_app;
+REVOKE INSERT (id, email, password_hash, full_name, created_at) ON voxbazaar.users FROM vb_app;
+GRANT INSERT ON voxbazaar.users TO vb_app;
+GRANT UPDATE (password_hash, role, staff_role, status, shop_id) ON voxbazaar.users TO vb_app;

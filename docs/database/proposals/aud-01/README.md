@@ -1,4 +1,12 @@
-# AUD-01 remediation proposal: user privileges (revision 2.1)
+# AUD-01 remediation proposal: user privileges (revision 3)
+
+> **Revision 3 (2026-11-12):** this proposal is now part of the integrated plan in [`../auth/README.md`](../auth/README.md):
+> - **Numbering:** `0008a` → **0008**; `0008b` is merged into **0010**, together with the refresh-token revocation.
+> - **Password reset:** moved from 0008 to **0009**. Links now go only through the mail outbox; the `pr_`-token `reset_password` function is gone.
+> - **Tests:** run with [`../auth/run-tests.sh`](../auth/run-tests.sh); results in [`../auth/TEST_RESULTS.md`](../auth/TEST_RESULTS.md).
+> - **Owner decision (Support):** buyer and seller accounts only, with a reason; staff accounts, roles and credentials stay out of Support's reach. Tests W17–W18 and X22–X24 were added.
+>
+> Where the text below says 0008a or 0008b, read 0008 and 0010.
 
 Status: **proposal for review**. Nothing here is applied to any shared database. Nothing is added to `migrations/` or `manifest.json`, and no API code is changed. No hosted migration is approved. All tests ran on throwaway local clusters.
 
@@ -9,7 +17,7 @@ Status: **proposal for review**. Nothing here is applied to any shared database.
 | TOTP approved as the staff second factor; secure enrollment, recovery and session handling | one-time enrollment links (72 h), secret shown once, single-use codes, lockout; recovery by a Super Admin (`reset_staff_mfa`) or, if none can help, by the operator with a reason (`operator_issue_staff_enrollment`, W15–W16); sessions re-checked on every call |
 | Staff sessions: 8 h maximum, 30 min idle | unchanged in the draft |
 | Support may disable or re-enable sellers; reason required and audited | W05, W06, W08 |
-| Refresh-token high-severity findings first | remediation drafts 0009a/0009b: [`../refresh-tokens/`](../refresh-tokens/README.md) |
+| Refresh-token high-severity findings first | 0009 in the integrated plan: [`../auth/`](../auth/README.md) |
 
 Revision 2 answered the owner review of PR #62:
 
@@ -63,9 +71,9 @@ AUD-01 (High, see `docs/database/audit/AUDIT_AND_GAP_REPORT.md`): the runtime ro
 
 ## 3. What is proposed
 
-### Stage 1: [`0008a_staff_identity_additive.sql.draft.txt`](0008a_staff_identity_additive.sql.draft.txt) (additive)
+### Stage 1: [`0008_staff_identity_additive.sql.draft.txt`](0008_staff_identity_additive.sql.draft.txt) (additive)
 
-SHA-256 `39b0b9b62fa035987734c2ccef973dd9f498aca79cd951d27b2c768648b4b94e`.
+SHA-256 `890a10f5a6efebdb8ff4f71c5e0cbae695d7eac247a9c9d5d192a48bd25ce01c`. Reverse draft: [`0008_staff_identity_additive.down.sql.draft.txt`](0008_staff_identity_additive.down.sql.draft.txt).
 
 **Prerequisite check.** pgcrypto must be in schema `extensions` (as on Supabase), and `vb_owner` must be able to use it. Otherwise 0008a refuses to apply (M00).
 
@@ -89,7 +97,6 @@ SHA-256 `39b0b9b62fa035987734c2ccef973dd9f498aca79cd951d27b2c768648b4b94e`.
 | `set_user_status(session, target, status, reason)` | Super Admin; Support for buyer and seller accounts only | reason required (5–500 characters) and written to `audit_log`; disabling ends all login and staff sessions |
 | `reset_staff_mfa(session, target, reason)` | Super Admin | lost device: ends the target's sessions, issues a new link |
 | `become_seller(user_id, shop_id)` | seller onboarding | active buyer, no shop yet, shop owned by that user |
-| `reset_password(token_hash, hash)` | password reset | consumes one valid `pr_` token; argon2id only; ends all sessions |
 
 **Operator-only functions.** These have no grant at all: only an operator who logs in as `vb_migrator` and runs `SET ROLE vb_owner` can call them, and they also check `session_user`.
 - `bootstrap_super_admin`
@@ -101,9 +108,9 @@ Procedure: [OPERATOR_PROCEDURE.md](OPERATOR_PROCEDURE.md).
 
 Stage 2 is the API release described in §5. The old and new paths work side by side after 0008a, so this release can roll out and roll back freely. During the transition every staff member enrolls a second factor.
 
-### Stage 3: [`0008b_revoke_direct_user_writes.sql.draft.txt`](0008b_revoke_direct_user_writes.sql.draft.txt) (revocation)
+### Stage 3: [`../auth/0010_revoke_direct_auth_writes.sql.draft.txt`](../auth/0010_revoke_direct_auth_writes.sql.draft.txt) (revocation, together with the refresh-token revocation)
 
-SHA-256 `9007bc5101453b8958835330c8ae1019d016c32995bb03d6f6f4a2edfcfd5589`.
+SHA-256 `c66d4b2d0c9f9827df4b7965c87968c9260a0c6940b8a1948cc728722969c612`.
 
 It refuses to apply unless:
 - 0008a is present;
@@ -127,10 +134,9 @@ Reverse: re-grant the columns.
 | TOTP correctness: RFC 6238 vectors, RFC 4648 base32, independent Python check | T00–T02 | 3/3 | — |
 | Today's API statements still work after 0008a | C01–C06 | 6/6 | — |
 | Shape rules hold even for the owner | O01–O04 | 4/4 | 4/4 |
-| **Forged actor identity** | X01–X21 | 21/21 | 21/21 |
-| **Legitimate admin workflows**, including operator recovery | W01–W16 | 16/16 | 16/16 |
+| **Forged actor identity and Support limits** | X01–X24 | 24/24 | 24/24 |
+| **Legitimate admin workflows**, including operator recovery and Support limits | W01–W18 | 18/18 | 18/18 |
 | Seller onboarding and its refusals | F01–F06 | 6/6 | 6/6 |
-| Password reset | R01–R05 | 5/5 | 5/5 |
 | Operator bootstrap | B01–B02 | 2/2 | 2/2 |
 | Direct writes denied; registration and name edits still work | P01–P10 | — | 10/10 |
 | Two Super Admins demote each other concurrently, each with a real session | L01 | — | one commits, the other gets `VBX_LAST_SUPER_ADMIN`, no deadlock |
@@ -144,7 +150,7 @@ Reverse: re-grant the columns.
 | --- | --- | --- |
 | `auth.ts` login (staff) | password → session | password → API asks for the 6-digit code → `open_staff_session(user.id, code)` → token in an httpOnly cookie `vb_staff` (path `/api/admin`) or the mobile body; no row returned → 401 |
 | `auth.ts` logout | revoke refresh token | also `close_staff_session` |
-| `auth.ts` password-reset/confirm | `rotateRefresh('pr')`, then UPDATE password | `reset_password(sha256(token), hash)` with AUD-01 alone; replaced by `complete_password_reset` from the refresh-tokens remediation |
+| `auth.ts` password-reset/confirm | `rotateRefresh('pr')`, then UPDATE password | `complete_password_reset(token, argon2id hash)` (0009) |
 | `seller.ts` apply | UPDATE role/shop_id | `become_seller(userId, shopId)` in the same transaction |
 | `admin.ts` PATCH users/:id | UPDATE status / role | `set_user_status(staffToken, id, status, reason)` and `set_staff_role(staffToken, id, role, reason)`; the request must include `reason` |
 | `admin.ts` POST staff | UPDATE existing (re-activates) / INSERT new | `set_staff_role(...)` for an existing email (no re-activation) / `create_staff_user(...)`; email the enrollment link |
@@ -167,11 +173,11 @@ These calls need integration tests in the API PR.
 
 ## 6. Residual risks and dependencies
 
-- **Login and password reset.** With AUD-01 alone, `vb_app` can still insert `refresh_tokens`, and `reset_password` accepts a reset token that `vb_app` inserted (refresh-tokens review, RT03). This no longer turns into staff power without the second factor. The refresh-tokens remediation (0009a/0009b) closes it for every account: login is verified in the database, the mail worker alone receives reset links, and 0009b removes `vb_app`'s access to `refresh_tokens` and to `reset_password`.
+- **Login.** Password verification stays in the API (Argon2id, owner decision). Session creation is narrowed by 0009 and 0010 but not fully closed; see `../auth/PASSWORD_VERIFICATION_ASSESSMENT.md`.
 - **`become_seller` still trusts the user id from the API.** The impact is limited to making a buyer the seller of a shop that buyer already owns.
 - **The permission rules exist in two places.** They mirror `PERMISSIONS` in `packages/shared` (`staff:manage` = Super Admin; `users:manage` = Super Admin and Support). A change there must change these functions too.
 - **pgcrypto access on Supabase.** On Supabase, `vb_owner` may need `USAGE` on schema `extensions`. Granting it is an operator step that needs approval. 0008a checks for it and refuses with a clear message.
 
-## 7. Open question for the owner
+## 7. Open questions
 
-1. The owner decision names sellers. The draft also lets Support disable and re-enable **buyer** accounts (with a reason), as `users:manage` does today. Keep that, or limit Support to seller accounts?
+None for AUD-01. Owner decision 2026-11-12: Support may manage buyer and seller accounts (with a reason) and nothing related to staff.
