@@ -82,7 +82,7 @@ async function main(){
   env.connectOnboardingSafetyEnabled=true
   current='missing proposal zero mutation';assert.equal((await call(s)).status,503);assert.equal(requests.length,0);check(current)
   // Candidate proposal executes ONLY after the original baseline gate passed on this fresh loopback cluster.
-  const proposal=readFileSync(new URL('../../../docs/database/proposals/CONNECT_ONBOARDING_OPERATIONS.sql',import.meta.url),'utf8')
+  const proposal=readFileSync(new URL('../../../docs/database/proposals/CONNECT_ONBOARDING_OPERATIONS.sql.draft.txt',import.meta.url),'utf8')
   await migrator.begin(async tx=>{await tx.unsafe('set local role vb_owner');await tx.unsafe(proposal)})
   current='real migrations plus isolated proposal exact role grants'
   const [p]=await sql`select current_user,has_table_privilege(current_user,'voxbazaar.connect_account_operations','DELETE') as del,has_table_privilege(current_user,'voxbazaar.connect_account_operations','TRUNCATE') as trunc,has_column_privilege(current_user,'voxbazaar.connect_account_operations','request_parameters','UPDATE') as immutable`

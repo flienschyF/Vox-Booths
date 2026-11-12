@@ -3,7 +3,7 @@
   "timezone": "Asia/Irkutsk",
   "baseline": "c25dfb0f8cab772537f8101be6f9de88610575b4",
   "branch": "feature/stripe-connect-onboarding-safety",
-  "verdict": "GO for independent final reviewer approval of one-byte EOF correction; publication not authorized by this remediation",
+  "verdict": "GO for independent re-review of SQL proposal packaging; no publication or activation authorized",
   "evidenceLink": "Pending publication",
   "ai": {
     "tool": "OpenAI Codex",
@@ -16,10 +16,10 @@
   "preChangeDifference": "Only four post-execution report outputs differed from the expected frozen snapshot; all other reviewed bytes and prior file hashes matched",
   "snapshotDigest": "393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948",
   "snapshotManifestSha256": "a7c5ff73b3459c0a9ab043e1f77cd10a29121587db574a318ffdde9c048b7915",
-  "gitNormalizedSourceDigest": "512ffeee3df2711424fb96a98f2e1611d4146abc661bfd98d60ba68506103798",
+  "gitNormalizedSourceDigest": "993b3ac9cf37009ce0b79b09892e2b9c768a320a1b48c13271762d711ade45f3",
   "sourceIdentity": {
-    "rawSnapshot": "Historical full-gate source captured before the three original runs; current EOF-only targeted snapshot is separately recorded.",
-    "gitNormalized": "Current EOF-only source from Git clean-filter blobs; four generated reports excluded. Original full gates remain tied to fullGateSourceDigest.",
+    "rawSnapshot": "Historical full-gate snapshot; current path-only remediation is separately recorded in sqlProposalPolicyRemediation.",
+    "gitNormalized": "Current SQL-proposal draft packaging source, from Git-normalized blobs; generated reports excluded. Earlier identities remain historical evidence.",
     "sourceManifest": "docs/STRIPE_CONNECT_PHASE2_SOURCE_MANIFEST.json",
     "fileManifest": "docs/STRIPE_CONNECT_PHASE2_FILES.json"
   },
@@ -2010,6 +2010,12 @@
       "date": "2026-11-12",
       "status": "Targeted regressions PASS; pending final staged/blob/secret verification and independent reviewer approval",
       "evidenceLink": "Pending publication"
+    },
+    {
+      "milestone": "Connect SQL packaged as documentation-only draft; strict guard restored",
+      "date": "2026-11-12",
+      "status": "Policy and offline/TypeScript PASS; pending final identity/scan checks and independent re-review",
+      "evidenceLink": "Pending publication"
     }
   ],
   "artifacts": [
@@ -2607,7 +2613,7 @@
     }
   ],
   "fullGateSourceDigest": "704bd517fc9841fcdfc497dd6143b2057ecf6e782de9888904367c2ea9cd0999",
-  "snapshotDigestScope": "Original three full-gate runs before the EOF correction. Current targeted snapshot is recorded in whitespaceOnlyRemediation.tests.",
+  "snapshotDigestScope": "Historical three full gates. Whitespace-only and SQL-proposal packaging remediations retain distinct later source identities and test snapshots.",
   "whitespaceOnlyRemediation": {
     "date": "2026-11-12",
     "publication": "Pending publication",
@@ -2674,5 +2680,125 @@
       "hostedDatabaseChanges": false,
       "allPaymentFlags": false
     }
+  },
+  "historicalIdentityNotes": {
+    "normalizedDelta": "Original publication remediation; historical paths/hashes retained",
+    "initialCrlfFiles": "Historical normalization inventory",
+    "whitespaceOnlyRemediation": "Previous source 512ffeee...; original published PR60 tree 947b7b...",
+    "fullGateSourceDigest": "Original full mandatory runs on 704bd517..., not the new packaging digest"
+  },
+  "sqlProposalPolicyRemediation": {
+    "date": "2026-11-12",
+    "publication": "Pending publication",
+    "baseCommit": "0d290456e448d756400680970bbe163b16ea1fc5",
+    "previousSourceDigest": "512ffeee3df2711424fb96a98f2e1611d4146abc661bfd98d60ba68506103798",
+    "previousGitTree": "947b7b886e15e72946a81a91cb9d362d2aca9577",
+    "sourceDigest": "993b3ac9cf37009ce0b79b09892e2b9c768a320a1b48c13271762d711ade45f3",
+    "rootCause": "Executable .sql suffix violated the unchanged documentation-only proposal guard.",
+    "oldPath": "docs/database/proposals/CONNECT_ONBOARDING_OPERATIONS.sql",
+    "currentPath": "docs/database/proposals/CONNECT_ONBOARDING_OPERATIONS.sql.draft.txt",
+    "sqlBytes": 6068,
+    "sqlSha256": "cba49457619277522bd381daf72b5a028158660865e1f241004a6ca54fb2c4fc",
+    "sqlBytesIdentical": true,
+    "nonGeneratedChanges": [
+      "SQL proposal filename only",
+      "PostgreSQL test loader filename literal",
+      "Connect verifier inventory filename literal"
+    ],
+    "productionRuntimeChanges": false,
+    "migrationBehaviorChanges": false,
+    "guardChanges": false,
+    "policy": {
+      "guardSha256": "a497beb014ea6a41109ba58b46e83fa7782c6a351f91b4cbd4b3c42cfbe82270",
+      "positiveExitCode": 0,
+      "negativeProbes": [
+        {
+          "label": "guard-current",
+          "exitCode": 0,
+          "expected": 0,
+          "status": "PASS"
+        },
+        {
+          "label": "guard-probe-positive",
+          "exitCode": 0,
+          "expected": 0,
+          "status": "PASS"
+        },
+        {
+          "label": "guard-deny-executable",
+          "exitCode": 1,
+          "expected": 1,
+          "status": "PASS"
+        },
+        {
+          "label": "guard-deny-entry-reference",
+          "exitCode": 1,
+          "expected": 1,
+          "status": "PASS"
+        },
+        {
+          "label": "guard-deny-archive-tamper",
+          "exitCode": 1,
+          "expected": 1,
+          "status": "PASS"
+        },
+        {
+          "label": "guard-probe-restored",
+          "exitCode": 0,
+          "expected": 0,
+          "status": "PASS"
+        }
+      ],
+      "archiveManifestUnchanged": true,
+      "loaderResolvesSameSql": true,
+      "runtimeReferences": 0,
+      "migrationStaticPolicy": {
+        "exitCode": 0,
+        "ids": [
+          "0001",
+          "0002",
+          "0003",
+          "0004",
+          "0005",
+          "0006",
+          "0007"
+        ]
+      }
+    },
+    "freshChecks": {
+      "sourceDigest": "993b3ac9cf37009ce0b79b09892e2b9c768a320a1b48c13271762d711ade45f3",
+      "snapshotDigest": "27e950e2a6d5db344b294d57f20605f1d404eb838b198a23433abfcb4d35d228",
+      "backendOuter": 644,
+      "connectPolicyChild": 66,
+      "connectTransportChild": 17,
+      "stripeSafetyChild": 58,
+      "frontendUnitContract": 74,
+      "typechecks": [
+        "API",
+        "web",
+        "shared"
+      ],
+      "failures": 0,
+      "skips": 0,
+      "databaseConnections": 0,
+      "providerCalls": 0
+    },
+    "notRerun": [
+      "Real API/PG17 mandatory gate",
+      "26 actual-API Chrome scenarios",
+      "58 Connect PostgreSQL scenarios",
+      "Production build",
+      "Provider/hosted acceptance"
+    ],
+    "rationale": "SQL, production source, migrations, dependencies, frontend and shared contracts are unchanged. The test loader resolves identical reviewed SQL; all API test sources type-check and offline regressions pass. This task forbids migration execution. Earlier full runs retain their original identities.",
+    "proposedTreeReceipt": "External local remediation archive: proposed-tree.json; not embedded in its own tree payload",
+    "finalVerificationReceipt": "External local remediation archive: final-verification.json",
+    "originalPr60Unchanged": true,
+    "activation": {
+      "PAYMENT_SAFETY_ENABLED": false,
+      "PAYMENT_MONITOR_ENABLED": false,
+      "CONNECT_ONBOARDING_SAFETY_ENABLED": false
+    },
+    "migrationsApplied": 0
   }
 }

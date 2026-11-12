@@ -7,7 +7,7 @@
     "docs/STRIPE_CONNECT_PHASE2_REVIEW.md",
     "docs/STRIPE_CONNECT_PHASE2_SOURCE_MANIFEST.json"
   ],
-  "sourceDigest": "512ffeee3df2711424fb96a98f2e1611d4146abc661bfd98d60ba68506103798",
+  "sourceDigest": "993b3ac9cf37009ce0b79b09892e2b9c768a320a1b48c13271762d711ade45f3",
   "files": [
     {
       "file": ".dockerignore",
@@ -506,8 +506,8 @@
     },
     {
       "file": "apps/api/test/connect-safety-postgres.ts",
-      "sha256": "f1566dcd24acf2d0cc47cb7f1e1ee561af67b82d4b802e49035a2c954ecc67d3",
-      "gitBlobOid": "eef71590f5c5718b0f4cd5bb11713cb2457ef5e0"
+      "sha256": "1919fa6b7b13383b2ff0d8d684d28f16a41f455a46188429596e2dc96027f8f2",
+      "gitBlobOid": "301cce1c666019ed11eac36fb8327d6679e76d57"
     },
     {
       "file": "apps/api/test/connect-safety.cases.ts",
@@ -1990,7 +1990,7 @@
       "gitBlobOid": "06e3b1e2226891fdc621d719bc41c8822706c42d"
     },
     {
-      "file": "docs/database/proposals/CONNECT_ONBOARDING_OPERATIONS.sql",
+      "file": "docs/database/proposals/CONNECT_ONBOARDING_OPERATIONS.sql.draft.txt",
       "sha256": "cba49457619277522bd381daf72b5a028158660865e1f241004a6ca54fb2c4fc",
       "gitBlobOid": "d64a5a005b853b879aca1aeb9bb2cfacc31e5052"
     },
@@ -2176,8 +2176,8 @@
     },
     {
       "file": "scripts/verify-connect-manifests.mjs",
-      "sha256": "1ee1636804b0d074ccc33414d35ba3d20f6528d6d71fdd97700ff2b51ceeda23",
-      "gitBlobOid": "8c10ec962c2ab32c6420a6f435cc88ed051d20cf"
+      "sha256": "87fadab3e8dbc6d722bcfca3603c1e66bcc3c6d974b36dd1cca79e3727520c48",
+      "gitBlobOid": "2d60e02147c01dce9a539087f990d9605a026535"
     },
     {
       "file": "turbo.json",

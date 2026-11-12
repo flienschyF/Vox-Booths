@@ -1,3 +1,44 @@
+# SQL proposal policy remediation — 2026-11-12
+
+**GO for independent re-review. No commit, publication, hosted execution or activation is authorized by this remediation.**
+Evidence: **Pending publication**. Earlier review records below retain their original source identities.
+
+## Exact correction
+
+- Rename docs/database/proposals/CONNECT_ONBOARDING_OPERATIONS.sql → docs/database/proposals/CONNECT_ONBOARDING_OPERATIONS.sql.draft.txt with identical 6,068 SQL bytes. SHA-256: cba49457619277522bd381daf72b5a028158660865e1f241004a6ca54fb2c4fc.
+- Update the one PostgreSQL test-loader URL and verifier SCOPE filename.
+- Regenerate four current Phase2 manifest/report outputs. No production, numbered migration, package/deployment, frontend or shared-contract change.
+- The guard, archive manifest, historical archives and .gitattributes are unchanged. No exception or suppression was added.
+
+The old .sql suffix was independently reproduced as the executable-draft denial. The .sql.draft.txt form follows the existing documentation convention and excludes ordinary SQL/script discovery. No runtime/deployment consumer used the original path. The isolated test loader resolves the reviewed bytes; it was not executed against a database in this task.
+
+## Identity
+
+- Original published PR60: 0d290456e448d756400680970bbe163b16ea1fc5, unchanged.
+- Historical published tree: 947b7b886e15e72946a81a91cb9d362d2aca9577; not the new proposed tree.
+- Previous source: 512ffeee3df2711424fb96a98f2e1611d4146abc661bfd98d60ba68506103798.
+- New source: 993b3ac9cf37009ce0b79b09892e2b9c768a320a1b48c13271762d711ade45f3.
+- New read-only tested snapshot: 27e950e2a6d5db344b294d57f20605f1d404eb838b198a23433abfcb4d35d228.
+- Proposed tree, final hashes and exact patch are in the external remediation archive. No tree hash is embedded in its own versioned payload. Git records the rename; all changes remain local and uncommitted.
+
+## Fresh validation
+
+- SQL guard exit 0. Unchanged negative probes reject an executable .sql draft, a package-script reference and changed archive bytes (expected exit1); restored copies pass. No SQL is executed.
+- Static migration policy loads 0001–0007 and verifies hashes/order; migration/executor source is unchanged.
+- Loader integrity proves the new URL reads the same proposal hash; runtime/deployment references: zero.
+- Backend 644 pass, including 66 policy, 17 transport and 58 Stripe child cases. Frontend unit/contract 74 pass. API/web/shared TypeScript PASS. Zero failures/skips.
+- Complete source captured before execution and read-only in a non-shared disposable copy; fresh dependencies from an isolated offline cache, without another worktree node_modules.
+- Build, real-browser/real-API PostgreSQL gates and provider tests were not rerun. This path-only change leaves SQL and runtime semantics unchanged. Database migration execution is prohibited in this task. Earlier full gates are not claimed for the new identity.
+- Final manifest/blob proof, scoped Gitleaks scan, whitespace and protected-worktree checks are recorded in external final-verification.json.
+
+## Database and release boundaries
+
+This is still an unapplied, unnumbered proposal. Byte-identical definitions retain restricted vb_app columns, database-owned immutable first_dispatch_at, sticky review, legacy_unknown history and immutable bindings. Older installations require separately reviewed additive upgrades. Rollback must preserve operation history/bindings; no reset/rollback SQL is added.
+
+All payment flags remain false. Hosted acceptance, provider Test Mode validation, webhook/secret topology, legacy compatibility and recovery/alert ownership remain separate activation blockers. This new identity requires independent approval and separate publication authorization.
+
+---
+
 # EOF whitespace remediation — 2026-11-12
 
 **GO for independent final reviewer approval. No publication is authorized by this remediation.**
