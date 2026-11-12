@@ -1,0 +1,35 @@
+-- REVERSE DRAFT for 0007_financial_integrity.sql. NOT a migration, never loaded by any command.
+-- Use only after a written owner approval on GitHub, and only if forward-fix is not possible
+-- (see docs/database/audit/MIGRATION_AND_ROLLBACK_PLAN.md). Tested locally: after this script the schema
+-- fingerprint equals the post-0006 fingerprint exactly.
+-- Run as vb_migrator; one transaction; it removes rules only and never deletes application data.
+BEGIN;
+SET LOCAL ROLE vb_owner;
+SET LOCAL search_path = pg_catalog, voxbazaar, pg_temp;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+DO $guard$ BEGIN
+  IF (SELECT max(id) FROM voxbazaar.schema_migrations) IS DISTINCT FROM '0007' THEN
+    RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: 0007 is not the latest applied migration';
+  END IF;
+END $guard$;
+DROP TRIGGER vendor_orders_check_order_totals ON voxbazaar.vendor_orders;
+DROP TRIGGER orders_check_vendor_totals ON voxbazaar.orders;
+DROP TRIGGER refunds_check_cap ON voxbazaar.refunds;
+DROP FUNCTION voxbazaar.orders_check_totals();
+DROP FUNCTION voxbazaar.refunds_check_cap();
+DROP FUNCTION voxbazaar.validate_existing_financials();
+ALTER TABLE voxbazaar.refunds
+  DROP CONSTRAINT refunds_actor_present,
+  DROP CONSTRAINT refunds_amount_positive;
+ALTER TABLE voxbazaar.vendor_orders
+  DROP CONSTRAINT vendor_orders_payout_matches,
+  DROP CONSTRAINT vendor_orders_amounts_nonnegative;
+ALTER TABLE voxbazaar.orders
+  DROP CONSTRAINT orders_payment_shape,
+  DROP CONSTRAINT orders_total_matches,
+  DROP CONSTRAINT orders_amounts_nonnegative;
+DELETE FROM voxbazaar.schema_migrations
+ WHERE id = '0007' AND name = '0007_financial_integrity.sql'
+   AND sha256 = '09a99d6aeef7523b85b154c634dcda9cd61d5bbf4dcad6fb024dfa23ee9b3834';
+COMMIT;
