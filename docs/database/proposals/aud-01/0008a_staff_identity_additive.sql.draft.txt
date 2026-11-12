@@ -418,11 +418,15 @@ BEGIN
 END
 $fn$;
 
--- Transition: existing staff accounts get their first enrollment link from an operator (no staff session exists yet).
-CREATE FUNCTION voxbazaar.operator_issue_staff_enrollment(p_user_id text) RETURNS text LANGUAGE plpgsql SECURITY DEFINER
+-- Operator path (no staff session needed), used for:
+--   transition: existing staff get their first enrollment link (no reason needed);
+--   recovery:   a staff member who already has a second factor lost it and no Super Admin can help (for example the
+--               last Super Admin lost their phone). Requires a reason; their sessions end at once. Needs owner approval.
+CREATE FUNCTION voxbazaar.operator_issue_staff_enrollment(p_user_id text, p_reason text DEFAULT NULL) RETURNS text
+  LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, voxbazaar, pg_temp
 AS $fn$
-DECLARE u voxbazaar.users; enr text;
+DECLARE u voxbazaar.users; enr text; recovery boolean;
 BEGIN
   IF session_user <> 'vb_migrator' THEN
     RAISE EXCEPTION 'VBX_FORBIDDEN: operator step (vb_migrator)' USING ERRCODE = '42501';
@@ -431,11 +435,11 @@ BEGIN
   IF NOT FOUND OR u.role <> 'admin' OR u.status <> 'active' THEN
     RAISE EXCEPTION 'VBX_NOT_FOUND: active staff user %', p_user_id USING ERRCODE = 'P0002';
   END IF;
-  IF EXISTS (SELECT 1 FROM voxbazaar.staff_mfa WHERE user_id = p_user_id AND confirmed_at IS NOT NULL) THEN
-    RAISE EXCEPTION 'VBX_FORBIDDEN: % already has a second factor; a Super Admin must reset it', u.email USING ERRCODE = '42501';
-  END IF;
+  recovery := EXISTS (SELECT 1 FROM voxbazaar.staff_mfa WHERE user_id = p_user_id AND confirmed_at IS NOT NULL);
   enr := voxbazaar.issue_staff_enrollment(u.id);
-  INSERT INTO voxbazaar.audit_log (actor, action) VALUES ('operator:' || session_user, 'Staff enrollment link issued: ' || u.email);
+  INSERT INTO voxbazaar.audit_log (actor, action) VALUES ('operator:' || session_user,
+    CASE WHEN recovery THEN 'Staff second factor RECOVERY: ' || u.email || '. Reason: ' || voxbazaar.require_reason(p_reason)
+         ELSE 'Staff enrollment link issued: ' || u.email END);
   RETURN enr;
 END
 $fn$;
@@ -446,5 +450,5 @@ GRANT EXECUTE ON FUNCTION voxbazaar.staff_mfa_begin(text), voxbazaar.staff_mfa_c
   voxbazaar.create_staff_user(text, text, text, text, text, text), voxbazaar.set_staff_role(text, text, text, text),
   voxbazaar.set_user_status(text, text, text, text), voxbazaar.reset_staff_mfa(text, text, text),
   voxbazaar.become_seller(text, text), voxbazaar.reset_password(text, text) TO vb_app;
--- bootstrap_super_admin and operator_issue_staff_enrollment get no grant: only their owner can run them, i.e. an operator
+-- bootstrap_super_admin and operator_issue_staff_enrollment(text, text) get no grant: only their owner can run them, i.e. an operator
 -- session that logged in as vb_migrator and ran SET ROLE vb_owner (the functions also require session_user = vb_migrator).

@@ -1,8 +1,17 @@
-# AUD-01 remediation proposal: user privileges (revision 2)
+# AUD-01 remediation proposal: user privileges (revision 2.1)
 
 Status: **proposal for review**. Nothing here is applied to any shared database. Nothing is added to `migrations/` or `manifest.json`, and no API code is changed. No hosted migration is approved. All tests ran on throwaway local clusters.
 
-Revision 2 answers the owner review of PR #62:
+**Owner decisions (2026-11-12), now reflected in the drafts:**
+
+| Decision | Applied |
+| --- | --- |
+| TOTP approved as the staff second factor; secure enrollment, recovery and session handling | one-time enrollment links (72 h), secret shown once, single-use codes, lockout; recovery by a Super Admin (`reset_staff_mfa`) or, if none can help, by the operator with a reason (`operator_issue_staff_enrollment`, W15–W16); sessions re-checked on every call |
+| Staff sessions: 8 h maximum, 30 min idle | unchanged in the draft |
+| Support may disable or re-enable sellers; reason required and audited | W05, W06, W08 |
+| Refresh-token high-severity findings first | remediation drafts 0009a/0009b: [`../refresh-tokens/`](../refresh-tokens/README.md) |
+
+Revision 2 answered the owner review of PR #62:
 
 | Review point | Where |
 | --- | --- |
@@ -56,7 +65,7 @@ AUD-01 (High, see `docs/database/audit/AUDIT_AND_GAP_REPORT.md`): the runtime ro
 
 ### Stage 1: [`0008a_staff_identity_additive.sql.draft.txt`](0008a_staff_identity_additive.sql.draft.txt) (additive)
 
-SHA-256 `7cd99923b565756cf42214f63d390cd5b56ecd5346aa76d73250425b45995014`.
+SHA-256 `39b0b9b62fa035987734c2ccef973dd9f498aca79cd951d27b2c768648b4b94e`.
 
 **Prerequisite check.** pgcrypto must be in schema `extensions` (as on Supabase), and `vb_owner` must be able to use it. Otherwise 0008a refuses to apply (M00).
 
@@ -84,7 +93,7 @@ SHA-256 `7cd99923b565756cf42214f63d390cd5b56ecd5346aa76d73250425b45995014`.
 
 **Operator-only functions.** These have no grant at all: only an operator who logs in as `vb_migrator` and runs `SET ROLE vb_owner` can call them, and they also check `session_user`.
 - `bootstrap_super_admin`
-- `operator_issue_staff_enrollment`, which gives existing staff their first enrollment link during the transition
+- `operator_issue_staff_enrollment(user_id, reason)`: gives existing staff their first enrollment link during the transition, and is the **recovery** path when a staff member who already has a second factor lost it and no Super Admin can help (for example the last Super Admin). Recovery requires a reason and ends that person's sessions (W15–W16).
 
 Procedure: [OPERATOR_PROCEDURE.md](OPERATOR_PROCEDURE.md).
 
@@ -111,7 +120,7 @@ Reverse: re-grant the columns.
 
 `run-tests.sh` runs on a new empty PostgreSQL 16 cluster built with the PR #61 tools (the same schema as Supabase Development). It writes accounts with today's privileges before anything is applied. Full output: [TEST_RESULTS.md](TEST_RESULTS.md).
 
-| Group | Cases | Stage 1 | Stage 3 |
+| Group | Cases | Stage 1 (0008a) | Stage 3 (0008b) |
 | --- | --- | --- | --- |
 | Hole reproduced before the change | H01–H02 | reproduced | — |
 | Apply guards: no pgcrypto, bad data, nothing left behind, applies; 0008b refuses without enrolled staff | M00–M05 | 6/6 | — |
@@ -119,7 +128,7 @@ Reverse: re-grant the columns.
 | Today's API statements still work after 0008a | C01–C06 | 6/6 | — |
 | Shape rules hold even for the owner | O01–O04 | 4/4 | 4/4 |
 | **Forged actor identity** | X01–X21 | 21/21 | 21/21 |
-| **Legitimate admin workflows** | W01–W14 | 14/14 | 14/14 |
+| **Legitimate admin workflows**, including operator recovery | W01–W16 | 16/16 | 16/16 |
 | Seller onboarding and its refusals | F01–F06 | 6/6 | 6/6 |
 | Password reset | R01–R05 | 5/5 | 5/5 |
 | Operator bootstrap | B01–B02 | 2/2 | 2/2 |
@@ -135,7 +144,7 @@ Reverse: re-grant the columns.
 | --- | --- | --- |
 | `auth.ts` login (staff) | password → session | password → API asks for the 6-digit code → `open_staff_session(user.id, code)` → token in an httpOnly cookie `vb_staff` (path `/api/admin`) or the mobile body; no row returned → 401 |
 | `auth.ts` logout | revoke refresh token | also `close_staff_session` |
-| `auth.ts` password-reset/confirm | `rotateRefresh('pr')`, then UPDATE password | `reset_password(sha256(token), hash)` |
+| `auth.ts` password-reset/confirm | `rotateRefresh('pr')`, then UPDATE password | `reset_password(sha256(token), hash)` with AUD-01 alone; replaced by `complete_password_reset` from the refresh-tokens remediation |
 | `seller.ts` apply | UPDATE role/shop_id | `become_seller(userId, shopId)` in the same transaction |
 | `admin.ts` PATCH users/:id | UPDATE status / role | `set_user_status(staffToken, id, status, reason)` and `set_staff_role(staffToken, id, role, reason)`; the request must include `reason` |
 | `admin.ts` POST staff | UPDATE existing (re-activates) / INSERT new | `set_staff_role(...)` for an existing email (no re-activation) / `create_staff_user(...)`; email the enrollment link |
@@ -158,13 +167,11 @@ These calls need integration tests in the API PR.
 
 ## 6. Residual risks and dependencies
 
-- **Login and password reset still trust the API.** The database cannot verify argon2 passwords, and `vb_app` can still insert `refresh_tokens`. `reset_password` therefore accepts a reset token that `vb_app` inserted (refresh-tokens review, RT03). After 0008a this can no longer turn into staff power without the staff member's second factor. Closing it for all accounts is the subject of the separate refresh-tokens review.
+- **Login and password reset.** With AUD-01 alone, `vb_app` can still insert `refresh_tokens`, and `reset_password` accepts a reset token that `vb_app` inserted (refresh-tokens review, RT03). This no longer turns into staff power without the second factor. The refresh-tokens remediation (0009a/0009b) closes it for every account: login is verified in the database, the mail worker alone receives reset links, and 0009b removes `vb_app`'s access to `refresh_tokens` and to `reset_password`.
 - **`become_seller` still trusts the user id from the API.** The impact is limited to making a buyer the seller of a shop that buyer already owns.
 - **The permission rules exist in two places.** They mirror `PERMISSIONS` in `packages/shared` (`staff:manage` = Super Admin; `users:manage` = Super Admin and Support). A change there must change these functions too.
 - **pgcrypto access on Supabase.** On Supabase, `vb_owner` may need `USAGE` on schema `extensions`. Granting it is an operator step that needs approval. 0008a checks for it and refuses with a clear message.
 
-## 7. Open questions for the owner
+## 7. Open question for the owner
 
-1. Is TOTP (authenticator app) acceptable as the staff second factor, or is another factor preferred (for example WebAuthn verified in the API, with a database-issued challenge)?
-2. Session lengths: 8 hours maximum, 30 minutes idle. Acceptable?
-3. Should Support also be allowed to re-enable sellers (today's proposal: yes, with a reason)?
+1. The owner decision names sellers. The draft also lets Support disable and re-enable **buyer** accounts (with a reason), as `users:manage` does today. Keep that, or limit Support to seller accounts?

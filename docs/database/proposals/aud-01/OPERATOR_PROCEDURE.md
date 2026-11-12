@@ -12,6 +12,9 @@ Applies only after 0008a exists in an environment. **On any hosted environment e
      Create the hash on the operator's machine with `bun -e "console.log(await Bun.password.hash(prompt('Password: '), { algorithm: 'argon2id' }))"`. The plain password never goes into SQL.
    - **Transition (existing staff without a second factor):**
      `SELECT voxbazaar.operator_issue_staff_enrollment('<staff user id>');`
+   - **Recovery (a staff member lost their second factor and no Super Admin can reset it, for example the last Super Admin):**
+     `SELECT voxbazaar.operator_issue_staff_enrollment('<staff user id>', '<reason, including the approval reference>');`
+     Before running it, confirm the person's identity outside the system, for example by a video call with the owner. Their open staff sessions end at once.
 4. Sends the returned enrollment token to that person through a private channel. The token works once, for 72 hours. It opens the enrollment page, which shows the authenticator secret once.
 5. Records in the approval thread: the step, the target email, the time and the audit_log row. Never the token.
 
@@ -19,4 +22,4 @@ Both functions write `audit_log` with the actor `operator:vb_migrator`.
 
 **Refusals.**
 - Bootstrap refuses once any Super Admin row exists (B01).
-- The enrollment link refuses an account that already has a confirmed second factor. In that case a Super Admin uses `reset_staff_mfa`, with a reason.
+- For an account that already has a confirmed second factor, the operator path requires a reason and is logged as `RECOVERY`. Prefer `reset_staff_mfa` by a Super Admin whenever one is available.

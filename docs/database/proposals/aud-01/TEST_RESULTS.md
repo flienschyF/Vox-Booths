@@ -1,6 +1,6 @@
-# AUD-01 proposal (revision 2): test results
+# AUD-01 proposal (revision 2.1): test results
 
-Run: 2026-11-12 with `run-tests.sh` on a new local PostgreSQL 16 cluster (pgcrypto in schema `extensions`, as on Supabase). Drafts: 0008a `7cd99923b565756cf42214f63d390cd5b56ecd5346aa76d73250425b45995014`, 0008b `9007bc5101453b8958835330c8ae1019d016c32995bb03d6f6f4a2edfcfd5589`. No hosted database was contacted. Each case line shows `id/stage`; error cases show the database's message.
+Run: 2026-11-12 with `run-tests.sh` on a new local PostgreSQL 16 cluster (pgcrypto in schema `extensions`, as on Supabase). Drafts: 0008a `39b0b9b62fa035987734c2ccef973dd9f498aca79cd951d27b2c768648b4b94e`, 0008b `9007bc5101453b8958835330c8ae1019d016c32995bb03d6f6f4a2edfcfd5589`. No hosted database was contacted. Each case line shows `id/stage`; error cases show the database's message.
 
 ```
 == Before 0008 (today's privileges)
@@ -77,6 +77,9 @@ PASS W13/A | stage=AB | role=vb_app | expect=error (VBX_REASON_REQUIRED) | Role 
     -> ERROR:  VBX_REASON_REQUIRED: give a reason (5-500 characters)
 PASS W14/A | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | A promoted but still disabled account cannot start second-factor enrollment
     -> ERROR:  VBX_FORBIDDEN: account is not active staff
+PASS W15/A | stage=AB | role=vb_migrator | expect=ok | Recovery: the operator restarts a Super Admin's lost second factor with a reason; old session ends, new enrollment works
+PASS W16/A | stage=AB | role=vb_migrator | expect=error (VBX_REASON_REQUIRED) | Recovery of an enrolled account is refused without a reason
+    -> ERROR:  VBX_REASON_REQUIRED: give a reason (5-500 characters)
 PASS X01/A | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | A made-up session token is refused
     -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
 PASS X02/A | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | Passing a Super Admin user id where the session token goes is refused
@@ -114,7 +117,7 @@ PASS X20/A | stage=AB | role=vb_app | expect=error (VBX_INVALID_TOKEN) | An enro
     -> ERROR:  VBX_INVALID_TOKEN: enrollment link is invalid, expired or already used
 PASS X21/A | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | After a second-factor reset, the staff member's open session stops working
     -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
-# stage A cases total=58 pass=58 fail=0
+# stage A cases total=60 pass=60 fail=0
 == Stage 3: 0008b (revoke direct writes)
 PASS M05 0008b applies once every active staff member has a confirmed second factor
 == Stage 3 cases
@@ -186,6 +189,9 @@ PASS W13/B | stage=AB | role=vb_app | expect=error (VBX_REASON_REQUIRED) | Role 
     -> ERROR:  VBX_REASON_REQUIRED: give a reason (5-500 characters)
 PASS W14/B | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | A promoted but still disabled account cannot start second-factor enrollment
     -> ERROR:  VBX_FORBIDDEN: account is not active staff
+PASS W15/B | stage=AB | role=vb_migrator | expect=ok | Recovery: the operator restarts a Super Admin's lost second factor with a reason; old session ends, new enrollment works
+PASS W16/B | stage=AB | role=vb_migrator | expect=error (VBX_REASON_REQUIRED) | Recovery of an enrolled account is refused without a reason
+    -> ERROR:  VBX_REASON_REQUIRED: give a reason (5-500 characters)
 PASS X01/B | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | A made-up session token is refused
     -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
 PASS X02/B | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | Passing a Super Admin user id where the session token goes is refused
@@ -223,7 +229,7 @@ PASS X20/B | stage=AB | role=vb_app | expect=error (VBX_INVALID_TOKEN) | An enro
     -> ERROR:  VBX_INVALID_TOKEN: enrollment link is invalid, expired or already used
 PASS X21/B | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | After a second-factor reset, the staff member's open session stops working
     -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
-# stage B cases total=62 pass=62 fail=0
+# stage B cases total=64 pass=64 fail=0
 == L01 two Super Admins demote each other at the same moment (each with a real staff session)
     super_1 demotes super_2: COMMITTED | super_2 demotes super_1: VBX_LAST_SUPER_ADMIN | active Super Admins left: 1
 PASS L01 exactly one demotion committed, no deadlock, one Super Admin remains
