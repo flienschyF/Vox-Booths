@@ -1,93 +1,170 @@
-# AUD-01 remediation proposal: user privileges
+# AUD-01 remediation proposal: user privileges (revision 2)
 
-Status: **proposal for review**. Nothing here is applied to any shared database, nothing is added to `migrations/` or `manifest.json`, and no API code is changed. All tests ran on throwaway local clusters.
+Status: **proposal for review**. Nothing here is applied to any shared database. Nothing is added to `migrations/` or `manifest.json`, and no API code is changed. No hosted migration is approved. All tests ran on throwaway local clusters.
 
-Finding (from `docs/database/audit/AUDIT_AND_GAP_REPORT.md`, AUD-01, High): the runtime role `vb_app` can write `users.role`, `users.staff_role`, `users.shop_id`, `users.password_hash` and `users.status` directly, and can INSERT a user with any role. One API bug that passes request fields into a user write becomes privilege escalation, a cross-tenant shop takeover, an account takeover or a lockout, and the database records nothing.
+Revision 2 answers the owner review of PR #62:
 
-## 1. What we found in detail
+| Review point | Where |
+| --- | --- |
+| 1. A user id must never be enough to authorize a privileged operation | §2 trusted-actor boundary; tests X01–X21 |
+| 2. Super Admin bootstrap only through a controlled operator process | `bootstrap_super_admin` has no grant to `vb_app`; [OPERATOR_PROCEDURE.md](OPERATOR_PROCEDURE.md); tests X17, B01–B02 |
+| 3. Genuine additive / API transition / revocation stages | `0008a` (additive), §5 API transition, `0008b` (revocation); tests C01–C06, M00–M05 |
+| 4. Regression cases for forged actor identity and legitimate admin workflows | X01–X21 and W01–W14, run in both stages |
+| 5. Separate high-priority review of `refresh_tokens` INSERT | [`../refresh-tokens/REVIEW.md`](../refresh-tokens/REVIEW.md) |
+| Policy: no automatic reactivation of disabled staff | `set_staff_role` never changes status; W03, W14 |
+| Policy: Support may disable sellers, with a required reason and audit | `set_user_status` requires a reason and logs it; W05–W08 |
 
-| # | Today | Impact | Shown by |
+## 1. The finding
+
+AUD-01 (High, see `docs/database/audit/AUDIT_AND_GAP_REPORT.md`): the runtime role `vb_app` can write `users.role`, `staff_role`, `shop_id`, `password_hash` and `status` directly, and can INSERT a user with any role. `run-tests.sh` reproduces it first:
+
+- **H01:** one UPDATE makes a buyer Super Admin.
+- **H02:** one UPDATE points seller A at seller B's shop. `requireSeller` trusts `users.shop_id`, so seller A gets full access to shop B.
+
+## 2. Trusted-actor boundary
+
+**Revision 1 problem.** The functions took an `actor_id` and checked that this user was an active Super Admin. A bug, or SQL running as `vb_app`, could pass any Super Admin's id.
+
+**Revision 2: no privileged function accepts an actor id.** The actor is derived inside the database from a **staff session token**, and that token can only be obtained with the staff member's **second factor**.
+
+1. **Password.** The staff member signs in with their password as today. The API verifies it.
+2. **Second factor.** The API calls `open_staff_session(user_id, code)` with the 6-digit TOTP code from the staff member's authenticator app.
+   - The database checks the code against the staff member's secret in `staff_mfa`. `vb_app` has no privilege on that table.
+   - A code is accepted only once (`last_step`).
+   - Five wrong codes lock the second factor for 15 minutes.
+   - If the code is right, the database creates a random session token and returns it once. It stores only its SHA-256 in `staff_sessions` (no `vb_app` privilege). The session lasts at most 8 hours and ends after 30 minutes idle.
+3. **Privileged calls.** Every privileged function takes that token as its first argument. `staff_actor()` hashes it, finds the session, and then re-checks on every call that:
+   - the account is still active staff;
+   - its second factor is still confirmed;
+   - its staff role is allowed for this function.
+
+   It then refreshes the idle timer. Demotion, disabling, a second-factor reset and logout therefore take effect immediately (X10–X12, X21).
+
+**What this does not cover.** A full compromise of the API server process could intercept a staff member's code or token while they use it. That is out of scope for a database control and needs host security, short sessions and audit review.
+
+### Threats
+
+| Threat | Today | After 0008a + 0008b |
+| --- | --- | --- |
+| API bug passes another user's id (IDOR, mass assignment) | escalates | refused: ids are not credentials (X02–X04) |
+| SQL injection or any code running as `vb_app` | can rewrite roles, shops, passwords | cannot write those columns (P01–P08); cannot read secrets or session hashes (X14–X15); cannot open a staff session without the staff member's current code (X03–X05, X13) |
+| Stolen staff password | full staff access | no staff power without the second factor |
+| Two Super Admins removing each other at once | can leave none | exactly one succeeds (L01) |
+| Compromised API host | everything | out of scope (see above) |
+
+## 3. What is proposed
+
+### Stage 1: [`0008a_staff_identity_additive.sql.draft.txt`](0008a_staff_identity_additive.sql.draft.txt) (additive)
+
+SHA-256 `7cd99923b565756cf42214f63d390cd5b56ecd5346aa76d73250425b45995014`.
+
+**Prerequisite check.** pgcrypto must be in schema `extensions` (as on Supabase), and `vb_owner` must be able to use it. Otherwise 0008a refuses to apply (M00).
+
+**Account shape rules** (they hold for every writer; today's API already satisfies them, C01–C06):
+- `users_staff_role_matches_role`
+- `users_seller_has_shop`
+- `users_password_hash_format` (argon2id only)
+- `users_shop_owned_fk`: `(shop_id, id)` must match `shops (id, owner_id)`. 0008a refuses to apply while any user points at a shop they do not own (M01).
+
+**New tables.** `staff_mfa` and `staff_sessions`. `vb_app` has no privilege on either.
+
+**Functions available to `vb_app`.** All are `SECURITY DEFINER`, owned by `vb_owner`, with a fixed `search_path`, and each writes `audit_log`:
+
+| Function | Who | Rules |
+| --- | --- | --- |
+| `staff_mfa_begin(enrollment_token)` | new or reset staff member | one-time link, 72 h; shows the secret once (X20); account must be active staff (W14) |
+| `staff_mfa_confirm(enrollment_token, code)` | same | confirms the authenticator |
+| `open_staff_session(user_id, code)` / `close_staff_session(token)` | staff | see §2 |
+| `create_staff_user(session, …, staff_role)` | Super Admin | returns the new staff member's enrollment link |
+| `set_staff_role(session, target, role or NULL, reason)` | Super Admin | reason required; not self; sellers cannot be staff; last Super Admin kept (locked); **never changes status**; removing staff deletes the second factor and ends sessions; promotion issues an enrollment link |
+| `set_user_status(session, target, status, reason)` | Super Admin; Support for buyer and seller accounts only | reason required (5–500 characters) and written to `audit_log`; disabling ends all login and staff sessions |
+| `reset_staff_mfa(session, target, reason)` | Super Admin | lost device: ends the target's sessions, issues a new link |
+| `become_seller(user_id, shop_id)` | seller onboarding | active buyer, no shop yet, shop owned by that user |
+| `reset_password(token_hash, hash)` | password reset | consumes one valid `pr_` token; argon2id only; ends all sessions |
+
+**Operator-only functions.** These have no grant at all: only an operator who logs in as `vb_migrator` and runs `SET ROLE vb_owner` can call them, and they also check `session_user`.
+- `bootstrap_super_admin`
+- `operator_issue_staff_enrollment`, which gives existing staff their first enrollment link during the transition
+
+Procedure: [OPERATOR_PROCEDURE.md](OPERATOR_PROCEDURE.md).
+
+### Stage 2: API transition (not part of this PR)
+
+Stage 2 is the API release described in §5. The old and new paths work side by side after 0008a, so this release can roll out and roll back freely. During the transition every staff member enrolls a second factor.
+
+### Stage 3: [`0008b_revoke_direct_user_writes.sql.draft.txt`](0008b_revoke_direct_user_writes.sql.draft.txt) (revocation)
+
+SHA-256 `9007bc5101453b8958835330c8ae1019d016c32995bb03d6f6f4a2edfcfd5589`.
+
+It refuses to apply unless:
+- 0008a is present;
+- at least one active Super Admin has a confirmed second factor;
+- every active staff member has a confirmed second factor (M04).
+
+Then:
+- `vb_app` may INSERT only `(id, email, password_hash, full_name, created_at)`, so a new account is always a plain buyer.
+- `vb_app` may UPDATE only `full_name`.
+
+Reverse: re-grant the columns.
+
+## 4. Test evidence (local only)
+
+`run-tests.sh` runs on a new empty PostgreSQL 16 cluster built with the PR #61 tools (the same schema as Supabase Development). It writes accounts with today's privileges before anything is applied. Full output: [TEST_RESULTS.md](TEST_RESULTS.md).
+
+| Group | Cases | Stage 1 | Stage 3 |
 | --- | --- | --- | --- |
-| 1 | `vb_app` may `UPDATE users SET role = 'admin', staff_role = 'super_admin'` | Any user becomes Super Admin | H01 (`run-tests.sh`) |
-| 2 | `vb_app` may set `users.shop_id` to any shop; `requireSeller` (`src/lib/auth.ts`) trusts `users.shop_id` without checking `shops.owner_id` | Seller A gets full access to seller B's shop (brief rule 8) | H02 |
-| 3 | `vb_app` may INSERT a user with `role`, `staff_role` or `shop_id` | A new account can be created as staff or attached to a shop | P06–P08 |
-| 4 | `vb_app` may UPDATE `password_hash` for any user; the reset token is checked only in API code | Account takeover with no valid reset link | P04, R01–R05 |
-| 5 | `vb_app` may UPDATE `status` | Lock out staff, or re-enable a disabled account | P05 |
-| 6 | No rule ties `role` to `staff_role` / `shop_id`, and nothing checks the hash format | Inconsistent accounts (admin without staff role, seller without shop, plaintext password) | O02, O03, P11 |
-| 7 | "Keep one active Super Admin" is checked in the API without a lock | Two Super Admins demoting each other at once can leave none | L01 |
+| Hole reproduced before the change | H01–H02 | reproduced | — |
+| Apply guards: no pgcrypto, bad data, nothing left behind, applies; 0008b refuses without enrolled staff | M00–M05 | 6/6 | — |
+| TOTP correctness: RFC 6238 vectors, RFC 4648 base32, independent Python check | T00–T02 | 3/3 | — |
+| Today's API statements still work after 0008a | C01–C06 | 6/6 | — |
+| Shape rules hold even for the owner | O01–O04 | 4/4 | 4/4 |
+| **Forged actor identity** | X01–X21 | 21/21 | 21/21 |
+| **Legitimate admin workflows** | W01–W14 | 14/14 | 14/14 |
+| Seller onboarding and its refusals | F01–F06 | 6/6 | 6/6 |
+| Password reset | R01–R05 | 5/5 | 5/5 |
+| Operator bootstrap | B01–B02 | 2/2 | 2/2 |
+| Direct writes denied; registration and name edits still work | P01–P10 | — | 10/10 |
+| Two Super Admins demote each other concurrently, each with a real session | L01 | — | one commits, the other gets `VBX_LAST_SUPER_ADMIN`, no deadlock |
+| PR #61 validation probes after 0008b | V01–V02 | — | S14 now denied; the other 31 pass |
 
-## 2. Proposed change
+**How the tests get codes.** `tests/totp_helper.sql` plays the authenticator app for the tests: it holds the secrets that enrollment returned and computes codes with its own base32 decoder. It is test scaffolding, not part of either migration. It is checked against the RFC vectors (T00) and against Python's `hmac` (T02), and the existing staff in the test are enrolled with codes computed by Python.
 
-Draft SQL: [`0008_user_privilege_hardening.sql.draft.txt`](0008_user_privilege_hardening.sql.draft.txt) (SHA-256 `4ce0ea8c8d960c52ef128c53564e6709891745d68e45e5725be4a4df9a70a470`).
+## 5. API changes needed in stage 2 (not made here)
 
-**Rules for every writer, including the owner**
-- `users_staff_role_matches_role`: `role = 'admin'` exactly when `staff_role` is set.
-- `users_seller_has_shop`: `role = 'seller'` exactly when `shop_id` is set.
-- `users_shop_owned_fk`: `(shop_id, id)` must match `shops (id, owner_id)`, so a user can only be linked to the shop they own (needs `UNIQUE (id, owner_id)` on `shops`; deferrable, like the existing `users_shop_fk`).
-- `users_password_hash_format`: only argon2id hashes (what `Bun.password.hash` produces).
-
-**Runtime privileges (`vb_app`)**
-- INSERT only `(id, email, password_hash, full_name, created_at)`: a new account is always an active buyer.
-- UPDATE only `full_name`. `role`, `staff_role`, `shop_id`, `password_hash`, `status` are revoked.
-- SELECT unchanged (login needs `password_hash`).
-
-**One function per legitimate change** (`SECURITY DEFINER`, owner `vb_owner`, fixed `search_path`, EXECUTE for `vb_app` only, each writes `audit_log`):
-
-| Function | Replaces | Rules enforced in the database |
+| Route / file | Today | With 0008a |
 | --- | --- | --- |
-| `become_seller(user_id, shop_id)` | `seller.ts:48` UPDATE role/shop_id | active buyer, no shop yet, not staff, shop owned by that user |
-| `create_staff_user(actor_id, id, email, hash, name, staff_role)` | `admin.ts:187` INSERT staff | actor is an active Super Admin; valid staff role |
-| `set_staff_role(actor_id, target_id, staff_role, activate)` | `admin.ts:163-166, 186` | actor is an active Super Admin; not self; target not a seller; NULL removes staff access; never removes the last active Super Admin (locked) |
-| `set_user_status(actor_id, target_id, status)` | `admin.ts:159-160` | actor is an active Super Admin or Support; only a Super Admin changes a staff account; not self; last Super Admin kept; disabling revokes all sessions in the same transaction |
-| `reset_password(token_hash, hash)` | `auth.ts:90-93` | consumes one unused, unexpired `pr_` reset token, sets an argon2id hash, revokes all sessions |
-| `bootstrap_super_admin(id, email, hash, name)` | seed / first deployment | only while no Super Admin row exists at all; inert afterwards |
+| `auth.ts` login (staff) | password → session | password → API asks for the 6-digit code → `open_staff_session(user.id, code)` → token in an httpOnly cookie `vb_staff` (path `/api/admin`) or the mobile body; no row returned → 401 |
+| `auth.ts` logout | revoke refresh token | also `close_staff_session` |
+| `auth.ts` password-reset/confirm | `rotateRefresh('pr')`, then UPDATE password | `reset_password(sha256(token), hash)` |
+| `seller.ts` apply | UPDATE role/shop_id | `become_seller(userId, shopId)` in the same transaction |
+| `admin.ts` PATCH users/:id | UPDATE status / role | `set_user_status(staffToken, id, status, reason)` and `set_staff_role(staffToken, id, role, reason)`; the request must include `reason` |
+| `admin.ts` POST staff | UPDATE existing (re-activates) / INSERT new | `set_staff_role(...)` for an existing email (no re-activation) / `create_staff_user(...)`; email the enrollment link |
+| new | — | `POST /api/admin/mfa/begin`, `/confirm` (enrollment page), `POST /api/admin/staff/:id/mfa-reset` |
+| `requirePermission` | role from the user row | unchanged for reads; every privileged write passes the staff token so the database decides |
+| `db/seed.ts` | INSERT staff with roles | buyers and sellers as now via plain INSERT + `become_seller`; staff via the operator procedure (local seed may run that step as `vb_migrator`) |
 
-The permission rules mirror `PERMISSIONS` in `packages/shared` (`staff:manage` = Super Admin; `users:manage` = Super Admin, Support). If that map changes, these functions must change with it.
+Error mapping:
 
-**What the database still cannot do.** It cannot see the HTTP session, so it trusts the `actor_id` the API passes. It does verify that this actor exists, is active and holds the right staff role, and records the actor in `audit_log`. A bug can therefore no longer escalate without the id of a real Super Admin, and every change is attributable.
+| Database error | API response |
+| --- | --- |
+| `VBX_STAFF_SESSION_INVALID` | 401 `STAFF_REAUTH` |
+| `VBX_FORBIDDEN` | 403 |
+| `VBX_REASON_REQUIRED`, `VBX_INVALID` | 422 |
+| `VBX_SELF_CHANGE`, `VBX_LAST_SUPER_ADMIN`, `VBX_IS_SELLER`, `VBX_NOT_ELIGIBLE` | 409 |
+| `VBX_NOT_FOUND` | 404 |
+| `VBX_INVALID_TOKEN` | 400 |
 
-## 3. Test evidence (local only)
+These calls need integration tests in the API PR.
 
-`run-tests.sh` on a new empty PostgreSQL 16 cluster, built with the PR #61 tools (same schema as Supabase Development), with accounts written using today's privileges before the draft is applied. Full output: [`TEST_RESULTS.md`](TEST_RESULTS.md).
+## 6. Residual risks and dependencies
 
-| Group | Cases | Result |
-| --- | --- | --- |
-| Hole reproduced before the change | H01, H02 | reproduced |
-| Draft refuses existing bad data and applies atomically over valid data | M01–M03 | 3/3 pass |
-| Direct writes denied, registration and profile edits still work | P01–P13 | 13/13 pass |
-| Rules hold even for the owner | O01–O03 | 3/3 pass |
-| Seller onboarding (new visitor, signed-in buyer) and its refusals | F01–F06 | 6/6 pass |
-| Staff and account administration, allowed and refused | A01–A20 | 20/20 pass |
-| Password reset | R01–R05 | 5/5 pass |
-| First Super Admin bootstrap | B01–B02 | 2/2 pass |
-| Two Super Admins demote each other concurrently | L01 | one commits, the other gets `VBX_LAST_SUPER_ADMIN`, no deadlock |
-| PR #61 validation suite after the change | V01–V02 | S14 (which documented this hole) is now denied; the other 31 probes pass |
+- **Login and password reset still trust the API.** The database cannot verify argon2 passwords, and `vb_app` can still insert `refresh_tokens`. `reset_password` therefore accepts a reset token that `vb_app` inserted (refresh-tokens review, RT03). After 0008a this can no longer turn into staff power without the staff member's second factor. Closing it for all accounts is the subject of the separate refresh-tokens review.
+- **`become_seller` still trusts the user id from the API.** The impact is limited to making a buyer the seller of a shop that buyer already owns.
+- **The permission rules exist in two places.** They mirror `PERMISSIONS` in `packages/shared` (`staff:manage` = Super Admin; `users:manage` = Super Admin and Support). A change there must change these functions too.
+- **pgcrypto access on Supabase.** On Supabase, `vb_owner` may need `USAGE` on schema `extensions`. Granting it is an operator step that needs approval. 0008a checks for it and refuses with a clear message.
 
-## 4. API and seed changes needed (not made here)
+## 7. Open questions for the owner
 
-| Route / file | Today | With 0008 |
-| --- | --- | --- |
-| `auth.ts` register | INSERT id, email, hash, name | unchanged |
-| `auth.ts` password-reset/confirm | `rotateRefresh(token,'pr')` then UPDATE password, revoke tokens | `select voxbazaar.reset_password(${sha256(token)}, ${hash})`; map `VBX_INVALID_TOKEN` to 400 `INVALID_TOKEN` |
-| `seller.ts` apply | INSERT user, shop, verification, payout; UPDATE role/shop_id | same inserts, then `select * from voxbazaar.become_seller(${userId}, ${shopId})` in the same transaction |
-| `admin.ts` PATCH users/:id | UPDATE status; UPDATE role/staff_role | `set_user_status(${me.id}, …)`, `set_staff_role(${me.id}, …)`; keep the API's own checks for friendly messages |
-| `admin.ts` POST staff | UPDATE existing / INSERT new | `set_staff_role(${me.id}, existing.id, role, true)` / `create_staff_user(${me.id}, …)` |
-| `db/seed.ts` | INSERT accounts with role/staff/shop | buyers and future sellers as plain INSERT; shops; `become_seller` per seller; `bootstrap_super_admin`; `create_staff_user` for Moderator and Support |
-
-Error mapping: `VBX_FORBIDDEN` → 403 `FORBIDDEN`; `VBX_SELF_CHANGE`, `VBX_LAST_SUPER_ADMIN`, `VBX_IS_SELLER`, `VBX_NOT_ELIGIBLE` → 409 with the existing codes; `VBX_INVALID` → 422; `VBX_NOT_FOUND` → 404. The API's existing pre-checks stay, so normal responses do not change; the database becomes the backstop.
-
-## 5. Rollout without downtime (proposed)
-
-1. **0008a, additive:** the four constraints and the six functions. The old API keeps working (it still has its grants). Validate existing data first: the migration refuses (M01) if any user points at a shop they do not own.
-2. **API PR:** switch the routes and seed to the functions; tests for each route and for the error mapping.
-3. **0008b, revoke:** remove the direct INSERT/UPDATE privileges and flip S14 in the PR #61 suite to `expect=error`.
-
-Each step goes through the normal process (local tests, PR, digest approved on GitHub, `apply-hosted`). Rollback: 0008b can be reversed by re-granting the columns; 0008a only adds objects.
-
-## 6. Questions for the owner
-
-1. Approve the three-step rollout (0008a → API → 0008b) instead of one combined change?
-2. `POST /api/admin/staff` with the email of a **disabled** account re-activates it today. Keep that (`activate = true`), or require a separate status change?
-3. Should Support keep the right to disable **seller** accounts (today: yes)?
-4. `bootstrap_super_admin` is granted to `vb_app` so the local seed can run as `vb_app`; it is inert once any Super Admin exists. Alternatively grant it only to `vb_migrator` and create the first Super Admin as an operator step.
-5. Out of scope here but related: `vb_app` can INSERT `refresh_tokens` for any user, so a bug could mint a session or a reset token. Review separately?
+1. Is TOTP (authenticator app) acceptable as the staff second factor, or is another factor preferred (for example WebAuthn verified in the API, with a database-issued challenge)?
+2. Session lengths: 8 hours maximum, 30 minutes idle. Acceptable?
+3. Should Support also be allowed to re-enable sellers (today's proposal: yes, with a reason)?

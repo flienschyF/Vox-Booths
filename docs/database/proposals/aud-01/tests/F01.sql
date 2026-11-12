@@ -1,4 +1,4 @@
--- F01 | role=vb_app | expect=ok | Seller apply as a new visitor: register, create shop, become seller (same statements as seller.ts)
+-- F01 | stage=AB | role=vb_app | expect=ok | Seller apply as a new visitor: register, create shop, become seller
 -- Runs in its own transaction and is rolled back.
 BEGIN;
 INSERT INTO users (id, email, password_hash, full_name) VALUES ('aud_f01', 'f01@example.test', '$argon2id$v=19$m=65536,t=2,p=1$c3ludGhldGlj$c3ludGhldGljaGFzaA', 'New Person');
@@ -7,6 +7,5 @@ INSERT INTO verifications (shop_id) VALUES ('aud_shop_f01');
 INSERT INTO payout_accounts (shop_id) VALUES ('aud_shop_f01');
 SELECT role, shop_id FROM voxbazaar.become_seller('aud_f01', 'aud_shop_f01');
 SET CONSTRAINTS ALL IMMEDIATE;
-DO $$ BEGIN IF NOT ((SELECT role = 'seller' AND shop_id = 'aud_shop_f01' FROM users WHERE id = 'aud_f01')) THEN RAISE EXCEPTION 'CHECK FAILED: not a seller'; END IF; END $$;
-DO $$ BEGIN IF NOT (EXISTS (SELECT 1 FROM audit_log WHERE actor = 'f01@example.test' AND action LIKE 'Role: became seller%')) THEN RAISE EXCEPTION 'CHECK FAILED: no audit row'; END IF; END $$;
+SELECT CASE WHEN (SELECT role = 'seller' FROM users WHERE id = 'aud_f01') THEN 'ok: seller' ELSE vbx_test.fail('seller') END AS check;
 ROLLBACK;

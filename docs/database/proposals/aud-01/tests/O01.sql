@@ -1,4 +1,4 @@
--- O01 | role=vb_migrator | expect=error (users_shop_owned_fk) | Even the owner cannot point a user at a shop they do not own
+-- O01 | stage=AB | role=vb_migrator | expect=error (users_shop_owned_fk) | Even the owner cannot point a user at a shop they do not own
 -- Runs in its own transaction and is rolled back.
 BEGIN;
 SET LOCAL ROLE vb_owner;

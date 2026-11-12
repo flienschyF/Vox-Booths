@@ -1,0 +1,26 @@
+-- PROPOSAL ONLY (AUD-01, revision 2). Stage 3 of 3: PRIVILEGE REVOCATION. Apply only after
+--   (1) 0008a is applied, (2) the API release that uses the 0008a functions is live, and
+--   (3) every active staff member has confirmed a second factor (checked below).
+-- After this, vb_app can no longer write role, staff_role, shop_id, password_hash or status directly, and can only
+-- create plain buyer accounts. Reverse: re-grant the same columns (no data changes).
+
+DO $pre$
+BEGIN
+  IF to_regprocedure('voxbazaar.staff_actor(text,text[])') IS NULL THEN
+    RAISE EXCEPTION 'VBX_PREREQUISITE: apply 0008a first';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM voxbazaar.users u JOIN voxbazaar.staff_mfa m ON m.user_id = u.id AND m.confirmed_at IS NOT NULL
+                  WHERE u.staff_role = 'super_admin' AND u.status = 'active') THEN
+    RAISE EXCEPTION 'VBX_PREREQUISITE: no active Super Admin has confirmed a second factor; revoking now would lock out administration';
+  END IF;
+  IF EXISTS (SELECT 1 FROM voxbazaar.users u WHERE u.role = 'admin' AND u.status = 'active' AND NOT EXISTS (
+               SELECT 1 FROM voxbazaar.staff_mfa m WHERE m.user_id = u.id AND m.confirmed_at IS NOT NULL)) THEN
+    RAISE EXCEPTION 'VBX_PREREQUISITE: some active staff have not confirmed a second factor yet';
+  END IF;
+END
+$pre$;
+
+REVOKE INSERT ON voxbazaar.users FROM vb_app;
+GRANT INSERT (id, email, password_hash, full_name, created_at) ON voxbazaar.users TO vb_app;
+REVOKE UPDATE (password_hash, role, staff_role, status, shop_id) ON voxbazaar.users FROM vb_app;
+-- vb_app keeps UPDATE (full_name) and SELECT (login reads password_hash).
