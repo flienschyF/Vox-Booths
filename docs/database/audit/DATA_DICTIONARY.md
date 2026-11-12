@@ -17,7 +17,7 @@ Schema `voxbazaar`, migrations 0001-0007. Generated from the database catalog; d
 
 ### users
 
-Accounts for buyers, sellers and staff. `role` + `staff_role` drive authorization; `shop_id` links a seller (or invited staff) to a shop.
+Accounts for buyers, sellers and staff. `role` + `staff_role` drive authorization; `shop_id` links a seller to the one shop they own (there is no shop-staff model).
 
 `vb_app` table privileges: INSERT, SELECT
 
@@ -416,7 +416,7 @@ Triggers:
 
 ### stripe_webhook_events
 
-Webhook inbox for de-duplication (event id primary key).
+Receipts of processed Stripe webhook events (event id primary key, payload hash, outcome) used to ignore duplicates.
 
 `vb_app` table privileges: INSERT, SELECT
 

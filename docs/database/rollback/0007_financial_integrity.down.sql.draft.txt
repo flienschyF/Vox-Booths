@@ -1,18 +1,55 @@
 -- REVERSE DRAFT for 0007_financial_integrity.sql. NOT a migration, never loaded by any command.
--- Use only after a written owner approval on GitHub, and only if forward-fix is not possible
--- (see docs/database/audit/MIGRATION_AND_ROLLBACK_PLAN.md). Tested locally: after this script the schema
--- fingerprint equals the post-0006 fingerprint exactly.
--- Run as vb_migrator; one transaction; it removes rules only and never deletes application data.
+-- Use only after a written owner approval on GitHub that names this file and its SHA-256, and only if a forward fix is
+-- not possible (docs/database/audit/MIGRATION_AND_ROLLBACK_PLAN.md section 4). Removes rules only; never deletes rows.
+-- Tested locally (docs/database/audit/tools/test-rollback-0007.sh): afterwards the schema fingerprint equals post-0006.
+--
+-- Guards, all checked inside the single transaction before anything is dropped; any failure rolls everything back:
+--   G1 login identity: session_user must be vb_migrator (the executor's role), acting as vb_owner.
+--   G2 migration lock: takes the executor's advisory lock key (198616, 3001, apps/api/db/migration-driver.ts) for the
+--      whole transaction and refuses at once if a migrator holds it.
+--   G3 history checksum: schema_migrations must be EXACTLY 0001-0007 with the manifest names and SHA-256 values.
+--   G4 object identity: the three 0007 functions must have the reviewed source (md5 of prosrc) and the six 0007
+--      constraints and three triggers must exist, so only 0007's objects are removed.
 BEGIN;
 SET LOCAL ROLE vb_owner;
 SET LOCAL search_path = pg_catalog, voxbazaar, pg_temp;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-DO $guard$ BEGIN
-  IF (SELECT max(id) FROM voxbazaar.schema_migrations) IS DISTINCT FROM '0007' THEN
-    RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: 0007 is not the latest applied migration';
+DO $guard$
+DECLARE
+  expected CONSTANT text[][] := ARRAY[
+    ['0001','0001_backend_baseline.sql','357dbe96d9fdebbfdc15406f41083dcc5be95203c119859930adec42281a0ba8'],
+    ['0002','0002_payment_safety.sql','0367379ea9fb4be3cbec8a5f5799e60cc8e438e1307e8f60314276a5d92f2835'],
+    ['0003','0003_integrity_indexes.sql','40c6362c15821c593716981f5a15f37ba6a0413bec92054e9e7017007745e7dd'],
+    ['0004','0004_runtime_privileges.sql','c881c6c63068de69b7b039718433bbe72187aaa95c9e049073a4bbb334b3be96'],
+    ['0005','0005_vendor_order_status_integrity.sql','7ae916542ab492153cc92ff5dd2b8d3d2cea1d20672e292505be8185457f14b4'],
+    ['0006','0006_order_items.sql','5b4750277368343a3ff31e0acc8489e29ae14df0a06294f371841d47e767e4b7'],
+    ['0007','0007_financial_integrity.sql','09a99d6aeef7523b85b154c634dcda9cd61d5bbf4dcad6fb024dfa23ee9b3834']];
+  actual text[][];
+BEGIN
+  IF session_user <> 'vb_migrator' OR current_user <> 'vb_owner' THEN
+    RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: run as vb_migrator (session %, current %)', session_user, current_user;
   END IF;
-END $guard$;
+  IF NOT pg_catalog.pg_try_advisory_xact_lock(198616, 3001) THEN
+    RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: another migrator holds the migration lock';
+  END IF;
+  SELECT coalesce(array_agg(ARRAY[id, name, sha256::text] ORDER BY id), '{}') INTO actual FROM voxbazaar.schema_migrations;
+  IF actual IS DISTINCT FROM expected THEN
+    RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: migration history is not exactly 0001-0007 with the manifest checksums';
+  END IF;
+  IF (SELECT count(*) FROM pg_catalog.pg_proc WHERE pronamespace = 'voxbazaar'::regnamespace AND (proname, md5(prosrc)) IN (
+        ('orders_check_totals', 'f54a84c04812be79aa89ab45a69f6f12'),
+        ('refunds_check_cap', '653f6d4f33235d03adca131dd7172902'),
+        ('validate_existing_financials', '2bbae630a10ef8c022ad71ab562d30b7'))) <> 3
+     OR (SELECT count(*) FROM pg_catalog.pg_constraint WHERE connamespace = 'voxbazaar'::regnamespace AND conname IN (
+        'orders_amounts_nonnegative', 'orders_total_matches', 'orders_payment_shape', 'vendor_orders_amounts_nonnegative',
+        'vendor_orders_payout_matches', 'refunds_amount_positive', 'refunds_actor_present')) <> 7
+     OR (SELECT count(*) FROM pg_catalog.pg_trigger WHERE NOT tgisinternal AND tgname IN (
+        'refunds_check_cap', 'orders_check_vendor_totals', 'vendor_orders_check_order_totals')) <> 3 THEN
+    RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: 0007 objects differ from the reviewed definitions';
+  END IF;
+END
+$guard$;
 DROP TRIGGER vendor_orders_check_order_totals ON voxbazaar.vendor_orders;
 DROP TRIGGER orders_check_vendor_totals ON voxbazaar.orders;
 DROP TRIGGER refunds_check_cap ON voxbazaar.refunds;

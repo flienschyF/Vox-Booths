@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { VENDOR_ORDER_FLOW } from '@voxbazaar/shared'
-import { buildDemoOrders, demoStockChanges, demoHistory } from '../db/demo-orders'
+import { buildDemoOrders, demoStockChanges, demoHistory, DEMO_TEST_TIME } from '../db/demo-orders'
 import { DEFAULT_SETTINGS } from '../src/lib/settings-defaults'
 import { PRODUCTS, SHOPS } from '../db/fixtures.js'
 
@@ -79,7 +79,9 @@ describe('demo orders (local seed)', () => {
       const total = v.refunds.reduce((a, r) => a + r.amountCents, 0)
       expect(total).toBeLessThanOrEqual(paid(v))
       for (const r of v.refunds) expect(r.amountCents).toBeGreaterThan(0)
-      if (v.finalStatus === 'cancelled') expect(v.refunds).toEqual([expect.objectContaining({ kind: 'seller_cancel', amountCents: paid(v) })])
+      if (v.finalStatus === 'cancelled') expect(v.refunds).toEqual([expect.objectContaining({ kind: 'seller_cancel', amountCents: paid(v), withStatusChange: true })])
+      if (v.finalStatus === 'refunded') expect(v.refunds.filter(r => r.withStatusChange)).toHaveLength(1)
+      for (const r of v.refunds) if (!r.withStatusChange) expect(r.amountCents).toBeLessThan(paid(v))
       if (v.finalStatus === 'refunded') expect(total).toBe(paid(v))
       if (v.refunds.length && total < paid(v)) {
         expect(['delivered', 'picked_up']).toContain(v.finalStatus)
@@ -97,6 +99,20 @@ describe('demo orders (local seed)', () => {
     }
     const cancelled = vendorOrders.filter(v => v.finalStatus === 'cancelled').flatMap(v => v.items.map(l => l.productId))
     for (const id of cancelled) if (!vendorOrders.some(v => v.finalStatus !== 'cancelled' && v.items.some(l => l.productId === id))) expect(changes.has(id)).toBe(false)
+  })
+
+  test('use one event time (the seed transaction time) and never a date before the catalog', () => {
+    const at = '2026-12-24T10:30:00.000Z'
+    const built = buildDemoOrders(undefined, undefined, at)
+    const times = built.flatMap(o => [o.createdAt, o.payment.paidAt, ...o.vendorOrders.flatMap(v => [...v.steps.map(s => s.at), ...v.refunds.map(r => r.at)])])
+    expect(new Set(times)).toEqual(new Set([at]))
+    for (const v of built.flatMap(o => o.vendorOrders)) for (const h of demoHistory(v, at)) expect(h.at).toBe(at)
+    const lastProduct = (PRODUCTS as any[]).map(p => p.createdAt).sort().at(-1)
+    expect(Date.parse(DEMO_TEST_TIME)).toBeGreaterThan(Date.parse(lastProduct))
+    expect(() => buildDemoOrders(undefined, undefined, 'not a date')).toThrow('ISO timestamp')
+    // Built with a different time, everything except timestamps is identical.
+    const strip = (x: unknown) => JSON.parse(JSON.stringify(x).replace(/"20\d\d-[^"]+Z"/g, '"T"'))
+    expect(strip(built)).toEqual(strip(orders))
   })
 
   test('respects a different platform fee and tax table', () => {

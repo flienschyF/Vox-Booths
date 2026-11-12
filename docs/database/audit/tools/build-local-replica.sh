@@ -3,9 +3,10 @@
 # bootstrap roles (apps/api/db/bootstrap/roles.sql, run as "postgres" like on Supabase), history table, then each
 # migration in one transaction under SET LOCAL ROLE vb_owner, with its manifest SHA-256 recorded and verified.
 # Prerequisite: an empty cluster created with `initdb -U supabase_admin -A trust`, listening on PGHOST/PGPORT.
-# Usage: PGHOST=/tmp PGPORT=55450 ./build-local-replica.sh [last_id]     (default: all migrations in the manifest)
+# Usage: PGHOST=/tmp PGPORT=55450 VB_DISPOSABLE_TOKEN=<32 hex> ./build-local-replica.sh [last_id]   (default: all)
+# The cluster is enrolled with that token (tools/lib/disposable-guard.sh); every other script then requires it.
 set -euo pipefail
-case "${PGHOST:-}" in /*|localhost|127.0.0.1) ;; *) echo "refusing: PGHOST must be local" >&2; exit 2;; esac
+VB_GUARD_MODE=enroll . "$(cd "$(dirname "$0")" && pwd)/lib/disposable-guard.sh"
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../../../.." && pwd)"; MIG="$ROOT/apps/api/db/migrations"
 LAST="${1:-9999}"
 P(){ psql -X -d postgres -v ON_ERROR_STOP=1 -q -U "$@"; }

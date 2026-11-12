@@ -5,7 +5,7 @@
 #      Expected: both "succeed" (lost update) - shows why the lock is required.
 # Local disposable database only. Changes are reverted at the end.
 set -u
-case "${PGHOST:-}" in /*|localhost|127.0.0.1) ;; *) echo "refusing: PGHOST must be local" >&2; exit 2;; esac
+. "$(cd "$(dirname "$0")/../tools" && pwd)/lib/disposable-guard.sh"
 P="psql -X -At -U vb_app -v ON_ERROR_STOP=1"
 buy_locked='BEGIN;
 DO $$ DECLARE s int; BEGIN

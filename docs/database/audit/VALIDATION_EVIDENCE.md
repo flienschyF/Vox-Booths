@@ -7,17 +7,19 @@ How to reproduce (any machine with PostgreSQL 16 or 17 binaries, run as a non-ro
 ```bash
 initdb -D /tmp/vbtest -U supabase_admin -A trust
 pg_ctl -D /tmp/vbtest -o "-p 55450 -k /tmp -c listen_addresses=''" -l /tmp/vbtest.log start
-export PGHOST=/tmp PGPORT=55450 PGDATABASE=postgres
-docs/database/audit/tools/build-local-replica.sh                 # 0001-0007, SHA-256 checked against manifest.json
-psql -U vb_app -f docs/database/audit/validation/00_fixture.sql   # synthetic rows for the probes
+export PGHOST=/tmp PGPORT=55450 VB_DISPOSABLE_TOKEN=$(openssl rand -hex 16)   # keep the token for this cluster
+docs/database/audit/tools/build-local-replica.sh                 # enrolls the EMPTY cluster, then 0001-0007 (SHA-256 checked)
+psql -d postgres -U vb_app -f docs/database/audit/validation/00_fixture.sql   # synthetic rows for the probes
 docs/database/audit/tools/run-validation.sh                      # 32 probes
-docs/database/audit/validation/C01_last_unit_race.sh             # concurrency
-psql -U supabase_admin -At -f docs/database/audit/tools/fingerprint.sql
-# rollback round-trip needs its own EMPTY cluster (e.g. port 55451):
+docs/database/audit/validation/C01_last_unit_race.sh             # last-unit race (adjustStock step only)
+docs/database/audit/validation/C02_checkout_deadlock.sh          # full checkout statement order, deadlocks
+docs/database/audit/tools/test-disposable-guard.sh               # guard refuses non-enrolled targets
+psql -d postgres -U supabase_admin -At -f docs/database/audit/tools/fingerprint.sql
+# the rollback round-trip needs its own NEW empty cluster (e.g. port 55451) and a new token:
 docs/database/audit/tools/test-rollback-0007.sh
 ```
 
-All scripts refuse to run when `PGHOST` is not a local socket or localhost.
+**Disposable-target guard** ([`tools/lib/disposable-guard.sh`](tools/lib/disposable-guard.sh)), used by every script that writes. It refuses unless: the connection goes only through `PGHOST` (Unix socket directory or loopback) and an explicit `PGPORT` other than 5432/6543, with `PGHOSTADDR`, `PGSERVICE`, `PGSERVICEFILE`, `PGOPTIONS`, `DATABASE_URL` and `MIGRATION_DATABASE_URL` unset; the server reports a socket or loopback address; the login is the local bootstrap superuser `supabase_admin`; no Supabase platform schema (`auth`, `storage`, `realtime`, `graphql`, `vault`, `extensions`, …) exists; and the `postgres` database carries the marker `voxbazaar-disposable-replica token=<VB_DISPOSABLE_TOKEN> system=<cluster system identifier>`. Only `build-local-replica.sh` writes that marker, and only on a pristine cluster (no extra databases or roles). A marker copied to another cluster fails because the system identifier differs. Results in section 7.
 
 ## 1. Schema fingerprint (build from `main` = Supabase Development)
 
@@ -25,9 +27,10 @@ A replica built with the repository tools produces exactly the fingerprint taken
 
 ## 2. Permission and integrity probes (32/32 pass)
 
-Every probe runs as `vb_app` (the runtime role the API uses) inside `BEGIN … ROLLBACK`, so it leaves no data behind. `SET CONSTRAINTS ALL IMMEDIATE` forces the deferred commit-time checks to run inside the probe. Expected outcome and reason are in the first line of each file in [`validation/`](validation/). The suite was run twice, on two separately built clusters, with identical results.
+Every probe runs as `vb_app` (the runtime role the API uses) inside `BEGIN … ROLLBACK`, so it leaves no data behind. `SET CONSTRAINTS ALL IMMEDIATE` forces the deferred commit-time checks to run inside the probe. Expected outcome and reason are in the first line of each file in [`validation/`](validation/). The suite was run on three separately built clusters (empty, with the demo seed, after the C02 checkouts) with identical results.
 
 ```
+# VoxBazaar DB validation run 2026-11-12T08:15:40Z server=16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
 PASS I01 | role=vb_app | expect=ok | Valid single-shop checkout commits; order_items and history are derived
     -> committed/rolled back without error
 PASS I02 | role=vb_app | expect=error (VBX_ORDER_TOTAL_MISMATCH) | Order totals must equal the sum of its vendor orders (checked at commit)
@@ -99,9 +102,11 @@ Probe S14 is expected to **succeed**: it documents finding AUD-01 (`vb_app` may 
 
 Probes I06 and I14 report a different constraint than the most obvious one: an older 0003 check fires before the 0007 check (AUD-04), and the refund trigger rejects before the composite foreign key is evaluated. Both still reject the bad row.
 
-## 3. Concurrency: two buyers, one unit (C01)
+## 3. Concurrency
 
-Two `vb_app` sessions start 0.2 s apart; each locks the product, waits 1.5 s, checks stock and decrements, exactly like `adjustStock` in `apps/api/src/lib/inventory.ts`. The control run repeats the race without `FOR UPDATE`.
+### C01: two buyers, one unit (the `adjustStock` step only)
+
+Two `vb_app` sessions start 0.2 s apart; each locks the product, waits 1.5 s, checks stock and decrements, like `adjustStock` in `apps/api/src/lib/inventory.ts`. The control run repeats the race without `FOR UPDATE`.
 
 ```
 C01 with FOR UPDATE (adjustStock pattern):
@@ -116,38 +121,85 @@ PASS C01 locked race sold exactly 1 of 1
 INFO C01-control unlocked race sold 2 of 1 (lost update reproduced)
 ```
 
-Conclusion: the row lock is what prevents overselling. `adjustStock` writes an absolute value (`stock = next`), so without the lock the second buyer would overwrite the first buyer's decrement and the `stock >= 0` constraint would not notice.
+What C01 shows: the row lock prevents overselling. `adjustStock` writes an absolute value (`stock = next`), so without the lock the second buyer would overwrite the first buyer's decrement and `stock >= 0` would not notice. What C01 does **not** show: it starts from the lock and skips everything checkout does before it, so it cannot reveal deadlocks. An earlier version of these documents said sorted locking prevents checkout deadlocks; C02 shows that was wrong.
 
-## 4. Rollback round-trip for 0007 (R01–R03)
+### C02: two full checkouts (statement order of `POST /api/orders`)
 
-[`tools/test-rollback-0007.sh`](tools/test-rollback-0007.sh) on an empty cluster, using [`../rollback/0007_financial_integrity.down.sql.draft.txt`](../rollback/0007_financial_integrity.down.sql.draft.txt):
+Each session runs, in one transaction: insert the order; per shop group, insert the vendor order (the 0006 trigger writes `order_items`, whose FK takes `FOR KEY SHARE` on the product), wait 1 s, then lock and decrement the product as `adjustStock` does; commit (deferred total checks). Scenarios: both buyers buy the same product; or each buys from two shops in opposite order. Modes: `current` (today), `nokey` (`FOR NO KEY UPDATE` per group) and `prelock` (lock every product of the order first, sorted, `FOR NO KEY UPDATE`).
+
+```
+same-product   current  A: ERROR:  deadlock detected B: COMMITTED          stock a1=9 b1=10
+cross-shop     current  A: COMMITTED          B: ERROR:  deadlock detected stock a1=9 b1=9
+same-product   nokey    A: COMMITTED          B: COMMITTED          stock a1=8 b1=10
+cross-shop     nokey    A: ERROR:  deadlock detected B: COMMITTED          stock a1=9 b1=9
+same-product   prelock  A: COMMITTED          B: COMMITTED          stock a1=8 b1=10
+cross-shop     prelock  A: COMMITTED          B: COMMITTED          stock a1=8 b1=8
+FINDING same-product/current: deadlock reproduced with today's lock pattern (AUD-13)
+FINDING cross-shop/current: deadlock reproduced with today's lock pattern (AUD-13)
+INFO same-product/nokey=2
+INFO cross-shop/nokey=1
+PASS same-product/prelock: both checkouts committed
+PASS cross-shop/prelock: both checkouts committed
+NOTE committed demo orders C02A*/C02B* stay in this disposable database (orders cannot be deleted by vb_app).
+```
+
+Result: today's statement order deadlocks in both scenarios (finding AUD-13; the aborted buyer gets HTTP 500, nothing is corrupted). `FOR NO KEY UPDATE` alone fixes the same-product case only; locking all products of the order first in one sorted pass fixes both. Not covered: the Bun driver itself, cancellations or refunds restoring stock at the same time, variant stock in JSONB, more than two buyers. The waits make the overlap certain; in production the window is shorter but the lock conflict is the same.
+
+## 4. Rollback round-trip and guards for 0007 (R01–R03, R10–R15)
+
+[`tools/test-rollback-0007.sh`](tools/test-rollback-0007.sh) on a new empty cluster, using [`../rollback/0007_financial_integrity.down.sql.draft.txt`](../rollback/0007_financial_integrity.down.sql.draft.txt). The guard checks run first and each must be refused without changing anything (R14); then the real rollback, a second attempt, and the re-apply:
 
 ```
 after 0001-0006       acl=4e6c05fbdc3b315b244efbf7678d5358 columns=2bcade61054b1051888374de6d27df44 constraints=406cbfa3c538f0559582afc0768a79c1 functions=bb3b8a3d9670bb96f4ab85da9fdb7811 history=f9c4352b184c3391a03344ee6340bad0 indexes=f38fd0ada853c7221cd4e085f5ffd6a6 memberships=38171eb747e77e11a779e753a79d4a58 relations=71b515ab919cdf246e300a804c8a5a4f roles=4552b2ea435ef0754f4d1b6eedb6e668 triggers=3331e4432605110350bdee342c393107
 after 0007            acl=d76fbc7ccd379f274d7606aa2fcc6374 columns=2bcade61054b1051888374de6d27df44 constraints=047aaf606ad6f943416f684fc0a05b86 functions=b71ebbdf33770b65e2d7371739426737 history=228bbba9030c9a1f49c4e3d4fb056b21 indexes=f38fd0ada853c7221cd4e085f5ffd6a6 memberships=38171eb747e77e11a779e753a79d4a58 relations=71b515ab919cdf246e300a804c8a5a4f roles=4552b2ea435ef0754f4d1b6eedb6e668 triggers=02ac35bd0701c9da7f9e31de31a2891b
+PASS R10 wrong login (vb_app): permission denied to set role 
+PASS R11 tampered checksum of 0003: VBX_ROLLBACK_REFUSED: migration history is not exactly 0001-0007 with the manifest checksums
+PASS R12 migration lock held by another migrator: VBX_ROLLBACK_REFUSED: another migrator holds the migration lock
+PASS R13 0007 object missing (drift): VBX_ROLLBACK_REFUSED: 0007 objects differ from the reviewed definitions
+PASS R14 refused attempts left the 0007 schema unchanged
 after 0007 down       acl=4e6c05fbdc3b315b244efbf7678d5358 columns=2bcade61054b1051888374de6d27df44 constraints=406cbfa3c538f0559582afc0768a79c1 functions=bb3b8a3d9670bb96f4ab85da9fdb7811 history=f9c4352b184c3391a03344ee6340bad0 indexes=f38fd0ada853c7221cd4e085f5ffd6a6 memberships=38171eb747e77e11a779e753a79d4a58 relations=71b515ab919cdf246e300a804c8a5a4f roles=4552b2ea435ef0754f4d1b6eedb6e668 triggers=3331e4432605110350bdee342c393107
 rows kept: products=3 shops=2
-second rollback: VBX_ROLLBACK_REFUSED: 0007 is not the latest applied migration
+PASS R15 second rollback (0007 no longer latest): VBX_ROLLBACK_REFUSED: migration history is not exactly 0001-0007 with the manifest checksums
 after 0007 re-applied acl=d76fbc7ccd379f274d7606aa2fcc6374 columns=2bcade61054b1051888374de6d27df44 constraints=047aaf606ad6f943416f684fc0a05b86 functions=b71ebbdf33770b65e2d7371739426737 history=228bbba9030c9a1f49c4e3d4fb056b21 indexes=f38fd0ada853c7221cd4e085f5ffd6a6 memberships=38171eb747e77e11a779e753a79d4a58 relations=71b515ab919cdf246e300a804c8a5a4f roles=4552b2ea435ef0754f4d1b6eedb6e668 triggers=02ac35bd0701c9da7f9e31de31a2891b
 PASS R01 rollback returns exactly to the post-0006 schema
 PASS R02 re-apply returns exactly to the full 0007 schema
 PASS R03 0007 changes the fingerprint (the test is not vacuous)
 ```
 
-The "after 0007" line equals the Supabase Development fingerprint. The rollback keeps all rows, removes only the 0007 rules and history row, and refuses to run twice.
+The "after 0007" line equals the Supabase Development fingerprint. The rollback keeps all rows and removes only the 0007 rules and history row. Guards: login must be `vb_migrator` (R10), migration history must match the manifest checksums exactly (R11, R15), the executor's advisory lock `(198616, 3001)` must be free (R12), and the 0007 objects must match their reviewed definitions (R13).
 
-## 5. Demo seed on the replica (D01–D04)
+## 5. Demo seed on the replica (D01–D05)
 
-The seed's write step (`writeSeedData` in `apps/api/db/seed.ts`) was run as `vb_app` inside one transaction on a fresh replica (the Windows-only disposable-target guard in `seedLocal` was bypassed by a local harness for this run only; the committed seed still requires it).
+The seed's write step (`writeSeedData` in `apps/api/db/seed.ts`) was run as `vb_app` inside one transaction on fresh enrolled replicas (the Windows-only disposable-target guard in `seedLocal` was bypassed by a local harness for these runs only; the committed seed still requires it).
 
 | Id | Check | Result |
 | --- | --- | --- |
 | D01 | Seed commits; every order, shop order, order line, status change and refund is accepted by the 0005–0007 rules | pass: 6 orders, 8 shop orders, 11 order lines (46,700 cents), 20 status-history rows, 3 refunds |
-| D02 | Two seeds of the same commit on two fresh databases produce identical content ([`tools/seed-digest.sql`](tools/seed-digest.sql)) | pass: all 8 digests equal |
+| D02 | Two seeds of the same commit on two fresh databases produce identical content ([`tools/seed-digest.sql`](tools/seed-digest.sql); excludes random values and seed-time timestamps) | pass: all 8 digests equal |
 | D03 | Seeding a database that already has accounts is refused | pass: `Seed refuses an existing account set` |
 | D04 | Validation probes still pass on the seeded database; schema fingerprint unchanged | pass: 32/32, fingerprint = Supabase Development |
+| D05 | Timeline is consistent ([`tools/seed-timeline.sql`](tools/seed-timeline.sql), 13 checks) | pass: 0 violations (the first version had 66, see below) |
 
-Seeded content (amounts in cents, computed by the backend rules and re-checked by the database):
+**Timeline correction.** The first version backdated demo orders to fixed October dates, but the database records accounts, shops, verifications, status history (`recorded_at`) and stock changes at seed time and `vb_app` cannot backdate them. Now: accounts, shops and verifications are created at the first catalog date (2026-10-02), products keep their fixture dates, and every demo order event uses the seed transaction time, the same moment the database records it. Event order is the insertion order, as in the API.
+
+```
+check                                                                       first version   now
+T1 order before its buyer account                                                       5     0
+T2 shop before its owner account                                                        0     0
+T3 product before its shop                                                             30     0
+T4 order line before its product                                                       10     0
+T5 shop order time differs from its order                                               0     0
+T6 status recorded before the order                                                     0     0
+T7 history JSON time before the order                                                   0     0
+T8 history JSON time after the database recorded it                                     0     0
+T9 refund before its order or after now                                                 0     0
+T10 paidAt differs from order time                                                      0     0
+T11 changed stock without updated_at                                                    1     0
+T12 verification before the shop                                                        0     0
+T13 history JSON time differs from the database record of the same change              20     0
+```
+
+Seeded content (amounts in cents, computed by the backend rules and re-checked by the database; unchanged by the timeline correction):
 
 ```
 order       buyer        state  items  ship  tax   total   shop orders (status, payout, refunded)
@@ -162,20 +214,39 @@ VB-DEMO06   buyer A      OR     16000     0     0  16000   potomacglass delivere
 Seed digests (run 1 = run 2):
 
 ```
-orders 8c38b247348912a7249acadffb52efdb
-vendor_orders 9ec87ec120c3df3435dc0829d58f4e73
+orders 899a7926e07c7c0daaf5a759ea064434
+vendor_orders 6ef99a9a9457287262696d96817eaaf3
 order_items d5bab55ac024412aeed86b6c9fa3cedc
 status_history 4a6977f9511576216098589a057216f7
-refunds 501d36255dba4b380fa821a246ec15a4
-products bdbc96288bcb410a34abf6c04d368c4a
-users f43a54fceeb1dbdf599558ed26da47ff
-shops c3224a65b3f666ec7497aa67a8182901
+refunds 3555f798ddc1296c6588ae554bdf4ad4
+products 60610c06ad1c2f6589530607cdf96dd0
+users 0c03e2a9a160251a446bbdd479d6cc58
+shops 2e0bee2578127f9045137a4fc47fe3e1
 ```
 
 ## 6. Offline application tests
 
 | Check | Result |
 | --- | --- |
-| `bun test` in `apps/api` (Bun 1.4.4, no database, no network, empty environment) | 605 pass, 15 skip (opt-in PostgreSQL integration), 0 fail, 620 tests in 15 files |
-| New `test/demo-orders.test.ts` | 6 pass, 256 assertions: determinism, money rules, transitions allowed by both the API flow and the 0005 trigger, refund cap, stock never negative |
+| `bun test` in `apps/api` (Bun 1.4.4, no database, no network, empty environment) | 606 pass, 15 skip (opt-in PostgreSQL integration), 0 fail, 621 tests in 15 files |
+| New `test/demo-orders.test.ts` | 7 pass, 283 assertions: determinism, money rules, transitions allowed by both the API flow and the 0005 trigger, refund cap, stock never negative, one event time |
 | `tsc --noEmit` compared with `main` | No new errors. The sandbox has no `@types/bun`, so both trees report the same missing-Bun-types errors; the only extra line is the same `bun:test` message for the new test file. CI (with dependencies installed) is the authoritative typecheck. |
+
+## 7. Disposable-target guard (G01–G12)
+
+[`tools/test-disposable-guard.sh`](tools/test-disposable-guard.sh) against an enrolled replica. Each case changes one input; all must be refused before any SQL is written, except G12 (the enrolled cluster with its own token).
+
+```
+PASS G01 remote host -> PGHOST must be a Unix socket directory or loopback
+PASS G02 Supabase pooler host -> PGHOST must be a Unix socket directory or loopback
+PASS G03 default port 5432 -> set an explicit non-default PGPORT
+PASS G04 pooler port 6543 -> set an explicit non-default PGPORT
+PASS G05 PGHOSTADDR redirect -> PGHOSTADDR is set
+PASS G06 PGSERVICE redirect -> PGSERVICE is set
+PASS G07 DATABASE_URL present -> DATABASE_URL is set
+PASS G08 no token -> VB_DISPOSABLE_TOKEN must be 32 lowercase hex characters
+PASS G09 malformed token -> VB_DISPOSABLE_TOKEN must be 32 lowercase hex characters
+PASS G10 token of another cluster -> enrollment marker missing or for another token/cluster
+PASS G11 re-enroll an enrolled cluster -> cluster is already enrolled or not pristine; use a new empty cluster
+PASS G12 the enrolled cluster with its own token is accepted
+```

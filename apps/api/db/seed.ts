@@ -32,14 +32,17 @@ const textArray = (a: string[]) => '{' + a.map(s => '"' + String(s).replace(/["\
 export async function writeSeedData(tx: any, accounts: SeedAccount[]) {
   const [{ n }] = await tx`select count(*)::int as n from users`
   if (n !== 0) throw new Error('Seed refuses an existing account set; use a new disposable database')
-  for (const u of accounts) await tx`insert into users (id, email, password_hash, full_name, role, staff_role, shop_id)
-    values (${u.id}, ${u.email}, ${await Bun.password.hash(u.password, { algorithm: 'argon2id' })}, ${u.fullName}, ${u.role}, ${u.staff}, ${u.shopId})`
+  // Timeline: accounts, shops and verifications exist from the first catalog date; products keep their fixture dates;
+  // demo orders and every later event happen at the seed transaction time (see demo-orders.ts).
+  const catalogStart = (PRODUCTS as any[]).map(p => p.createdAt).sort()[0]
+  for (const u of accounts) await tx`insert into users (id, email, password_hash, full_name, role, staff_role, shop_id, created_at)
+    values (${u.id}, ${u.email}, ${await Bun.password.hash(u.password, { algorithm: 'argon2id' })}, ${u.fullName}, ${u.role}, ${u.staff}, ${u.shopId}, ${catalogStart})`
   for (const [i,c] of CATEGORIES.entries()) await tx`insert into categories (slug, name, image, position) values (${c.slug}, ${c.name}, ${c.image}, ${i})`
   for (const s of SHOPS as any[]) {
-    await tx`insert into shops (id, slug, owner_id, name, tagline, story, category, city, state, brand_color, logo, cover, instagram, website, status, founding, featured, shipping, policies)
+    await tx`insert into shops (id, slug, owner_id, name, tagline, story, category, city, state, brand_color, logo, cover, instagram, website, status, founding, featured, shipping, policies, created_at)
       values (${s.id}, ${s.slug}, ${s.ownerId}, ${s.name}, ${s.tagline}, ${s.story}, ${s.category}, ${s.city}, ${s.state}, ${s.brandColor}, ${s.logo}, ${s.cover},
-        ${s.instagram || ''}, ${s.website || ''}, 'approved', ${!!s.founding}, ${!!s.founding}, ${s.shipping}, ${s.policies})`
-    await tx`insert into verifications (shop_id, status, data, submitted_at) values (${s.id}, 'verified', ${{ businessType: 'individual', homeBased: true }}, now())`
+        ${s.instagram || ''}, ${s.website || ''}, 'approved', ${!!s.founding}, ${!!s.founding}, ${s.shipping}, ${s.policies}, ${catalogStart})`
+    await tx`insert into verifications (shop_id, status, data, submitted_at) values (${s.id}, 'verified', ${{ businessType: 'individual', homeBased: true }}, ${catalogStart})`
     await tx`insert into payout_accounts (shop_id, status) values (${s.id}, 'not_connected')`
   }
   for (const p of PRODUCTS as any[]) await tx`insert into products (id, slug, shop_id, title, category, description, materials, price_cents, sale_price_cents, stock, tags, images, video_url,
@@ -47,12 +50,13 @@ export async function writeSeedData(tx: any, accounts: SeedAccount[]) {
     values (${p.id}, ${p.slug}, ${p.shopId}, ${p.title}, ${p.category}, ${p.description || ''}, ${p.materials || ''}, ${p.priceCents}, ${p.salePriceCents ?? null},
       ${p.stock ?? null}, ${textArray(p.tags || [])}::text[], ${p.images || []}, ${p.videoUrl || ''}, ${p.variants ?? null}, ${p.personalization ?? null},
       ${p.processingDays ?? null}, ${p.weightOz ?? null}, ${p.dimensions || ''}, ${p.status}, ${p.createdAt}, ${p.createdAt})`
-  // Demo orders: same rows the API writes at checkout and fulfilment, with fixed amounts and dates. Every insert and status
+  // Demo orders: same rows the API writes at checkout and fulfilment, with fixed amounts. Every insert and status
   // change goes through the database rules (totals, derived order lines, transitions, refund cap), as vb_app at runtime.
   const actor = (who: string, kind: string, reason = '') => tx`select set_config('vbx.actor', ${who}, true), set_config('vbx.actor_type', ${kind}, true),
     set_config('vbx.reason', ${reason}, true)`
   const sellerEmail = new Map(accounts.filter(a => a.shopId).map(a => [a.shopId!, a.email]))
-  const demo = buildDemoOrders(undefined, shopId => sellerEmail.get(shopId)!)
+  const [{ at }] = await tx`select pg_catalog.to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at`
+  const demo = buildDemoOrders(undefined, shopId => sellerEmail.get(shopId)!, at)
   for (const o of demo) {
     await tx`insert into orders (id, created_at, buyer_id, email, access_key, contact, address, items_cents, shipping_cents, tax_cents, total_cents, payment)
       values (${o.id}, ${o.createdAt}, ${o.buyerId}, ${o.email}, ${crypto.randomUUID()}, ${o.contact}, ${o.address},
@@ -65,9 +69,9 @@ export async function writeSeedData(tx: any, accounts: SeedAccount[]) {
     await tx`insert into audit_log (actor, action) values (${o.email}, ${'Demo order ' + o.id + ' placed'})`
   }
   for (const [productId, delta] of demoStockChanges(demo))
-    await tx`update products set stock = stock + ${delta} where id = ${productId} and stock is not null`
+    await tx`update products set stock = stock + ${delta}, updated_at = now() where id = ${productId} and stock is not null`
   for (const o of demo) for (const v of o.vendorOrders) {
-    const statusRefunds = v.refunds.filter(r => r.at === v.steps.at(-1)?.at), laterRefunds = v.refunds.filter(r => !statusRefunds.includes(r))
+    const statusRefunds = v.refunds.filter(r => r.withStatusChange), laterRefunds = v.refunds.filter(r => !r.withStatusChange)
     for (const [i, s] of v.steps.entries()) {
       if (i === v.steps.length - 1) for (const r of statusRefunds) await tx`insert into refunds (id, order_id, vendor_order_id, amount_cents, reason, actor, provider_ref, created_at)
         values (${r.id}, ${o.id}, ${v.id}, ${r.amountCents}, ${r.reason}, ${r.actor}, '', ${r.at})`

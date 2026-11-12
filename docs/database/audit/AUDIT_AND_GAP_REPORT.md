@@ -14,17 +14,19 @@ Companion documents: [ERD](ERD.md) · [Data dictionary](DATA_DICTIONARY.md) · [
 | Migration readiness (0001–0007) | Ready. Rebuilt from `main` on a clean local cluster; history and SHA-256s match the manifest. |
 | Supabase compatibility | **Identical schema.** All 10 fingerprint sections of a local build from `main` equal the Supabase Development fingerprint taken read-only on 2026-11-10. |
 | Permissions (`vb_app`) | Good least-privilege baseline. 13 of 14 permission probes deny as intended. One real risk: `vb_app` may update `users.role` (AUD-01). |
-| Transaction safety and inventory locking | Sound for product stock. Deferred total checks, refund cap and status transitions all enforced by the database (18/18 probes). A two-session race on the last unit sells exactly one. |
+| Transaction safety and inventory locking | Money and status rules are enforced by the database (18/18 probes) and stock never oversells (C01). **But concurrent checkouts can deadlock** (AUD-13, reproduced in C02): one buyer gets an HTTP 500 and the order is rolled back. |
 | Stripe Connect readiness | Partial. Webhook receipts, transfer operations and refund idempotency exist. Missing: payment-attempt table, Connect account status constraints, transfer reversal on refund (section 6). |
 
-Findings by severity: **High 1 · Medium 5 · Low 4 · Info 2** (AUD-01…AUD-12), plus 7 Stripe Connect gaps (SC-1…SC-7).
+Findings by severity: **High 1 · Medium 5 · Low 4 · Info 3** (AUD-01…AUD-13), plus 7 Stripe Connect gaps (SC-1…SC-7).
+
+**Revision 2026-11-12 (owner review of PR #61):** AUD-13 added (checkout deadlocks); AUD-04 corrected (`orders_totals_valid` is not redundant, it alone requires `total_cents > 0`); AUD-03, AUD-07, AUD-08, AUD-10 and SC-7 corrected against the code; section 5 no longer claims that sorted locking prevents deadlocks; scripts now verify an enrolled disposable target; the 0007 reverse draft gained checksum, lock and object guards.
 
 ## 2. Method and evidence
 
-1. Built a disposable PostgreSQL 16 cluster with a Supabase-like role layout (`supabase_admin`, `postgres`, `anon`, `authenticated`, `service_role`), the repository's `vb_owner` / `vb_migrator` / `vb_app` roles, and applied 0001–0007 exactly as `apply-hosted.ts` does (`SET LOCAL ROLE vb_owner`, fixed `search_path`, one transaction per migration, history row with the manifest SHA-256).
+1. Built a disposable PostgreSQL 16 cluster with a Supabase-like role layout (`supabase_admin`, `postgres`, `anon`, `authenticated`, `service_role`, `authenticator`), the repository's `vb_owner` / `vb_migrator` / `vb_app` roles, and applied 0001–0007 exactly as `apply-hosted.ts` does (`SET LOCAL ROLE vb_owner`, fixed `search_path`, one transaction per migration, history row with the manifest SHA-256).
 2. Extracted the catalog with [`tools/catalog.sql`](tools/catalog.sql) (read-only) and generated the ERD and data dictionary with [`tools/gen_docs.py`](tools/gen_docs.py).
 3. Compared the build with Supabase Development using [`tools/fingerprint.sql`](tools/fingerprint.sql) (section 4).
-4. Ran 32 SQL probes and a concurrency test as `vb_app` ([`validation/`](validation/), runner [`tools/run-validation.sh`](tools/run-validation.sh)). Results: [VALIDATION_EVIDENCE.md](VALIDATION_EVIDENCE.md).
+4. Ran 32 SQL probes and two concurrency tests (C01 last-unit race, C02 full-checkout deadlock) as `vb_app` ([`validation/`](validation/), runner [`tools/run-validation.sh`](tools/run-validation.sh)). Results: [VALIDATION_EVIDENCE.md](VALIDATION_EVIDENCE.md).
 5. Read the backend code paths that write to the database: `routes/orders.ts`, `lib/inventory.ts`, `lib/refunds.ts`, `lib/payment-store.ts`, `lib/stripe-webhooks.ts`, `routes/seller.ts`, `routes/admin.ts`, `db/seed.ts`.
 
 No query was sent to Supabase for this audit.
@@ -50,8 +52,8 @@ Recommendation: decide one of two designs and record it. (a) Partial refunds are
 | Column | Values the API writes today | Proposed rule |
 | --- | --- | --- |
 | `payout_accounts.status` | `not_connected`, `onboarding`, `active` (`seller.ts`, `stripe-webhooks.ts`, `seed.ts`) | `CHECK (status IN ('not_connected','onboarding','active'))` and `CHECK (status = 'not_connected' OR stripe_account_id IS NOT NULL)`, as in R2 §4 |
-| `verifications.status` | `submitted`, `verified` (plus the default; `not_started` is an API placeholder) | enumerate after confirming the default and the reject path in `admin.ts` |
-| `reports.status` | `open` and admin-supplied values (`admin.ts` line 117 writes the request value) | enumerate; today any string from the admin request is stored |
+| `verifications.status` | default `not_started`; `submitted` (`seller.ts:300`); `verified` (`admin.ts:48`, on shop approval). There is no rejected state. | `CHECK (status IN ('not_started','submitted','verified'))` |
+| `reports.status` | `open`, `resolved`, `dismissed` (validated in `admin.ts` before the update) | `CHECK (status IN ('open','resolved','dismissed'))` so the rule also holds for other writers |
 | `shops.state` | US state code from the shop form | `CHECK (state ~ '^[A-Z]{2}$')` |
 
 Before adding any of these, run `SELECT DISTINCT` on each column in every environment that has data (Development has none today).
@@ -61,11 +63,11 @@ Before adding any of these, run `SELECT DISTINCT` on each column in every enviro
 | Table | Older constraint | Overlaps with | Note |
 | --- | --- | --- | --- |
 | `refunds` | `refunds_positive` | `refunds_amount_positive` | identical |
-| `orders` | `orders_totals_valid` (0003) | `orders_amounts_nonnegative` + `orders_total_matches` (0007) | same rule, split |
-| `orders` | `order_payment_object` | `orders_payment_shape` | subsumed |
-| `vendor_orders` | `vendor_order_totals_valid` (0003) | `vendor_orders_payout_matches` + `vendor_orders_amounts_nonnegative` | equivalent |
+| `orders` | `orders_totals_valid` (0003) | `orders_amounts_nonnegative` + `orders_total_matches` (0007) | **Not redundant**: only the 0003 constraint requires `total_cents > 0` (an order must cost something). Keep it, or add `CHECK (total_cents > 0)` under a new name in the same migration that drops it. |
+| `orders` | `order_payment_object` | `orders_payment_shape` | subsumed (the 0007 check already requires a JSON object) |
+| `vendor_orders` | `vendor_order_totals_valid` (0003) | `vendor_orders_payout_matches` + `vendor_orders_amounts_nonnegative` | equivalent: its extra `payout_cents >= 0` follows from `platform_fee_cents <= subtotal_cents` and `shipping_cents >= 0` in 0007 |
 
-Harmless for data, but the older names win the error race (probe I06 reports `vendor_order_totals_valid`, not the newer name). Code that maps constraint names to API errors must know both. Recommendation: drop the four older constraints in one small migration once the API's error mapping is checked.
+Harmless for data, but the older names win the error race (probe I06 reports `vendor_order_totals_valid`, not the newer name). Code that maps constraint names to API errors must know both. Recommendation: drop `refunds_positive`, `order_payment_object` and `vendor_order_totals_valid`; for `orders_totals_valid`, either keep it or replace it with an explicit `orders_total_positive` check first. Probe I07 covers the 0007 total rule; a probe for `total_cents = 0` must keep failing after any such change.
 
 ### AUD-05 · Low · Five foreign keys without a supporting index
 
@@ -75,26 +77,26 @@ Harmless for data, but the older names win the error race (probe I06 reports `ve
 
 Products with variants keep per-option stock inside `products.variants` (JSONB). `products_stock_nonnegative` protects only the top-level `stock`. `adjustStock` locks the row and checks under the lock, so today's code is safe (section 5), but any other writer (admin edit, import, future service) can store a negative or missing variant stock and the database will accept it. Recommendation: short term, a CHECK function that rejects a negative `options[*].stock`; long term, a `product_variants` table with its own `stock >= 0` constraint.
 
-### AUD-07 · Medium · `vb_app` can delete products, and reviews cascade
+### AUD-07 · Low · `vb_app` can hard-delete products
 
-`vb_app` has DELETE on `products`. A product with order lines is protected (`order_items_product_id_fkey` RESTRICT, probe I16), but deleting an unsold product silently deletes its reviews (`ON DELETE CASCADE`). Recommendation: use soft delete (`status = 'archived'`) in the API and revoke DELETE, or change the reviews FK to RESTRICT.
+`vb_app` has DELETE on `products`. Since 0006 a product with order lines cannot be deleted (`order_items_product_id_fkey` RESTRICT, probe I16), and a review always belongs to an order line (`orders.ts:143` checks the product is in the vendor order), so the `reviews.product_id … ON DELETE CASCADE` cannot fire through normal flows. What remains: deleting an unsold listing leaves `threads.product_id` pointing at nothing (AUD-08) and loses the listing's history. Recommendation: soft delete (`status = 'removed'`, already a known status label) and revoke DELETE, and change the reviews FK to RESTRICT so the cascade cannot fire if data ever arrives another way.
 
 ### AUD-08 · Low · Relations the database does not know about
 
 - `threads.product_id` has no foreign key (a thread can point to a deleted or non-existent product).
-- `reports.target_id` is polymorphic (product, shop, review or user) and cannot have a FK. Add `CHECK (target_type IN (...))` and validate in the API.
+- `reports.target_id` is polymorphic (`target_type` is already checked: `product`, `shop`, `review`) and cannot have a FK; the API must validate the target exists. A trigger could check it if needed.
 
 ### AUD-09 · Info · Unchecked JSONB columns
 
 `orders.contact`, `orders.address`, `products.images`, `products.variants`, `products.personalization`, `products.processing_days`, `vendor_orders.processing_days`, `shops.shipping`, `shops.policies`, `settings.value`, `verifications.data`. Only `orders.payment` and the vendor-order item list are shape-checked. Minimum recommendation: `jsonb_typeof(...) = 'object'` or `'array'` checks so a scalar can never be stored. `verifications.data` holds the seller's INFORM Act details, including the full business or home address; see AUD-12.
 
-### AUD-10 · Low · `adjustStock` silently skips a missing product
+### AUD-10 · Info · `adjustStock` silently skips a missing product
 
-`lib/inventory.ts` does `if (!p) continue`. During checkout the order-line trigger (`VBX_INVALID_ITEMS`, probe I05) rejects a line whose product is gone, so no oversell results, but on cancellation stock restoration for a deleted product is skipped with no audit entry. Recommendation: log it.
+`lib/inventory.ts` does `if (!p) continue`. Since 0006 this branch is unreachable for real orders: every line of a vendor order is an `order_items` row whose product cannot be deleted (RESTRICT), and at checkout the order-line trigger rejects a line whose product is gone (`VBX_INVALID_ITEMS`, probe I05). Recommendation: turn the silent `continue` into an error so a future change that breaks this assumption is noticed.
 
 ### AUD-11 · Info · Random order ids
 
-Order ids are generated in the API. A collision is unlikely but surfaces as a primary-key violation (HTTP 500). Recommendation: retry once on `23505` for `orders_pkey`.
+Order ids are generated in the API (`VB-` + 6 time characters + 2 random characters). A collision is unlikely but surfaces as a primary-key violation, which `index.ts` returns as HTTP 500 `INTERNAL`. Recommendation: retry once on `23505` for `orders_pkey`.
 
 ### AUD-12 · Medium · Sensitive data stored in plain JSON
 
@@ -123,7 +125,7 @@ Differences that remain, by design or by platform:
 | --- | --- | --- | --- |
 | PostgreSQL version | 16.15 | 17.11 | `MAINTAIN` privilege exists only on 17; excluded from the fingerprint, checked separately on Supabase (none granted to `vb_*`). Migrations use no 17-only syntax. |
 | Connection | Unix socket, trust auth | Session pooler, TLS `verify-full`, password roles | Local scripts never carry passwords. |
-| Platform roles | simulated `anon`, `authenticated`, `service_role` | real, plus `authenticator`, `supabase_*` | On Supabase these roles have no USAGE on `voxbazaar` (evidence 2026-11-10). |
+| Platform roles | simulated `anon`, `authenticated`, `service_role`, `authenticator` | real, plus the provider's `supabase_*` roles | On Supabase these roles have no USAGE on `voxbazaar` (evidence 2026-11-10). |
 | Data API (PostgREST) | none | OFF (screenshot accepted) | `voxbazaar` is not exposed. Keep it OFF or keep the schema out of the exposed list. |
 | RLS | off | off | By design: the API is the only client and enforces tenant isolation; RLS would add nothing while the Data API is off. Revisit if the Data API is ever turned on. |
 | Extensions | `plpgsql` | `pgcrypto`, `uuid-ossp`, `pg_stat_statements`, `supabase_vault` | Migrations do not depend on any extension. |
@@ -138,11 +140,28 @@ What the database already guarantees, each confirmed by a probe in [VALIDATION_E
 - Payment JSON has a valid shape (I08); status matches the delivery method (I09); illegal transitions are rejected and legal ones are written to `order_status_history` with the actor from `vbx.actor` (I10–I11).
 - Refunds cannot exceed what was paid (I12–I13) and must belong to the right order (I14); stock cannot go negative (I15); sold products cannot be deleted (I16); one PaymentIntent per order (I17); one vendor order per shop per order (I18).
 
-**Inventory locking.** `adjustStock` locks each product with `SELECT … FOR UPDATE`, in a deterministic order (sorted by product id, so two checkouts cannot deadlock on each other), and computes the new value under the lock. Test C01 runs two buyers for the last unit at the same time: with the lock exactly one sells and the other gets `OUT_OF_STOCK`; the control run without `FOR UPDATE` sells the unit twice (lost update). The lock is therefore load-bearing: any new code path that changes stock must use `adjustStock` or the same pattern. Because the API writes an absolute value (`stock = next`) rather than `stock = stock - n`, the `stock >= 0` constraint would not catch a lost update on its own.
+**Inventory locking: no oversell.** `adjustStock` locks each product with `SELECT … FOR UPDATE` and computes the new value under the lock. Test C01 isolates that step: two buyers for the last unit, exactly one sells and the other gets `OUT_OF_STOCK`; the control without `FOR UPDATE` sells the unit twice (lost update). The lock is load-bearing: the API writes an absolute value (`stock = next`), so the `stock >= 0` constraint alone would not catch a lost update.
+
+**Checkout concurrency: deadlocks (AUD-13).** C01 does not exercise the whole checkout. C02 replays the exact statement order of `POST /api/orders` in two sessions, and it deadlocks. See AUD-13 below. C02 still does not cover: the Bun driver itself, cancellation or refund restoring stock concurrently with a checkout, variant stock in JSONB, or more than two concurrent buyers.
+
+### AUD-13 · Medium · Concurrent checkouts can deadlock
+
+Reproduced with C02 on the local replica (PostgreSQL 16, default `deadlock_timeout` 1 s); the second buyer's checkout is aborted with SQLSTATE 40P01, which the API returns as HTTP 500 `INTERNAL`. No stock or money is corrupted (the whole transaction rolls back), but a buyer loses a checkout under load. Two independent causes:
+
+1. **Same product, FK lock vs row lock.** For each shop the API inserts the vendor order first; the 0006 trigger then inserts `order_items`, whose foreign key takes `FOR KEY SHARE` on each product. Only afterwards does `adjustStock` take `FOR UPDATE` on the same product. `FOR UPDATE` conflicts with another transaction's `FOR KEY SHARE`, so two checkouts of one product wait on each other.
+2. **Several shops, no global lock order.** `adjustStock` sorts product ids only inside one shop group; groups are processed in the order the items arrive in the request. Buyer A (shop X then shop Y) and buyer B (shop Y then shop X) lock in opposite orders.
+
+| Variant tested in C02 | same product | two shops, opposite order |
+| --- | --- | --- |
+| today (`FOR UPDATE` per shop group) | deadlock | deadlock |
+| `FOR NO KEY UPDATE` per shop group | both commit | deadlock |
+| lock all products of the order first, sorted, `FOR NO KEY UPDATE` | both commit | both commit |
+
+Recommendation (backend change, needs its own PR and tests): before inserting the order, lock every product of the request once, sorted by id, with `FOR NO KEY UPDATE`; keep `adjustStock`'s re-check under the lock (use `FOR NO KEY UPDATE` there too). Cancellation and refunds (`restoreStock`) should use the same order. Optionally retry the whole checkout once on 40P01.
 
 ## 6. Stripe Connect readiness
 
-Already in the schema (0004–0007): `stripe_webhook_events` (event-id receipts, payload hash), `seller_transfer_operations` (one transfer per vendor order, unique idempotency key and transfer id, lease, state machine with consistency checks), `payout_accounts.stripe_account_id` unique, `orders_stripe_intent_unique`, `refunds_provider_ref_unique`, and the refund cap trigger.
+Already in the schema (0002–0007): `stripe_webhook_events` (event-id receipts, payload hash), `seller_transfer_operations` (one transfer per vendor order, unique idempotency key and transfer id, lease, state machine with consistency checks), `payout_accounts.stripe_account_id` unique, `orders_stripe_intent_unique`, `refunds_provider_ref_unique`, and the refund cap trigger.
 
 Gaps against R2 §4 (`docs/database/proposals/r2/0001_init.sql.draft.txt`) and `PLAN.md` §4:
 
@@ -154,7 +173,7 @@ Gaps against R2 §4 (`docs/database/proposals/r2/0001_init.sql.draft.txt`) and `
 | SC-4 | Pending refunds live in `orders.payment.pendingRefund` (one per order) | Two vendor orders in the same order cannot be refunded in parallel; state is not queryable | Give `refunds` a `state` (`pending`, `succeeded`, `failed`, `needs_reconciliation`) and an `idempotency_key` unique column, insert the row before calling Stripe. |
 | SC-5 | Webhook receipts store only a hash and the outcome | Failed events cannot be replayed from the database | Optional: R2 `payment_events` with payload and attempt counters; keep `stripe_webhook_events` as the dedupe key. |
 | SC-6 | PaymentIntent is created after the order commits (idempotency key `vb-order-<id>-payment-v1`) | A crash between the two leaves an unpaid order holding reserved stock and no `intentId`; nothing retries it or releases the stock | Covered by SC-1: create the `payments` row in the order transaction, then call Stripe with its key; add a job that retries or expires attempts without an intent. |
-| SC-7 | Currency is fixed to USD in some tables, unconstrained in others | Mixed currencies would break payout math | `currency = 'usd'` checks everywhere (lowercase, as Stripe returns it; `seller_transfer_operations` currently uses `'USD'`). |
+| SC-7 | Only `seller_transfer_operations` stores a currency (`CHECK (currency = 'USD')`, uppercase); orders and refunds have none, and USD is implied. The API lowercases it for Stripe (`transfers.ts`) and webhooks require `usd` | Two spellings must be kept in sync by code; a future multi-currency change has nothing to build on | In the `payments` table, use one convention (Stripe's lowercase `usd`) with a CHECK, and document that order amounts are USD cents. |
 
 Rules for that migration: additive only, no change to existing ids or API fields, `vb_app` grants listed column by column, tested with this validation suite plus new probes, and applied through the reviewed-digest process in the [migration plan](MIGRATION_AND_ROLLBACK_PLAN.md).
 
@@ -163,8 +182,9 @@ Rules for that migration: additive only, no change to existing ids or API fields
 | Order | Migration | Findings | Risk |
 | --- | --- | --- | --- |
 | 0008 | Revoke role columns from `vb_app`, add `set_user_role()`; revoke `vendor_orders.history` UPDATE | AUD-01, AUD-02 | Needs API change first |
-| 0009 | Status CHECKs, JSONB type checks, drop duplicate constraints | AUD-03, AUD-04, AUD-09 | Low on empty DB |
+| 0009 | Status CHECKs, JSONB type checks, drop the redundant constraints (keeping a `total_cents > 0` rule) | AUD-03, AUD-04, AUD-09 | Low on empty DB |
 | 0010 | Five FK indexes | AUD-05 | Low |
 | 0011 | Stripe Connect: `payments`, refund state, reversals, Connect capability columns | SC-1…SC-7 | Needs design review |
+| (code) | Checkout lock order: pre-lock products sorted with `FOR NO KEY UPDATE` | AUD-13 | Backend PR with C02 as its regression test |
 
 None of these is included in this branch.

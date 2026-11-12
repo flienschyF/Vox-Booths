@@ -21,7 +21,7 @@ This plan describes the existing process and the rollback options. It authorizes
 | Clean apply 0001–0007 in order, one transaction each, as `vb_migrator` → `SET LOCAL ROLE vb_owner` | pass | local PG16; earlier PG17 runs in `docs/POSTGRESQL_17_COMPATIBILITY_RESULTS.md` |
 | Result equals Supabase Development | pass (10/10 sections) | [AUDIT_AND_GAP_REPORT.md §4](AUDIT_AND_GAP_REPORT.md#4-supabase-compatibility) |
 | Runtime privileges and integrity rules behave as designed | 32/32 probes | [VALIDATION_EVIDENCE.md §2](VALIDATION_EVIDENCE.md) |
-| 0007 can be reversed and re-applied exactly | pass (R01–R03) | [VALIDATION_EVIDENCE.md §4](VALIDATION_EVIDENCE.md) |
+| 0007 can be reversed and re-applied exactly; the reverse draft refuses a wrong login, a tampered checksum, a held migration lock and drifted objects | pass (R01–R03, R10–R15) | [VALIDATION_EVIDENCE.md §4](VALIDATION_EVIDENCE.md) |
 | Rerun is a no-op; stale checksum refused; failing DDL rolls back with its history row | pass (earlier runs) | `docs/POSTGRESQL_16_ISOLATED_TEST_RESULTS.md`, `docs/POSTGRESQL_17_COMPATIBILITY_RESULTS.md` |
 
 Each migration is all-or-nothing: the SQL and its `schema_migrations` row commit together, so a failure leaves the database at the previous migration.
@@ -30,8 +30,8 @@ Each migration is all-or-nothing: the SQL and its `schema_migrations` row commit
 
 1. **Write** `NNNN_name.sql`; add it to `manifest.json` with its SHA-256. Additive changes only unless a destructive change is approved separately. For a non-empty table: avoid long locks (`lock_timeout` is 5 s), add a `CHECK … NOT VALID` then `VALIDATE CONSTRAINT`, and build indexes `CONCURRENTLY` (needs a separate executor path, since migrations run inside a transaction).
 2. **Write the reverse draft** in `docs/database/rollback/NNNN_name.down.sql.draft.txt` (format below). If a step cannot be reversed without data loss, say so at the top.
-3. **Test locally** on a disposable cluster:
-   - `build-local-replica.sh` (all migrations), then `run-validation.sh` and `C01_last_unit_race.sh`; add probes for the new rules.
+3. **Test locally** on a disposable cluster (a new `initdb` cluster, enrolled by `build-local-replica.sh` with a random `VB_DISPOSABLE_TOKEN`; every other script refuses a cluster without that marker, see `tools/lib/disposable-guard.sh`):
+   - `build-local-replica.sh` (all migrations), then `run-validation.sh`, `C01_last_unit_race.sh` and `C02_checkout_deadlock.sh`; add probes for the new rules.
    - Round-trip like `test-rollback-0007.sh`: fingerprint before, apply, reverse, fingerprint equal to before, re-apply, fingerprint equal to after.
    - If the migration validates existing data (like 0007's `validate_existing_financials`), test it against the demo seed as well as an empty schema.
 4. **Pull request** with the migration, reverse draft, new probes and the evidence output. CI must be green. Owner review; no self-merge.
@@ -58,7 +58,13 @@ Order of preference:
 Rules for option C:
 
 - The draft lives in `docs/database/rollback/` with the `.sql.draft.txt` extension so no tool loads it as a migration.
-- It refuses to run unless its migration is the latest applied one, runs in one transaction under `SET LOCAL ROLE vb_owner` with the same timeouts as the executor, and deletes exactly its own `schema_migrations` row (matched by id, name and SHA-256). After it, history is again a valid prefix of the manifest, so the normal executor can re-apply the migration later.
+- It runs in one transaction under `SET LOCAL ROLE vb_owner` with the executor's timeouts and checks, before dropping anything:
+  - **login:** `session_user = vb_migrator`;
+  - **lock:** `pg_try_advisory_xact_lock(198616, 3001)`, the executor's migration lock key (`migration-driver.ts`), held until commit, refusing at once if a migrator is running;
+  - **checksums:** `schema_migrations` equals the manifest exactly up to and including its migration (ids, names, SHA-256), with nothing after it;
+  - **objects:** the objects it drops exist with the reviewed definitions (function source hashes, constraint and trigger names).
+- It deletes exactly its own `schema_migrations` row (matched by id, name and SHA-256). After it, history is again a valid prefix of the manifest, so the normal executor can re-apply the migration later.
+- It does not compare against the files on disk: the operator checks the draft's own SHA-256 against the value named in the approval, and the draft carries the manifest values.
 - It must pass the local round-trip test before review.
 - On Supabase it is a hosted write: same approval rule as a migration, operator runs it, evidence recorded.
 
@@ -66,7 +72,7 @@ Available reverse drafts:
 
 | Migration | Reverse draft | Tested | Notes |
 | --- | --- | --- | --- |
-| 0007 financial integrity | [`0007_financial_integrity.down.sql.draft.txt`](../rollback/0007_financial_integrity.down.sql.draft.txt) | yes, R01–R03 | Drops 0007 triggers, functions and checks; keeps all rows |
+| 0007 financial integrity | [`0007_financial_integrity.down.sql.draft.txt`](../rollback/0007_financial_integrity.down.sql.draft.txt) | yes, R01–R03 and guard tests R10–R15 | Drops 0007 triggers, functions and checks; keeps all rows |
 | 0006 order items | not written | — | Would drop `order_items` (derived data, rebuildable from `vendor_orders.items`). Prefer forward fix. |
 | 0005 status integrity | not written | — | Drops `order_status_history` (audit data). Do not reverse once real orders exist. |
 | 0001–0004 | not written | — | Baseline and privileges: option D in development, never in production |

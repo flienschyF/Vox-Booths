@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Runs docs/database/audit/validation/*.sql against a DISPOSABLE local PostgreSQL and checks each expected outcome.
-# Usage: PGHOST=/tmp PGPORT=55450 PGDATABASE=postgres ./run-validation.sh > evidence.txt
-# Refuses to run unless PGHOST is a local socket/localhost. Never point it at Supabase.
+# Usage: PGHOST=/tmp PGPORT=55450 VB_DISPOSABLE_TOKEN=<token used by build-local-replica.sh> ./run-validation.sh
+# Refuses unless the target is the enrolled throwaway cluster (tools/lib/disposable-guard.sh). Never point it at Supabase.
 set -u
-case "${PGHOST:-}" in /*|localhost|127.0.0.1) ;; *) echo "refusing: PGHOST must be local" >&2; exit 2;; esac
+. "$(cd "$(dirname "$0")" && pwd)/lib/disposable-guard.sh"
 D="$(cd "$(dirname "$0")/../validation" && pwd)"
 pass=0; fail=0
 echo "# VoxBazaar DB validation run $(date -u +%FT%TZ) server=$(psql -X -At -U vb_app -c 'show server_version')"

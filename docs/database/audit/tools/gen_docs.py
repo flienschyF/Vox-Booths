@@ -1,7 +1,7 @@
 import json, sys, re
 cat = json.load(open(sys.argv[1])); out = sys.argv[2]
 DESC = {
- 'users': 'Accounts for buyers, sellers and staff. `role` + `staff_role` drive authorization; `shop_id` links a seller (or invited staff) to a shop.',
+ 'users': 'Accounts for buyers, sellers and staff. `role` + `staff_role` drive authorization; `shop_id` links a seller to the one shop they own (there is no shop-staff model).',
  'refresh_tokens': 'Server-side refresh token records (hashed), with expiry and revocation.',
  'categories': 'Marketplace categories; `slug` is the natural key referenced by products.',
  'shops': 'A seller\'s booth. Public location is city/state only (rule 7). One shop per owner.',
@@ -11,7 +11,7 @@ DESC = {
  'order_items': 'Normalized copy of `vendor_orders.items`, written only by trigger; read-only for the API.',
  'order_status_history': 'Append-only status history written by trigger on every vendor order status change.',
  'refunds': 'Refund ledger per vendor order; a trigger caps refunds at what was paid.',
- 'stripe_webhook_events': 'Webhook inbox for de-duplication (event id primary key).',
+ 'stripe_webhook_events': 'Receipts of processed Stripe webhook events (event id primary key, payload hash, outcome) used to ignore duplicates.',
  'seller_transfer_operations': 'Durable Stripe Connect transfer receipts, one per vendor order, with lease/retry state.',
  'payout_accounts': 'Stripe Connect account link per shop.',
  'verifications': 'Seller identity/INFORM Act verification state per shop.',
