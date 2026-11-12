@@ -1,0 +1,2678 @@
+{
+  "date": "2026-11-12",
+  "timezone": "Asia/Irkutsk",
+  "baseline": "c25dfb0f8cab772537f8101be6f9de88610575b4",
+  "branch": "feature/stripe-connect-onboarding-safety",
+  "verdict": "GO for independent final reviewer approval of one-byte EOF correction; publication not authorized by this remediation",
+  "evidenceLink": "Pending publication",
+  "ai": {
+    "tool": "OpenAI Codex",
+    "family": "GPT-6 as described by this session",
+    "exactModelId": null,
+    "limitation": "Exact served model identifier is not exposed"
+  },
+  "priorReviewedSnapshotDigest": "febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052",
+  "inspectedPreChangeRawDigest": "9fde535736dc2cfe34aa21752094e9558d58571bd5472d21f66811d7964a8c34",
+  "preChangeDifference": "Only four post-execution report outputs differed from the expected frozen snapshot; all other reviewed bytes and prior file hashes matched",
+  "snapshotDigest": "393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948",
+  "snapshotManifestSha256": "a7c5ff73b3459c0a9ab043e1f77cd10a29121587db574a318ffdde9c048b7915",
+  "gitNormalizedSourceDigest": "512ffeee3df2711424fb96a98f2e1611d4146abc661bfd98d60ba68506103798",
+  "sourceIdentity": {
+    "rawSnapshot": "Historical full-gate source captured before the three original runs; current EOF-only targeted snapshot is separately recorded.",
+    "gitNormalized": "Current EOF-only source from Git clean-filter blobs; four generated reports excluded. Original full gates remain tied to fullGateSourceDigest.",
+    "sourceManifest": "docs/STRIPE_CONNECT_PHASE2_SOURCE_MANIFEST.json",
+    "fileManifest": "docs/STRIPE_CONNECT_PHASE2_FILES.json"
+  },
+  "threeMandatoryRuns": [
+    {
+      "run": 1,
+      "status": "PASS",
+      "snapshotDigest": "393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948",
+      "sourceDigest": "704bd517fc9841fcdfc497dd6143b2057ecf6e782de9888904367c2ea9cd0999",
+      "realApiAdapter": 34,
+      "securityConcurrency": 28,
+      "realChrome": 26,
+      "stripePostgres": 12,
+      "connectPostgres": 58,
+      "backendOuterTests": 644,
+      "connectPolicyChild": 66,
+      "connectTransportChild": 17,
+      "stripeSafetyChild": 58,
+      "frontendUnitContract": 74,
+      "supplementalFixtureCheckoutBrowser": 15,
+      "typeChecks": [
+        "api",
+        "web",
+        "shared"
+      ],
+      "productionBuilds": 2,
+      "mandatorySkips": 0,
+      "externalProviderCalls": 0,
+      "apiErrors": 0,
+      "clusterStopped": true,
+      "databaseDiagnostics": {
+        "deadlocks": 0,
+        "unexpectedErrors": 0,
+        "expectedAdversarialErrors": {
+          "new row for relation \"products\" violates check constraint \"products_stock_nonnegative\"": 1,
+          "permission denied for table products": 1,
+          "permission denied for table audit_log": 1,
+          "duplicate key value violates unique constraint \"reviews_vendor_order_id_product_id_key\"": 7,
+          "permission denied for table connect_account_operations": 3,
+          "Connect account binding is immutable": 2,
+          "Connect account requires verified operation": 1,
+          "Connect operation identity or terminal state is immutable": 4
+        },
+        "hardExitSocketDisconnects": 4
+      },
+      "evidence": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a",
+      "offlineEvidence": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413011592"
+    },
+    {
+      "run": 2,
+      "status": "PASS",
+      "snapshotDigest": "393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948",
+      "sourceDigest": "704bd517fc9841fcdfc497dd6143b2057ecf6e782de9888904367c2ea9cd0999",
+      "realApiAdapter": 34,
+      "securityConcurrency": 28,
+      "realChrome": 26,
+      "stripePostgres": 12,
+      "connectPostgres": 58,
+      "backendOuterTests": 644,
+      "connectPolicyChild": 66,
+      "connectTransportChild": 17,
+      "stripeSafetyChild": 58,
+      "frontendUnitContract": 74,
+      "supplementalFixtureCheckoutBrowser": 15,
+      "typeChecks": [
+        "api",
+        "web",
+        "shared"
+      ],
+      "productionBuilds": 2,
+      "mandatorySkips": 0,
+      "externalProviderCalls": 0,
+      "apiErrors": 0,
+      "clusterStopped": true,
+      "databaseDiagnostics": {
+        "deadlocks": 0,
+        "unexpectedErrors": 0,
+        "expectedAdversarialErrors": {
+          "new row for relation \"products\" violates check constraint \"products_stock_nonnegative\"": 1,
+          "permission denied for table products": 1,
+          "permission denied for table audit_log": 1,
+          "duplicate key value violates unique constraint \"reviews_vendor_order_id_product_id_key\"": 7,
+          "permission denied for table connect_account_operations": 3,
+          "Connect account binding is immutable": 2,
+          "Connect account requires verified operation": 1,
+          "Connect operation identity or terminal state is immutable": 4
+        },
+        "hardExitSocketDisconnects": 4
+      },
+      "evidence": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0",
+      "offlineEvidence": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413183757"
+    },
+    {
+      "run": 3,
+      "status": "PASS",
+      "snapshotDigest": "393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948",
+      "sourceDigest": "704bd517fc9841fcdfc497dd6143b2057ecf6e782de9888904367c2ea9cd0999",
+      "realApiAdapter": 34,
+      "securityConcurrency": 28,
+      "realChrome": 26,
+      "stripePostgres": 12,
+      "connectPostgres": 58,
+      "backendOuterTests": 644,
+      "connectPolicyChild": 66,
+      "connectTransportChild": 17,
+      "stripeSafetyChild": 58,
+      "frontendUnitContract": 74,
+      "supplementalFixtureCheckoutBrowser": 15,
+      "typeChecks": [
+        "api",
+        "web",
+        "shared"
+      ],
+      "productionBuilds": 2,
+      "mandatorySkips": 0,
+      "externalProviderCalls": 0,
+      "apiErrors": 0,
+      "clusterStopped": true,
+      "databaseDiagnostics": {
+        "deadlocks": 0,
+        "unexpectedErrors": 0,
+        "expectedAdversarialErrors": {
+          "new row for relation \"products\" violates check constraint \"products_stock_nonnegative\"": 1,
+          "permission denied for table products": 1,
+          "permission denied for table audit_log": 1,
+          "duplicate key value violates unique constraint \"reviews_vendor_order_id_product_id_key\"": 7,
+          "permission denied for table connect_account_operations": 3,
+          "Connect account binding is immutable": 2,
+          "Connect account requires verified operation": 1,
+          "Connect operation identity or terminal state is immutable": 4
+        },
+        "hardExitSocketDisconnects": 4
+      },
+      "evidence": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc",
+      "offlineEvidence": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413342051"
+    }
+  ],
+  "mandatoryRunReceipt": "tmp/connect-three-gates-1794412909172/results.json",
+  "fixes": {
+    "H1": "Database-owned immutable first_dispatch_at and explicit never_dispatched/possible/legacy_unknown protocol; committed fenced intent before POST; original key/parameters after proven pre-send absence at 23h and 8d; uncertain intent never reset; no automatic replay at or beyond 23h",
+    "Ma": "Review is sticky in claim, hold, bind and SQL guard. Ordinary retry cannot request, adopt or link; explicit provider non-retry signals remain authoritative",
+    "Mb": "Scoped LF normalization, Git-normalized blob verification, generated-report exclusions, private-index prospective-tree proof, tamper detection and commit-reproducible manifests"
+  },
+  "scopedFiles": 25,
+  "normalizedDelta": [
+    {
+      "file": "apps/api/.env.example",
+      "beforeSha256": "48b6c8483f08ebd221e0b0beea9cf59557ae516307fb8cb53fe3e9d627f2d578",
+      "afterSha256": "48b6c8483f08ebd221e0b0beea9cf59557ae516307fb8cb53fe3e9d627f2d578",
+      "change": "preserved"
+    },
+    {
+      "file": "apps/api/package.json",
+      "beforeSha256": "6a24bf1ebab9d5c798f2a60a7a418afcd0694a290ce44dadb0ddbdc1db52e5cc",
+      "afterSha256": "6a24bf1ebab9d5c798f2a60a7a418afcd0694a290ce44dadb0ddbdc1db52e5cc",
+      "change": "preserved"
+    },
+    {
+      "file": "apps/api/src/lib/connect-onboarding.ts",
+      "beforeSha256": "edc5b47629f1b7fea1130aee7123eeef79d0c968416190a87119ddf68ceddfa5",
+      "afterSha256": "d3305299a1802f8bb6f8b8482d9d4318fce29782bc8ebf1579aa445e5b6da71b",
+      "change": "blocker implementation, regression or contract"
+    },
+    {
+      "file": "apps/api/src/lib/connect-policy.ts",
+      "beforeSha256": "e03209d499c68f1f6fdd5157f7c44b7bdbe0a14a45a93cca41bacb9bc8f8df61",
+      "afterSha256": "24a4aa34a0efea9263463d8920ab3960b2afe3936a49a205fe46e72b1086d1cb",
+      "change": "blocker implementation, regression or contract"
+    },
+    {
+      "file": "apps/api/src/lib/connect-recovery-policy.ts",
+      "beforeSha256": "dbca357979417087c0eaaab0d6ce747c4cf15e3df8785614e6fa85c2cd5184f5",
+      "afterSha256": "85cf0a98034c3112e918c4732ce34517d9c4492f7708c32d7954cffcaeadd3f8",
+      "change": "blocker implementation, regression or contract"
+    },
+    {
+      "file": "apps/api/src/lib/connect-store.ts",
+      "beforeSha256": "7a7361f6e993971542d042fffbad2a7ce4f64bf4b1cb885791d871138a75767a",
+      "afterSha256": "329974e7f752682d43bf13c775857903afcab094b056a90072b43da2395e81b9",
+      "change": "blocker implementation, regression or contract"
+    },
+    {
+      "file": "apps/api/src/lib/env.ts",
+      "beforeSha256": "4d4fdb078317271fbf04ad2102dbb3b54120ee58883dee066889d69b4b7e0557",
+      "afterSha256": "4d4fdb078317271fbf04ad2102dbb3b54120ee58883dee066889d69b4b7e0557",
+      "change": "preserved"
+    },
+    {
+      "file": "apps/api/src/lib/services.ts",
+      "beforeSha256": "fecd7c2a25a8a58133e643c4ffd22a66c714842f2d12bd0a43995ce32109e6dc",
+      "afterSha256": "8f7aa31b9a46f0aae52474f99b31c8d217c939158538a00efdf2b0dce8be0196",
+      "change": "blocker implementation, regression or contract"
+    },
+    {
+      "file": "apps/api/src/lib/stripe-webhooks.ts",
+      "beforeSha256": "369033ed19dd1b6f57626d67817a5ff7669779970148cf95855adea8695a413a",
+      "afterSha256": "93a226f5d11ea71e3bf881c82705e6926befcc3182d52d689f952d059070b66b",
+      "change": "LF normalization only"
+    },
+    {
+      "file": "apps/api/src/routes/seller.ts",
+      "beforeSha256": "3bcb302c0e3ca4dea024310869afc13904bd7f737b6eb933ac37eaf34c9eeeb3",
+      "afterSha256": "3bcb302c0e3ca4dea024310869afc13904bd7f737b6eb933ac37eaf34c9eeeb3",
+      "change": "preserved"
+    },
+    {
+      "file": "apps/api/test/connect-restart-probe.ts",
+      "beforeSha256": "9e35b6a1e454cf3d36ae50f5df58aeb00807dc761f85ecdfe8a2bf57796f08be",
+      "afterSha256": "c57a41de939ca3712c5bc7475c010fb932b42ea6019079e5cdc61251364807a0",
+      "change": "blocker implementation, regression or contract"
+    },
+    {
+      "file": "apps/api/test/connect-safety-postgres.ts",
+      "beforeSha256": "5260ae9c3c1114553859b7f619c8d8556667ce988c8aed867c5ba10666ffcaaa",
+      "afterSha256": "f1566dcd24acf2d0cc47cb7f1e1ee561af67b82d4b802e49035a2c954ecc67d3",
+      "change": "blocker implementation, regression or contract"
+    },
+    {
+      "file": "apps/api/test/connect-safety.cases.ts",
+      "beforeSha256": "4697d5084c32d89c4c6f79c71f94caed8aca60a48cb8235d9029cf574f5afd25",
+      "afterSha256": "4bd25459fc32bbacab130727b0fc3ddfacebddfd835076a745e70a677774a9e1",
+      "change": "blocker implementation, regression or contract"
+    },
+    {
+      "file": "apps/api/test/connect-safety.test.ts",
+      "beforeSha256": "45a4e157f86b949fe827051a0df363f4aec975e1864a5d5b23ad28c66f6b9f29",
+      "afterSha256": "c295182ceb2c1572efac77679759bb8f50047b7e226bb34498c95f1d35daeb8e",
+      "change": "blocker implementation, regression or contract"
+    },
+    {
+      "file": "apps/api/test/connect-transport.cases.ts",
+      "beforeSha256": "38eb5e67693143f5ce4b7afa42cd77b77743859d99b36732946cbdfbc50afa16",
+      "afterSha256": "b26ce24db9798d7938df32371aea1f6f79457a3e6bf1c23162f7777eeab51392",
+      "change": "blocker implementation, regression or contract"
+    },
+    {
+      "file": "apps/api/test/shop-status.cases.ts",
+      "beforeSha256": "2c0f5ad705fe6c2e222fd1510f2bd6623727010213bcaa2124d0835f63c031ab",
+      "afterSha256": "eb2216fd518df644e24b97d1f4ec197919b996a00d972099bfaee05d69484107",
+      "change": "LF normalization only"
+    },
+    {
+      "file": "docs/API_CONTRACT.md",
+      "beforeSha256": "f2c3cb36b42b7e17cf2afd27fe26dc6e3c3ee1bfb15c442f7f1774ae209cd8d1",
+      "afterSha256": "75fdc4842bf9725a03a7b80d3d4229579de9b2a9c4e71e90e7173112778cb8b4",
+      "change": "blocker implementation, regression or contract"
+    },
+    {
+      "file": "docs/database/proposals/CONNECT_ONBOARDING_OPERATIONS.sql",
+      "beforeSha256": "062cd14867b826a64c0627d422c51e8f2710d6600daa275facc8c9e0aaa496b6",
+      "afterSha256": "cba49457619277522bd381daf72b5a028158660865e1f241004a6ca54fb2c4fc",
+      "change": "blocker implementation, regression or contract"
+    },
+    {
+      "file": "scripts/mvp-real-backend-runner.mjs",
+      "beforeSha256": "7bee86e81d8c18ec75043424c13aeeba287a017e6a0296b6cb7cfdd3402460c7",
+      "afterSha256": "f50f0cd2f77d600817cd74a99bcc4bb1bc2d40f2a48a82b035796549622fdaab",
+      "change": "blocker implementation, regression or contract"
+    },
+    {
+      "file": "scripts/mvp-seller-admin-browser.mjs",
+      "beforeSha256": "f8efbfbca172c39b0078b174776923dd20277d71dd7fc0b92b5aadaa438a65ab",
+      "afterSha256": "37aa622987fd283fabebe87c7a62ac013fd6e6eec5ed3b7aeaed0b3abd4e94b9",
+      "change": "LF normalization only"
+    },
+    {
+      "file": "scripts/verify-connect-manifests.mjs",
+      "beforeSha256": null,
+      "afterSha256": "1ee1636804b0d074ccc33414d35ba3d20f6528d6d71fdd97700ff2b51ceeda23",
+      "change": "new Git-normalized verifier"
+    }
+  ],
+  "initialCrlfFiles": [
+    "apps/api/src/lib/connect-onboarding.ts",
+    "apps/api/src/lib/connect-store.ts",
+    "apps/api/src/lib/services.ts",
+    "apps/api/src/lib/stripe-webhooks.ts",
+    "apps/api/test/connect-restart-probe.ts",
+    "apps/api/test/connect-safety-postgres.ts",
+    "apps/api/test/connect-transport.cases.ts",
+    "apps/api/test/shop-status.cases.ts",
+    "docs/API_CONTRACT.md",
+    "docs/database/proposals/CONNECT_ONBOARDING_OPERATIONS.sql",
+    "scripts/mvp-seller-admin-browser.mjs"
+  ],
+  "allScopedFilesLf": true,
+  "dependencies": {
+    "pnpm": "10.12.1",
+    "node": "v24.21.0",
+    "lockSha256": "e65207dca24ae0df8b5f9fd2ebbf7ec201c673b6da587e0b88fd823ecc359d5a",
+    "lifecycleScripts": false,
+    "freshCopiedNodeModulesInsideSnapshot": true,
+    "otherWorktreeNodeModulesUsed": false,
+    "copiedPackageCacheOnly": true
+  },
+  "protectedWorktrees": {
+    "count": 26,
+    "status": "PASS",
+    "historicalPhase3Unchanged": true
+  },
+  "activation": {
+    "PAYMENT_SAFETY_ENABLED": false,
+    "PAYMENT_MONITOR_ENABLED": false,
+    "CONNECT_ONBOARDING_SAFETY_ENABLED": false,
+    "hostedConnections": false,
+    "realProviderCalls": 0,
+    "commits": 0,
+    "pushes": 0,
+    "prChanges": 0,
+    "deployments": 0
+  },
+  "setupDiagnostics": [
+    {
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p apps/api/tsconfig.json",
+      "exitCode": 1,
+      "phase": "Before clean dependencies existed in the editable worktree",
+      "reason": "MODULE_NOT_FOUND; no TypeScript checks executed by that attempt",
+      "resolution": "All three final isolated API/web/shared TypeScript runs passed"
+    }
+  ],
+  "diagnosticsBeforeFinalSnapshot": {
+    "snapshotDigest": "a565ed0186cb3cd90d612736aeae3aa40f1ccbf888b54df09b1ce00d479140d7",
+    "status": "PASS",
+    "completedRuns": 3,
+    "reason": "Manifest verifier future-commit support changed source identity; these runs are not counted toward final three",
+    "receipt": "tmp/connect-three-gates-1794412177306/results.json"
+  },
+  "historicalEvidence": {
+    "date": "2026-11-11",
+    "timezone": "Asia/Irkutsk",
+    "baseline": "c25dfb0f8cab772537f8101be6f9de88610575b4",
+    "branch": "feature/stripe-connect-onboarding-safety",
+    "verdict": "GO for independent offline re-review; NO-GO for publication or activation pending review and owner approval",
+    "evidenceLink": "Pending publication",
+    "ai": {
+      "tool": "OpenAI Codex",
+      "family": "GPT-6 as described by this session",
+      "exactModelId": null,
+      "reasoningEffort": null,
+      "limitation": "Exact served model identifier and reasoning-effort setting are not exposed"
+    },
+    "snapshotDigest": "febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052",
+    "snapshotManifestSha256": "185e401140c126f7b26b586dfe828bc01a18020087c6365e6948e4f378d18d21",
+    "testedSourceUnchangedExceptDocumentOutputs": true,
+    "postExecutionDocumentOutputs": [
+      "docs/STRIPE_CONNECT_PHASE2_REVIEW.md",
+      "docs/STRIPE_CONNECT_PHASE2_EVIDENCE.json",
+      "docs/STRIPE_CONNECT_PHASE2_FILES.json",
+      "docs/STRIPE_CONNECT_PHASE2_SOURCE_MANIFEST.json"
+    ],
+    "priorPhase2": {
+      "sourceDigest": "34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07",
+      "patchFilesDigest": "cfb54e4393a32d0e158bb12a5b516196709984cee035ca3b849ab3dceb9a638d",
+      "scope": 21,
+      "preservedAt": "tmp/connect-remediation-preflight-20261111",
+      "preRemediationDigest": "1b41ca99e6f8baca125989a9e2083befe41e587d0764ce869af36973982ad2c8",
+      "failedRuns": [
+        {
+          "snapshotDigest": "475faf44146d39ded4b4d6a14af0d01b2a3499c24906f0f93f7602f3ff43d7fa",
+          "status": "FAIL",
+          "failure": "connect-safety-postgres",
+          "connectPassed": 10,
+          "failedCheck": "retention expiry and profile edit preserve operation and never repost",
+          "diagnostic": "Expected values to be strictly equal:\n\n500 !== 201\n",
+          "clusterStopped": true
+        },
+        {
+          "snapshotDigest": "631dac019186db4e65e1cf4b925416c611ed88627456c557161c4c585fa49a76",
+          "status": "FAIL",
+          "failure": "real-browser-workflows",
+          "clusterStopped": true
+        },
+        {
+          "snapshotDigest": "8ae386196c3eaf574f3586f80a5ac1e8fd8ce26901512f213f55c016db908847",
+          "status": "FAIL",
+          "failure": "connect-safety-postgres",
+          "connectPassed": 17,
+          "failedCheck": "runtime cannot edit frozen request or delete journal",
+          "diagnostic": "The validation function is expected to return \"true\". Received false\n\nCaught error:\n\nPostgresError: permission denied for table connect_account_operations",
+          "clusterStopped": true
+        },
+        {
+          "snapshotDigest": "a407d28fec46ce81fe973f27424c0d77724afcc240dfa1ef04da4e7cfc434ea2",
+          "status": "FAIL",
+          "failure": "connect-safety-postgres",
+          "clusterStopped": true
+        },
+        {
+          "snapshotDigest": "fe01d412fc1d64338f03d659045264cf5a498485cb595d869194f3e458691aa4",
+          "status": "FAIL",
+          "failure": "connect-safety-postgres",
+          "connectPassed": 8,
+          "failedCheck": "fresh process recovers durable operation using GET only",
+          "diagnostic": "ENOENT: no such file or directory, uv_spawn '<HOME>\\.bun\\bin\\bun.exe'",
+          "clusterStopped": true
+        },
+        {
+          "type": "supplemental wrong build profile",
+          "status": "FAIL",
+          "reason": "No publishable key in mandatory production build. Rebuilt with synthetic fixture key and reran all 15 successfully.",
+          "result": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/validation-1794326330256/results.json"
+        }
+      ],
+      "artifactHashes": [
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/gate-result.json",
+          "sha256": "1785cf1a634a01a5bf8535be797f4ad9a7332658b9753f719e317466fa8c13b9"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/manifest.json",
+          "sha256": "3c0329974135b16a67da250fe0ad9b597206f7ed83f7b182a882d1a85aeea984"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/clean-dependencies.json",
+          "sha256": "c6031f543b759f4bd237e709bd53203770f25c300cd2f9eab6343ccb67d9b465"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/dependency-resolution.json",
+          "sha256": "5b75d580de9c5f40f105775aa7b43cfc739831e8af487bf3ad02fce090c5dc16"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/results.json",
+          "sha256": "82a94a227cd01561b8bfad98e44bf38733199847f5b38543af87acaac19ce36c"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/source.json",
+          "sha256": "6387e30ced290e96be0b8fe50a9088c9007b15db93b054e35690e983d1da3100"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/api-result.json",
+          "sha256": "699c380f9aa80e9ced025ea260b8a9c44cc0adf7040387d9d0547460ac1fe13f"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/acceptance-result.json",
+          "sha256": "e95fedb5a29d344a6378441c67908e9c66df2e2197a87461145f1bad05d91c77"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/workflow-result.json",
+          "sha256": "fab4bc86ca8cc5bc861e64f0c419f1a1d4b03c09f84167e719276e9eaf7ceb0a"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/browser-result.json",
+          "sha256": "5311865942af11360a2d3aec5f851d6ef04d551a3e1bb48609c2dbccd80b76a1"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/browser-http-evidence.json",
+          "sha256": "75e84a8293ae4e4d32099faf00570bc01caf30447eb549f4edb263e4540975b7"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/security-result.json",
+          "sha256": "e190b63bdea282fa544dc6399c3769178011def90a02edf799a386e755bdf298"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/stripe-safety-postgres-result.json",
+          "sha256": "ddf749809f0d925e0243b61db80eff43c5d2753bcf8be45f40eb0bcb609aa51a"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/connect-safety-postgres-result.json",
+          "sha256": "edc5aa4f5ca1936c4faf6a95fb6c3d7f1fd91ab433076795d2c51b8f9f9020e5"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/acceptance.log",
+          "sha256": "6b288894404e851f424fa8519768909d2fb6398018c421a3ac291d201356f0e9"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/api.log",
+          "sha256": "27a59de2e622972bf584facb757e30c20c8bfc7653ac946f916b78460794c20b"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/connect-restart.log",
+          "sha256": "82bc952315f701d14a0f8217700a49fff10ec373543df1527721f456b5a5ad96"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/connect-safety-postgres.log",
+          "sha256": "c6905b620327b7cfb524c12103ad2aa19e22ad97576bd538bfeee77ce39d3517"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/existing-real-backend.log",
+          "sha256": "9678ec8d970c1cc52f92236aa1e4cf3311ebb3424569c09fc77779c967cd2491"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/fixture.log",
+          "sha256": "3feb3fa41bb9c8c785e0727d8046c362cd2c0a5152d1e4bf07d46953d3ed73ce"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/init.log",
+          "sha256": "7248495e8078fef131ded90113328e5226d65f48d885c0f15bd9a6fdd106b76c"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/negative-prerequisite.log",
+          "sha256": "eb498d4db384873566a9abcbd2aae94e9b8fd0c7b3612cb9a4ee0188fe792d16"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/postgres.log",
+          "sha256": "128b6d6cce02bb6d947bb943324695abbd9c8ab57a399a8b50cecc993268ac74"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/real-api-workflows.log",
+          "sha256": "2cf3fadb05364e14a5abd3745512fa6bf650770b7b85f58cafd2997babd1a034"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/real-browser-workflows.log",
+          "sha256": "4228b141a70dc97ba81b9d270b8f948d0ebf4b3a063d869bd77edfb9cd92dc0f"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/results.json",
+          "sha256": "82a94a227cd01561b8bfad98e44bf38733199847f5b38543af87acaac19ce36c"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/security-acceptance.log",
+          "sha256": "f332b78eec7343c50253e0b06ec34bfdab6d5ff26bd4c700ea763f16f53f2be4"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/start.log",
+          "sha256": "46038efb813fbca18a92272496901190638dea3f97b51f7af0daa1ca2eb13818"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/stop.log",
+          "sha256": "3589d2bd01f8295cc7c9ec3f5e07625fcd347ccb6f33f2d80edafe5f5217c1fb"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/stripe-safety-postgres.log",
+          "sha256": "cd6b23c72ef2e7fca35c21159d8f99498ae138fde8664bc40a7c69db05949ea0"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/web-build.log",
+          "sha256": "dd24029a8a32436eada6e71c178a262ce2513de0b2c75c6479cc20ffff0b0571"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/mvp-native-8cbc25b4-80d6-42de-934a-169593d2c7a8/web-server.log",
+          "sha256": "c3f708733e00705892bea2604750dfd09a6db8c894a34aebee83ca0e1d3f0a81"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/validation-1794326255955/api-typecheck.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/validation-1794326255955/backend-offline.log",
+          "sha256": "148e26f1f2e659e1760d6c818aaabf5384479f041bc50216c22098ec3902ef10"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/validation-1794326255955/results.json",
+          "sha256": "12b791734e9667532119b5ad667b669cdd7685ffaae8faecb968418bbda88906"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/validation-1794326255955/shared-typecheck.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/validation-1794326255955/web-typecheck.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/validation-1794326255955/web-unit-contract.log",
+          "sha256": "ccae927dabd2cbd01a74dce935435cf6a8b3b6c3e76a69a0d0bcb3b9aa9db43f"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/validation-1794326509283/checkout-browser.log",
+          "sha256": "7af2b04caeba7d4e06ef60af090e668531c874b5ab3668e2b9af2084d71e7f24"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/validation-1794326509283/results.json",
+          "sha256": "1012c2f80793c97cbf079fbf7eaf3552bd4186fd3923fca055656a1ea38da613"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/validation-1794326509283/shared-typecheck.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/validation-1794326509283/web-build.log",
+          "sha256": "33488d0ea72557f758ba69ec2257042570c416e80e42e5fd4e0ad62ee7add93b"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/validation-1794326509283/web-typecheck.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/validation-1794326509283/web-unit-contract.log",
+          "sha256": "40bdf7dff32937905180f5302e163660aa2fc6ba0333ea1eab8d3489c97526ce"
+        },
+        {
+          "file": "tmp/protected-verification.json",
+          "sha256": "ad25a4294ef70aeeb5fa2f701b521f3254dce6f931af551ded9acd1e23bfa835"
+        },
+        {
+          "file": "tmp/mvp-snapshots/475faf44146d39ded4b4d6a14af0d01b2a3499c24906f0f93f7602f3ff43d7fa/gate-result.json",
+          "sha256": "63d5039c2cc3dde63fb11cbbacb185403df7326811b921a2b453421c56d38a54"
+        },
+        {
+          "file": "tmp/mvp-snapshots/475faf44146d39ded4b4d6a14af0d01b2a3499c24906f0f93f7602f3ff43d7fa/source/tmp/mvp-native-9ba6e5a4-01d7-4a9a-b5d4-a15a6316c913/results.json",
+          "sha256": "869f2e6032219fae87cb99895ce538565f14125acfb50180d4c9c86b12b86af5"
+        },
+        {
+          "file": "tmp/mvp-snapshots/475faf44146d39ded4b4d6a14af0d01b2a3499c24906f0f93f7602f3ff43d7fa/source/tmp/mvp-native-9ba6e5a4-01d7-4a9a-b5d4-a15a6316c913/connect-safety-postgres-result.json",
+          "sha256": "e75b016eb2c5fb0834d9b5cd28ff51acd7a54927ab198292d497560bbf444bfc"
+        },
+        {
+          "file": "tmp/mvp-snapshots/631dac019186db4e65e1cf4b925416c611ed88627456c557161c4c585fa49a76/gate-result.json",
+          "sha256": "6a4fbc2f2ae571514e550d974349b8be4c246e70e1698d86b287da7dcc7660ed"
+        },
+        {
+          "file": "tmp/mvp-snapshots/631dac019186db4e65e1cf4b925416c611ed88627456c557161c4c585fa49a76/source/tmp/mvp-native-7ae2ae1c-707e-48fa-99bb-af2307855fab/results.json",
+          "sha256": "00069ed408d30dd242d84ee272295d143864ec6d507b6b0c5ae56d0a6bf7a8aa"
+        },
+        {
+          "file": "tmp/mvp-snapshots/8ae386196c3eaf574f3586f80a5ac1e8fd8ce26901512f213f55c016db908847/gate-result.json",
+          "sha256": "6e0ba9b5ebd7b9362bfb1c30ed9b273c31f0ca61e0badb44a048a04f356fba36"
+        },
+        {
+          "file": "tmp/mvp-snapshots/8ae386196c3eaf574f3586f80a5ac1e8fd8ce26901512f213f55c016db908847/source/tmp/mvp-native-cde8ab75-ce1f-4249-acce-010a79f04903/results.json",
+          "sha256": "51810ebd3368fa703f61a91961b54191aff0a989ed4c0c1ad94c2da269742d88"
+        },
+        {
+          "file": "tmp/mvp-snapshots/8ae386196c3eaf574f3586f80a5ac1e8fd8ce26901512f213f55c016db908847/source/tmp/mvp-native-cde8ab75-ce1f-4249-acce-010a79f04903/connect-safety-postgres-result.json",
+          "sha256": "873bad9975581f84b7363b1a33327289bf64fb2b96cf2d6d4fb953d26036fc63"
+        },
+        {
+          "file": "tmp/mvp-snapshots/a407d28fec46ce81fe973f27424c0d77724afcc240dfa1ef04da4e7cfc434ea2/gate-result.json",
+          "sha256": "f27f2d070a27925ec60572ba751bc6a6631dedce1951e97af587afd8ce4ee113"
+        },
+        {
+          "file": "tmp/mvp-snapshots/a407d28fec46ce81fe973f27424c0d77724afcc240dfa1ef04da4e7cfc434ea2/source/tmp/mvp-native-05469a7e-530a-4800-8b2a-4c5a1809e2a3/results.json",
+          "sha256": "c57f650530d957fcccf090c546ce06e89692ef20d245e370689cf3d851d44d6f"
+        },
+        {
+          "file": "tmp/mvp-snapshots/fe01d412fc1d64338f03d659045264cf5a498485cb595d869194f3e458691aa4/gate-result.json",
+          "sha256": "e3d95be20998f379f403844041d2bb38c6952927d406f04002645c17bab9a3fd"
+        },
+        {
+          "file": "tmp/mvp-snapshots/fe01d412fc1d64338f03d659045264cf5a498485cb595d869194f3e458691aa4/source/tmp/mvp-native-4622e8f0-4948-4925-a1e0-b0b9063030f9/results.json",
+          "sha256": "e6274d1373c8388830eeab1b6f5ae0113c09fae49f9f4b942b338df3952eb126"
+        },
+        {
+          "file": "tmp/mvp-snapshots/fe01d412fc1d64338f03d659045264cf5a498485cb595d869194f3e458691aa4/source/tmp/mvp-native-4622e8f0-4948-4925-a1e0-b0b9063030f9/connect-safety-postgres-result.json",
+          "sha256": "0d1c2af5354568bf65dc95b837b9f61421eb2eecf8c5da8a054f59c1e1e58459"
+        },
+        {
+          "file": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/validation-1794326330256/results.json",
+          "sha256": "c6a2ce3a26e12518b5dc7a9d598969853c532e2578a0f9da37b6cd5c7cea66e0"
+        }
+      ]
+    },
+    "reviewInputs": {
+      "formalNarrativeReportLocated": false,
+      "acceptanceCriteria": "User-supplied H1/H2/M1-M6 findings supplemented by independent probe and browser evidence",
+      "files": [
+        {
+          "file": "reviewer-probe.ts",
+          "sha256": "494ab8a10229cda081e40e3b140b5bbf90c5aaae7e72506d6a89de8b00c238c8"
+        },
+        {
+          "file": "reviewer-probe-result.json",
+          "sha256": "b7bf8d1698d1cab5d5b6a7a00a847a06dc1bece2d0328d27dbfe03b6f75bc673"
+        },
+        {
+          "file": "reviewer-browser-failure.json",
+          "sha256": "c281dd6e40e114a836d401c2df701d3063322eea625cd322e644477a17655c20"
+        },
+        {
+          "file": "reviewer-http-evidence.json",
+          "sha256": "0c620624f8069a083ae0c1ef4e28df6c2af14a1107c73ff5c3ec9ffd83d7031d"
+        },
+        {
+          "file": "user-remediation-request.txt",
+          "sha256": "6e7315e610415aa596d721f1e2a25c1f3b2f97f32fb3d35cc8d6379fce68c5fe"
+        }
+      ]
+    },
+    "formalNarrativeReviewLocated": false,
+    "criteria": "User-supplied H1/H2/M1-M6 supplemented by preserved independent probe/browser evidence",
+    "results": {
+      "gate": {
+        "status": "PASS",
+        "snapshotDigest": "febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052",
+        "manifest": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\manifest.json",
+        "source": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\source",
+        "integrityAfter": true,
+        "childExitCode": 0
+      },
+      "run": {
+        "status": "PASS",
+        "snapshotDigest": "febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052",
+        "phase2": true,
+        "reviewedCommit": "31b316d526f01654b16798fdeff7137b5082e87b",
+        "run": "9a8430a7-0791-4373-9e03-803d061c0add",
+        "steps": [
+          {
+            "name": "init",
+            "exitCode": 0,
+            "log": "init.log"
+          },
+          {
+            "name": "start",
+            "exitCode": 0
+          },
+          {
+            "name": "fixture",
+            "exitCode": 0,
+            "log": "fixture.log"
+          },
+          {
+            "name": "acceptance",
+            "exitCode": 0,
+            "log": "acceptance.log"
+          },
+          {
+            "name": "existing-real-backend",
+            "exitCode": 0,
+            "log": "existing-real-backend.log"
+          },
+          {
+            "name": "real-api-workflows",
+            "exitCode": 0,
+            "log": "real-api-workflows.log"
+          },
+          {
+            "name": "real-browser-workflows",
+            "exitCode": 0,
+            "log": "real-browser-workflows.log"
+          },
+          {
+            "name": "security-acceptance",
+            "exitCode": 0,
+            "log": "security-acceptance.log"
+          },
+          {
+            "name": "stripe-safety-postgres",
+            "exitCode": 0,
+            "log": "stripe-safety-postgres.log"
+          },
+          {
+            "name": "connect-safety-postgres",
+            "exitCode": 0,
+            "log": "connect-safety-postgres.log"
+          },
+          {
+            "name": "missing-prerequisite-must-fail",
+            "exitCode": 0,
+            "expectedChildFailure": true
+          },
+          {
+            "name": "real-api-shutdown",
+            "exitCode": 0,
+            "externalAttempts": 0,
+            "apiErrors": 0
+          },
+          {
+            "name": "stop",
+            "exitCode": 0,
+            "log": "stop.log"
+          }
+        ],
+        "failure": null,
+        "hostedConnections": false,
+        "providerCalls": 0,
+        "migrationsExecuted": true,
+        "localOnly": true,
+        "clusterStopped": true,
+        "evidence": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\source\\tmp\\mvp-native-9a8430a7-0791-4373-9e03-803d061c0add"
+      },
+      "connect": {
+        "status": "PASS",
+        "passed": 44,
+        "failed": 0,
+        "skipped": 0,
+        "checks": [
+          "disabled gate zero mutation",
+          "missing proposal zero mutation",
+          "real migrations plus isolated proposal exact role grants",
+          "invalid local bundle no journal no provider mutation",
+          "16 concurrent repeated clicks one durable allocation",
+          "repeated successful setup refreshes link without new account",
+          "different vendors concurrently have different authoritative accounts",
+          "lost response persists uncertainty",
+          "fresh process recovers durable operation using GET only",
+          "ambiguous timeout does not permit a replacement account",
+          "retention expiry and profile edit preserve operation and never repost",
+          "invalid provider response persists digest and remains unlinked",
+          "cross-vendor provider ID and buyer supplied account cannot overwrite",
+          "webhook arriving before local persistence is retriable",
+          "webhook after persistence and duplicate settle one receipt",
+          "reordered account event cannot restore stale capability state",
+          "signed cross-vendor metadata fails without changing association",
+          "runtime cannot edit frozen request or delete journal",
+          "database rejects clearing or replacing authoritative binding",
+          "database rejects direct account injection without verified operation",
+          "database rejects operation rollback and clock rewrite",
+          "provider parameter validation requires owner review without a replacement",
+          "invalid link retained as internal evidence without account recreation",
+          "non-owner service and suspended seller cannot retrieve links",
+          "GET-first same-key recovery after 503 before creation",
+          "GET-first same-key recovery after 429 before creation",
+          "GET-first same-key recovery after connection before creation",
+          "GET-first same-key recovery after 400 before creation",
+          "GET-first same-key recovery after 401 before creation",
+          "GET-first same-key recovery after 403 before creation",
+          "corrected credentials are attested to original platform without changing operation",
+          "local post-claim refusal is not_sent with zero account requests",
+          "expired first-attempt window without provider match never replays",
+          "uncertain future clock evidence never replays",
+          "over 400 recent accounts fully paginated with timestamp filters",
+          "bounded incomplete pagination is never a false negative permitting replay",
+          "malicious matching operation metadata cannot claim another vendor",
+          "16 concurrent recovery requests use one provider allocation",
+          "stale provider completion cannot overwrite a newer binding",
+          "stale process before dispatch is fenced from sending",
+          "unexpected broad runtime grants fail readiness before provider dispatch",
+          "provider retry prohibition blocks replay but still permits reads",
+          "transport deadline fences a process paused after the database dispatch check",
+          "Connect work leaves all existing financial state unchanged"
+        ],
+        "apiRole": "vb_app",
+        "realPostgres": true,
+        "realHttpApi": true,
+        "postgresVersion": "17.11",
+        "baseMigrations": "0001-0007",
+        "separateProposalLocalOnly": true,
+        "externalAttempts": 0,
+        "apiErrors": 0,
+        "realProviderCalls": 0,
+        "syntheticRequests": 201,
+        "syntheticAccountCreationRequests": 37,
+        "syntheticCreatedOperationAccounts": 24,
+        "freshProcessRecovery": true,
+        "recoveryWindowHours": 23,
+        "fullPaginationRecentUnrelated": 501,
+        "fullPaginationHistoricalUnrelated": 1500,
+        "environmentActivation": false
+      },
+      "stripe": {
+        "status": "PASS",
+        "passed": 12,
+        "originalPassed": 8,
+        "p1Passed": 4,
+        "p1Proofs": [
+          {
+            "configuration": "wrong digest",
+            "status": "PASS",
+            "beforeSha256": "b08ccf9b357171340c33ed78d9d16474fb0e71badecf971d381548a99288b486",
+            "afterSha256": "b08ccf9b357171340c33ed78d9d16474fb0e71badecf971d381548a99288b486",
+            "newOrders": 0,
+            "stockChanges": 0,
+            "newPendingRefunds": 0,
+            "newTransferOperations": 0,
+            "changedExistingOperations": 0,
+            "newReconciliationHolds": 0,
+            "providerRequestDelta": 0,
+            "apiStatuses": [
+              503,
+              503,
+              503
+            ]
+          },
+          {
+            "configuration": "missing publishable key",
+            "status": "PASS",
+            "beforeSha256": "b08ccf9b357171340c33ed78d9d16474fb0e71badecf971d381548a99288b486",
+            "afterSha256": "b08ccf9b357171340c33ed78d9d16474fb0e71badecf971d381548a99288b486",
+            "newOrders": 0,
+            "stockChanges": 0,
+            "newPendingRefunds": 0,
+            "newTransferOperations": 0,
+            "changedExistingOperations": 0,
+            "newReconciliationHolds": 0,
+            "providerRequestDelta": 0,
+            "apiStatuses": [
+              503,
+              503,
+              503
+            ]
+          },
+          {
+            "configuration": "mismatched account",
+            "status": "PASS",
+            "beforeSha256": "b08ccf9b357171340c33ed78d9d16474fb0e71badecf971d381548a99288b486",
+            "afterSha256": "b08ccf9b357171340c33ed78d9d16474fb0e71badecf971d381548a99288b486",
+            "newOrders": 0,
+            "stockChanges": 0,
+            "newPendingRefunds": 0,
+            "newTransferOperations": 0,
+            "changedExistingOperations": 0,
+            "newReconciliationHolds": 0,
+            "providerRequestDelta": 0,
+            "apiStatuses": [
+              503,
+              503,
+              503
+            ]
+          },
+          {
+            "configuration": "changed webhook secret",
+            "status": "PASS",
+            "beforeSha256": "b08ccf9b357171340c33ed78d9d16474fb0e71badecf971d381548a99288b486",
+            "afterSha256": "b08ccf9b357171340c33ed78d9d16474fb0e71badecf971d381548a99288b486",
+            "newOrders": 0,
+            "stockChanges": 0,
+            "newPendingRefunds": 0,
+            "newTransferOperations": 0,
+            "changedExistingOperations": 0,
+            "newReconciliationHolds": 0,
+            "providerRequestDelta": 0,
+            "apiStatuses": [
+              503,
+              503,
+              503
+            ]
+          }
+        ],
+        "failed": 0,
+        "skipped": 0,
+        "checks": [
+          "live configuration denied before order creation or stock/provider changes",
+          "real same-key checkout persists private card profile and reserves once",
+          "changed same-key request conflicts without a new intent",
+          "lost response retry preserves key request intent and allocation",
+          "unlinked legacy recovery retains original v1 body key and header behavior",
+          "linked legacy processing remains uncertain with reservation preserved",
+          "signed method mismatch rolls back and duplicate card success settles once",
+          "stale unlinked legacy attempt cannot create a replacement",
+          "P1 zero mutation and zero Stripe requests: wrong digest",
+          "P1 zero mutation and zero Stripe requests: missing publishable key",
+          "P1 zero mutation and zero Stripe requests: mismatched account",
+          "P1 zero mutation and zero Stripe requests: changed webhook secret"
+        ],
+        "realApi": true,
+        "realPostgres": true,
+        "apiRole": "vb_app",
+        "apiErrors": 0,
+        "externalAttempts": 0,
+        "realProviderCalls": 0,
+        "syntheticProviderRequests": 12,
+        "activationEnvironment": false,
+        "fixtureActivationOnly": true,
+        "apiVersion": "2026-10-28.endive"
+      },
+      "browser": {
+        "expected": 26,
+        "status": "PASS",
+        "checks": [
+          "browser login cookie restore and actual buyer order history",
+          "inbox network failure is explicit and retry loads real messages",
+          "makers network failure is explicit and retry loads real shops",
+          "local shops and products failures have independent retry states",
+          "saved product failure remains visible and can retry",
+          "admin review label takes precedence over failed payment status",
+          "admin order request failure exposes retry and recovers real rows",
+          "genuine empty maker results remain an empty state, not an error",
+          "R1 real cross-origin browser logout cannot clear a valid session cookie",
+          "P3 seller registration/application rejects invalid form then creates pending booth",
+          "P3 seller verification submits real form and survives reload",
+          "P3 booth write failure keeps input and retry persists edit",
+          "P3 admin approval dialog publishes booth and verifies seller",
+          "P3 product validation rejects empty fields and real upload creates listing",
+          "P3 product edit persists dollars/cents and archive hides from buyers",
+          "P3 seller restores legitimate archived listing",
+          "P3 admin removal requires reason and retries after network failure",
+          "P3 admin-removed listing disables publishing and server rejects seller save/archive",
+          "P3 admin restore returns listing to public catalog",
+          "P3 admin rejects second application only with persisted reason",
+          "P3 fulfillment validates tracking then persists manual shipped/delivered states",
+          "P3 pickup UI progresses ready then picked up without shipping",
+          "P3 seller reply rejects oversized body and valid retry survives reload",
+          "P3 support role exposes read-only seller details and rejects direct writes",
+          "P3 seller loading gate and retry require actual API response",
+          "P3 admin order detail preserves uncertain payment review presentation"
+        ],
+        "failures": [],
+        "passed": 26,
+        "failed": 0,
+        "skipped": 0,
+        "pageErrors": 0,
+        "providerAttempts": 0,
+        "realApi": true,
+        "mockResponses": 0,
+        "faultInjection": "abort selected requests only",
+        "webStopped": true
+      },
+      "security": {
+        "status": "PASS",
+        "passed": 28,
+        "failed": 0,
+        "skipped": 0,
+        "externalAttempts": 0,
+        "checks": [
+          {
+            "name": "production migration receipts, runtime role and exact ACL boundaries",
+            "status": "PASS",
+            "observation": {
+              "line_write": false,
+              "audit_write": false,
+              "retenant": false,
+              "temp": false,
+              "owner": false
+            }
+          },
+          {
+            "name": "restricted SQL rejects negative stock, tenant-column changes and audit rewrites",
+            "status": "PASS"
+          },
+          {
+            "name": "anonymous and buyer cannot access admin orders",
+            "status": "PASS"
+          },
+          {
+            "name": "support cannot approve seller or moderate products",
+            "status": "PASS"
+          },
+          {
+            "name": "different buyer cannot read order, recovery metadata or history",
+            "status": "PASS"
+          },
+          {
+            "name": "cross-shop product read and mutation are rejected",
+            "status": "PASS"
+          },
+          {
+            "name": "cross-shop order mutation is rejected without tracking change",
+            "status": "PASS"
+          },
+          {
+            "name": "unrelated buyer cannot create purchase review",
+            "status": "PASS"
+          },
+          {
+            "name": "invalid review ratings fail validation before writes",
+            "status": "PASS"
+          },
+          {
+            "name": "concurrent verified reviews create one record",
+            "status": "PASS",
+            "observation": {
+              "created": 1,
+              "conflicts": 7
+            }
+          },
+          {
+            "name": "other buyer and seller cannot read or reply to private thread",
+            "status": "PASS"
+          },
+          {
+            "name": "guest email spoof cannot join account-bound conversation",
+            "status": "PASS"
+          },
+          {
+            "name": "message product must belong to addressed shop",
+            "status": "PASS"
+          },
+          {
+            "name": "concurrent conversation replies append without loss",
+            "status": "PASS"
+          },
+          {
+            "name": "16 different buyers and keys compete for final unit safely",
+            "status": "PASS",
+            "observation": {
+              "contenders": 16,
+              "orders": 1,
+              "conflicts": 15,
+              "products": 1,
+              "negativeStock": false,
+              "privateDataLeaks": false,
+              "synchronized": true
+            }
+          },
+          {
+            "name": "opposite-order multi-product carts serialize all product locks",
+            "status": "PASS",
+            "observation": {
+              "contenders": 16,
+              "orders": 1,
+              "conflicts": 15,
+              "products": 2,
+              "negativeStock": false,
+              "privateDataLeaks": false,
+              "synchronized": true
+            }
+          },
+          {
+            "name": "normalized line items and append-only status history match fulfilled workflow",
+            "status": "PASS"
+          },
+          {
+            "name": "seller cannot bypass admin removal through ordered-product delete/archive",
+            "status": "PASS"
+          },
+          {
+            "name": "concurrent staff removal and seller archive preserve removal",
+            "status": "PASS"
+          },
+          {
+            "name": "staff restore, seller archive/republication and unsold delete remain valid",
+            "status": "PASS"
+          },
+          {
+            "name": "conversation replies enforce the initial message length limit",
+            "status": "PASS"
+          },
+          {
+            "name": "invalid JSON returns standard error without sensitive data",
+            "status": "PASS"
+          },
+          {
+            "name": "unknown-origin CORS response does not grant credentials",
+            "status": "PASS"
+          },
+          {
+            "name": "cookie refresh/logout reject untrusted origins without consuming the session",
+            "status": "PASS"
+          },
+          {
+            "name": "missing/null cookie origins fail while explicit native refresh remains supported",
+            "status": "PASS"
+          },
+          {
+            "name": "malformed cookie returns controlled client error envelope",
+            "status": "PASS"
+          },
+          {
+            "name": "R1 rejects cross-origin body-token media-type variants without session or cookie mutation",
+            "status": "PASS"
+          },
+          {
+            "name": "malformed route encoding returns controlled client error envelope",
+            "status": "PASS"
+          }
+        ],
+        "syntheticJwt": "reviewer-signed fixture users; real API validates JWT and reloads user roles",
+        "realMigrations": true
+      },
+      "offlineSteps": [
+        {
+          "label": "backend-offline",
+          "exitCode": 0,
+          "log": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\source\\tmp\\validation-1794408155274\\backend-offline.log"
+        },
+        {
+          "label": "api-typecheck",
+          "exitCode": 0,
+          "log": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\source\\tmp\\validation-1794408155274\\api-typecheck.log"
+        },
+        {
+          "label": "web-typecheck",
+          "exitCode": 0,
+          "log": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\source\\tmp\\validation-1794408155274\\web-typecheck.log"
+        },
+        {
+          "label": "shared-typecheck",
+          "exitCode": 0,
+          "log": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\source\\tmp\\validation-1794408155274\\shared-typecheck.log"
+        },
+        {
+          "label": "web-unit-contract",
+          "exitCode": 0,
+          "log": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\source\\tmp\\validation-1794408155274\\web-unit-contract.log"
+        }
+      ],
+      "supplementalSteps": [
+        {
+          "label": "web-typecheck",
+          "exitCode": 0,
+          "log": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\source\\tmp\\validation-1794408324836\\web-typecheck.log"
+        },
+        {
+          "label": "shared-typecheck",
+          "exitCode": 0,
+          "log": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\source\\tmp\\validation-1794408324836\\shared-typecheck.log"
+        },
+        {
+          "label": "web-unit-contract",
+          "exitCode": 0,
+          "log": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\source\\tmp\\validation-1794408324836\\web-unit-contract.log"
+        },
+        {
+          "label": "web-build",
+          "exitCode": 0,
+          "log": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\source\\tmp\\validation-1794408324836\\web-build.log"
+        },
+        {
+          "label": "checkout-browser",
+          "exitCode": 0,
+          "log": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\source\\tmp\\validation-1794408324836\\checkout-browser.log"
+        }
+      ],
+      "backendOuterPassed": 644,
+      "frontendPassed": 74,
+      "connectRecoveryChildPassed": 47,
+      "connectTransportChildPassed": 16,
+      "stripeSafetyChildPassed": 58,
+      "realApiAdapterPassed": 34,
+      "securityPassed": 28,
+      "supplementalFixtureBrowserPassed": 15,
+      "mandatorySkipped": 0,
+      "productionBuildsPassed": 2,
+      "sellerRejectionTrace": [
+        {
+          "attempt": 0,
+          "invalidStatus": 422,
+          "validStatus": 200,
+          "submittedReason": "Synthetic review: incomplete maker details 0",
+          "expectedReason": "Synthetic review: incomplete maker details 0"
+        },
+        {
+          "attempt": 1,
+          "invalidStatus": 422,
+          "validStatus": 200,
+          "submittedReason": "Synthetic review: incomplete maker details 1",
+          "expectedReason": "Synthetic review: incomplete maker details 1"
+        },
+        {
+          "attempt": 2,
+          "invalidStatus": 422,
+          "validStatus": 200,
+          "submittedReason": "Synthetic review: incomplete maker details 2",
+          "expectedReason": "Synthetic review: incomplete maker details 2"
+        }
+      ]
+    },
+    "verificationRuns": [
+      {
+        "snapshotDigest": "9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42",
+        "gate": {
+          "status": "FAIL",
+          "snapshotDigest": "9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42",
+          "manifest": "<WORKTREE>\\tmp\\mvp-snapshots\\9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42\\manifest.json",
+          "source": "<WORKTREE>\\tmp\\mvp-snapshots\\9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42\\source",
+          "integrityAfter": true,
+          "childExitCode": 1
+        },
+        "validationResults": [
+          [
+            {
+              "label": "backend-offline",
+              "exitCode": 0,
+              "log": "<WORKTREE>\\tmp\\mvp-snapshots\\9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42\\source\\tmp\\validation-1794407438114\\backend-offline.log"
+            },
+            {
+              "label": "api-typecheck",
+              "exitCode": 2,
+              "log": "<WORKTREE>\\tmp\\mvp-snapshots\\9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42\\source\\tmp\\validation-1794407438114\\api-typecheck.log"
+            },
+            {
+              "label": "web-typecheck",
+              "exitCode": 0,
+              "log": "<WORKTREE>\\tmp\\mvp-snapshots\\9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42\\source\\tmp\\validation-1794407438114\\web-typecheck.log"
+            },
+            {
+              "label": "shared-typecheck",
+              "exitCode": 0,
+              "log": "<WORKTREE>\\tmp\\mvp-snapshots\\9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42\\source\\tmp\\validation-1794407438114\\shared-typecheck.log"
+            },
+            {
+              "label": "web-unit-contract",
+              "exitCode": 0,
+              "log": "<WORKTREE>\\tmp\\mvp-snapshots\\9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42\\source\\tmp\\validation-1794407438114\\web-unit-contract.log"
+            }
+          ]
+        ]
+      },
+      {
+        "snapshotDigest": "f291516ff1c277052cecc0ed2d547fa3061649fa790b8a950c1d9a204c07efb9",
+        "gate": {
+          "status": "PASS",
+          "snapshotDigest": "f291516ff1c277052cecc0ed2d547fa3061649fa790b8a950c1d9a204c07efb9",
+          "manifest": "<WORKTREE>\\tmp\\mvp-snapshots\\f291516ff1c277052cecc0ed2d547fa3061649fa790b8a950c1d9a204c07efb9\\manifest.json",
+          "source": "<WORKTREE>\\tmp\\mvp-snapshots\\f291516ff1c277052cecc0ed2d547fa3061649fa790b8a950c1d9a204c07efb9\\source",
+          "integrityAfter": true,
+          "childExitCode": 0
+        },
+        "validationResults": []
+      }
+    ],
+    "failedRuns": [
+      {
+        "snapshotDigest": "475faf44146d39ded4b4d6a14af0d01b2a3499c24906f0f93f7602f3ff43d7fa",
+        "status": "FAIL",
+        "failure": "connect-safety-postgres",
+        "connectPassed": 10,
+        "failedCheck": "retention expiry and profile edit preserve operation and never repost",
+        "diagnostic": "Expected values to be strictly equal:\n\n500 !== 201\n",
+        "clusterStopped": true
+      },
+      {
+        "snapshotDigest": "631dac019186db4e65e1cf4b925416c611ed88627456c557161c4c585fa49a76",
+        "status": "FAIL",
+        "failure": "real-browser-workflows",
+        "clusterStopped": true
+      },
+      {
+        "snapshotDigest": "8ae386196c3eaf574f3586f80a5ac1e8fd8ce26901512f213f55c016db908847",
+        "status": "FAIL",
+        "failure": "connect-safety-postgres",
+        "connectPassed": 17,
+        "failedCheck": "runtime cannot edit frozen request or delete journal",
+        "diagnostic": "The validation function is expected to return \"true\". Received false\n\nCaught error:\n\nPostgresError: permission denied for table connect_account_operations",
+        "clusterStopped": true
+      },
+      {
+        "snapshotDigest": "a407d28fec46ce81fe973f27424c0d77724afcc240dfa1ef04da4e7cfc434ea2",
+        "status": "FAIL",
+        "failure": "connect-safety-postgres",
+        "clusterStopped": true
+      },
+      {
+        "snapshotDigest": "fe01d412fc1d64338f03d659045264cf5a498485cb595d869194f3e458691aa4",
+        "status": "FAIL",
+        "failure": "connect-safety-postgres",
+        "connectPassed": 8,
+        "failedCheck": "fresh process recovers durable operation using GET only",
+        "diagnostic": "ENOENT: no such file or directory, uv_spawn '<HOME>\\.bun\\bin\\bun.exe'",
+        "clusterStopped": true
+      },
+      {
+        "type": "supplemental wrong build profile",
+        "status": "FAIL",
+        "reason": "No publishable key in mandatory production build. Rebuilt with synthetic fixture key and reran all 15 successfully.",
+        "result": "tmp/mvp-snapshots/34f33a70b84020c897956809767f8fc3f5c95398d2271e0c24fd282ce3ef5c07/source/tmp/validation-1794326330256/results.json"
+      },
+      {
+        "snapshotDigest": "9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42",
+        "gate": {
+          "status": "FAIL",
+          "snapshotDigest": "9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42",
+          "manifest": "<WORKTREE>\\tmp\\mvp-snapshots\\9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42\\manifest.json",
+          "source": "<WORKTREE>\\tmp\\mvp-snapshots\\9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42\\source",
+          "integrityAfter": true,
+          "childExitCode": 1
+        },
+        "validationResults": [
+          [
+            {
+              "label": "backend-offline",
+              "exitCode": 0,
+              "log": "<WORKTREE>\\tmp\\mvp-snapshots\\9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42\\source\\tmp\\validation-1794407438114\\backend-offline.log"
+            },
+            {
+              "label": "api-typecheck",
+              "exitCode": 2,
+              "log": "<WORKTREE>\\tmp\\mvp-snapshots\\9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42\\source\\tmp\\validation-1794407438114\\api-typecheck.log"
+            },
+            {
+              "label": "web-typecheck",
+              "exitCode": 0,
+              "log": "<WORKTREE>\\tmp\\mvp-snapshots\\9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42\\source\\tmp\\validation-1794407438114\\web-typecheck.log"
+            },
+            {
+              "label": "shared-typecheck",
+              "exitCode": 0,
+              "log": "<WORKTREE>\\tmp\\mvp-snapshots\\9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42\\source\\tmp\\validation-1794407438114\\shared-typecheck.log"
+            },
+            {
+              "label": "web-unit-contract",
+              "exitCode": 0,
+              "log": "<WORKTREE>\\tmp\\mvp-snapshots\\9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42\\source\\tmp\\validation-1794407438114\\web-unit-contract.log"
+            }
+          ]
+        ]
+      }
+    ],
+    "databaseDiagnostics": {
+      "deadlocks": 0,
+      "unexplainedErrors": 0,
+      "expectedNegativeProbeErrors": {
+        "new row for relation \"products\" violates check constraint \"products_stock_nonnegative\"": 1,
+        "permission denied for table products": 1,
+        "permission denied for table audit_log": 1,
+        "duplicate key value violates unique constraint \"reviews_vendor_order_id_product_id_key\"": 7,
+        "permission denied for table connect_account_operations": 2,
+        "Connect account binding is immutable": 2,
+        "Connect account requires verified operation": 1,
+        "Connect operation identity or terminal state is immutable": 2
+      }
+    },
+    "dependencies": {
+      "pnpm": "10.12.1",
+      "node": "v24.21.0",
+      "lockSha256": "e65207dca24ae0df8b5f9fd2ebbf7ec201c673b6da587e0b88fd823ecc359d5a",
+      "store": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\clean-store",
+      "log": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\clean-install-1794407969153.log",
+      "args": [
+        "install",
+        "--frozen-lockfile",
+        "--ignore-scripts",
+        "--store-dir",
+        "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\clean-store",
+        "--package-import-method=copy",
+        "--reporter=append-only",
+        "--filter",
+        "voxbazaar",
+        "--filter",
+        "@voxbazaar/api",
+        "--filter",
+        "@voxbazaar/web",
+        "--filter",
+        "@voxbazaar/shared"
+      ],
+      "isolatedStore": true,
+      "lifecycleScripts": false,
+      "resolution": {
+        "clean": true,
+        "modulesAreDirectory": true,
+        "resolved": {
+          "next": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\source\\node_modules\\next\\dist\\server\\next.js",
+          "react": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\source\\node_modules\\react\\index.js",
+          "playwright-core": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\source\\node_modules\\playwright-core\\index.js",
+          "typescript": "<WORKTREE>\\tmp\\mvp-snapshots\\febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052\\source\\node_modules\\typescript\\lib\\typescript.js"
+        },
+        "lockSha256": "e65207dca24ae0df8b5f9fd2ebbf7ec201c673b6da587e0b88fd823ecc359d5a"
+      }
+    },
+    "protectedWorktrees": {
+      "status": "PASS",
+      "worktrees": [
+        {
+          "worktree": "voxbazaar",
+          "head": "33ace43bf957d9eb081e60037fbdc34e2cddd744",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 284,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "checkout-unified",
+          "head": "de52f03605f92d9d5edd7b09cb2e4ab2e2af1ab4",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 373,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "payment-monitoring-m3",
+          "head": "3d58a2ec1973e21980158bd4f0e3e59c1287db65",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 386,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "phase16-checkout-reliability",
+          "head": "de52f03605f92d9d5edd7b09cb2e4ab2e2af1ab4",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 367,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "shipping-preparation",
+          "head": "3d58a2ec1973e21980158bd4f0e3e59c1287db65",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 396,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-api-security-port",
+          "head": "f3688a9198ae5c10f68ca9d5a4bad706323c1375",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 319,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-backend-security-p0",
+          "head": "c507087d10738ec1d851e041f942cbbcb8945680",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 204,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-db-step0-verifier",
+          "head": "c2273abde4d4f00d177cdf7134c620724ebd49fe",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 352,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-docs-team-workflow",
+          "head": "c8aa51b115253b0df9b737e31f50d864407a3ed6",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 321,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-hosted-executor",
+          "head": "c91d05395488ee3ab96f40083412e0019f1c8d4f",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 342,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-integration",
+          "head": "c7131583a528510a7117cd280142a8870f45eb4c",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 271,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-m3-integration",
+          "head": "31b316d526f01654b16798fdeff7137b5082e87b",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 387,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-mvp-browser-acceptance",
+          "head": "60bd7231614c9616ce1abbd07a11f9ab19ee83fb",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 416,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-mvp-integration",
+          "head": "cdcbd0057fec59f9148e3ff96c0c5cd6d78daecf",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 412,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-p0-checkout-safety",
+          "head": "de52f03605f92d9d5edd7b09cb2e4ab2e2af1ab4",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 351,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-pg17-compatibility",
+          "head": "af1fd8864bffba22af48dec4834f7184fb6a55da",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 337,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-policy-activation",
+          "head": "84aaf09782c0bd5e5658ddfdc4c70e3b121d95c3",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 344,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-policy-proposal",
+          "head": "161908f22b753ec03b6a6bbe5bdb894767c58fe4",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 343,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-publish-bootstrap",
+          "head": "fd3d2fcf63aa9966202f232daafb8410e2578964",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 317,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-r2-integrity",
+          "head": "c31a83e8a6577e71201dba9f413c608b95430053",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 329,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-stripe-safety-p1-integration",
+          "head": "c25dfb0f8cab772537f8101be6f9de88610575b4",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 424,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-stripe-test-safety",
+          "head": "cdcbd0057fec59f9148e3ff96c0c5cd6d78daecf",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 420,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-ui-prepush-hardening",
+          "head": "d2393c4bcc8921896ca4cbda852a5caf4eb8ee7d",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 226,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-unified-checkout",
+          "head": "3d58a2ec1973e21980158bd4f0e3e59c1287db65",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 373,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-visitor-hero",
+          "head": "2c47caecdc2d7b8c51582d3d7d0d5f73382bb0c0",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 345,
+          "fileHashesUnchanged": true,
+          "changed": []
+        },
+        {
+          "worktree": "voxbazaar-visitor-preview",
+          "head": "de52f03605f92d9d5edd7b09cb2e4ab2e2af1ab4",
+          "headUnchanged": true,
+          "statusUnchanged": true,
+          "filesChecked": 345,
+          "fileHashesUnchanged": true,
+          "changed": []
+        }
+      ]
+    },
+    "browserProvenance": {
+      "file": "scripts/mvp-seller-admin-browser.mjs",
+      "baselineBlobSha256": "fdf33907671c5df3520028a8510820e2f44d10b32557f190e15d2e1bb4e0ad96",
+      "preRemediationSha256": "b98635653e8e11aebde7af90d71d4a00aeaacf0d3780a2aa4b5f25ce2189ea49",
+      "currentSha256": "f8efbfbca172c39b0078b174776923dd20277d71dd7fc0b92b5aadaa438a65ab",
+      "historicalEvidenceCoversCurrentFile": false,
+      "priorCorrectedGateUsesIdenticalBrowserScript": true,
+      "finalRejectedSellerWrites": 3,
+      "priorCorrectedRejectedSellerWrites": 3,
+      "historicalManifests": [
+        {
+          "file": "docs/MVP_PHASE3_BROWSER_EVIDENCE.json",
+          "sha256": "72550bf55485be2aa36af046eeb7080abf53e91045de49f39d7286272c1d5c34",
+          "unchanged": true
+        },
+        {
+          "file": "docs/MVP_PHASE3_BROWSER_ACCEPTANCE.md",
+          "sha256": "e02bb5ed8761fe34b4931dd30d9d5e8fa234bcd8fff5ee9371ae0ccb1196e684",
+          "unchanged": true
+        },
+        {
+          "file": "docs/evidence/MVP_PHASE3_SOURCE.json",
+          "sha256": "bb0f7191c5da86168e40c3455ce01a87184745ba2871fac0dd5d2531e256c621",
+          "unchanged": true
+        }
+      ]
+    },
+    "activation": {
+      "paymentSafetyEnabled": false,
+      "paymentMonitorEnabled": false,
+      "connectOnboardingSafetyEnabled": false,
+      "hostedConnections": 0,
+      "realProviderCalls": 0,
+      "proposalLocalOnly": true,
+      "liveModeSupported": false
+    },
+    "remainingLimits": [
+      "Provider-specific Express/pinned-version compatibility unverified",
+      "Global/shared provider rate limiting and operator ownership pending",
+      "Earlier proposal installations need separately reviewed additive upgrade",
+      "Legacy terminal rows require owner-authorized reviewed repair; no reset SQL shipped",
+      "Historical intermittent 422 scheduling cause not conclusively proven; request-body evidence absent",
+      "Dense creation windows above 1200 accounts fail closed",
+      "Hosted restricted-role acceptance and owner/provider authorization pending"
+    ],
+    "artifacts": [
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/manifest.json",
+        "sha256": "185e401140c126f7b26b586dfe828bc01a18020087c6365e6948e4f378d18d21"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/gate-result.json",
+        "sha256": "8e8c5ce810b191302f2404004035389de492d342178351f821d96e0dfc7e590d"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/clean-dependencies.json",
+        "sha256": "f62c4c01e8caf5b1bf7b9809fb826c382aeec11a91464a58f1850e30b5fbc01d"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/dependency-resolution.json",
+        "sha256": "bcb8e0f5ddeb242842cda65255a95a6d224b2a5961e61cff0150403a23b23b7b"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/acceptance-result.json",
+        "sha256": "e95fedb5a29d344a6378441c67908e9c66df2e2197a87461145f1bad05d91c77"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/acceptance.log",
+        "sha256": "6b288894404e851f424fa8519768909d2fb6398018c421a3ac291d201356f0e9"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/api-ready.json",
+        "sha256": "6e58e571769ae9dd8397baf591a4f78f024729c772ced74aaf2b9697d0185a83"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/api-result.json",
+        "sha256": "b512a3e81f986f34f45b1f227063962f7b2fd0a5c6eb31f97781d44529d0e6d7"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/api.log",
+        "sha256": "b0828f8bc14119f39a515c9e1a41349cce00e430373f3a64927f14d5f32cdcf6"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/browser-http-evidence.json",
+        "sha256": "f0327ae44785933e026ed709c85b4f562561e8b6497c4073e1d9d62a81293369"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/browser-progress.json",
+        "sha256": "863b0a0cc8b3a46dcc49bb5a0a7cf858e2eccbd3f79c1f6b40f774c8f3fccffb"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/browser-result.json",
+        "sha256": "5311865942af11360a2d3aec5f851d6ef04d551a3e1bb48609c2dbccd80b76a1"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/connect-restart.log",
+        "sha256": "82bc952315f701d14a0f8217700a49fff10ec373543df1527721f456b5a5ad96"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/connect-safety-postgres-result.json",
+        "sha256": "6686e6e9f6e873b752a9d9bd3eee72900162e9a45047286b0f8bdb9c5f78ec56"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/connect-safety-postgres.log",
+        "sha256": "628d6cf7349af8e015c75052fec0e467008e7b82de0c52de50bedd05f94ae75b"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/existing-real-backend.log",
+        "sha256": "57acf198ceb01d2ac22c18e2b33aa03876c83ed6cc73691764e7b9b1a011cc3e"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/fixture.log",
+        "sha256": "3feb3fa41bb9c8c785e0727d8046c362cd2c0a5152d1e4bf07d46953d3ed73ce"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/init.log",
+        "sha256": "5bf4dc42f2dcd85407a44be17ef94afec85b58911d7b9c7a3716759a5fdf110c"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/negative-prerequisite.log",
+        "sha256": "ac412a9d952a4e7bbe6bd209f2b868051997a2625d048ec6f344f0b0a89fec39"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/postgres.log",
+        "sha256": "0c936fba51d8f63bd0c430d94caad64bd763cb689a5f38572b532867b992b896"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/real-api-workflows.log",
+        "sha256": "2cf3fadb05364e14a5abd3745512fa6bf650770b7b85f58cafd2997babd1a034"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/real-browser-workflows.log",
+        "sha256": "4228b141a70dc97ba81b9d270b8f948d0ebf4b3a063d869bd77edfb9cd92dc0f"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/results.json",
+        "sha256": "bbcc4f71b3afffc6120186141cfe5ab78b223d2ec115c4534c36536b2ffeb358"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/security-acceptance.log",
+        "sha256": "f332b78eec7343c50253e0b06ec34bfdab6d5ff26bd4c700ea763f16f53f2be4"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/security-result.json",
+        "sha256": "e190b63bdea282fa544dc6399c3769178011def90a02edf799a386e755bdf298"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/seller-rejection-http-trace.json",
+        "sha256": "f00aca8270b8bb8bc32b942b791b2a2eb10d3d10d75c0fe472b6c8128149fda1"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/source.json",
+        "sha256": "f40d4187cb28ace537e4a4717fd6beaaba386f22ccfb4f96f2f41fd8415d1866"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/start.log",
+        "sha256": "46038efb813fbca18a92272496901190638dea3f97b51f7af0daa1ca2eb13818"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/stop.log",
+        "sha256": "3589d2bd01f8295cc7c9ec3f5e07625fcd347ccb6f33f2d80edafe5f5217c1fb"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/stripe-safety-postgres-result.json",
+        "sha256": "cd777703e455301af9bfe375e1645c11bf3de7456fe72a9faaaa6b1e163fbab3"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/stripe-safety-postgres.log",
+        "sha256": "15fe1db5b7e5a13951bb3a2192a22879390cc2185956781cbd549e14eb696b59"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/web-build.log",
+        "sha256": "ac82a87f1ea864ce74fd66caf9956c7b25262dfc12c46d01d8aa05217832fd67"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/web-server.log",
+        "sha256": "e317e6a767d1b3441ba7933eb5254cf880c23459d8559e26c7bc77dc2a6b51ee"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/mvp-native-9a8430a7-0791-4373-9e03-803d061c0add/workflow-result.json",
+        "sha256": "1d39f7da0ed386d7f78a3f30cbc0f2dc59a3c5855a10d1caeb52af281af09295"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/validation-1794408155274/api-typecheck.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/validation-1794408155274/backend-offline.log",
+        "sha256": "8dddd00b3267b3691eef4b8283aa7981371e65e4999dc3d70eaf388bae2b337b"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/validation-1794408155274/results.json",
+        "sha256": "26f6a12d96514ecba3ebe5fbf4bdae4ece74084f29ebae24236a72ee3e8bbcd6"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/validation-1794408155274/shared-typecheck.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/validation-1794408155274/web-typecheck.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/validation-1794408155274/web-unit-contract.log",
+        "sha256": "80a2895e08de3e2b0a61fd419a69cabf9c37d58e840078334ae359451ab9ea6b"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/validation-1794408324836/checkout-browser.log",
+        "sha256": "fbe4d35e48cc92a2f6cc9c057672bb4e45562cf249783958014b91cdd3cedae7"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/validation-1794408324836/results.json",
+        "sha256": "2a203ff2cc901eb660f505abbf7f23e1b842e5aec1c99f8dc049c0bc9e9becae"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/validation-1794408324836/shared-typecheck.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/validation-1794408324836/web-build.log",
+        "sha256": "805a5d73ebea16fe6fec14af72f43b0e5cb4ccd2833e15dcdb33ef36e0bc3f74"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/validation-1794408324836/web-typecheck.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "file": "tmp/mvp-snapshots/febf11362ee3f4986e060ae7d8d05ff98e7ed021aa72d53f442ce458a32d6052/source/tmp/validation-1794408324836/web-unit-contract.log",
+        "sha256": "c62a04c7fc8cdae07dbf787baf2ef0a94715057af0f7b2ee3b721b8dbef3df5e"
+      },
+      {
+        "file": "tmp/connect-remediation-preflight-20261111/manifest.json",
+        "sha256": "21335dd4ad41c130c8e66b7d2d60e083a5f20372d0bf9e3da231cff2a2c80327"
+      },
+      {
+        "file": "tmp/connect-remediation-protected-after.json",
+        "sha256": "ad25a4294ef70aeeb5fa2f701b521f3254dce6f931af551ded9acd1e23bfa835"
+      },
+      {
+        "file": "tmp/connect-remediation-review-inputs/manifest.json",
+        "sha256": "b58a6fa672329f41e76878968af0f098051309e29c6b30bb99fb4d58757ddfc8"
+      },
+      {
+        "file": "tmp/connect-remediation-review-inputs/reviewer-probe.ts",
+        "sha256": "494ab8a10229cda081e40e3b140b5bbf90c5aaae7e72506d6a89de8b00c238c8"
+      },
+      {
+        "file": "tmp/connect-remediation-review-inputs/reviewer-probe-result.json",
+        "sha256": "b7bf8d1698d1cab5d5b6a7a00a847a06dc1bece2d0328d27dbfe03b6f75bc673"
+      },
+      {
+        "file": "tmp/connect-remediation-review-inputs/reviewer-browser-failure.json",
+        "sha256": "c281dd6e40e114a836d401c2df701d3063322eea625cd322e644477a17655c20"
+      },
+      {
+        "file": "tmp/connect-remediation-review-inputs/reviewer-http-evidence.json",
+        "sha256": "0c620624f8069a083ae0c1ef4e28df6c2af14a1107c73ff5c3ec9ffd83d7031d"
+      },
+      {
+        "file": "tmp/connect-remediation-review-inputs/user-remediation-request.txt",
+        "sha256": "6e7315e610415aa596d721f1e2a25c1f3b2f97f32fb3d35cc8d6379fce68c5fe"
+      },
+      {
+        "file": "tmp/mvp-snapshots/9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42/gate-result.json",
+        "sha256": "cbe254d686684bc683547bff92d9dc83cf43c2d6a4d0a1bee9cf30111d958e84"
+      },
+      {
+        "file": "tmp/mvp-snapshots/9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42/source/tmp/mvp-native-ad57475c-f9d9-4087-ac6c-479428c7c446/results.json",
+        "sha256": "c849d7f468e86ef11c4566c7a3bbe69d1e302f07d8d30a942818fa0ddf25b2ff"
+      },
+      {
+        "file": "tmp/mvp-snapshots/9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42/source/tmp/mvp-native-ad57475c-f9d9-4087-ac6c-479428c7c446/browser-result.json",
+        "sha256": "c281dd6e40e114a836d401c2df701d3063322eea625cd322e644477a17655c20"
+      },
+      {
+        "file": "tmp/mvp-snapshots/9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42/source/tmp/mvp-native-ad57475c-f9d9-4087-ac6c-479428c7c446/seller-rejection-http-trace.json",
+        "sha256": "650a9220d848e62d3b79648ba804285d039a5782facb8c97e7b29fa937082d2a"
+      },
+      {
+        "file": "tmp/mvp-snapshots/9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42/source/tmp/mvp-native-ad57475c-f9d9-4087-ac6c-479428c7c446/real-browser-workflows.log",
+        "sha256": "f9408dc11361c7d251965b42b8870e3f9ec463da823b13cb8a73fd157873bbb5"
+      },
+      {
+        "file": "tmp/mvp-snapshots/9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42/source/tmp/validation-1794407438114/results.json",
+        "sha256": "15cf06c4b84660af08eda94e2594683bd1461d9c7a76cd3949a263dc3e07e41d"
+      },
+      {
+        "file": "tmp/mvp-snapshots/9e9135fc7b0b2090887814866c9d4d35b63f60dc973e285e10b9eca9e6a85d42/source/tmp/validation-1794407438114/api-typecheck.log",
+        "sha256": "6d6938c69e8230fa6dfcafb26e56b9c2532a6526a5118fd91316ad5e186a5d8e"
+      },
+      {
+        "file": "tmp/mvp-snapshots/f291516ff1c277052cecc0ed2d547fa3061649fa790b8a950c1d9a204c07efb9/gate-result.json",
+        "sha256": "0fe3c24042787a9aededcf17fcf10cf1575713f1e904985bd0eed714f6480090"
+      },
+      {
+        "file": "tmp/mvp-snapshots/f291516ff1c277052cecc0ed2d547fa3061649fa790b8a950c1d9a204c07efb9/source/tmp/mvp-native-9f7118fd-2c8c-456b-8f23-d23e5a3a5433/results.json",
+        "sha256": "38903a93729884482601aac7690c46d27762de89db7051547b9fe5a72b864e85"
+      },
+      {
+        "file": "tmp/mvp-snapshots/f291516ff1c277052cecc0ed2d547fa3061649fa790b8a950c1d9a204c07efb9/source/tmp/mvp-native-9f7118fd-2c8c-456b-8f23-d23e5a3a5433/browser-result.json",
+        "sha256": "5311865942af11360a2d3aec5f851d6ef04d551a3e1bb48609c2dbccd80b76a1"
+      },
+      {
+        "file": "tmp/mvp-snapshots/f291516ff1c277052cecc0ed2d547fa3061649fa790b8a950c1d9a204c07efb9/source/tmp/mvp-native-9f7118fd-2c8c-456b-8f23-d23e5a3a5433/seller-rejection-http-trace.json",
+        "sha256": "f00aca8270b8bb8bc32b942b791b2a2eb10d3d10d75c0fe472b6c8128149fda1"
+      },
+      {
+        "file": "tmp/mvp-snapshots/f291516ff1c277052cecc0ed2d547fa3061649fa790b8a950c1d9a204c07efb9/source/tmp/mvp-native-9f7118fd-2c8c-456b-8f23-d23e5a3a5433/connect-safety-postgres-result.json",
+        "sha256": "d3fa4b52b0314923c5e9f163f000c87205ee7df6b72653936edc974d56469915"
+      },
+      {
+        "file": "tmp/mvp-snapshots/f291516ff1c277052cecc0ed2d547fa3061649fa790b8a950c1d9a204c07efb9/source/tmp/mvp-native-9f7118fd-2c8c-456b-8f23-d23e5a3a5433/real-browser-workflows.log",
+        "sha256": "4228b141a70dc97ba81b9d270b8f948d0ebf4b3a063d869bd77edfb9cd92dc0f"
+      }
+    ]
+  },
+  "remainingBlockers": [
+    "Independent re-review and owner publication authorization",
+    "Separate reviewed/approved schema proposal and restricted-role hosted acceptance; existing proposal installations need an additive upgrade; historical null telemetry must default to legacy_unknown",
+    "Stripe account ownership and pinned Express profile compatibility verification in separately authorized Test Mode",
+    "Owner-authorized manual recovery for review/expired operations; no automatic replacement accounts or key rotation",
+    "Webhook endpoint/secret topology, legacy payment-method compatibility, recovery/alert ownership and shared provider-rate budget",
+    "Test-Mode-only architecture; Live Mode and production readiness remain outside scope"
+  ],
+  "timeline": [
+    {
+      "milestone": "H1/M-a/M-b implementation",
+      "date": "2026-11-11",
+      "status": "Implemented offline",
+      "evidenceLink": "Pending publication"
+    },
+    {
+      "milestone": "Three final frozen-source mandatory gates",
+      "date": "2026-11-12",
+      "status": "PASS; awaiting independent re-review",
+      "evidenceLink": "Pending publication"
+    },
+    {
+      "milestone": "One-byte EOF whitespace correction and final identity regeneration",
+      "date": "2026-11-12",
+      "status": "Targeted regressions PASS; pending final staged/blob/secret verification and independent reviewer approval",
+      "evidenceLink": "Pending publication"
+    }
+  ],
+  "artifacts": [
+    {
+      "file": "tmp/connect-normalization-verification.json",
+      "sha256": "a74d6ece9cdf5aa4317c4b55bada504ebf0947442bad9c7cc0bd53e52392e4b0"
+    },
+    {
+      "file": "tmp/connect-publication-blockers-preflight-20261111/manifest.json",
+      "sha256": "e991cc5ff5cd8e4d4412ce9c1de594b09c8f378c2360aa55ab5a1e76d53dd7e4"
+    },
+    {
+      "file": "tmp/connect-publication-blockers-protected-after.json",
+      "sha256": "a423c7a8dca416ecf59e2ff6472527f9b8d2b1969295abcfdb653657a974e567"
+    },
+    {
+      "file": "tmp/connect-publication-blockers-review-inputs/manifest.json",
+      "sha256": "da2c56847dd064aecea0b2ba9aae645fabaa862e3c292ef5d29974516ce11a2e"
+    },
+    {
+      "file": "tmp/connect-three-gates-1794412909172/capture.json",
+      "sha256": "29efc8c237fb9de8c5387b48f4a5abdc91c326dda88e911ead9a6691077044c6"
+    },
+    {
+      "file": "tmp/connect-three-gates-1794412909172/results.json",
+      "sha256": "846ffa8cfc3a8e4427b13d4cca9fd6302e0dc8ccfa3289e00bdcaeac02c29b29"
+    },
+    {
+      "file": "tmp/connect-three-gates-1794412909172/run-1-mandatory.log",
+      "sha256": "88a7f99bfb05b88e1a112cc98ac54172f8b3889990628f37507ec281ecae9567"
+    },
+    {
+      "file": "tmp/connect-three-gates-1794412909172/run-1-offline.log",
+      "sha256": "faca2652e2cebe5f53e215a7dcfbbce853af2198d789113b880af3b60b107696"
+    },
+    {
+      "file": "tmp/connect-three-gates-1794412909172/run-1-source-after.log",
+      "sha256": "524d13f2533577eb573841587d5fd912698db058601b418e6cf2f7d7842914c6"
+    },
+    {
+      "file": "tmp/connect-three-gates-1794412909172/run-1-source-before.log",
+      "sha256": "524d13f2533577eb573841587d5fd912698db058601b418e6cf2f7d7842914c6"
+    },
+    {
+      "file": "tmp/connect-three-gates-1794412909172/run-2-mandatory.log",
+      "sha256": "ce199d37866e2f165e68bbbfe455b9efa232895f84328133c9c68d44bc26e68e"
+    },
+    {
+      "file": "tmp/connect-three-gates-1794412909172/run-2-offline.log",
+      "sha256": "ca7426bdb0d65591c653bc059f0b86045f30c0fbd2b601c65dd6c6660084836d"
+    },
+    {
+      "file": "tmp/connect-three-gates-1794412909172/run-2-source-after.log",
+      "sha256": "524d13f2533577eb573841587d5fd912698db058601b418e6cf2f7d7842914c6"
+    },
+    {
+      "file": "tmp/connect-three-gates-1794412909172/run-2-source-before.log",
+      "sha256": "524d13f2533577eb573841587d5fd912698db058601b418e6cf2f7d7842914c6"
+    },
+    {
+      "file": "tmp/connect-three-gates-1794412909172/run-3-mandatory.log",
+      "sha256": "dc4577106915f62ac36e494395e7b3d59e80bc4a6ec3619c8777bb165081cb91"
+    },
+    {
+      "file": "tmp/connect-three-gates-1794412909172/run-3-offline.log",
+      "sha256": "ff932614b933bf8a9a9fbc723ea371ee72a12d5f7d04c1d1ff37a1cf4e1f14bd"
+    },
+    {
+      "file": "tmp/connect-three-gates-1794412909172/run-3-source-after.log",
+      "sha256": "524d13f2533577eb573841587d5fd912698db058601b418e6cf2f7d7842914c6"
+    },
+    {
+      "file": "tmp/connect-three-gates-1794412909172/run-3-source-before.log",
+      "sha256": "524d13f2533577eb573841587d5fd912698db058601b418e6cf2f7d7842914c6"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/cache-provenance.json",
+      "sha256": "aee68e37379c6088d553d1fea7bb1dc1f07cfa1b7f652f497152e5fdb3d6988d"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/clean-dependencies.json",
+      "sha256": "8c5e2bb0dbe7368c4693de675c23b5634182b0d71d080413dba46214e0d77cfa"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/dependency-resolution.json",
+      "sha256": "baa71c29455495221c496d7dbb1183cf5b8f8168fbe938ca63f16b49d046939e"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/manifest.json",
+      "sha256": "a7c5ff73b3459c0a9ab043e1f77cd10a29121587db574a318ffdde9c048b7915"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/acceptance-result.json",
+      "sha256": "e95fedb5a29d344a6378441c67908e9c66df2e2197a87461145f1bad05d91c77"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/acceptance.log",
+      "sha256": "6b288894404e851f424fa8519768909d2fb6398018c421a3ac291d201356f0e9"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/api-ready.json",
+      "sha256": "5d465f78b00e4a7581aacd4d6b8b0cc2640ddbae3244c3c5aea47a0f42baf851"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/api-result.json",
+      "sha256": "7df6d71d7dc06595e277b6bb145ab2b60f7b43c47d746c1011e1fc6564c204c7"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/api.log",
+      "sha256": "ad59766dfbcd401a20636efb9931e60ae411c1ca95b4794d1b608f63226e7695"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/browser-http-evidence.json",
+      "sha256": "52a8e5c39f815547394444748491df6477c6d18d3e43539332d8511bb72cfbbc"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/browser-progress.json",
+      "sha256": "863b0a0cc8b3a46dcc49bb5a0a7cf858e2eccbd3f79c1f6b40f774c8f3fccffb"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/browser-result.json",
+      "sha256": "5311865942af11360a2d3aec5f851d6ef04d551a3e1bb48609c2dbccd80b76a1"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/connect-crash-input.json",
+      "sha256": "1646b5b75edb7ff5afd5ee89bd407b9151f3620abfe5b05573939bf90a76c29a"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/connect-crash.log",
+      "sha256": "4ecb66f4e7948138b53f6bcfecc9fd82dbcfd1d81a0d03e2fef55d2fbbed8b00"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/connect-restart-input.json",
+      "sha256": "d46cd93f92f786ec5cd7ecac8a89e518f01209248e72ad5c50f83a360e8362f3"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/connect-restart.log",
+      "sha256": "82bc952315f701d14a0f8217700a49fff10ec373543df1527721f456b5a5ad96"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/connect-safety-postgres-result.json",
+      "sha256": "dc3c17526dbe505f7ef6406c56448557e10976a5f758366fc8baa6ce85ca5ef4"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/connect-safety-postgres.log",
+      "sha256": "83dd07492dc00a4d106a6e75da15ed6b15c0989635d3374913ca376c4235a8fe"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/control.json",
+      "sha256": "3b4c635c27cc1d368c49e9d33912ef8abcd3b011ea053c63488836cad6dbdd05"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/existing-real-backend.log",
+      "sha256": "34c5b678b9479998b753729f8c3298110996c06531af391e6b091687235d83dc"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/fixture.log",
+      "sha256": "3feb3fa41bb9c8c785e0727d8046c362cd2c0a5152d1e4bf07d46953d3ed73ce"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/init.log",
+      "sha256": "9eeaa423035041695c85bc34021994af980a3000bc6460a271201b28e9e5bcb1"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/negative-prerequisite.log",
+      "sha256": "942c344123cd69a4e08cbfbd27e1f8c561955f37ae4c0a78784b17573778c488"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/postgres.log",
+      "sha256": "c473f6c9bbcf0fde230729bf3e92a38c623813adab1847e9c89b731720b62032"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/real-api-workflows.log",
+      "sha256": "2cf3fadb05364e14a5abd3745512fa6bf650770b7b85f58cafd2997babd1a034"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/real-browser-workflows.log",
+      "sha256": "4228b141a70dc97ba81b9d270b8f948d0ebf4b3a063d869bd77edfb9cd92dc0f"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/results.json",
+      "sha256": "3db8d984191de8481268a1d35d4eb14691bc8b4760947d8b3f50ce3155eef496"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/security-acceptance.log",
+      "sha256": "f332b78eec7343c50253e0b06ec34bfdab6d5ff26bd4c700ea763f16f53f2be4"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/security-result.json",
+      "sha256": "e190b63bdea282fa544dc6399c3769178011def90a02edf799a386e755bdf298"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/seller-rejection-http-trace.json",
+      "sha256": "f00aca8270b8bb8bc32b942b791b2a2eb10d3d10d75c0fe472b6c8128149fda1"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/source.json",
+      "sha256": "9039dbd038daf2ee0f97a7dbdabce2cf07c6844598c7ba453f79543f9aa205fc"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/start.log",
+      "sha256": "46038efb813fbca18a92272496901190638dea3f97b51f7af0daa1ca2eb13818"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/stop.log",
+      "sha256": "3589d2bd01f8295cc7c9ec3f5e07625fcd347ccb6f33f2d80edafe5f5217c1fb"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/stripe-safety-postgres-result.json",
+      "sha256": "0f164d556be4bf311cdbbe71fc434d003b7b101346ec27ced677d42ca3d58819"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/stripe-safety-postgres.log",
+      "sha256": "df6c759d6543def8ddd829aa7ae6c35e1ef5daa59df45011c4c9129a1c9d7c61"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/web-build.log",
+      "sha256": "0eaccfea1bc928bcfdaa1808cbeaac0ea39890bf0babaf4dfbf303e18760bb4a"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/web-server.log",
+      "sha256": "4c2a10b85f4f0ffea15b5875865992eaa8ac41787b1494ff69b1f98511ca3d30"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-2567d816-f118-4da0-9c8a-df53820eee4a/workflow-result.json",
+      "sha256": "a3f5821bc9d5339c5ae39a1b8bcce415718a653dd29090b3ec61e4a312ef9bf8"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/acceptance-result.json",
+      "sha256": "e95fedb5a29d344a6378441c67908e9c66df2e2197a87461145f1bad05d91c77"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/acceptance.log",
+      "sha256": "6b288894404e851f424fa8519768909d2fb6398018c421a3ac291d201356f0e9"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/api-ready.json",
+      "sha256": "ef7d4e50b0906541fe3d0b1809a5303e6a50a9cfdf228a86593e06296bcd34c2"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/api-result.json",
+      "sha256": "541bb724e3dab0b7e4fe5eae5a12c7cca73a56f7327ed26b5cdc44522916c3db"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/api.log",
+      "sha256": "2495226f5c06b88a1cdae05fed9474615de82d334f99f3053bbcd1ae77c2564e"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/browser-http-evidence.json",
+      "sha256": "76cc909bb4b3c9f2dd8c5fc6d294bbdadf80e6e4c98888669a44fcffe4efe33c"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/browser-progress.json",
+      "sha256": "863b0a0cc8b3a46dcc49bb5a0a7cf858e2eccbd3f79c1f6b40f774c8f3fccffb"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/browser-result.json",
+      "sha256": "5311865942af11360a2d3aec5f851d6ef04d551a3e1bb48609c2dbccd80b76a1"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/connect-crash-input.json",
+      "sha256": "f935f7511649c8a9459543f585023e868a5fdfcc602b77841c64e8601fb70eb0"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/connect-crash.log",
+      "sha256": "4ecb66f4e7948138b53f6bcfecc9fd82dbcfd1d81a0d03e2fef55d2fbbed8b00"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/connect-restart-input.json",
+      "sha256": "e2d4b8fbf2bdabb270edf3e5048668ee16238000a87ad2c8b8be1546531684f3"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/connect-restart.log",
+      "sha256": "82bc952315f701d14a0f8217700a49fff10ec373543df1527721f456b5a5ad96"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/connect-safety-postgres-result.json",
+      "sha256": "dc3c17526dbe505f7ef6406c56448557e10976a5f758366fc8baa6ce85ca5ef4"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/connect-safety-postgres.log",
+      "sha256": "83dd07492dc00a4d106a6e75da15ed6b15c0989635d3374913ca376c4235a8fe"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/control.json",
+      "sha256": "38dddf4fb78f3d3be9cdbc81dbb9ecc9f5c3715cc0f0d8c2eea0eb46d217d600"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/existing-real-backend.log",
+      "sha256": "036c6aaf147310d29fae09425c615401f6c28d6df3286aff4ea9dd7415981c70"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/fixture.log",
+      "sha256": "3feb3fa41bb9c8c785e0727d8046c362cd2c0a5152d1e4bf07d46953d3ed73ce"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/init.log",
+      "sha256": "da4429c70bb16f4fc6215fffb3667efdcc2e51d132c7db738821403d2b40ba15"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/negative-prerequisite.log",
+      "sha256": "d2b558a0c5d48991ff3be048edd0c983c79cad952beef5d754e76a0700131e9b"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/postgres.log",
+      "sha256": "c2559079081e68b6c06e64de296738e05707ee8ac6e7f1b7cef6c3b71e383c4f"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/real-api-workflows.log",
+      "sha256": "2cf3fadb05364e14a5abd3745512fa6bf650770b7b85f58cafd2997babd1a034"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/real-browser-workflows.log",
+      "sha256": "4228b141a70dc97ba81b9d270b8f948d0ebf4b3a063d869bd77edfb9cd92dc0f"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/results.json",
+      "sha256": "155db1f1a798093e733be81b0b78e45d17094152ee2c496bae013125b02eb350"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/security-acceptance.log",
+      "sha256": "f332b78eec7343c50253e0b06ec34bfdab6d5ff26bd4c700ea763f16f53f2be4"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/security-result.json",
+      "sha256": "e190b63bdea282fa544dc6399c3769178011def90a02edf799a386e755bdf298"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/seller-rejection-http-trace.json",
+      "sha256": "f00aca8270b8bb8bc32b942b791b2a2eb10d3d10d75c0fe472b6c8128149fda1"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/source.json",
+      "sha256": "9039dbd038daf2ee0f97a7dbdabce2cf07c6844598c7ba453f79543f9aa205fc"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/start.log",
+      "sha256": "46038efb813fbca18a92272496901190638dea3f97b51f7af0daa1ca2eb13818"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/stop.log",
+      "sha256": "3589d2bd01f8295cc7c9ec3f5e07625fcd347ccb6f33f2d80edafe5f5217c1fb"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/stripe-safety-postgres-result.json",
+      "sha256": "a42c39795845879791d3135dc31a96321c34226bf7caccaf43a8785e9c5071a9"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/stripe-safety-postgres.log",
+      "sha256": "7733f09f19d35c38b2c3af34e5fa738a858cb55e0d3834b3937a35e6d2e39dec"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/web-build.log",
+      "sha256": "4b309f17eceb9c81044006c3bc8be8b8ca30e0f690ca1b7e7e85ff74c1874947"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/web-server.log",
+      "sha256": "548b848e542a6962e0abe07078cc2580fe067e4fd37353ee37a6f9241cc13596"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-ae456d55-0630-4c44-9706-6d8eeb82d3d0/workflow-result.json",
+      "sha256": "752f25edceac1cba27e9f004c0559a5e7f06396c69c12d0e8b7ba3d0dd81f2a2"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/acceptance-result.json",
+      "sha256": "e95fedb5a29d344a6378441c67908e9c66df2e2197a87461145f1bad05d91c77"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/acceptance.log",
+      "sha256": "6b288894404e851f424fa8519768909d2fb6398018c421a3ac291d201356f0e9"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/api-ready.json",
+      "sha256": "64db669ba540c99193d17ceb3e689843b24d740a595c9152761d2acf0a68e3a3"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/api-result.json",
+      "sha256": "30e4b9cae5c067061f13eb2904c30b43499bfe32a85b05a879138cf57eaf26fe"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/api.log",
+      "sha256": "50e00678d9239ec313ecd29a11719da94606b96f77ff175f63a39483e588d9b5"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/browser-http-evidence.json",
+      "sha256": "2ef4d1b6e07be33e29b24b5d3d4deb85b93f2b20c0ad8d13ba032900986f9555"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/browser-progress.json",
+      "sha256": "863b0a0cc8b3a46dcc49bb5a0a7cf858e2eccbd3f79c1f6b40f774c8f3fccffb"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/browser-result.json",
+      "sha256": "5311865942af11360a2d3aec5f851d6ef04d551a3e1bb48609c2dbccd80b76a1"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/connect-crash-input.json",
+      "sha256": "88ec3e94b9f5af0689a3718491110c9dc7907061f74c718b81f18df0e36fec4d"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/connect-crash.log",
+      "sha256": "4ecb66f4e7948138b53f6bcfecc9fd82dbcfd1d81a0d03e2fef55d2fbbed8b00"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/connect-restart-input.json",
+      "sha256": "8aa93c91682a42fddced58cbafa054c121d23810b61c096de2269cd8d8e7fc13"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/connect-restart.log",
+      "sha256": "82bc952315f701d14a0f8217700a49fff10ec373543df1527721f456b5a5ad96"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/connect-safety-postgres-result.json",
+      "sha256": "dc3c17526dbe505f7ef6406c56448557e10976a5f758366fc8baa6ce85ca5ef4"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/connect-safety-postgres.log",
+      "sha256": "83dd07492dc00a4d106a6e75da15ed6b15c0989635d3374913ca376c4235a8fe"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/control.json",
+      "sha256": "190fbaf9da8e4ae88c196e40b718f5c88dafd9620b31750a915251fee9900726"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/existing-real-backend.log",
+      "sha256": "a1038e34029f634fa6221701e7aa3eb5e0b0d436604aa111692866534f84ecd2"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/fixture.log",
+      "sha256": "3feb3fa41bb9c8c785e0727d8046c362cd2c0a5152d1e4bf07d46953d3ed73ce"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/init.log",
+      "sha256": "6e3b0a89d5f8c53ef1c52005cd9644c106cecc6f01dedf42534dc87ec19e5889"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/negative-prerequisite.log",
+      "sha256": "f1fbc24a4a5955c25d4b317dfdca5fefe2aa166ab86d158838926fdc2f026bed"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/postgres.log",
+      "sha256": "91e60201fe5003f4baf7d8a398ab0fb4ec6332af06bd1fc2cfba81ed66af81ea"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/real-api-workflows.log",
+      "sha256": "2cf3fadb05364e14a5abd3745512fa6bf650770b7b85f58cafd2997babd1a034"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/real-browser-workflows.log",
+      "sha256": "4228b141a70dc97ba81b9d270b8f948d0ebf4b3a063d869bd77edfb9cd92dc0f"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/results.json",
+      "sha256": "44597f39699934e018f6d8ce3289f758606ca7a7efc40a34db044f387126ad30"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/security-acceptance.log",
+      "sha256": "f332b78eec7343c50253e0b06ec34bfdab6d5ff26bd4c700ea763f16f53f2be4"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/security-result.json",
+      "sha256": "e190b63bdea282fa544dc6399c3769178011def90a02edf799a386e755bdf298"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/seller-rejection-http-trace.json",
+      "sha256": "f00aca8270b8bb8bc32b942b791b2a2eb10d3d10d75c0fe472b6c8128149fda1"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/source.json",
+      "sha256": "9039dbd038daf2ee0f97a7dbdabce2cf07c6844598c7ba453f79543f9aa205fc"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/start.log",
+      "sha256": "46038efb813fbca18a92272496901190638dea3f97b51f7af0daa1ca2eb13818"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/stop.log",
+      "sha256": "3a6747065de8c2dbc66a6baa73d5ab09c2c03eb8851704f973ac4b886e6805f2"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/stripe-safety-postgres-result.json",
+      "sha256": "f80e5062ac46e596d48cfa5d0b9f521119876008967780393c77fd3b4212c9cc"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/stripe-safety-postgres.log",
+      "sha256": "626a54cd76ee9aa616246a24b5ff3af11257375215fcc7bc9a1feae017891844"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/web-build.log",
+      "sha256": "c2bd47bd0fd7882c624efdd9991349d590ed0a171520bcae93fc3c123e7c3a56"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/web-server.log",
+      "sha256": "1c37b51850a1b856fb637529935dec0cc6d841156e4e7615be6f4f6228e84c96"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/mvp-native-e09bf2d4-a5d5-4e43-a300-874d12c4b0dc/workflow-result.json",
+      "sha256": "f9b3352c065a7807ef3cb992aebbb4767889e92b3258de561690e26d240ef27e"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413011592/api-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413011592/backend-offline.log",
+      "sha256": "3c734a7814f9210ddaa779c06a3066fd34d68b066cb25535aa02085cbcf58e20"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413011592/checkout-browser.log",
+      "sha256": "0eab7866b04c68ddc469689777ea5b682299ea3c713246d6e68e4001c92b401a"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413011592/results.json",
+      "sha256": "281a90d23e2e1f7afc8e9c20560e7473ccf1a5eb7c5a6894178a803e63e25ec2"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413011592/shared-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413011592/web-build.log",
+      "sha256": "efc907acd8aae249087e2cd372223e9ba115fd0aa6f0a109fae59e572d7157ab"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413011592/web-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413011592/web-unit-contract.log",
+      "sha256": "a212a6fab8a119554107291ad63348c5c35f5d21a89098db096029cca9b35c27"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413183757/api-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413183757/backend-offline.log",
+      "sha256": "d2506b80f91f98de95892c7c7b46fddd527f628d397666606b3a78c48fe6e781"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413183757/checkout-browser.log",
+      "sha256": "074a1cb9305c363d81c349ee7ba983c093a4edb09ece57f120e17abc9a30d1db"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413183757/results.json",
+      "sha256": "acbb5ea93988d8e4113cb4afd9b4418fa03ff986a48173c44dd0cb682a7b7e00"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413183757/shared-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413183757/web-build.log",
+      "sha256": "acc9869122f6de3c2ae981447fff282469f17e7fcaecf8ddd43ab24b0f3a4f74"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413183757/web-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413183757/web-unit-contract.log",
+      "sha256": "5fcf341bfafb8c85187f4f03c9b7178a9ddb137db4c6764497619e49ac0a2d06"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413342051/api-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413342051/backend-offline.log",
+      "sha256": "d18af58487f6d21b270d7415b3d4483375afb546e2ef244d6c7b336f22306b6e"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413342051/checkout-browser.log",
+      "sha256": "8956f4e882f13706a2b59eccb64dac42f3bb92b42b0cac6d68d8c01080d878af"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413342051/results.json",
+      "sha256": "00d1b30c76d059dd7205a70502f67d5eda452dc52dcf542d8b54c07bcf8d1425"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413342051/shared-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413342051/web-build.log",
+      "sha256": "8869429430c5dc906f163e1309cc311a0c0a1a60037b7037e75152a1ef956cef"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413342051/web-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "tmp/mvp-snapshots/393de605df770b0a1470baf2a510baadcfef37c8f8edc30fa3b9bbe7b2565948/source/tmp/validation-1794413342051/web-unit-contract.log",
+      "sha256": "6b50f27c36aa09fb243fbbafe26d8072cb4c5a24d977a5479a946701e9d16855"
+    }
+  ],
+  "fullGateSourceDigest": "704bd517fc9841fcdfc497dd6143b2057ecf6e782de9888904367c2ea9cd0999",
+  "snapshotDigestScope": "Original three full-gate runs before the EOF correction. Current targeted snapshot is recorded in whitespaceOnlyRemediation.tests.",
+  "whitespaceOnlyRemediation": {
+    "date": "2026-11-12",
+    "publication": "Pending publication",
+    "originalSourceDigest": "704bd517fc9841fcdfc497dd6143b2057ecf6e782de9888904367c2ea9cd0999",
+    "originalTree": "b88793a4cc775f62b482ddc02488f053c63347d4",
+    "sourceDigest": "512ffeee3df2711424fb96a98f2e1611d4146abc661bfd98d60ba68506103798",
+    "exactChange": {
+      "file": "apps/api/src/lib/connect-policy.ts",
+      "removedBytes": 1,
+      "removedByte": "0x0a",
+      "oldSha256": "24a4aa34a0efea9263463d8920ab3960b2afe3936a49a205fe46e72b1086d1cb",
+      "sha256": "75306b54468f9cbd2453ca038449aaa783f972108f5f5933126a9564fefca360",
+      "LFOnly": true
+    },
+    "emittedJavaScript": {
+      "identical": true,
+      "typescript": "5.9.3",
+      "sha256": "946e1a7f8856ffcababadea6db6db799fc3267cba3f22d112f04ecf3de4fd9bc"
+    },
+    "tests": {
+      "exitCode": 0,
+      "outer": 3,
+      "connectPolicy": 66,
+      "connectTransport": 17,
+      "stripeSafety": 58,
+      "skipped": 0,
+      "snapshotDigest": "e86d0d61a8e55fddaaaec6cdda679433dc0388d585e30b2f669a63b12c72116f",
+      "snapshotManifest": "tmp/connect-eof-remediation-20261112/snapshot/manifest.json",
+      "log": "tmp/connect-eof-remediation-20261112/targeted-regression.log",
+      "logSha256": "2bb204b8de7ea5428d4f42bff72ff737cacff83fa665efab180e9bd47c492f12",
+      "command": [
+        "--no-env-file",
+        "test",
+        "./test/connect-safety.test.ts",
+        "./test/stripe-test-safety.test.ts"
+      ],
+      "externalProviderCalls": 0,
+      "databaseConnections": 0,
+      "dependencies": "Bun builtins and captured workspace shared source only; no external node_modules or package install"
+    },
+    "originalFullGateRunsRerun": false,
+    "broaderValidation": "Not rerun: frontend/browser/PostgreSQL/whole-backend/build/whole-project TypeScript. Only one EOF LF byte differs in non-generated source; TypeScript emits identical JavaScript. Original three full gates retain their original 704bd... source identity, not claimed against the new digest.",
+    "nonGeneratedSourceChanges": [
+      {
+        "file": "apps/api/src/lib/connect-policy.ts",
+        "sha256": "75306b54468f9cbd2453ca038449aaa783f972108f5f5933126a9564fefca360",
+        "gitBlobOid": "a9dad12e8414e9c84f85b43c35e1cbb2a0b602a3"
+      }
+    ],
+    "generatedReportsUpdated": [
+      "docs/STRIPE_CONNECT_PHASE2_EVIDENCE.json",
+      "docs/STRIPE_CONNECT_PHASE2_FILES.json",
+      "docs/STRIPE_CONNECT_PHASE2_REVIEW.md",
+      "docs/STRIPE_CONNECT_PHASE2_SOURCE_MANIFEST.json"
+    ],
+    "finalProof": "tmp/connect-eof-remediation-20261112/git-tree-proof.json",
+    "finalScopeAndSecretScanReceipt": "tmp/connect-eof-remediation-20261112/final-verification.json",
+    "statement": "New tree must be approved; original b88793... tree and 704bd... source are historical, not current expectations.",
+    "restrictions": {
+      "commit": false,
+      "push": false,
+      "prCreation": false,
+      "providerCalls": false,
+      "hostedDatabaseChanges": false,
+      "allPaymentFlags": false
+    }
+  }
+}

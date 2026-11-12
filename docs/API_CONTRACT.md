@@ -192,7 +192,7 @@ Paths, request fields and success DTOs are unchanged. Two error responses are ad
   | Receive transfers | yes | no | no | no |
 
   A transfer already queued for a shop that is later suspended is held (not sent or failed) and resumes if the shop is approved again.
-- `POST /api/seller/payouts/onboarding` follows the same configuration rule as checkout. With both Stripe secrets set and payment safety activated it returns `{ url }` as before. In explicit local no-charge test mode (`NODE_ENV` development/test, `ALLOW_UNPAID_TEST_ORDERS=true`, both Stripe values empty) it returns `{ url: null }` as before. Any other configuration returns 503 `PAYMENTS_NOT_CONFIGURED` (or `PAYMENT_SAFETY_DISABLED`) and never marks the payout account active.
+- `POST /api/seller/payouts/onboarding` follows the same configuration rule as checkout. With both Stripe secrets set, payment safety and Connect safety separately activated, and the Connect journal/grants verified, it returns `{ url }` as before. In explicit local no-charge test mode (`NODE_ENV` development/test, `ALLOW_UNPAID_TEST_ORDERS=true`, both Stripe values empty) it returns `{ url: null }` as before. Any other configuration returns 503 `PAYMENTS_NOT_CONFIGURED` (or `PAYMENT_SAFETY_DISABLED`) and never marks the payout account active.
 
 ## Refunds and seller cancellation
 
@@ -224,3 +224,43 @@ The API refuses to start with unsafe configuration. Only an explicit `NODE_ENV=d
 - `JWT_SECRET` is required when deployed (at least 32 random characters, not a placeholder). Local environments may use the built-in development secret.
 - `CORS_ORIGINS` must list exact origins. `*` and `null` are rejected everywhere because the API allows credentials. Deployed origins must use HTTPS; with no value, no cross-origin caller is allowed.
 - Deployed refresh cookies must be `Secure` (default `SameSite=None`). `SameSite=None` always requires `COOKIE_SECURE=true`. Invalid values are errors, not silent fallbacks.
+
+
+## Connect onboarding safety (Phase 2 remediation, disabled by default)
+
+`POST /api/seller/payouts/onboarding` remains seller-only and returns `201 { data: { url } }`.
+The seller's authenticated shop determines the account; client-supplied account/shop IDs are ignored.
+
+Real Stripe onboarding additionally requires `CONNECT_ONBOARDING_SAFETY_ENABLED=true`, a verified Test Mode bundle,
+the reviewed Connect journal schema and exact restricted-role privileges. The default is **false**; a valid Stripe
+configuration alone no longer enables Connect onboarding. Explicit local no-charge simulation still returns `{ url: null }`
+under its existing restrictions. Clients cannot enable either mode.
+
+| HTTP | Error code | Client action |
+| --- | --- | --- |
+| 503 | `CONNECT_ONBOARDING_SAFETY_DISABLED` | Activation is pending; do not loop retries. |
+| 503 | `CONNECT_ONBOARDING_SCHEMA_REQUIRED` | Database readiness requires operator verification; no account request is sent. |
+| 503 | `STRIPE_TEST_CONFIGURATION_REQUIRED` | Local configuration/request initialization was refused before provider dispatch. |
+| 409 | `CONNECT_SETUP_IN_PROGRESS` | Another fenced attempt owns the lease; wait and retry the same endpoint. |
+| 409 | `CONNECT_RETRY_LATER` | Durable backoff is active; wait before retrying. |
+| 409 | `CONNECT_RECONCILIATION_REQUIRED` | Setup is unresolved or needs operator review. Never supply a new key or replacement account ID. |
+| 429 | `CONNECT_RATE_LIMITED` | Wait at least one minute. Each API instance allows 30 authenticated seller/shop requests per minute. |
+| 502 | `CONNECT_ACCOUNT_UNAVAILABLE` | Platform/account status could not be verified; retry later. |
+| 502 | `CONNECT_LINK_UNAVAILABLE` | The returned account link failed validation; retry setup for the same bound account. |
+
+The existing payment/authorization/provider error envelopes remain unchanged, including `PAYMENT_PROVIDER_ERROR`.
+An uncertainty response does not mean an account was not created. Retrying first searches the attested platform for
+immutable shop/operation metadata. A complete, timestamp-filtered search may permit replay only of the original frozen
+parameters and identical stored key within 23 hours of the immutable first dispatch intent. No/incomplete/ambiguous evidence outside that
+window requires operator reconciliation; a new operation/key is never an automatic fallback. A verified existing account
+can still be adopted after the replay window. Provider retry prohibition and parameter-change requirements force review.
+
+Post-claim local refusals return `409 CONNECT_RECONCILIATION_REQUIRED` and record the internal `not_sent` outcome; they do not expose transport diagnostics.
+
+`not_sent` describes only the latest account-creation dispatch refusal; it does not erase earlier uncertain attempts.
+Journal fields, keys, response hashes and provider error bodies are private and never added to this API's DTO.
+Fresh single-use onboarding links always refer to the immutable established account. A declined link request does not
+authorize another account creation. Multi-instance/global rate limits remain an activation dependency.
+### Connect dispatch and manual review invariants
+
+The claim timestamp is not the dispatch timestamp. An explicitly recorded never-dispatched operation may make its first account request using its original frozen parameters and key after a long preflight outage. Immediately before account POST, a committed restricted-role transaction records dispatch intent using the database clock. A crash after that boundary is uncertain even if fetch did not run. The 23-hour replay window never resets; absent or legacy telemetry cannot prove no dispatch. A review retry policy is sticky and requires separately owner-authorized recovery, including when the account is already bound. Ordinary retries cannot clear it.

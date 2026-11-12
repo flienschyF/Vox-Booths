@@ -1,0 +1,131 @@
+{
+  "format": "git-normalized-sha256-v2",
+  "baseline": "c25dfb0f8cab772537f8101be6f9de88610575b4",
+  "sourceDigest": "512ffeee3df2711424fb96a98f2e1611d4146abc661bfd98d60ba68506103798",
+  "scopeCount": 25,
+  "hashedFiles": 24,
+  "selfExcluded": "docs/STRIPE_CONNECT_PHASE2_FILES.json",
+  "patchFilesDigest": "ef2905eb487f61a5f8f7d67214f5bf481cbaf9fb73f12c16808eef010cded065",
+  "files": [
+    {
+      "file": "apps/api/.env.example",
+      "sha256": "48b6c8483f08ebd221e0b0beea9cf59557ae516307fb8cb53fe3e9d627f2d578",
+      "gitBlobOid": "dc0e465a7476c23da995afdf2d3aacb5b94c4cc4"
+    },
+    {
+      "file": "apps/api/package.json",
+      "sha256": "6a24bf1ebab9d5c798f2a60a7a418afcd0694a290ce44dadb0ddbdc1db52e5cc",
+      "gitBlobOid": "6d1136dde6874d3d39a07857adbbefd029a00081"
+    },
+    {
+      "file": "apps/api/src/lib/connect-onboarding.ts",
+      "sha256": "d3305299a1802f8bb6f8b8482d9d4318fce29782bc8ebf1579aa445e5b6da71b",
+      "gitBlobOid": "ecb02d1da72a184e26ff9a08878b95c75c463584"
+    },
+    {
+      "file": "apps/api/src/lib/connect-policy.ts",
+      "sha256": "75306b54468f9cbd2453ca038449aaa783f972108f5f5933126a9564fefca360",
+      "gitBlobOid": "a9dad12e8414e9c84f85b43c35e1cbb2a0b602a3"
+    },
+    {
+      "file": "apps/api/src/lib/connect-recovery-policy.ts",
+      "sha256": "85cf0a98034c3112e918c4732ce34517d9c4492f7708c32d7954cffcaeadd3f8",
+      "gitBlobOid": "2b1163a28c2c29235886e55fe6e2ff07e10ba6c9"
+    },
+    {
+      "file": "apps/api/src/lib/connect-store.ts",
+      "sha256": "329974e7f752682d43bf13c775857903afcab094b056a90072b43da2395e81b9",
+      "gitBlobOid": "2a7c16b897aafe9695691fa1a8201ba8a9a9393f"
+    },
+    {
+      "file": "apps/api/src/lib/env.ts",
+      "sha256": "4d4fdb078317271fbf04ad2102dbb3b54120ee58883dee066889d69b4b7e0557",
+      "gitBlobOid": "e652721c743098ada4f9bcbb3cef538917506786"
+    },
+    {
+      "file": "apps/api/src/lib/services.ts",
+      "sha256": "8f7aa31b9a46f0aae52474f99b31c8d217c939158538a00efdf2b0dce8be0196",
+      "gitBlobOid": "2e2ea07b3e8e036654316033937259897744567f"
+    },
+    {
+      "file": "apps/api/src/lib/stripe-webhooks.ts",
+      "sha256": "93a226f5d11ea71e3bf881c82705e6926befcc3182d52d689f952d059070b66b",
+      "gitBlobOid": "b369543ca9a2ed1ef836bd69b59cdc03468a68a5"
+    },
+    {
+      "file": "apps/api/src/routes/seller.ts",
+      "sha256": "3bcb302c0e3ca4dea024310869afc13904bd7f737b6eb933ac37eaf34c9eeeb3",
+      "gitBlobOid": "25aad146b39e01cfcdeeab6fca153f02f1fb8961"
+    },
+    {
+      "file": "apps/api/test/connect-restart-probe.ts",
+      "sha256": "c57a41de939ca3712c5bc7475c010fb932b42ea6019079e5cdc61251364807a0",
+      "gitBlobOid": "ac19ce8fdea15d823bb866c21678e1aee7d82707"
+    },
+    {
+      "file": "apps/api/test/connect-safety-postgres.ts",
+      "sha256": "f1566dcd24acf2d0cc47cb7f1e1ee561af67b82d4b802e49035a2c954ecc67d3",
+      "gitBlobOid": "eef71590f5c5718b0f4cd5bb11713cb2457ef5e0"
+    },
+    {
+      "file": "apps/api/test/connect-safety.cases.ts",
+      "sha256": "4bd25459fc32bbacab130727b0fc3ddfacebddfd835076a745e70a677774a9e1",
+      "gitBlobOid": "d01d36ac054a475f0b8bcf3184559ddb270ba329"
+    },
+    {
+      "file": "apps/api/test/connect-safety.test.ts",
+      "sha256": "c295182ceb2c1572efac77679759bb8f50047b7e226bb34498c95f1d35daeb8e",
+      "gitBlobOid": "63ab8ad0599f7bc6e69a8ae712ce17a65c7923a8"
+    },
+    {
+      "file": "apps/api/test/connect-transport.cases.ts",
+      "sha256": "b26ce24db9798d7938df32371aea1f6f79457a3e6bf1c23162f7777eeab51392",
+      "gitBlobOid": "304abfe912312292df13e238d1a2df83ed343a96"
+    },
+    {
+      "file": "apps/api/test/shop-status.cases.ts",
+      "sha256": "eb2216fd518df644e24b97d1f4ec197919b996a00d972099bfaee05d69484107",
+      "gitBlobOid": "ce48e9627335a65903309c9577e18099008e4442"
+    },
+    {
+      "file": "docs/API_CONTRACT.md",
+      "sha256": "75fdc4842bf9725a03a7b80d3d4229579de9b2a9c4e71e90e7173112778cb8b4",
+      "gitBlobOid": "132c3bfde494e7c1a0ccbe43aae67ae29453e349"
+    },
+    {
+      "file": "docs/STRIPE_CONNECT_PHASE2_EVIDENCE.json",
+      "sha256": "e09ac22026730c43ce3e85298f97ee0f9d56c7c470238457f3e7f601b9b53aa6",
+      "gitBlobOid": "afbab1e8e0f392c9c174b7b9fb7f2277643d096f"
+    },
+    {
+      "file": "docs/STRIPE_CONNECT_PHASE2_REVIEW.md",
+      "sha256": "9513122f1e0d889d213a6403644f8e1e2ee57b68a018189f137ccb01115caca9",
+      "gitBlobOid": "34e250a222f0b88f0892c430a2bd115c875f83d5"
+    },
+    {
+      "file": "docs/STRIPE_CONNECT_PHASE2_SOURCE_MANIFEST.json",
+      "sha256": "d77bf17a394a54043ce2bdf8e7a990e9c77c84784bc5e6052fe760d11d68a493",
+      "gitBlobOid": "41f1981fa79e81b49d5a131c6cd92c9196b779e4"
+    },
+    {
+      "file": "docs/database/proposals/CONNECT_ONBOARDING_OPERATIONS.sql",
+      "sha256": "cba49457619277522bd381daf72b5a028158660865e1f241004a6ca54fb2c4fc",
+      "gitBlobOid": "d64a5a005b853b879aca1aeb9bb2cfacc31e5052"
+    },
+    {
+      "file": "scripts/mvp-real-backend-runner.mjs",
+      "sha256": "f50f0cd2f77d600817cd74a99bcc4bb1bc2d40f2a48a82b035796549622fdaab",
+      "gitBlobOid": "be5f66627bccf7c297b77cf69ebb9dc5da57bd30"
+    },
+    {
+      "file": "scripts/mvp-seller-admin-browser.mjs",
+      "sha256": "37aa622987fd283fabebe87c7a62ac013fd6e6eec5ed3b7aeaed0b3abd4e94b9",
+      "gitBlobOid": "5cff964bcc93deeaf423281eb7b8afd1d12601eb"
+    },
+    {
+      "file": "scripts/verify-connect-manifests.mjs",
+      "sha256": "1ee1636804b0d074ccc33414d35ba3d20f6528d6d71fdd97700ff2b51ceeda23",
+      "gitBlobOid": "8c10ec962c2ab32c6420a6f435cc88ed051d20cf"
+    }
+  ]
+}
