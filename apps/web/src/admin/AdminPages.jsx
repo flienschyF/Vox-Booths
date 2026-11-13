@@ -1,5 +1,6 @@
 'use client'
-import { useState } from 'react'
+import { useState, useRef } from 'react'
+import { validateAdminReason, saveAdminUserChange, adminUserChangeError } from '../lib/adminUserChange'
 import { ArrowDown, ArrowUp, ClipboardList, DollarSign, Flag, Plus, Store, UserPlus } from 'lucide-react'
 import { api } from '../api'
 import { useResource, fieldErrors } from '../lib/useResource'
@@ -16,8 +17,8 @@ export function AdminUsers() {
   const { user: me } = useSession()
   const [q, setQ] = useState(''), [role, setRole] = useState('')
   const res = useResource(() => api.admin.users({ q, role }), [q, role])
-  const [adding, setAdding] = useState(false), [error, setError] = useState(null)
-  const update = async (u, body) => { setError(null); try { await api.admin.updateUser(u.id, body); res.reload() } catch (e) { setError(e) } }
+  const [adding, setAdding] = useState(false), [error, setError] = useState(null), [change, setChange] = useState(null)
+  const update = (user, body) => { setError(null); setChange({ user, body }) }
   const canStaff = can(me, 'staff:manage')
   return <>
     <DashTitle label="MARKETPLACE ADMIN / USERS" title="Users & staff" description="Find accounts, disable abusive users and manage who can access Marketplace Admin."
@@ -39,8 +40,20 @@ export function AdminUsers() {
         <td><DashBadge status={u.status} label={statusLabel(u.status)} /></td>
         <td>{u.id !== me?.id && (u.role !== 'admin' || canStaff) && <button className="vb-outline-button" onClick={() => update(u, { status: u.status === 'active' ? 'disabled' : 'active' })}>{u.status === 'active' ? 'Disable' : 'Enable'}</button>}</td>
       </tr>)}</tbody></table></div>{!list.length && <DashEmpty title="No users found" description="Try a different search." />}</DashCard>}</Async>
+    {change && <AdminUserChangeModal change={change} onClose={() => setChange(null)} onDone={() => { setChange(null); res.reload() }} />}
     {adding && <AddStaffModal onClose={() => setAdding(false)} onDone={() => { setAdding(false); res.reload() }} />}
   </>
+}
+function AdminUserChangeModal({ change, onClose, onDone }) {
+ const [reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(null),[attempted,setAttempted]=useState(false),locked=useRef(false)
+ const local=validateAdminReason(reason),failure=error?adminUserChangeError(error):{},field=failure.reason||(attempted?local:null)
+ const confirm=async()=>{setAttempted(true);if(locked.current||local)return;locked.current=true;setBusy(true);setError(null);try{await saveAdminUserChange(api.admin.updateUser,change.user.id,change.body,reason);onDone()}catch(e){setError(e)}finally{locked.current=false;setBusy(false)}}
+ return <ConfirmModal title="Confirm user change" detail={`Update ${change.user.email}. This reason is recorded in the audit log.`} confirmLabel={busy?'Saving…':'Save change'} confirmDisabled={busy||!!local} cancelDisabled={busy} onConfirm={confirm} onClose={()=>{if(!locked.current)onClose()}}>
+  <div className="vb-modal-field"><label htmlFor="admin-user-change-reason">Reason</label><textarea id="admin-user-change-reason" value={reason} onChange={e=>{setReason(e.target.value);setError(null)}} onBlur={()=>setAttempted(true)} minLength={5} maxLength={1000} rows={3} required aria-invalid={!!field} aria-describedby={field?'admin-change-reason-error':undefined}/></div>
+  {field&&<p id="admin-change-reason-error" className="vb-field-error" role="alert">{field}</p>}
+  <p className="vb-dash-body-copy">5–500 characters. Do not include passwords or payment details.</p>
+  {failure.message&&<p className="vb-form-error" role="alert">{failure.message} {failure.signIn&&<a href="/login">Sign in again</a>}</p>}
+ </ConfirmModal>
 }
 function AddStaffModal({ onClose, onDone }) {
   const [f, setF] = useState({ email: '', fullName: '', staffRole: 'support', password: '' }), [error, setError] = useState(null)
