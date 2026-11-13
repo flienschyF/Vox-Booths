@@ -1,6 +1,6 @@
 'use client'
 import { useState, useRef } from 'react'
-import { validateAdminReason, saveAdminUserChange, adminUserChangeError } from '../lib/adminUserChange'
+import { validateAdminReason, saveAdminUserChange, adminUserChangeError, adminUserChangeSignInPath } from '../lib/adminUserChange'
 import { ArrowDown, ArrowUp, ClipboardList, DollarSign, Flag, Plus, Store, UserPlus } from 'lucide-react'
 import { api } from '../api'
 import { useResource, fieldErrors } from '../lib/useResource'
@@ -9,6 +9,7 @@ import { Async, FieldError, FormAlert, statusLabel } from '../components/ui'
 import { formatCents, formatDate } from '../lib/format'
 import { can, STAFF_ROLE_LABEL } from '@voxbazaar/shared'
 import { useSession } from '../state/session'
+import { navigate } from '../lib/router'
 
 // Overview, Sellers & verification, Orders & refunds, Listings, Reports & reviews, Audit log and Settings live in their own .tsx files.
 
@@ -49,10 +50,10 @@ function AdminUserChangeModal({ change, onClose, onDone }) {
  const local=validateAdminReason(reason),failure=error?adminUserChangeError(error):{},field=failure.reason||(attempted?local:null)
  const confirm=async()=>{setAttempted(true);if(locked.current||local)return;locked.current=true;setBusy(true);setError(null);try{await saveAdminUserChange(api.admin.updateUser,change.user.id,change.body,reason);onDone()}catch(e){setError(e)}finally{locked.current=false;setBusy(false)}}
  return <ConfirmModal title="Confirm user change" detail={`Update ${change.user.email}. This reason is recorded in the audit log.`} confirmLabel={busy?'Saving…':'Save change'} confirmDisabled={busy||!!local} cancelDisabled={busy} onConfirm={confirm} onClose={()=>{if(!locked.current)onClose()}}>
-  <div className="vb-modal-field"><label htmlFor="admin-user-change-reason">Reason</label><textarea id="admin-user-change-reason" value={reason} onChange={e=>{setReason(e.target.value);setError(null)}} onBlur={()=>setAttempted(true)} minLength={5} maxLength={1000} rows={3} required aria-invalid={!!field} aria-describedby={field?'admin-change-reason-error':undefined}/></div>
+  <div className="vb-modal-field"><label htmlFor="admin-user-change-reason">Reason</label><textarea id="admin-user-change-reason" value={reason} onChange={e=>{setReason(e.target.value);setError(null)}} onBlur={()=>setAttempted(true)} minLength={5} maxLength={500} rows={3} required aria-invalid={!!field} aria-describedby={field?'admin-change-reason-error':undefined}/></div>
   {field&&<p id="admin-change-reason-error" className="vb-field-error" role="alert">{field}</p>}
   <p className="vb-dash-body-copy">5–500 characters. Do not include passwords or payment details.</p>
-  {failure.message&&<p className="vb-form-error" role="alert">{failure.message} {failure.signIn&&<a href="/login">Sign in again</a>}</p>}
+  {failure.message&&<p className="vb-form-error" role="alert">{failure.message} {failure.signIn&&<button type="button" onClick={()=>navigate(adminUserChangeSignInPath)}>Sign in again</button>}</p>}
  </ConfirmModal>
 }
 function AddStaffModal({ onClose, onDone }) {
