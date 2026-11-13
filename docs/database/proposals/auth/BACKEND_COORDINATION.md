@@ -7,7 +7,14 @@ For the backend team. The database side is proposed in this folder and tested lo
 - Access tokens must be invalidated **immediately** after logout: a `sid` claim plus database validation, see §3a.
 - The 10-second refresh window is accepted for testing only.
 
-**Coordination status:** the database team has no read access to the backend branches. Please share the P1 fix (branch name and PR link, or a ZIP) and answer §6, so 0009 is aligned to your design rather than added next to it.
+**Revision 5 (2026-11-13).** The functions below are now executable candidate migrations, applied by the repository's own executor in the tests. Plan, ordering, blockers: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Changes that affect the API:
+- **Shop review** goes through `review_shop(staff_session_token, shop_id, status, reason, featured)`. After 0010, `PATCH /api/admin/sellers/:id` can no longer update `shops.status`, `status_reason` or `featured`, or set a verification to `verified`, directly.
+- `set_user_status` and `become_seller` now return one row (`user_id, role, staff_role, status` / `user_id, role, shop_id`).
+- **Password reset:** `request_password_reset` and `complete_password_reset` are executable by `vb_app` only after the **0011 cutover** ([MAILER_CONTRACT.md](MAILER_CONTRACT.md)). Until then the reset routes stay behind their flag.
+- **Disabling an account** now ends its login sessions in the same transaction (trigger, including today's direct UPDATE). The `sid` check fails at once, and re-enabling never revives them (K24).
+- The forward migrations stay out of `manifest.json` until both teams have aligned and the owner approves. Please do not take numbers 0008–0012 in another branch.
+
+**Coordination status:** the database team has no read access to the backend branches. Please share the P1 fix and the session-revocation amendment (PR #65/#66: branch name, or a ZIP) and answer §6, so 0009 is aligned to your design rather than added next to it.
 
 ## 1. The P1 race, as reproduced on the database
 
@@ -45,12 +52,13 @@ All functions are `SECURITY DEFINER` and executable by `vb_app` only.
 | `login_allowed(email)` | boolean | none; false → 429 `RATE_LIMITED` (same message for every email) |
 | `record_login_failure(email)` | void | none |
 | `validate_access_session(sid, user_id)` | 0 or 1 row `user_id, role, staff_role, shop_id` | no row → 401 `UNAUTHENTICATED` |
+| `review_shop(staff_token, shop_id, status, reason, featured)` (rev. 5) | `shop_id, shop_status, shop_status_reason, shop_featured` | `42501 VBX_STAFF_SESSION_INVALID` → 401; `42501 VBX_FORBIDDEN` → 403; `22023 VBX_REASON_REQUIRED` / `VBX_INVALID` → 422; `P0002 VBX_NOT_FOUND` → 404 |
 | `issue_login_session(user_id)` | `session_id, refresh_token` | `42501 VBX_LOCKED` → 429; `42501 VBX_FORBIDDEN` → 403 `ACCOUNT_DISABLED` |
 | `rotate_login_session(refresh_token)` | 0 or 1 row `user_id, session_id, refresh_token` | no row → 401 `UNAUTHENTICATED` |
 | `logout_session(refresh_token)` | boolean (false = unknown token) | none; always clear the cookie |
 | `logout_all_sessions(refresh_token)` | number of sessions ended | none |
-| `request_password_reset(email)` | void | none; always the same 200 response |
-| `complete_password_reset(token, argon2id_hash)` | user id | `42501 VBX_INVALID_TOKEN` → 400 `INVALID_TOKEN`; `22023 VBX_INVALID` → 422 |
+| `request_password_reset(email)` (after 0011) | void | none; always the same 200 response |
+| `complete_password_reset(token, argon2id_hash)` (after 0011) | user id | `42501 VBX_INVALID_TOKEN` → 400 `INVALID_TOKEN`; `22023 VBX_INVALID` → 422 |
 
 ### Route sketch (the backend owns the code)
 
@@ -97,7 +105,9 @@ Details: [SUPABASE_LOGGING_REVIEW.md](SUPABASE_LOGGING_REVIEW.md).
 | 0008 | staff identity (TOTP, staff sessions), account functions, account shape rules | additive | AUD-01 `0008a` |
 | 0009 | session lineage and atomic rotation (**P1**), token guard, throttle, reset outbox | additive | refresh-tokens `0009a`, and **the backend's planned P1 migration** |
 | — | API release using the functions, plus the mail worker | code | — |
-| 0010 | revoke `vb_app`'s direct writes on `users` and all access to `refresh_tokens` | revocation | AUD-01 `0008b` and refresh-tokens `0009b` |
+| 0010 | revoke `vb_app`'s direct writes on `users`, all access to `refresh_tokens`, and shop review writes | revocation | AUD-01 `0008b` and refresh-tokens `0009b` |
+| 0011 | grant the reset functions to `vb_app` (mailer cutover) | grant | — |
+| 0012 | Option B, if accepted | — | — |
 
 **Rollback.**
 - Each step has a reverse draft, tested locally: reverse 0010, then 0009, then 0008 returns exactly to the 0001–0007 schema, and re-applying reproduces the same schema (**RB00–RB04**).
@@ -114,7 +124,7 @@ Details: [SUPABASE_LOGGING_REVIEW.md](SUPABASE_LOGGING_REVIEW.md).
 
 ## 5. What the backend change needs to include
 
-- Use the functions in section 3 for register (`issue_login_session` after insert), login, refresh, logout, seller apply, password reset and admin account changes (0008 functions).
+- Use the functions in section 3 for register (`issue_login_session` after insert), login, refresh, logout, seller apply, password reset, admin account changes and shop review (0008 functions, including `review_shop`).
 - Add a mail worker process with its own credentials (`vb_mailer`): loop `claim_outbox` → send → `complete_outbox`, or `fail_outbox` on error.
 - Add integration tests for the error mapping and for the race. The database side is already covered by L20–L22.
 - Feature-flag the switch, so a rollback of the API release does not need a database rollback.

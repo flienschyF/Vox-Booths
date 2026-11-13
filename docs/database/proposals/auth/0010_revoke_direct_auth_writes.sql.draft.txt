@@ -1,7 +1,10 @@
--- PROPOSAL ONLY. Proposed number 0010: REVOCATION (replaces the earlier 0008b and 0009b drafts). Apply only after 0008
--- and 0009 are applied AND the API release that uses their functions (and the mail worker) is live.
--- Reverse draft: 0010_revoke_direct_auth_writes.down.sql.draft.txt (re-grants; no data changes).
-DO $pre$
+-- CANDIDATE MIGRATION 0010: REVOCATION (revision 5). Not in apps/api/db/migrations/manifest.json yet; applied only by
+-- the local candidate executor (executor/). Apply only after 0008 and 0009 are applied AND the API release that uses
+-- their functions is live (the maintenance cutover in MAILER_CONTRACT.md §6 lists the checks).
+-- Reverse draft: 0010_revoke_direct_auth_writes.down.sql.draft.txt (operator script; re-grants, no data changes).
+CREATE FUNCTION voxbazaar.migration_0010_precheck() RETURNS void LANGUAGE plpgsql
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
 BEGIN
   IF to_regprocedure('voxbazaar.rotate_login_session(text)') IS NULL THEN RAISE EXCEPTION 'VBX_PREREQUISITE: apply 0009 first'; END IF;
   IF NOT EXISTS (SELECT 1 FROM voxbazaar.users u JOIN voxbazaar.staff_mfa m ON m.user_id = u.id AND m.confirmed_at IS NOT NULL
@@ -12,12 +15,39 @@ BEGIN
                SELECT 1 FROM voxbazaar.staff_mfa m WHERE m.user_id = u.id AND m.confirmed_at IS NOT NULL)) THEN
     RAISE EXCEPTION 'VBX_PREREQUISITE: some active staff have not confirmed a second factor yet';
   END IF;
+  IF EXISTS (SELECT 1 FROM voxbazaar.verifications v WHERE v.status NOT IN ('not_started', 'submitted', 'verified')) THEN
+    RAISE EXCEPTION 'VBX_PREREQUISITE: unexpected verification status; review before restricting verification writes';
+  END IF;
 END
-$pre$;
+$fn$;
+SELECT voxbazaar.migration_0010_precheck();
+
 -- AUD-01: accounts. vb_app may create only plain buyers and edit names; everything else goes through 0008 functions.
 REVOKE INSERT ON voxbazaar.users FROM vb_app;
 GRANT INSERT (id, email, password_hash, full_name, created_at) ON voxbazaar.users TO vb_app;
 REVOKE UPDATE (password_hash, role, staff_role, status, shop_id) ON voxbazaar.users FROM vb_app;
+
 -- Sessions and reset tokens: only through 0009 functions.
 REVOKE SELECT, INSERT, UPDATE ON voxbazaar.refresh_tokens FROM vb_app;
-ALTER TABLE voxbazaar.refresh_tokens ADD CONSTRAINT refresh_tokens_login_has_session CHECK (id NOT LIKE 'rt\_%' OR session_id IS NOT NULL);
+ALTER TABLE voxbazaar.refresh_tokens ADD CONSTRAINT refresh_tokens_login_has_session CHECK (left(id, 3) <> 'rt_' OR session_id IS NOT NULL);
+
+-- Seller privileges: a shop's review status, the reason shown to the seller and the featured flag are staff decisions
+-- (review_shop, 0008). The seller's own "Open Your Shop" insert keeps exactly the columns it uses today.
+REVOKE INSERT ON voxbazaar.shops FROM vb_app;
+GRANT INSERT (id, slug, owner_id, name, category, city, state, founding) ON voxbazaar.shops TO vb_app;
+REVOKE UPDATE (status, status_reason, featured) ON voxbazaar.shops FROM vb_app;
+-- Verification: the seller may submit (status 'submitted'); only review_shop (running as the owner) may mark it verified.
+REVOKE INSERT ON voxbazaar.verifications FROM vb_app;
+GRANT INSERT (shop_id) ON voxbazaar.verifications TO vb_app;
+CREATE FUNCTION voxbazaar.verifications_guard() RETURNS trigger LANGUAGE plpgsql
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+BEGIN
+  IF current_user <> 'vb_owner' AND NEW.status IS DISTINCT FROM OLD.status AND NEW.status <> 'submitted' THEN
+    RAISE EXCEPTION 'VBX_FORBIDDEN: only staff review (review_shop) can set verification status %', NEW.status USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END
+$fn$;
+CREATE TRIGGER verifications_guard BEFORE UPDATE OF status ON voxbazaar.verifications
+  FOR EACH ROW EXECUTE FUNCTION voxbazaar.verifications_guard();

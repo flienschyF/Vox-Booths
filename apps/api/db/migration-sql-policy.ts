@@ -56,13 +56,30 @@ function tokenize(sql: string): Token[] {
   return out
 }
 const words = (tokens: Token[]) => tokens.filter(t => t.kind === 'word').map(t => t.value)
+// Policy v2 (proposal, AUD-01/auth plan): inside a function body, SET is accepted only as the SET clause of an UPDATE
+// statement. Walking back from SET to the start of its statement (a semicolon, the body start, or a PL/pgSQL block word)
+// must find the word UPDATE. A SET that starts a statement (SET ROLE, SET search_path, IF ... THEN SET ...) stays refused,
+// and so does any mention of pg_settings (UPDATE pg_settings changes configuration like SET does).
+const STATEMENT_START = ['then', 'else', 'elsif', 'loop', 'begin', 'declare', 'exception']
+function setIsUpdateClause(tokens: Token[], at: number) {
+  for (let j = at - 1; j >= 0; j--) {
+    const t = tokens[j]!
+    if (t.kind === 'symbol' && t.value === ';') return false
+    if (t.kind !== 'word') continue
+    if (t.value === 'update') return true
+    if (STATEMENT_START.includes(t.value)) return false
+  }
+  return false
+}
 function inspect(tokens: Token[], body = false) {
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i]!
     if (t.kind === 'dollar') throw new Error('dollar-quoted SQL outside supported function body')
+    if (body && t.value === 'pg_settings') throw new Error('forbidden statement')
     if (t.kind !== 'word') continue
     if (['drop','truncate','commit','rollback','concurrently','do','execute','procedure'].includes(t.value) ||
-        (!body && t.value === 'begin') || (body && ['set','reset','set_config','function'].includes(t.value)) ||
+        (!body && t.value === 'begin') || (body && ['reset','set_config','function'].includes(t.value)) ||
+        (body && t.value === 'set' && !setIsUpdateClause(tokens, i)) ||
         (t.value === 'delete' && tokens[i + 1]?.kind === 'word' && tokens[i + 1]?.value === 'from'))
       throw new Error('forbidden statement')
   }
@@ -83,8 +100,22 @@ function functionPolicy(tokens: Token[]) {
     i++
   }
   symbol(')'); take('returns')
-  if (tokens[i]?.kind !== 'word' || !['trigger','void','integer','boolean'].includes(tokens[i]!.value)) throw new Error('unsupported return type')
-  i++
+  if (word('table')) {
+    // Policy v2: RETURNS TABLE (name type, ...) with simple names and (optionally schema-qualified) types only.
+    i++; symbol('(')
+    let columns = 0
+    while (tokens[i]?.value !== ')') {
+      if (!tokens[i] || !((tokens[i]!.kind === 'word' && !['default','select','as','setof'].includes(tokens[i]!.value)) ||
+          (tokens[i]!.kind === 'symbol' && ['.',','].includes(tokens[i]!.value)))) throw new Error('unsupported return column')
+      if (tokens[i]!.kind === 'word') columns++
+      i++
+    }
+    if (columns < 2) throw new Error('unsupported return column')   // at least one "name type" pair
+    symbol(')')
+  } else {
+    if (tokens[i]?.kind !== 'word' || !['trigger','void','integer','boolean','text','bigint'].includes(tokens[i]!.value)) throw new Error('unsupported return type')
+    i++
+  }
   let language = '', security = '', pinned = false, body: Token | undefined
   while (i < tokens.length) {
     if (word('language') && !language) {

@@ -13,5 +13,5 @@ SELECT id AS mid, payload->>'token' AS link FROM voxbazaar.claim_outbox(10) WHER
 SELECT voxbazaar.complete_password_reset(:'link', '$argon2id$v=19$m=65536,t=2,p=1$bmV3c2FsdA$bmV3aGFzaHZhbHVl') AS uid \gset
 SELECT CASE WHEN :'uid' = 'aud_support' AND (SELECT password_hash FROM users WHERE id = 'aud_support') = '$argon2id$v=19$m=65536,t=2,p=1$bmV3c2FsdA$bmV3aGFzaHZhbHVl' THEN 'ok: password changed' ELSE vbx_test.fail('password changed') END AS check;
 SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM login_sessions WHERE user_id = 'aud_support' AND revoked_at IS NULL) AND NOT EXISTS (SELECT 1 FROM staff_sessions WHERE user_id = 'aud_support' AND revoked_at IS NULL) THEN 'ok: all sessions ended' ELSE vbx_test.fail('all sessions ended') END AS check;
-SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM login_throttle WHERE email = 'aud-support@example.test') THEN 'ok: throttle cleared' ELSE vbx_test.fail('throttle cleared') END AS check;
+SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM login_throttle WHERE email = 'aud-support@example.test' AND (failures > 0 OR locked_until IS NOT NULL)) THEN 'ok: throttle cleared' ELSE vbx_test.fail('throttle cleared') END AS check;
 ROLLBACK;

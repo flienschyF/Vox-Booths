@@ -1,6 +1,15 @@
-# Authentication and account security: consolidated design for independent review (revision 4)
+# Authentication and account security: consolidated design for independent review (revision 5)
 
 Status: **proposals and local tests only**. Nothing is applied, nothing is in `migrations/` or `manifest.json`, no API code is changed, and no hosted Supabase change is made or approved.
+
+**Revision 5 (2026-11-13): executable candidates.** Start with [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md), which answers the owner's coordination request: approach, ordering and ownership, dependencies, blockers and deliverables. In short:
+- 0008–0011 now pass the repository's own migration SQL policy, with a minimal, tested policy v2;
+- they are applied by the **real executor** on disposable clusters (`executor/`);
+- every staff action derives its actor from an MFA-bound staff session, including **shop review**, which is new (`review_shop`), and a catalog verifier proves it;
+- a privilege collector and reviewed allow-lists cover every stage (`privileges/`);
+- reset functions are granted to `vb_app` only by the **0011 cutover**, after the mail worker has delivered a canary ([MAILER_CONTRACT.md](MAILER_CONTRACT.md)).
+
+Some sections below still describe revision 4; where they differ, IMPLEMENTATION_PLAN.md and the drafts are authoritative.
 
 This folder brings together, as one numbered plan:
 - **AUD-01** (staff identity, account privileges): `../aud-01/`
@@ -21,6 +30,10 @@ The aim is one design and one set of migrations for `users` and `refresh_tokens`
 | [PASSWORD_VERIFICATION_ASSESSMENT.md](PASSWORD_VERIFICATION_ASSESSMENT.md) | the options assessment requested earlier |
 | [MAIL_WORKER_RUNBOOK.md](MAIL_WORKER_RUNBOOK.md) | mail worker operation and recovery |
 | `../aud-01/` | staff identity details (0008), operator procedure |
+| [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | **revision 5:** plan, ordering, ownership, dependencies, blockers, deliverables |
+| [MAILER_CONTRACT.md](MAILER_CONTRACT.md) | **revision 5:** mailer contract, 0011 maintenance cutover, rollback and recovery |
+| [`privileges/`](privileges/README.md) | **revision 5:** privilege collector, allow-lists per stage, staff-function verifier |
+| [`executor/`](executor/apply-candidates.ts) | **revision 5:** local candidate executor using `apps/api/db` migration code; SHA-256 pins |
 | [TEST_RESULTS.md](TEST_RESULTS.md) | full output of `run-tests.sh` |
 
 **Owner decisions of 2026-11-13, as applied:**
@@ -53,20 +66,24 @@ Before this revision there were four drafts touching the same tables (`0008a`, `
 | **0008** | [`../aud-01/0008_staff_identity_additive.sql.draft.txt`](../aud-01/0008_staff_identity_additive.sql.draft.txt) | additive | account shape rules; staff TOTP and staff sessions; audited account functions; operator bootstrap and recovery. The password reset moved to 0009. |
 | **0009** | [`0009_session_lineage_auth_hardening.sql.draft.txt`](0009_session_lineage_auth_hardening.sql.draft.txt) | additive | session lineage and atomic rotation (P1); server-authoritative logout; reuse detection; token guard (RT02/RT04); sign-in throttle; session cap; reset links only through the mail outbox (RT03) |
 | — | API release (backend) | code | uses the functions; mail worker process; staff second factor |
-| **0010** | [`0010_revoke_direct_auth_writes.sql.draft.txt`](0010_revoke_direct_auth_writes.sql.draft.txt) | revocation | `vb_app` may only create plain buyers and edit names on `users`, and has no direct access to `refresh_tokens` (RT01/RT03/RT05 surface removed). It refuses while staff lack a second factor. |
+| **0010** | [`0010_revoke_direct_auth_writes.sql.draft.txt`](0010_revoke_direct_auth_writes.sql.draft.txt) | revocation | `vb_app` may only create plain buyers and edit names on `users`, and has no direct access to `refresh_tokens` (RT01/RT03/RT05 surface removed). Shop review status, reason and featured flag, and a `verified` verification, become staff-only (rev. 5). It refuses while staff lack a second factor. |
+| **0011** | [`0011_password_reset_cutover.sql.draft.txt`](0011_password_reset_cutover.sql.draft.txt) | grant | rev. 5: grants the two reset functions to `vb_app` in the mailer maintenance window; refuses until a reset mail has been delivered by the worker |
+| 0012 | Option B (not drafted) | — | closes RT01, only if the owner accepts the spike |
 
 The numbers are proposals; the backend team is asked to confirm them ([BACKEND_COORDINATION.md](BACKEND_COORDINATION.md) §6).
 
-SHA-256 of the drafts:
+SHA-256 of the drafts (revision 5; forward ones are also pinned in `executor/candidates.json`):
 
 | File | SHA-256 |
 | --- | --- |
-| 0008 | `890a10f5a6efebdb8ff4f71c5e0cbae695d7eac247a9c9d5d192a48bd25ce01c` |
-| 0009 | `6b9eb7133de80296cb594e70cf853db12aecf1471b3a2f30375b49748726f1c6` |
-| 0010 | `c66d4b2d0c9f9827df4b7965c87968c9260a0c6940b8a1948cc728722969c612` |
-| 0008 reverse | `e30ace851f95f5a724f1bcaf710fbaeb05cb690987b43c3b3d49ba2b86db7238` |
-| 0009 reverse | `31c288c4b756d8006b269a108ac3b4f49fe2c387b5ececdc93b0ea3027370bc9` |
-| 0010 reverse | `f57d06a5c0acb06d3d0f4ff14d9d902a0ddc345c3cbb3401ade2a2951285c990` |
+| 0008 | `19fa1c3a30b24ae144cb9c254a8287753ed8c8430b59909bf76674a620206584` |
+| 0009 | `de65737c85f8285f9afb42498f13809440bd5e482a71435ca4475b4c0ea15d86` |
+| 0010 | `1f9edc3d2e720fbb691fb25abe99f57ee5b7b15229fa370f3bea7f365609365e` |
+| 0011 | `4f28e22683c154ea537055b1fcda6d6da2a0d4d95edde921d69e3a70fbd5e4c9` |
+| 0008 reverse | `3416ef33b3f47a2bcbd0055c114c14e715186c4b43f8ef25a307ad924269d7c7` |
+| 0009 reverse | `7c96b246ae0de3fa9b4a661ba6bc9ad230548754c85d7c0e829c5a83175d0fbd` |
+| 0010 reverse | `5e6692745271595048136781dc67dda4842c806372d9104230da19afc2e817e1` |
+| 0011 reverse | `9760bf71bef3532411d54a9d3a6a6505aae0aa077a6c6e08437258207c70a6a6` |
 
 ## 3. Status of the findings
 
@@ -76,16 +93,17 @@ SHA-256 of the drafts:
 | P1 logout-vs-refresh race | P1 | **closed** (L19 reproduces today's race; L20–L22 show the fix) |
 | RT03 reset token generation | High | **closed**: the link exists only in the database and the mail worker (E01–E04, E15–E18, Z02) |
 | RT02 free lifetimes / RT04 revived sessions / RT05 readable hashes / RT06 unlimited sessions | Medium / Low | **closed** (G01–G05, Z03–Z04, K09) |
-| RT01 session creation | High | **OPEN, tracked in the risk register; Option C is interim, not for production**. Narrowed: Sessions can only be created through `issue_login_session`, which is throttled, capped, audited for staff and refuses disabled accounts; staff power also needs TOTP. Code running as `vb_app` can still call it for a buyer or seller id. Full closure: Option B, spike done and feasible (OPTION_B_SPIKE.md); an implementation draft (0011) awaits owner acceptance of the spike. |
+| RT01 session creation | High | **OPEN, tracked in the risk register; Option C is interim, not for production**. Narrowed: Sessions can only be created through `issue_login_session`, which is throttled, capped, audited for staff and refuses disabled accounts; staff power also needs TOTP. Code running as `vb_app` can still call it for a buyer or seller id. Full closure: Option B, spike done and feasible (OPTION_B_SPIKE.md); an implementation draft (now numbered 0012) awaits owner acceptance of the spike. |
 
 ## 4. Privilege model after 0010
 
 | Object | `vb_app` (API) | `vb_mailer` (mail worker) | `vb_migrator` / operator |
 | --- | --- | --- | --- |
 | `users` | SELECT; INSERT (id, email, password_hash, full_name, created_at); UPDATE (full_name) | none | through migrations |
-| account changes | `become_seller`, `set_user_status`, `set_staff_role`, `create_staff_user`, `reset_staff_mfa`, staff MFA and session functions (0008) | none | `bootstrap_super_admin`, `operator_issue_staff_enrollment` (owner only, `session_user` checked) |
+| account and seller changes | `become_seller`, `set_user_status`, `set_staff_role`, `create_staff_user`, `reset_staff_mfa`, `review_shop` (rev. 5), staff MFA and session functions (0008) | none | `bootstrap_super_admin`, `operator_issue_staff_enrollment` (owner only, `session_user` checked) |
 | `refresh_tokens`, `login_sessions`, `login_throttle` | none directly; `validate_access_session`, `issue_login_session`, `rotate_login_session`, `logout_session`, `logout_all_sessions`, `login_allowed`, `record_login_failure` | none | — |
-| `password_resets`, `mail_outbox` | none directly; `request_password_reset`, `complete_password_reset` | `claim_outbox`, `complete_outbox`, `fail_outbox` | — |
+| `shops`, `verifications` (rev. 5) | INSERT of the columns the seller route uses; no UPDATE of `status`, `status_reason`, `featured`; a verification can only be set to `submitted` | none | — |
+| `password_resets`, `mail_outbox` | none directly; `request_password_reset`, `complete_password_reset` **only after 0011** | `claim_outbox`, `complete_outbox`, `fail_outbox` | — |
 | `staff_mfa`, `staff_sessions` | none directly | none | — |
 
 The new role `vb_mailer` (`LOGIN NOINHERIT`, no other rights) is created by the operator in the bootstrap roles script, like `vb_app`. 0009 refuses until it exists (M03).
@@ -93,7 +111,7 @@ The new role `vb_mailer` (`LOGIN NOINHERIT`, no other rights) is created by the 
 ## 5. Rollback strategy
 
 - **Before 0010.** Roll back the API release only. Both drafts are additive and today's statements still work, tested after 0008 and 0009 (C01–C06, Y01–Y04).
-- **Reverse drafts, applied in reverse order.** 0010 reverse re-grants the privileges, with no data change. 0009 reverse drops lineage, throttle and outbox; tokens are kept. 0008 reverse drops staff MFA and functions; accounts are kept.
+- **Reverse drafts, applied in reverse order (0011 → 0010 → 0009 → 0008).** They are operator scripts, not forward migrations: the repository policy forbids DROP and DELETE in migrations on purpose. Each one refuses unless its migration is the latest in `schema_migrations`, and removes that history row, so the executor sees a clean prefix afterwards (RB03b). 0011 reverse revokes the reset grants. 0010 reverse re-grants the privileges, with no data change. 0009 reverse drops lineage, throttle and outbox; tokens are kept. 0008 reverse drops staff MFA and functions; accounts are kept.
   - Each reverse draft refuses the wrong order (RB00).
   - Tested locally: each reversal returns exactly to the previous schema fingerprint, down to the 0001–0007 baseline, and re-applying reproduces the same schema (RB01–RB04).
 - **Preference.** As in the migration plan, a forward fix is preferred. Reverse drafts need written owner approval naming the file and its SHA-256.
@@ -124,30 +142,26 @@ Also note the Log Explorer retention. If any value differs, the functions must n
 
 ## 7. Tests (local only)
 
-Run `run-tests.sh` on a new empty cluster. It runs:
-1. the 0001–0007 baseline with existing accounts and tokens;
+Run `run-tests.sh` on a new empty cluster (revision 5: forward steps through the repository executor). It runs:
+1. the 0001–0007 baseline with existing accounts and tokens, and its privilege allow-list;
 2. 0008 → 0009 → staff enrollment → stage A cases;
 3. the P1 control;
-4. 0010 → stage B cases;
-5. the concurrency tests;
-6. the earlier evidence again;
-7. the full rollback round trip.
+4. 0010 → stage B cases; the verifier's negative control;
+5. the 0011 cutover (refused before the canary, applied after it) → stage C cases;
+6. the concurrency tests;
+7. the earlier evidence again;
+8. the full rollback round trip (0011 → 0008), then the executor re-applies everything.
 
-Full output: [TEST_RESULTS.md](TEST_RESULTS.md).
+**Result of revision 5: 303 PASS, 0 FAIL.** Full output: [TEST_RESULTS.md](TEST_RESULTS.md).
 
-| Group | Cases | Stage A (0008+0009) | Stage B (+0010) |
-| --- | --- | --- | --- |
-| AUD-01 (accounts, staff identity, forged actors, admin workflows, Support limits, seller onboarding, bootstrap) | `../aud-01/tests`: C, O, X, W, F, B, P | 60/60 | 64/64 |
-| Session lineage, logout, reuse detection, cap | K01–K14 | 14/14 | 14/14 |
-| Access-token revocation (`sid`), including the 10-second window | K15–K23 | 9/9 | 9/9 |
-| Throttle and enumeration | Q01–Q07 | 7/7 | 7/7 |
-| Reset outbox, mail worker isolation and failure handling | E01–E18 | 18/18 | 18/18 |
-| Token guard | G01–G05 | 5/5 | 5/5 |
-| Today's statements still work | Y01–Y05 | 5/5 | — |
-| Direct access closed; life cycle still works | Z01–Z05 | — | 5/5 |
-| Apply guards (pgcrypto, bad data, `vb_mailer`, staff without second factor) | M00–M06 | 7/7 | — |
-| TOTP correctness (RFC 6238 / 4648, independent Python check) | T00–T02 | 3/3 | — |
-| P1 race: today (control) and with 0009 | L19, L20–L22 | L19 reproduced | 3/3 |
-| Two mail workers at once; two Super Admins at once | L23, L01 | — | 2/2 |
-| Earlier evidence (PR #61 probes, RT probes) | V01, V02 | — | 5/5 |
-| Rollback round trip | RB00–RB04 | — | 5/5 |
+| Group | Cases | Result |
+| --- | --- | --- |
+| AUD-01 accounts, staff identity, forged actors, admin workflows, Support limits, seller onboarding, **shop review**, bootstrap | `../aud-01/tests` (C, O, X, W, F, B, P) | stage A 66/66, stage B 73/73 |
+| Sessions, `sid` revocation (incl. K24 disable/re-enable), throttle, reset outbox and mail worker, token guard, legacy and closed paths | `tests` (K, Q, E, G, Y, Z) | stage A 59/59, B 59/59, C 2/2 |
+| Executor, prechecks, cutover | M-1, M00–M09 | 11/11 |
+| Privilege allow-lists per stage, including after each rollback | PV0007–PV0011 | 7/7 |
+| Staff-function verifier, negative control | SF0008–SF0011, SF-neg | 5/5 |
+| TOTP correctness; permission parity with `packages/shared` | T00–T03 | 4/4 |
+| P1 race (today's control, then fixed); two mail workers; two Super Admins | L19, L20–L23, L01 | L19 reproduced; 5/5 |
+| Earlier evidence (PR #61 probes, RT probes) | V01, V02 | 5/5 |
+| Rollback round trip | RB00–RB04 | 7/7 |

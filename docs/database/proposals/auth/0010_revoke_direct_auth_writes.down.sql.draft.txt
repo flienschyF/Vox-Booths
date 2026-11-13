@@ -1,11 +1,22 @@
--- REVERSE DRAFT for proposed 0010. Restores today's vb_app privileges exactly; no data changes. Run as the executor
--- would (vb_migrator, SET LOCAL ROLE vb_owner, one transaction), only with written owner approval.
+-- REVERSE DRAFT for candidate 0010 (operator script, not a forward migration; see the 0011 reverse for how to run it).
+-- Restores today's vb_app privileges exactly; no data changes. Removes the 0010 history row.
 DO $g$ BEGIN
-  IF to_regprocedure('voxbazaar.rotate_login_session(text)') IS NULL THEN RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: 0009 is not present'; END IF;
+  IF (SELECT max(id) FROM voxbazaar.schema_migrations) IS DISTINCT FROM '0010' THEN
+    RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: latest applied migration is %, not 0010; reverse the later ones first',
+      (SELECT max(id) FROM voxbazaar.schema_migrations);
+  END IF;
 END $g$;
+DROP TRIGGER verifications_guard ON voxbazaar.verifications;
+DROP FUNCTION voxbazaar.verifications_guard(), voxbazaar.migration_0010_precheck();
+REVOKE INSERT (shop_id) ON voxbazaar.verifications FROM vb_app;
+GRANT INSERT ON voxbazaar.verifications TO vb_app;
+REVOKE INSERT (id, slug, owner_id, name, category, city, state, founding) ON voxbazaar.shops FROM vb_app;
+GRANT INSERT ON voxbazaar.shops TO vb_app;
+GRANT UPDATE (status, status_reason, featured) ON voxbazaar.shops TO vb_app;
 ALTER TABLE voxbazaar.refresh_tokens DROP CONSTRAINT refresh_tokens_login_has_session;
 GRANT SELECT, INSERT ON voxbazaar.refresh_tokens TO vb_app;
 GRANT UPDATE (revoked_at) ON voxbazaar.refresh_tokens TO vb_app;
 REVOKE INSERT (id, email, password_hash, full_name, created_at) ON voxbazaar.users FROM vb_app;
 GRANT INSERT ON voxbazaar.users TO vb_app;
 GRANT UPDATE (password_hash, role, staff_role, status, shop_id) ON voxbazaar.users TO vb_app;
+DELETE FROM voxbazaar.schema_migrations WHERE id = '0010';

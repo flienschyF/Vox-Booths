@@ -69,5 +69,5 @@ Status: **spike results, not an implementation proposal.** Owner decision 2026-1
 ## 5. Open points before an implementation proposal
 
 - **Backend:** confirm the API runtime pin (Bun ≥ 1.4.4) and CI equivalence test, the async usage, and how the login route is restructured (two DB calls: read salt and parameters, then present the digest).
-- **Database:** a draft (proposed **0011**, after 0010) with `user_credentials`, `login_with_digest`, an in-place migration of existing hashes, and tests. It will be drafted only after the owner accepts these spike results.
-- **Owner:** decide whether RT01 must be closed before production, which would make 0011 part of the launch plan.
+- **Database:** a draft (proposed **0012**, after the 0011 reset cutover) with `user_credentials`, `login_with_digest`, an in-place migration of existing hashes, and tests. It will be drafted only after the owner accepts these spike results.
+- **Owner:** decide whether RT01 must be closed before production, which would make 0012 part of the launch plan.

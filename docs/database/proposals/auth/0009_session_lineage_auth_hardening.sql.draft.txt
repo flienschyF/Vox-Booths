@@ -1,25 +1,33 @@
--- PROPOSAL ONLY. Proposed number 0009. Not a migration, not in manifest.json, never loaded by any command.
--- ADDITIVE: today's API keeps working (tests C10-C13). Requires 0008 and the role vb_mailer (operator bootstrap).
--- Plan, numbering, rollback and backend contract: docs/database/proposals/auth/README.md, BACKEND_COORDINATION.md.
+-- CANDIDATE MIGRATION 0009 (revision 5). Not in apps/api/db/migrations/manifest.json yet; applied only by the local
+-- candidate executor (executor/), through the repository's own executeMigrations() and SQL policy.
+-- ADDITIVE: today's API keeps working (tests C10-C13, Y01-Y04). Requires 0008 and the role vb_mailer (operator bootstrap).
+-- Plan, ownership, numbering and rollback: IMPLEMENTATION_PLAN.md; backend contract: BACKEND_COORDINATION.md.
 --
 -- Closes or narrows, once the API uses these functions and 0010 has revoked direct access:
 --   P1 logout-vs-refresh race (backend finding): session lineage (login_sessions), atomic rotation under a lock on the
 --      session, server-authoritative logout that also kills tokens issued by a concurrent refresh.
+--   Session revocation amendment: every way an account loses access (logout, sign out everywhere, password reset,
+--      disable, theft detection, session cap) revokes the login_sessions row, so validate_access_session (the "sid"
+--      check on every request) fails at once, and a later re-enable never revives an old session (K24).
 --   RT03 (High) password-reset token generation: links are created by the database and handed ONLY to the mail worker.
+--      vb_app gets NO execute right on the reset functions here: they are granted by 0011 once the mail worker is live.
 --   RT02 / RT04 (Medium): fixed lifetimes and creation time; a token can only be revoked, once.
---   RT01 (High) session minting: sessions only through issue_login_session (after the API's Argon2id check), rotation
---      or registration; audited, throttled, capped. Fully closing RT01 needs the decision in
---      PASSWORD_VERIFICATION_ASSESSMENT.md (not approved yet), so RT01 is NARROWED here, not closed.
+--   RT01 (High) session minting: NARROWED (Option C, development and validation only; see RISK_REGISTER.md).
 -- Password verification stays in the API with Argon2id (owner decision): no plain password ever reaches the database.
 
-DO $pre$
+CREATE FUNCTION voxbazaar.migration_0009_precheck() RETURNS void LANGUAGE plpgsql
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
 BEGIN
-  IF to_regprocedure('voxbazaar.staff_actor(text,text[])') IS NULL THEN RAISE EXCEPTION 'VBX_PREREQUISITE: apply 0008 first'; END IF;
+  IF to_regprocedure('voxbazaar.staff_actor(text,text)') IS NULL OR to_regprocedure('voxbazaar.review_shop(text,text,text,text,boolean)') IS NULL THEN
+    RAISE EXCEPTION 'VBX_PREREQUISITE: apply 0008 first';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'vb_mailer') THEN
     RAISE EXCEPTION 'VBX_PREREQUISITE: role vb_mailer must exist (operator bootstrap step)';
   END IF;
 END
-$pre$;
+$fn$;
+SELECT voxbazaar.migration_0009_precheck();
 
 -- 1. Session lineage. One login_sessions row per sign-in on one device; every refresh token belongs to one.
 CREATE TABLE voxbazaar.login_sessions (
@@ -40,8 +48,8 @@ CREATE INDEX refresh_tokens_session_idx ON voxbazaar.refresh_tokens (session_id)
 -- Backfill: every existing login token becomes its own session (pr_ reset tokens have no session).
 INSERT INTO voxbazaar.login_sessions (id, user_id, created_at, last_rotated_at, revoked_at, revoked_reason)
 SELECT 'ls_' || id, user_id, created_at, created_at, revoked_at, CASE WHEN revoked_at IS NULL THEN NULL ELSE 'expired' END
-  FROM voxbazaar.refresh_tokens WHERE id LIKE 'rt\_%';
-UPDATE voxbazaar.refresh_tokens SET session_id = 'ls_' || id WHERE id LIKE 'rt\_%';
+  FROM voxbazaar.refresh_tokens WHERE left(id, 3) = 'rt_';
+UPDATE voxbazaar.refresh_tokens SET session_id = 'ls_' || id WHERE left(id, 3) = 'rt_';
 
 -- 2. Guard (RT02, RT04) and lineage for tokens still inserted directly by today's API (each becomes its own session).
 CREATE FUNCTION voxbazaar.refresh_tokens_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
@@ -52,13 +60,13 @@ BEGIN
     NEW.created_at := now();
     IF NEW.id !~ '^(rt|pr)_' THEN RAISE EXCEPTION 'VBX_TOKEN_POLICY: unknown token kind %', NEW.id USING ERRCODE = '23514'; END IF;
     IF NEW.revoked_at IS NOT NULL OR NEW.replaced_by IS NOT NULL OR NEW.expires_at <= now() OR NEW.expires_at > now() +
-       (CASE WHEN NEW.id LIKE 'pr\_%' THEN interval '1 hour 5 minutes' ELSE interval '30 days 5 minutes' END) THEN
+       (CASE WHEN left(NEW.id, 3) = 'pr_' THEN interval '1 hour 5 minutes' ELSE interval '30 days 5 minutes' END) THEN
       RAISE EXCEPTION 'VBX_TOKEN_POLICY: token lifetime outside policy' USING ERRCODE = '23514';
     END IF;
-    IF NEW.id LIKE 'pr\_%' AND NEW.session_id IS NOT NULL THEN
+    IF left(NEW.id, 3) = 'pr_' AND NEW.session_id IS NOT NULL THEN
       RAISE EXCEPTION 'VBX_TOKEN_POLICY: reset tokens have no session' USING ERRCODE = '23514';
     END IF;
-    IF NEW.id LIKE 'rt\_%' AND NEW.session_id IS NULL THEN
+    IF left(NEW.id, 3) = 'rt_' AND NEW.session_id IS NULL THEN
       INSERT INTO voxbazaar.login_sessions (id, user_id) VALUES ('ls_' || NEW.id, NEW.user_id);
       NEW.session_id := 'ls_' || NEW.id;
     END IF;
@@ -112,8 +120,8 @@ CREATE INDEX mail_outbox_pending_idx ON voxbazaar.mail_outbox (id) WHERE sent_at
 REVOKE ALL ON voxbazaar.login_sessions, voxbazaar.login_throttle, voxbazaar.password_resets, voxbazaar.mail_outbox FROM PUBLIC;
 
 -- 4. Internal helpers (owner only).
-CREATE FUNCTION voxbazaar.norm_email(p text) RETURNS text LANGUAGE sql IMMUTABLE
-  SET search_path = pg_catalog, pg_temp AS $$ SELECT lower(btrim(coalesce(p, ''))) $$;
+CREATE FUNCTION voxbazaar.norm_email(p text) RETURNS text LANGUAGE sql
+  SET search_path = pg_catalog, voxbazaar, pg_temp AS $$ SELECT lower(btrim(coalesce(p, ''))) $$;
 
 CREATE FUNCTION voxbazaar.revoke_login_session_row(p_session_id text, p_reason text) RETURNS void LANGUAGE sql
   SET search_path = pg_catalog, voxbazaar, pg_temp
@@ -129,33 +137,43 @@ AS $$
   UPDATE voxbazaar.refresh_tokens SET revoked_at = now() WHERE user_id = p_user_id AND revoked_at IS NULL;
 $$;
 
-CREATE FUNCTION voxbazaar.new_refresh_token(p_user_id text, p_session_id text, OUT token_id text, OUT raw text) LANGUAGE plpgsql
+CREATE FUNCTION voxbazaar.new_refresh_token(p_user_id text, p_session_id text)
+  RETURNS TABLE (token_id text, raw_token text) LANGUAGE plpgsql
   SET search_path = pg_catalog, voxbazaar, pg_temp
 AS $fn$
+DECLARE raw text := voxbazaar.new_token(); tid text := 'rt_' || substr(voxbazaar.new_token(), 1, 24);
 BEGIN
-  raw := voxbazaar.new_token();
-  token_id := 'rt_' || substr(voxbazaar.new_token(), 1, 24);
   INSERT INTO voxbazaar.refresh_tokens (id, user_id, token_hash, expires_at, session_id)
-  VALUES (token_id, p_user_id, voxbazaar.token_hash(raw), now() + interval '30 days', p_session_id);
+  VALUES (tid, p_user_id, voxbazaar.token_hash(raw), now() + interval '30 days', p_session_id);
+  RETURN QUERY SELECT tid, raw;
 END
 $fn$;
 
 -- 5. Sign-in throttle (10 failures per 15 minutes per email). Same behaviour for existing and unknown emails.
-CREATE FUNCTION voxbazaar.login_allowed(p_email text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+CREATE FUNCTION voxbazaar.login_allowed(p_email text) RETURNS boolean LANGUAGE sql SECURITY DEFINER
   SET search_path = pg_catalog, voxbazaar, pg_temp
 AS $$ SELECT NOT EXISTS (SELECT 1 FROM voxbazaar.login_throttle WHERE email = voxbazaar.norm_email(p_email) AND locked_until > now()) $$;
 
 CREATE FUNCTION voxbazaar.record_login_failure(p_email text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, voxbazaar, pg_temp
 AS $fn$
-DECLARE e text := voxbazaar.norm_email(p_email); n integer;
+DECLARE e text := voxbazaar.norm_email(p_email); n integer; attempt integer;
 BEGIN
   IF e = '' OR length(e) > 320 THEN RETURN; END IF;
-  INSERT INTO voxbazaar.login_throttle AS t (email, failures, window_started_at) VALUES (e, 1, now())
-  ON CONFLICT (email) DO UPDATE SET
-    failures = CASE WHEN t.window_started_at < now() - interval '15 minutes' THEN 1 ELSE t.failures + 1 END,
-    window_started_at = CASE WHEN t.window_started_at < now() - interval '15 minutes' THEN now() ELSE t.window_started_at END
-  RETURNING failures INTO n;
+  -- Update first; insert only for a new email. Two first failures at once: the loser of the unique race retries the update.
+  FOR attempt IN 1 .. 2 LOOP
+    UPDATE voxbazaar.login_throttle t SET
+      failures = CASE WHEN t.window_started_at < now() - interval '15 minutes' THEN 1 ELSE t.failures + 1 END,
+      window_started_at = CASE WHEN t.window_started_at < now() - interval '15 minutes' THEN now() ELSE t.window_started_at END
+     WHERE t.email = e RETURNING t.failures INTO n;
+    EXIT WHEN FOUND;
+    BEGIN
+      INSERT INTO voxbazaar.login_throttle (email, failures, window_started_at) VALUES (e, 1, now());
+      n := 1;
+      EXIT;
+    EXCEPTION WHEN unique_violation THEN NULL;
+    END;
+  END LOOP;
   IF n >= 10 THEN
     UPDATE voxbazaar.login_throttle SET locked_until = now() + interval '15 minutes', failures = 0, window_started_at = now()
      WHERE email = e;
@@ -179,14 +197,14 @@ BEGIN
   IF NOT voxbazaar.login_allowed(u.email) THEN
     RAISE EXCEPTION 'VBX_LOCKED: too many failed sign-ins; try again later' USING ERRCODE = '42501';
   END IF;
-  DELETE FROM voxbazaar.login_throttle WHERE email = u.email;
+  UPDATE voxbazaar.login_throttle lt SET failures = 0, locked_until = NULL, window_started_at = now() WHERE lt.email = u.email;
   PERFORM voxbazaar.revoke_login_session_row(s.id, 'session_cap') FROM (
     SELECT ls.id FROM voxbazaar.login_sessions ls WHERE ls.user_id = u.id AND ls.revoked_at IS NULL
      ORDER BY ls.last_rotated_at DESC, ls.created_at DESC OFFSET 19) s;
   INSERT INTO voxbazaar.login_sessions (id, user_id, created_at, last_rotated_at) VALUES (sid, u.id, clock_timestamp(), clock_timestamp());
-  t := voxbazaar.new_refresh_token(u.id, sid);
+  SELECT * INTO t FROM voxbazaar.new_refresh_token(u.id, sid);
   IF u.role = 'admin' THEN INSERT INTO voxbazaar.audit_log (actor, action) VALUES (u.email, 'Staff sign-in'); END IF;
-  RETURN QUERY SELECT sid, t.raw;
+  RETURN QUERY SELECT sid, t.raw_token;
 END
 $fn$;
 
@@ -200,7 +218,7 @@ CREATE FUNCTION voxbazaar.rotate_login_session(p_refresh_token text)
 AS $fn$
 DECLARE tok voxbazaar.refresh_tokens; ls voxbazaar.login_sessions; u voxbazaar.users; nt record; rotated_at timestamptz;
 BEGIN
-  SELECT * INTO tok FROM voxbazaar.refresh_tokens r WHERE r.token_hash = voxbazaar.token_hash(coalesce(p_refresh_token, '')) AND r.id LIKE 'rt\_%';
+  SELECT * INTO tok FROM voxbazaar.refresh_tokens r WHERE r.token_hash = voxbazaar.token_hash(coalesce(p_refresh_token, '')) AND left(r.id, 3) = 'rt_';
   IF NOT FOUND OR tok.session_id IS NULL THEN RETURN; END IF;
   SELECT * INTO ls FROM voxbazaar.login_sessions s WHERE s.id = tok.session_id FOR UPDATE;
   SELECT * INTO tok FROM voxbazaar.refresh_tokens r WHERE r.id = tok.id;            -- re-read under the session lock
@@ -216,10 +234,10 @@ BEGIN
     RETURN;
   END IF;
   IF tok.expires_at <= now() THEN PERFORM voxbazaar.revoke_login_session_row(ls.id, 'expired'); RETURN; END IF;
-  nt := voxbazaar.new_refresh_token(u.id, ls.id);
+  SELECT * INTO nt FROM voxbazaar.new_refresh_token(u.id, ls.id);
   UPDATE voxbazaar.refresh_tokens r SET revoked_at = now(), replaced_by = nt.token_id WHERE r.id = tok.id;
   UPDATE voxbazaar.login_sessions s SET last_rotated_at = clock_timestamp() WHERE s.id = ls.id;
-  RETURN QUERY SELECT u.id, ls.id, nt.raw;
+  RETURN QUERY SELECT u.id, ls.id, nt.raw_token;
 END
 $fn$;
 
@@ -259,7 +277,7 @@ $fn$;
 -- means 401, so a logout, sign-out-everywhere, password reset, disable, reuse detection or session cap ends access
 -- tokens at once, not after their 15 minutes. One primary-key lookup plus one users row; returns what requireUser needs.
 CREATE FUNCTION voxbazaar.validate_access_session(p_session_id text, p_user_id text)
-  RETURNS TABLE (user_id text, role text, staff_role text, shop_id text) LANGUAGE sql STABLE SECURITY DEFINER
+  RETURNS TABLE (user_id text, role text, staff_role text, shop_id text) LANGUAGE sql SECURITY DEFINER
   SET search_path = pg_catalog, voxbazaar, pg_temp
 AS $$
   SELECT u.id, u.role, u.staff_role, u.shop_id
@@ -291,7 +309,7 @@ CREATE FUNCTION voxbazaar.complete_password_reset(p_token text, p_password_hash 
 AS $fn$
 DECLARE uid text; e text;
 BEGIN
-  IF p_password_hash IS NULL OR p_password_hash !~ '^\$argon2id\$v=19\$m=[0-9]+,t=[0-9]+,p=[0-9]+\$[A-Za-z0-9+/]+\$[A-Za-z0-9+/]+$' THEN
+  IF p_password_hash IS NULL OR p_password_hash !~ '^[$]argon2id[$]v=19[$]m=[0-9]+,t=[0-9]+,p=[0-9]+[$][A-Za-z0-9+/]+[$][A-Za-z0-9+/]+$' THEN
     RAISE EXCEPTION 'VBX_INVALID: password hash must be an Argon2id PHC string' USING ERRCODE = '22023';
   END IF;
   UPDATE voxbazaar.password_resets SET used_at = now()
@@ -302,7 +320,7 @@ BEGIN
   PERFORM voxbazaar.revoke_all_login_sessions(uid, 'password_reset');
   UPDATE voxbazaar.refresh_tokens SET revoked_at = now() WHERE user_id = uid AND revoked_at IS NULL;   -- legacy pr_/rt_ rows
   UPDATE voxbazaar.staff_sessions SET revoked_at = now() WHERE staff_sessions.user_id = uid AND revoked_at IS NULL;
-  DELETE FROM voxbazaar.login_throttle WHERE email = e;
+  UPDATE voxbazaar.login_throttle lt SET failures = 0, locked_until = NULL, window_started_at = now() WHERE lt.email = e;
   INSERT INTO voxbazaar.audit_log (actor, action) VALUES (e, 'Password reset by email link');
   RETURN uid;
 END
@@ -350,10 +368,26 @@ BEGIN
 END
 $fn$;
 
--- 9. Grants.
+-- 9. Session revocation amendment: disabling an account (through set_user_status, or today's direct UPDATE before 0010)
+-- revokes every login session and staff session in the same transaction. Re-enabling never revives them (K24).
+CREATE FUNCTION voxbazaar.users_disable_revokes_sessions() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+BEGIN
+  IF NEW.status = 'disabled' AND OLD.status IS DISTINCT FROM 'disabled' THEN
+    PERFORM voxbazaar.revoke_all_login_sessions(NEW.id, 'disabled');
+    UPDATE voxbazaar.staff_sessions x SET revoked_at = now() WHERE x.user_id = NEW.id AND x.revoked_at IS NULL;
+  END IF;
+  RETURN NULL;
+END
+$fn$;
+CREATE TRIGGER users_disable_revokes_sessions AFTER UPDATE OF status ON voxbazaar.users
+  FOR EACH ROW EXECUTE FUNCTION voxbazaar.users_disable_revokes_sessions();
+
+-- 10. Grants. The reset functions (request_password_reset, complete_password_reset) get NO grant here: while no mail
+-- worker delivers reset links, vb_app must not be able to queue them (owner item 4). 0011 grants them at cutover.
 GRANT EXECUTE ON FUNCTION voxbazaar.login_allowed(text), voxbazaar.record_login_failure(text), voxbazaar.issue_login_session(text),
   voxbazaar.validate_access_session(text, text),
-  voxbazaar.rotate_login_session(text), voxbazaar.logout_session(text), voxbazaar.logout_all_sessions(text),
-  voxbazaar.request_password_reset(text), voxbazaar.complete_password_reset(text, text) TO vb_app;
+  voxbazaar.rotate_login_session(text), voxbazaar.logout_session(text), voxbazaar.logout_all_sessions(text) TO vb_app;
 GRANT USAGE ON SCHEMA voxbazaar TO vb_mailer;
 GRANT EXECUTE ON FUNCTION voxbazaar.claim_outbox(integer), voxbazaar.complete_outbox(bigint), voxbazaar.fail_outbox(bigint, text) TO vb_mailer;

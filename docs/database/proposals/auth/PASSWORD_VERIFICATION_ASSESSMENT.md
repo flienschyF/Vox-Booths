@@ -101,5 +101,5 @@ The expected safe values are documented in [README.md](README.md) §6.
 ## 7. Decision requested
 
 1. Confirm Option C as the interim (it is what 0009 implements).
-2. Approve a backend spike for Option B (library choice, equivalence test, CPU). If it succeeds, Option B becomes the next proposal (0011), closing RT01.
+2. Approve a backend spike for Option B (library choice, equivalence test, CPU). If it succeeds, Option B becomes the next proposal (now numbered 0012; 0011 is the password-reset cutover), closing RT01.
 3. Confirm Option A stays withdrawn.

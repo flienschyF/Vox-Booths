@@ -1,4 +1,10 @@
-# AUD-01 remediation proposal: user privileges (revision 3)
+# AUD-01 remediation proposal: user privileges (revision 5)
+
+> **Revision 5 (2026-11-13):** 0008 is now an **executable candidate migration**, accepted by the repository SQL policy and applied by the real executor in the tests ([`../auth/IMPLEMENTATION_PLAN.md`](../auth/IMPLEMENTATION_PLAN.md)).
+> - `staff_actor(session_token, permission)` takes a permission name (`staff:manage`, `users:manage`, `sellers:review`, the same role lists as `packages/shared` `PERMISSIONS`) instead of an array of roles.
+> - **Seller privileges:** new `review_shop(session_token, shop_id, status, reason, featured)` for Marketplace Admin shop approval. 0010 makes shop status, reason, featured flag and a `verified` verification staff-only (W19–W21, X25–X26, C07, P11–P14).
+> - `set_user_status` and `become_seller` return a row (`RETURNS TABLE`); `operator_issue_staff_enrollment` always takes two arguments.
+> - A catalog verifier checks that every staff function derives its actor from an MFA-bound staff session (`../auth/privileges/`).
 
 > **Revision 3 (2026-11-12):** this proposal is now part of the integrated plan in [`../auth/README.md`](../auth/README.md):
 > - **Numbering:** `0008a` → **0008**; `0008b` is merged into **0010**, together with the refresh-token revocation.

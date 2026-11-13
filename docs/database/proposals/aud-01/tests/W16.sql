@@ -2,5 +2,5 @@
 -- Runs in its own transaction and is rolled back.
 BEGIN;
 SET LOCAL ROLE vb_owner;
-SELECT voxbazaar.operator_issue_staff_enrollment('aud_super_1');
+SELECT voxbazaar.operator_issue_staff_enrollment('aud_super_1', NULL);
 ROLLBACK;
