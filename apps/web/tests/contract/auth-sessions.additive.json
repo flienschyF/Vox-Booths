@@ -15,6 +15,9 @@
     ],
     "ACCOUNT_CONFLICT": [
       409
+    ],
+    "PASSWORD_RESET_UNAVAILABLE": [
+      503
     ]
   },
   "clientOnlyCodes": [

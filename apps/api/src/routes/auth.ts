@@ -70,7 +70,8 @@ export function authRoutes(router:Router){
   return{signedOut:true}
  })
  r.get('/api/auth/me',ctx=>requireUser(ctx))
- r.post('/api/auth/password-reset',async ctx=>{limit(ctx,'reset',5);await sql`select request_password_reset(${String(ctx.body?.email||'').trim().toLowerCase()})`;return{sent:true}})
+ // No approved delivery worker: deny uniformly BEFORE lookup, token generation or queue writes.
+ r.post('/api/auth/password-reset',()=>fail(503,'PASSWORD_RESET_UNAVAILABLE','Password reset is temporarily unavailable. Please try again later.'))
  r.post('/api/auth/password-reset/confirm',async ctx=>{
   limit(ctx,'reset-confirm');const{token,password}=ctx.body||{};if(!isStrongPassword(password))invalid([{field:'password',message:'At least 8 characters with a letter and a number'}])
   try{await sql`select complete_password_reset(${String(token||'')},${await hashPassword(password)})`}catch(e:any){if(databaseSqlState(e)==='42501')fail(400,'INVALID_TOKEN','This reset link is invalid or expired.');throw e}

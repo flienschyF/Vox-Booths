@@ -1,11 +1,10 @@
 'use client'
 // My Shop Dashboard › Account. Only what the API supports today: account details are read-only
-// (there is no profile-update endpoint), password changes go through the existing reset email.
-import { useState } from 'react'
+// (there is no profile-update endpoint), password-reset requests are explicitly unavailable until reviewed delivery exists.
 import { BadgeCheck, ChevronRight, CreditCard, KeyRound, LogOut, Store, Truck } from 'lucide-react'
 import { api } from '../api'
 import { useResource } from '../lib/useResource'
-import { Async, FormAlert } from '../components/ui'
+import { Async } from '../components/ui'
 import { useSession } from '../state/session'
 import { config } from '../config'
 import { href, navigate } from '../lib/router'
@@ -16,12 +15,6 @@ const SHOP_STATUS: Record<string, string> = { approved: 'Live', pending: 'Under 
 export function SellerSettings() {
   const { user, logout } = useSession()
   const res = useResource<any>(() => api.seller.dashboard(), [])
-  const [reset, setReset] = useState<{ state: 'idle' | 'busy' | 'sent'; error: any }>({ state: 'idle', error: null })
-  const sendReset = async () => {
-    if (!user) return
-    setReset({ state: 'busy', error: null })
-    try { await api.auth.requestPasswordReset(user.email); setReset({ state: 'sent', error: null }) } catch (error) { setReset({ state: 'idle', error }) }
-  }
   const row = 'flex min-h-14 items-center gap-3 border-b border-line text-sm no-underline last:border-0 hover:text-vb-link'
   return <div className="flex flex-col gap-5">
     <PageHeader title="Account" description="Your sign-in details and where to manage each part of your shop." />
@@ -35,10 +28,8 @@ export function SellerSettings() {
           <p className="m-0 mt-3 text-xs leading-relaxed text-muted">Changing your name or email isn’t available in the dashboard yet.</p>
         </Panel>
         <Panel title="Password">
-          <p className="m-0 text-sm leading-relaxed text-muted">We’ll email a secure link to {user?.email || 'your address'}. The link expires in 1 hour.</p>
-          {reset.error && <div className="mt-3"><FormAlert error={reset.error} /></div>}
-          <p role="status" className={'m-0 mt-3 rounded-xl bg-success-wash px-4 py-3 text-sm font-semibold text-success ' + (reset.state === 'sent' ? '' : 'sr-only')}>{reset.state === 'sent' ? `Reset link sent to ${user?.email}.` : ''}</p>
-          <button type="button" className="vbx-btn-outline mt-4 min-h-12" onClick={sendReset} disabled={reset.state === 'busy' || reset.state === 'sent'}><KeyRound size={16} aria-hidden="true" /> {reset.state === 'busy' ? 'Sending…' : reset.state === 'sent' ? 'Link sent' : 'Email me a reset link'}</button>
+          <p role="status" className="m-0 text-sm leading-relaxed text-muted">Password reset is temporarily unavailable. Reset emails cannot be requested right now. Please try again later.</p>
+          <button type="button" className="vbx-btn-outline mt-4 min-h-12" disabled><KeyRound size={16} aria-hidden="true" /> Reset unavailable</button>
         </Panel>
         <Panel title="Sign out">
           <p className="m-0 text-sm text-muted">Sign out of VoxBazaar on this device.</p>

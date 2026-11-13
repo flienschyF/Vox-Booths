@@ -97,13 +97,9 @@ export function RegisterPage({ params }) {
 }
 
 export function ForgotPasswordPage() {
-  const [email, setEmail] = useState(''), [sent, setSent] = useState(false), [error, setError] = useState(null)
-  const submit = async (e) => { e.preventDefault(); setError(null); try { await api.auth.requestPasswordReset(email); setSent(true) } catch (err) { setError(err) } }
-  return <AuthLayout title="Reset your password" subtitle="We’ll email you a link to choose a new password.">
-    {sent ? <div className="vx-message" role="status">If an account exists for <b>{email}</b>, a reset link is on its way. The link expires in 1 hour.</div>
-      : <form onSubmit={submit} className="vx-auth-form">{error && <div className="vx-error" role="alert">{error.message}</div>}
-        <Field label="Email address" id="forgot-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <button className="vx-button vx-button-primary" type="submit">Send reset link</button></form>}
+  return <AuthLayout title="Reset your password" subtitle="Password reset is temporarily unavailable.">
+    <div className="vx-message" role="status">Reset emails cannot be requested right now. Please try again later.</div>
+    <button className="vx-button vx-button-primary" type="button" disabled>Reset unavailable</button>
     <p className="vx-auth-switch"><a href={href('/login')}>Back to sign in</a></p>
   </AuthLayout>
 }
