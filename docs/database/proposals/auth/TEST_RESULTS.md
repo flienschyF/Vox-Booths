@@ -1,6 +1,6 @@
 # Integrated auth proposals (0008, 0009, 0010): test results
 
-Run: 2026-11-12 with `run-tests.sh` on a new local PostgreSQL 16 cluster (pgcrypto in schema `extensions`, as on Supabase). No hosted database was contacted. Each case line shows `id/stage` (A = after 0008 + 0009, B = after 0010); error cases show the database's message.
+Run: 2026-11-13 with `run-tests.sh` on a new local PostgreSQL 16 cluster (pgcrypto in schema `extensions`, as on Supabase). No hosted database was contacted. Each case line shows `id/stage` (A = after 0008 + 0009, B = after 0010); error cases show the database's message.
 
 ```
 == Baseline 0001-0007 with existing accounts and sessions; operator creates vb_mailer
@@ -169,6 +169,15 @@ PASS K12/A | stage=AB | role=vb_migrator | expect=ok | Lineage is recorded: each
 PASS K13/A | stage=AB | role=vb_app | expect=error (permission denied) | vb_app cannot read or edit sessions directly
     -> ERROR:  permission denied for table login_sessions
 PASS K14/A | stage=AB | role=vb_app | expect=ok | A random string never refreshes or logs anything out
+PASS K15/A | stage=AB | role=vb_app | expect=ok | Access tokens end at logout: the sid validates before and fails immediately after
+PASS K16/A | stage=AB | role=vb_app | expect=ok | Inside the 10-second window nothing restores a logged-out session: neither the old nor the new token, nor the sid
+PASS K17/A | stage=AB | role=vb_app | expect=ok | A sid only validates together with its own user (sub)
+PASS K18/A | stage=AB | role=vb_migrator | expect=ok | Disabling an account ends its access tokens at once
+PASS K19/A | stage=AB | role=vb_migrator | expect=ok | Theft detection (reuse after 10 s) ends access tokens of that session at once
+PASS K20/A | stage=AB | role=vb_migrator | expect=ok | A completed password reset ends every access token
+PASS K21/A | stage=AB | role=vb_app | expect=ok | Sign out everywhere ends the access tokens of every device
+PASS K22/A | stage=AB | role=vb_app | expect=ok | A legitimate refresh keeps the same sid valid and returns the current role
+PASS K23/A | stage=AB | role=vb_migrator | expect=ok | The session cap ends the access tokens of the session it revokes
 PASS Q01/A | stage=AB | role=vb_app | expect=ok | A legitimate user who mistypes 3 times then signs in: allowed, and the counter is cleared
 PASS Q02/A | stage=AB | role=vb_app | expect=error (VBX_LOCKED) | After 10 failures in 15 minutes sign-in is locked, even with the right password
     -> ERROR:  VBX_LOCKED: too many failed sign-ins; try again later
@@ -183,7 +192,7 @@ PASS Y02/A | stage=A | role=vb_app | expect=ok | Legacy rotateRefresh (UPDATE th
 PASS Y03/A | stage=A | role=vb_app | expect=ok | Legacy logout (revoke by hash) still works
 PASS Y04/A | stage=A | role=vb_app | expect=ok | Legacy reset-link INSERT (1 hour) still works and gets no session
 PASS Y05/A | stage=A | role=vb_app | expect=ok | Existing tokens were backfilled into sessions and still rotate through the new function
-# auth stage A: total=49 pass=49 fail=0
+# auth stage A: total=58 pass=58 fail=0
 == L19 control: the P1 race with today's statements (rotateRefresh vs revokeRefresh), before 0010
 INFO L19 reproduced: the logout matched nothing and the token issued by the racing refresh is still valid
 == 0010 (revocation)
@@ -351,6 +360,15 @@ PASS K12/B | stage=AB | role=vb_migrator | expect=ok | Lineage is recorded: each
 PASS K13/B | stage=AB | role=vb_app | expect=error (permission denied) | vb_app cannot read or edit sessions directly
     -> ERROR:  permission denied for table login_sessions
 PASS K14/B | stage=AB | role=vb_app | expect=ok | A random string never refreshes or logs anything out
+PASS K15/B | stage=AB | role=vb_app | expect=ok | Access tokens end at logout: the sid validates before and fails immediately after
+PASS K16/B | stage=AB | role=vb_app | expect=ok | Inside the 10-second window nothing restores a logged-out session: neither the old nor the new token, nor the sid
+PASS K17/B | stage=AB | role=vb_app | expect=ok | A sid only validates together with its own user (sub)
+PASS K18/B | stage=AB | role=vb_migrator | expect=ok | Disabling an account ends its access tokens at once
+PASS K19/B | stage=AB | role=vb_migrator | expect=ok | Theft detection (reuse after 10 s) ends access tokens of that session at once
+PASS K20/B | stage=AB | role=vb_migrator | expect=ok | A completed password reset ends every access token
+PASS K21/B | stage=AB | role=vb_app | expect=ok | Sign out everywhere ends the access tokens of every device
+PASS K22/B | stage=AB | role=vb_app | expect=ok | A legitimate refresh keeps the same sid valid and returns the current role
+PASS K23/B | stage=AB | role=vb_migrator | expect=ok | The session cap ends the access tokens of the session it revokes
 PASS Q01/B | stage=AB | role=vb_app | expect=ok | A legitimate user who mistypes 3 times then signs in: allowed, and the counter is cleared
 PASS Q02/B | stage=AB | role=vb_app | expect=error (VBX_LOCKED) | After 10 failures in 15 minutes sign-in is locked, even with the right password
     -> ERROR:  VBX_LOCKED: too many failed sign-ins; try again later
@@ -369,13 +387,15 @@ PASS Z03/B | stage=B | role=vb_app | expect=error (permission denied) | RT05: vb
 PASS Z04/B | stage=B | role=vb_app | expect=error (permission denied) | RT04: vb_app cannot update tokens
     -> ERROR:  permission denied for table refresh_tokens
 PASS Z05/B | stage=B | role=vb_app | expect=ok | After 0010 the whole legitimate session life cycle still works through functions
-# auth stage B: total=49 pass=49 fail=0
+# auth stage B: total=58 pass=58 fail=0
 == Concurrency (two real sessions each)
 PASS L20 P1 race, refresh first: logout waits for the rotation, then also kills the token the refresh just issued
 PASS L21 P1 race, logout first: the waiting refresh gets nothing
 PASS L22 two tabs refresh the same token at once: one rotation, the other gets nothing, the session stays alive
 PASS L23 two mail workers claim at the same time: disjoint mails (2 + 2), none sent twice
 PASS L01 two Super Admins demote each other at once: one commits, the other gets VBX_LAST_SUPER_ADMIN, one Super Admin remains
+== Cost of the per-request access-token check (validate_access_session), informational
+INFO PERF validate_access_session: 0.086 ms per call inside the database (2000 calls, local PostgreSQL 16; network round trip not included)
 == Earlier evidence re-checked after 0010
 PASS V01 PR #61 probes: S14 (vb_app changes users.role) now denied; the other 31 unchanged
 PASS V02 RT01 (refresh-token review) now refused
@@ -385,7 +405,22 @@ PASS V02 RT04 (refresh-token review) now refused
 == Rollback round trip (schema fingerprints, migration history excluded)
 PASS RB00 0009 reverse refuses while 0010 is applied
 PASS RB01 0010 reversed: schema and privileges equal the post-0009 state
-PASS RB02 0009 reversed: equal to post-0008 (tokens kept: 10)
+PASS RB02 0009 reversed: equal to post-0008 (tokens kept: 12)
 PASS RB03 0008 reversed: equal to the 0001-0007 baseline (accounts kept: 13)
 PASS RB04 re-applying 0008, 0009 (staff re-enrolled) and 0010 reproduces the same schema
+```
+
+## Option B spike (`spike/run-spike.sh`, separate enrolled local replica)
+
+```
+EQUAL chars= 15 bytes= 15 m=65536 t=2 p=1 salt=32B digest=32B wrong-password-differs=true
+EQUAL chars= 17 bytes= 22 m=65536 t=2 p=1 salt=32B digest=32B wrong-password-differs=true
+EQUAL chars=202 bytes=202 m=65536 t=2 p=1 salt=32B digest=32B wrong-password-differs=true
+EQUAL chars=  8 bytes=  8 m=65536 t=2 p=1 salt=32B digest=32B wrong-password-differs=true
+EQUAL chars= 24 bytes= 24 m=65536 t=2 p=1 salt=32B digest=32B wrong-password-differs=true
+EQUAL chars= 11 bytes= 25 m=65536 t=2 p=1 salt=32B digest=32B wrong-password-differs=true
+Bun.password.verify still accepts the stored string: true
+PERF per login: node:crypto argon2 (async) 107.1 ms vs Bun.password.verify 115.7 ms; 4 concurrent: 274 ms wall, 248 timer ticks (event loop not blocked if ticks > 0)
+RESULT 6/6 raw digests equal to Bun.password's; runtime Bun 1.4.4
+SQL split: 6/6 PHC strings -> readable '$argon2id$v=19$m=..,t=..,p=..$<salt>$' + verifier equal to SHA-256(API digest)
 ```

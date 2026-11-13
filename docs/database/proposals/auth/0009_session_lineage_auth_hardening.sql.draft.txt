@@ -254,6 +254,20 @@ BEGIN
 END
 $fn$;
 
+-- Access-token revocation (owner requirement: immediate invalidation after logout). Every access token (JWT) carries
+-- the session id as claim "sid" next to "sub". On EVERY authenticated request the API calls this function; no row
+-- means 401, so a logout, sign-out-everywhere, password reset, disable, reuse detection or session cap ends access
+-- tokens at once, not after their 15 minutes. One primary-key lookup plus one users row; returns what requireUser needs.
+CREATE FUNCTION voxbazaar.validate_access_session(p_session_id text, p_user_id text)
+  RETURNS TABLE (user_id text, role text, staff_role text, shop_id text) LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $$
+  SELECT u.id, u.role, u.staff_role, u.shop_id
+    FROM voxbazaar.login_sessions s JOIN voxbazaar.users u ON u.id = s.user_id
+   WHERE s.id = p_session_id AND s.user_id = p_user_id AND s.revoked_at IS NULL
+     AND s.last_rotated_at > now() - interval '30 days' AND u.status = 'active'
+$$;
+
 -- 7. Password reset through the mail outbox (RT03). The API never receives the link.
 CREATE FUNCTION voxbazaar.request_password_reset(p_email text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, voxbazaar, pg_temp
@@ -338,6 +352,7 @@ $fn$;
 
 -- 9. Grants.
 GRANT EXECUTE ON FUNCTION voxbazaar.login_allowed(text), voxbazaar.record_login_failure(text), voxbazaar.issue_login_session(text),
+  voxbazaar.validate_access_session(text, text),
   voxbazaar.rotate_login_session(text), voxbazaar.logout_session(text), voxbazaar.logout_all_sessions(text),
   voxbazaar.request_password_reset(text), voxbazaar.complete_password_reset(text, text) TO vb_app;
 GRANT USAGE ON SCHEMA voxbazaar TO vb_mailer;

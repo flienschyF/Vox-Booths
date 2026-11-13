@@ -1,5 +1,10 @@
 # Assessment: where should passwords be verified?
 
+> **Owner decisions (2026-11-13):**
+> - Option C is approved as the interim, for development and validation only; RT01 stays open in [RISK_REGISTER.md](RISK_REGISTER.md).
+> - Option B is approved for a feasibility spike, and the spike was run: [OPTION_B_SPIKE.md](OPTION_B_SPIKE.md). 6/6 Argon2id digests are equal with no new dependency, and existing hashes can be split in SQL.
+> - Option A stays withdrawn.
+
 Status: **assessment for an owner decision**. The owner did not approve database-level password verification (revision 2.1, bcrypt in PostgreSQL). That design has been **withdrawn** from the drafts: 0009 keeps Argon2id verification in the API and never sends a plain password to the database.
 
 The question this document answers: how do we close **RT01** (code running as `vb_app` can create a login session for any account) without weakening authentication or adding needless complexity?

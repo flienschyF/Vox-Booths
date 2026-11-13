@@ -136,6 +136,11 @@ left=$(P vb_app -At -c "SELECT count(*) FROM users WHERE staff_role = 'super_adm
   pass "L01 two Super Admins demote each other at once: one commits, the other gets $(grep -v COMMITTED <<<"$a
 $b"), one Super Admin remains" || failc "L01 $a | $b | $left"
 
+echo "== Cost of the per-request access-token check (validate_access_session), informational"
+T=$(new_session aud_seller_a); SID=$(P vb_app -At -c "SELECT session_id FROM voxbazaar.issue_login_session('aud_seller_a')")
+ms=$(P vb_app -At -c "\\timing off" -c "DO \$\$ DECLARE t0 timestamptz := clock_timestamp(); n int; BEGIN FOR i IN 1..2000 LOOP SELECT count(*) INTO n FROM voxbazaar.validate_access_session('$SID', 'aud_seller_a'); END LOOP; RAISE NOTICE 'MS:%', round(extract(epoch FROM clock_timestamp() - t0) * 1000 / 2000, 3); END \$\$;" 2>&1 | grep -o 'MS:[0-9.]*' | cut -d: -f2)
+echo "INFO PERF validate_access_session: ${ms} ms per call inside the database (2000 calls, local PostgreSQL 16; network round trip not included)"
+
 echo "== Earlier evidence re-checked after 0010"
 vp=0; s14=""
 for f in "$AUDIT"/validation/[SI][0-9][0-9].sql; do

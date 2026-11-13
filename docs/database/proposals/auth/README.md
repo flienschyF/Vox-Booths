@@ -1,4 +1,4 @@
-# Authentication and account security: integrated migration plan (revision 3)
+# Authentication and account security: consolidated design for independent review (revision 4)
 
 Status: **proposals and local tests only**. Nothing is applied, nothing is in `migrations/` or `manifest.json`, no API code is changed, and no hosted Supabase change is made or approved.
 
@@ -8,6 +8,31 @@ This folder brings together, as one numbered plan:
 - **The backend's P1 logout-vs-refresh race**
 
 The aim is one design and one set of migrations for `users` and `refresh_tokens`, not three competing ones.
+
+## 0. Review package (revision 4, 2026-11-13)
+
+| Document | What it is |
+| --- | --- |
+| this README | the consolidated design: numbering, stages, privilege model, rollback, tests |
+| [RISK_REGISTER.md](RISK_REGISTER.md) | open and closed risks; **RT01 stays open and tracked** (Option C is interim, not production) |
+| [BACKEND_COORDINATION.md](BACKEND_COORDINATION.md) | the contract with the backend, including the `sid` access-token revocation (§3a) and credential handling (§3b) |
+| [SUPABASE_LOGGING_REVIEW.md](SUPABASE_LOGGING_REVIEW.md) | approved read-only review of the hosted logging configuration; requirements R1–R3, latent risks L1–L2 |
+| [OPTION_B_SPIKE.md](OPTION_B_SPIKE.md) | feasibility spike for closing RT01: Argon2id compatible, no new dependency, performance and security boundaries |
+| [PASSWORD_VERIFICATION_ASSESSMENT.md](PASSWORD_VERIFICATION_ASSESSMENT.md) | the options assessment requested earlier |
+| [MAIL_WORKER_RUNBOOK.md](MAIL_WORKER_RUNBOOK.md) | mail worker operation and recovery |
+| `../aud-01/` | staff identity details (0008), operator procedure |
+| [TEST_RESULTS.md](TEST_RESULTS.md) | full output of `run-tests.sh` |
+
+**Owner decisions of 2026-11-13, as applied:**
+
+| Decision | Applied |
+| --- | --- |
+| Option C approved as interim for development and validation, not production; RT01 tracked | `RISK_REGISTER.md`: RT01 open, blocks production unless the owner decides otherwise |
+| Option B approved for a feasibility spike; Argon2id model unchanged | `OPTION_B_SPIKE.md`; no draft, no code change |
+| Supabase logging: strictly read-only review | done: one `SELECT` on settings, nothing changed, no credential values, no project reference in the report |
+| One unified session-lineage implementation with the backend | 0009 is the single proposal; `BACKEND_COORDINATION.md` asks for the backend's P1 branch so the two align before any number is fixed |
+| Immediate access-token invalidation after logout: `sid` claim plus database validation | 0009 `validate_access_session`; tests K15–K23 |
+| The 10-second window is accepted for testing only and must never issue a token or restore authentication after logout | K01, K16, L21, L22; `RISK_REGISTER.md` G1 |
 
 ## 1. Owner decisions (2026-11-12) and how they are applied
 
@@ -37,10 +62,10 @@ SHA-256 of the drafts:
 | File | SHA-256 |
 | --- | --- |
 | 0008 | `890a10f5a6efebdb8ff4f71c5e0cbae695d7eac247a9c9d5d192a48bd25ce01c` |
-| 0009 | `a6435b49337e20876df9ac6666ddbf5498b0e3707bc2867814f10d290be49854` |
+| 0009 | `6b9eb7133de80296cb594e70cf853db12aecf1471b3a2f30375b49748726f1c6` |
 | 0010 | `c66d4b2d0c9f9827df4b7965c87968c9260a0c6940b8a1948cc728722969c612` |
 | 0008 reverse | `e30ace851f95f5a724f1bcaf710fbaeb05cb690987b43c3b3d49ba2b86db7238` |
-| 0009 reverse | `c5575ee4bd948ae66b6a6e25d2f0313c061fba6d2147a6f4f1504eb19032cac1` |
+| 0009 reverse | `31c288c4b756d8006b269a108ac3b4f49fe2c387b5ececdc93b0ea3027370bc9` |
 | 0010 reverse | `f57d06a5c0acb06d3d0f4ff14d9d902a0ddc345c3cbb3401ade2a2951285c990` |
 
 ## 3. Status of the findings
@@ -51,7 +76,7 @@ SHA-256 of the drafts:
 | P1 logout-vs-refresh race | P1 | **closed** (L19 reproduces today's race; L20–L22 show the fix) |
 | RT03 reset token generation | High | **closed**: the link exists only in the database and the mail worker (E01–E04, E15–E18, Z02) |
 | RT02 free lifetimes / RT04 revived sessions / RT05 readable hashes / RT06 unlimited sessions | Medium / Low | **closed** (G01–G05, Z03–Z04, K09) |
-| RT01 session creation | High | **narrowed, not closed**. Sessions can only be created through `issue_login_session`, which is throttled, capped, audited for staff and refuses disabled accounts; staff power also needs TOTP. Code running as `vb_app` can still call it for a buyer or seller id. Full closure: Option B in the assessment (spike needed). |
+| RT01 session creation | High | **OPEN, tracked in the risk register; Option C is interim, not for production**. Narrowed: Sessions can only be created through `issue_login_session`, which is throttled, capped, audited for staff and refuses disabled accounts; staff power also needs TOTP. Code running as `vb_app` can still call it for a buyer or seller id. Full closure: Option B, spike done and feasible (OPTION_B_SPIKE.md); an implementation draft (0011) awaits owner acceptance of the spike. |
 
 ## 4. Privilege model after 0010
 
@@ -59,7 +84,7 @@ SHA-256 of the drafts:
 | --- | --- | --- | --- |
 | `users` | SELECT; INSERT (id, email, password_hash, full_name, created_at); UPDATE (full_name) | none | through migrations |
 | account changes | `become_seller`, `set_user_status`, `set_staff_role`, `create_staff_user`, `reset_staff_mfa`, staff MFA and session functions (0008) | none | `bootstrap_super_admin`, `operator_issue_staff_enrollment` (owner only, `session_user` checked) |
-| `refresh_tokens`, `login_sessions`, `login_throttle` | none directly; `issue_login_session`, `rotate_login_session`, `logout_session`, `logout_all_sessions`, `login_allowed`, `record_login_failure` | none | — |
+| `refresh_tokens`, `login_sessions`, `login_throttle` | none directly; `validate_access_session`, `issue_login_session`, `rotate_login_session`, `logout_session`, `logout_all_sessions`, `login_allowed`, `record_login_failure` | none | — |
 | `password_resets`, `mail_outbox` | none directly; `request_password_reset`, `complete_password_reset` | `claim_outbox`, `complete_outbox`, `fail_outbox` | — |
 | `staff_mfa`, `staff_sessions` | none directly | none | — |
 
@@ -76,7 +101,7 @@ The new role `vb_mailer` (`LOGIN NOINHERIT`, no other rights) is created by the 
   - reversing 0008 removes staff second factors, so staff must enroll again;
   - reversing 0009 removes session lineage, pending reset links and throttle counters, so users may need to sign in again.
 
-## 6. Logging check before any hosted step (read-only, needs approval)
+## 6. Logging (read-only review done 2026-11-13: see SUPABASE_LOGGING_REVIEW.md; summary of the original check list)
 
 These functions take raw credentials as parameters:
 - refresh tokens
@@ -114,6 +139,7 @@ Full output: [TEST_RESULTS.md](TEST_RESULTS.md).
 | --- | --- | --- | --- |
 | AUD-01 (accounts, staff identity, forged actors, admin workflows, Support limits, seller onboarding, bootstrap) | `../aud-01/tests`: C, O, X, W, F, B, P | 60/60 | 64/64 |
 | Session lineage, logout, reuse detection, cap | K01–K14 | 14/14 | 14/14 |
+| Access-token revocation (`sid`), including the 10-second window | K15–K23 | 9/9 | 9/9 |
 | Throttle and enumeration | Q01–Q07 | 7/7 | 7/7 |
 | Reset outbox, mail worker isolation and failure handling | E01–E18 | 18/18 | 18/18 |
 | Token guard | G01–G05 | 5/5 | 5/5 |

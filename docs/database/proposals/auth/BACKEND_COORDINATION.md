@@ -1,6 +1,13 @@
 # Backend coordination: sessions, P1 logout-vs-refresh race, and auth migrations
 
-For the backend team. The database side is proposed in this folder and tested locally. Nothing is applied, and no migration number is taken until both teams agree. **Please answer section 6** so the backend fix and these drafts become one design instead of two migrations touching `refresh_tokens`.
+For the backend team. The database side is proposed in this folder and tested locally. Nothing is applied, and no migration number is taken until both teams agree.
+
+**Owner decision 2026-11-13:**
+- There will be **one** unified session-lineage implementation, coordinated directly between the database and backend teams.
+- Access tokens must be invalidated **immediately** after logout: a `sid` claim plus database validation, see §3a.
+- The 10-second refresh window is accepted for testing only.
+
+**Coordination status:** the database team has no read access to the backend branches. Please share the P1 fix (branch name and PR link, or a ZIP) and answer §6, so 0009 is aligned to your design rather than added next to it.
 
 ## 1. The P1 race, as reproduced on the database
 
@@ -37,6 +44,7 @@ All functions are `SECURITY DEFINER` and executable by `vb_app` only.
 | --- | --- | --- |
 | `login_allowed(email)` | boolean | none; false → 429 `RATE_LIMITED` (same message for every email) |
 | `record_login_failure(email)` | void | none |
+| `validate_access_session(sid, user_id)` | 0 or 1 row `user_id, role, staff_role, shop_id` | no row → 401 `UNAUTHENTICATED` |
 | `issue_login_session(user_id)` | `session_id, refresh_token` | `42501 VBX_LOCKED` → 429; `42501 VBX_FORBIDDEN` → 403 `ACCOUNT_DISABLED` |
 | `rotate_login_session(refresh_token)` | 0 or 1 row `user_id, session_id, refresh_token` | no row → 401 `UNAUTHENTICATED` |
 | `logout_session(refresh_token)` | boolean (false = unknown token) | none; always clear the cookie |
@@ -57,7 +65,30 @@ All functions are `SECURITY DEFINER` and executable by `vb_app` only.
 
 **`POST /api/auth/logout`** → `logout_session(cookie)`, then clear the cookie. The server decides; the client race no longer matters.
 
-**Access tokens (JWT, 15 min).** They stay valid until they expire after logout. For immediate effect, add the `session_id` as a `sid` claim and check `login_sessions` on sensitive routes. That would be a small read-only function; we can add it if you want it in 0009.
+### 3a. Access-token revocation (required by the owner)
+
+- **Issuing.** Every access token gets `sid` (the `session_id` returned by `issue_login_session` and `rotate_login_session`) next to `sub`. A refresh keeps the same `sid` (K22).
+- **Checking.** On **every** authenticated request, after the JWT signature check, call `validate_access_session(sid, sub)`, which returns `user_id, role, staff_role, shop_id`. No row → 401 `UNAUTHENTICATED`. Use the returned role and shop instead of a second `users` query, so `requireUser` costs one database call, as today.
+- **What it catches immediately:**
+  - logout (K15)
+  - logout inside the 10-second window (K16)
+  - a `sid` used with a different `sub` (K17)
+  - a disabled account (K18)
+  - theft detection (K19)
+  - a password reset (K20)
+  - sign out everywhere (K21)
+  - the session cap (K23)
+- **Cost:** under 0.1 ms per call inside the database (local measurement: 0.05–0.09 ms), plus one round trip.
+- **Staff routes** additionally keep the 0008 staff session check.
+- **Old tokens.** Tokens without `sid` (issued before the release) must be rejected once the release is live. A one-time forced sign-in is acceptable in development.
+
+### 3b. Credential handling (from the read-only Supabase logging review)
+
+- **R1:** call every auth function with **bound parameters** (Bun `sql` tagged templates). Never put a token, code or digest into SQL text.
+- **R2:** set `statement_timeout` and `lock_timeout` to 3 s or less for auth calls. The platform logs statements of 10 s or longer with their parameters (`auto_explain`).
+- **R3:** never log bodies, cookies or `Authorization` headers on auth routes; the mail worker never logs `payload`.
+
+Details: [SUPABASE_LOGGING_REVIEW.md](SUPABASE_LOGGING_REVIEW.md).
 
 ## 4. Numbering, stages and rollback (one plan instead of two migrations)
 
@@ -92,6 +123,6 @@ All functions are `SECURITY DEFINER` and executable by `vb_app` only.
 
 1. Does your P1 fix already define a lineage or family model, ids, or a planned migration number? If so, which fields? We will align 0009 to them rather than add a second design.
 2. Is the 10-second grace for concurrent refreshes from two tabs right for the web client, or does the client already serialise refreshes?
-3. Do you want the `sid` claim and a `session_active(session_id)` check, so logout also ends access tokens immediately?
+3. (Decided by the owner: `sid` plus `validate_access_session` is required.) Which routes, if any, are unauthenticated and must skip the check?
 4. Which mail provider and retry policy will the worker use? The database allows 5 attempts with a 5-minute lease.
-5. Can you run the Option B spike from [PASSWORD_VERIFICATION_ASSESSMENT.md](PASSWORD_VERIFICATION_ASSESSMENT.md)?
+5. The Option B spike ran on the database side, with Bun 1.4.4 `node:crypto.argon2`: 6/6 digests equal, no new dependency ([OPTION_B_SPIKE.md](OPTION_B_SPIKE.md)). Please review §5 there (runtime pin, async use, login route shape).

@@ -11,7 +11,7 @@ DROP TRIGGER refresh_tokens_guard ON voxbazaar.refresh_tokens;
 DROP FUNCTION voxbazaar.refresh_tokens_guard(), voxbazaar.norm_email(text), voxbazaar.revoke_login_session_row(text, text),
   voxbazaar.revoke_all_login_sessions(text, text), voxbazaar.new_refresh_token(text, text), voxbazaar.login_allowed(text),
   voxbazaar.record_login_failure(text), voxbazaar.issue_login_session(text), voxbazaar.rotate_login_session(text),
-  voxbazaar.logout_session(text), voxbazaar.logout_all_sessions(text), voxbazaar.request_password_reset(text),
+  voxbazaar.logout_session(text), voxbazaar.logout_all_sessions(text), voxbazaar.validate_access_session(text, text), voxbazaar.request_password_reset(text),
   voxbazaar.complete_password_reset(text, text), voxbazaar.claim_outbox(integer), voxbazaar.complete_outbox(bigint),
   voxbazaar.fail_outbox(bigint, text);
 ALTER TABLE voxbazaar.refresh_tokens DROP COLUMN replaced_by, DROP COLUMN session_id;
