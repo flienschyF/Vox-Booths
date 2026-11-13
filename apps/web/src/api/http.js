@@ -16,7 +16,6 @@ export const httpApi = {
     login: (body) => authenticate('/api/auth/login', body),
     register: (body) => authenticate('/api/auth/register', body),
     logout: () => logoutSession(),
-    requestPasswordReset: (email) => http.post('/api/auth/password-reset', { email }, { auth: false }),
     confirmPasswordReset: (body) => http.post('/api/auth/password-reset/confirm', body, { auth: false }),
   },
   catalog: {

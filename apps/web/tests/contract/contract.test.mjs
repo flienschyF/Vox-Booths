@@ -39,7 +39,8 @@ describe('web client ↔ backend routes (contract)', () => {
   test('backend routes the web never calls are the known server-only ones', () => {
     const used = new Set(clientCalls().map((c) => { const [m, p] = c.split(' '); return matchRoute(m, p)?.route }))
     const unused = backendRoutes.routes.filter((r) => !used.has(r))
-    assert.deepEqual(unused.sort(), ['GET /api/health', 'GET /uploads/:name', 'POST /api/webhooks/stripe'], 'a new backend route may need UI support')
+    // The reset-request route remains a uniform 503 until approved mail delivery exists; no web control should call it.
+    assert.deepEqual(unused.sort(), ['GET /api/health', 'GET /uploads/:name', 'POST /api/auth/password-reset', 'POST /api/webhooks/stripe'], 'a new backend route may need UI support')
   })
 })
 
