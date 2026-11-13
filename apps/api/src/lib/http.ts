@@ -51,8 +51,8 @@ export class Router {
 export const parseCookies = (h: string | null) =>
   Object.fromEntries((h || '').split(';').map((c) => c.trim()).filter(Boolean).map((c) => { const i = c.indexOf('='); return [c.slice(0, i), decodeURIComponent(c.slice(i + 1))] }))
 
-export const cookie = (name: string, value: string, maxAgeSec: number) =>
-  `${name}=${encodeURIComponent(value)}; Path=/api/auth; HttpOnly; SameSite=${env.cookieSameSite}; Max-Age=${maxAgeSec}${env.cookieSecure ? '; Secure' : ''}`
+export const cookie = (name: string, value: string, maxAgeSec: number, path: '/api/auth' | '/api/admin' = '/api/auth') =>
+  `${name}=${encodeURIComponent(value)}; Path=${path}; HttpOnly; SameSite=${env.cookieSameSite}; Max-Age=${maxAgeSec}${env.cookieSecure ? '; Secure' : ''}`
 
 /** Cookie sessions need a trusted browser origin; CORS alone cannot prevent a simple POST mutation. */
 export function requireCookieOrigin(ctx: Ctx) {

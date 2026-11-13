@@ -74,7 +74,7 @@ function Sidebar({ name, groups, isActive, onNavigate, onClose }: { name: string
     </nav>
     <div className="flex flex-col gap-0.5 border-t border-line px-3 py-3">
       <a href={href('/')} className={link(false)}><ExternalLink size={17} aria-hidden="true" /> View marketplace</a>
-      <button type="button" className={'btn-reset w-full text-left ' + link(false)} onClick={async () => { await logout(); navigate('/') }}><LogOut size={17} aria-hidden="true" /> Sign out</button>
+      <button type="button" className={'btn-reset w-full text-left ' + link(false)} onClick={async () => { if (await logout()) navigate('/') }}><LogOut size={17} aria-hidden="true" /> Sign out</button>
     </div>
   </div>
 }

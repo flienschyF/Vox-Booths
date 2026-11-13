@@ -1,3 +1,6 @@
+import { databaseSqlState } from '../lib/database-errors'
+import { currentSessionId } from '../lib/auth'
+import { requireCookieOrigin } from '../lib/http'
 import { isEmail, isStrongPassword, slugify, formatCents, STAFF_ROLE_LABEL, can } from '@voxbazaar/shared'
 import { Router, fail, invalid, notFound } from '../lib/http'
 import { sql, uid, audit, getSettings, DEFAULT_SETTINGS } from '../lib/db'
@@ -144,30 +147,26 @@ export function adminRoutes(r: Router) {
   })
   r.patch('/api/admin/users/:id', async (ctx) => {
     const me = await requirePermission(ctx, 'users:manage')
-    const { status, staffRole } = ctx.body || {}
-    const [u] = await sql`select * from users where id = ${ctx.params.id}`
-    if (!u) notFound('User')
-    if (u.id === me.id) fail(409, 'SELF_CHANGE', 'You cannot change your own account here.')
-    const touchesStaff = u.role === 'admin' || staffRole !== undefined
-    if (touchesStaff) await requirePermission(ctx, 'staff:manage')
-    if (u.staff_role === 'super_admin' && (status === 'disabled' || (staffRole !== undefined && staffRole !== 'super_admin'))) {
-      const [{ n }] = await sql`select count(*)::int as n from users where staff_role = 'super_admin' and status = 'active'`
-      if (n <= 1) fail(409, 'LAST_SUPER_ADMIN', 'Keep at least one active Super Admin.')
+    const { status, staffRole, reason } = ctx.body || {}
+    const credential = ctx.req.headers.get('x-staff-token') || ctx.cookies.vb_staff
+    if (!ctx.req.headers.has('x-staff-token')) requireCookieOrigin(ctx)
+    const sid = await currentSessionId(ctx)
+    const [bound] = await sql`select staff_token_bound(${me.id},${sid},${credential || ''}) as valid`
+    if (!bound?.valid) fail(401,'STAFF_REAUTH','Staff reauthentication is required.')
+    if (staffRole !== undefined) await requirePermission(ctx, 'staff:manage')
+    if (status !== undefined && !['active','disabled'].includes(status)) invalid([{field:'status',message:'Invalid status'}])
+    if (staffRole !== undefined && staffRole !== null && !['super_admin','support','moderator'].includes(staffRole)) invalid([{field:'staffRole',message:'Invalid staff role'}])
+    try { return await sql.begin(async tx => {
+      if (status !== undefined) await tx`select set_user_status(${credential},${ctx.params.id},${status},${String(reason || '')})`
+      if (staffRole !== undefined) await tx`select * from set_staff_role(${credential},${ctx.params.id},${staffRole},${String(reason || '')})`
+      const [u] = await tx`select * from users where id=${ctx.params.id}`; if (!u) notFound('User'); return publicUser(u)
+    }) } catch(e:any) {
+      const message=String(e.message)
+      if(message.includes('VBX_REASON_REQUIRED')||message.includes('VBX_INVALID:'))invalid([{field:'reason',message:'A valid reason (5–500 characters) is required.'}])
+      if(message.includes('VBX_SELF_CHANGE')||message.includes('VBX_LAST_SUPER_ADMIN')||message.includes('VBX_IS_SELLER'))fail(409,'ACCOUNT_CONFLICT','This account change is not allowed.')
+      if(databaseSqlState(e)==='42501')fail(403,'FORBIDDEN','This staff session cannot perform that change.')
+      throw e
     }
-    if (status !== undefined) {
-      if (!['active', 'disabled'].includes(status)) invalid([{ field: 'status', message: 'Invalid status' }])
-      await sql`update users set status = ${status} where id = ${u.id}`
-      if (status === 'disabled') await sql`update refresh_tokens set revoked_at = now() where user_id = ${u.id} and revoked_at is null`
-    }
-    if (staffRole !== undefined) {
-      if (staffRole === null) { if (u.role === 'admin') await sql`update users set role = 'buyer', staff_role = null where id = ${u.id}` }
-      else if (!['super_admin', 'support', 'moderator'].includes(staffRole)) invalid([{ field: 'staffRole', message: 'Invalid staff role' }])
-      else if (u.role === 'seller') fail(409, 'IS_SELLER', 'Seller accounts cannot be staff. Use a separate email.')
-      else await sql`update users set role = 'admin', staff_role = ${staffRole} where id = ${u.id}`
-    }
-    await audit(me.email, `User ${u.email}: ${status ? `status ${status}` : ''}${staffRole !== undefined ? ` staff ${staffRole || 'removed'}` : ''}`)
-    const [row] = await sql`select * from users where id = ${u.id}`
-    return publicUser(row)
   })
   r.post('/api/admin/staff', async (ctx) => {
     const me = await requirePermission(ctx, 'staff:manage')

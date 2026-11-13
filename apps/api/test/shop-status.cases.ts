@@ -16,7 +16,8 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
   if (!text || text === "p.status = 'published' and s.status = 'approved'") return { fragment: text }
   queries.push({ text, values })
   let result: any[]
-  if (text.startsWith('select * from users where id =')) result = users.has(values[0]) ? [users.get(values[0])] : []
+  if (text.startsWith('select auth_session_active(')) { result = [{ active: values[1] === 'fixture-session' && users.has(values[0]) && users.get(values[0]).status === 'active' }] }
+  else if (text.startsWith('select * from users where id =')) result = users.has(values[0]) ? [users.get(values[0])] : []
   else if (text.startsWith('select * from shops where id =')) result = shops.has(values[0]) ? [shops.get(values[0])] : []
   else if (text.startsWith('select * from products where shop_id =') || text.startsWith('select vo.*, o.contact') || text.startsWith('select vo.* from vendor_orders')) result = []
   else if (text.startsWith('select * from payout_accounts where shop_id =')) result = [{ shop_id: values[0], status: 'not_connected', stripe_account_id: null }]
@@ -88,7 +89,7 @@ beforeEach(() => {
 })
 
 async function call(status: string, method: string, path: string, body?: unknown) {
-  const headers: Record<string, string> = { authorization: `Bearer ${await signAccess(`seller-${status}`)}` }
+  const headers: Record<string, string> = { authorization: `Bearer ${await signAccess(`seller-${status}`, 'fixture-session')}` }
   if (body) headers['content-type'] = 'application/json'
   const res = await handle(new Request('http://api.test' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }))
   return { status: res.status, json: await res.json() as any }

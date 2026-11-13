@@ -147,7 +147,7 @@ export async function sellerAdminAcceptance({context,login,run:record,api,webOri
   }finally{await sc.close()}
  })
  await run('P3 seller loading gate and retry require actual API response',async()=>{
-  await s.goto(webOrigin+'/studio/booth');let release;const held=new Promise(r=>release=r),pattern='**/api/seller/products'
+  await s.goto(webOrigin+'/studio/booth');await s.getByRole('heading',{name:'Your Booth',exact:true}).waitFor();let release;const held=new Promise(r=>release=r),pattern='**/api/seller/products'
   await s.route(pattern,async r=>{await held;return r.continue()})
   try{await s.goto(webOrigin+'/studio/products');await s.getByRole('heading',{name:'Products',exact:true}).waitFor();await s.locator('.vb-app-loading').waitFor();assert.equal(await s.getByText('No products yet',{exact:true}).count(),0);release();await s.getByRole('link',{name:'Browser Synthetic Bowl',exact:true}).first().waitFor()}finally{release();await s.unroute(pattern)}
  })

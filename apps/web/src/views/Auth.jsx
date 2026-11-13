@@ -40,10 +40,11 @@ export function LoginPage({ params }) {
   const { login } = useSession()
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [visible, setVisible] = useState(false)
   const [error, setError] = useState(null), [busy, setBusy] = useState(false)
+  const [totp, setTotp] = useState(''), [needsMfa, setNeedsMfa] = useState(false)
   const submit = async (e) => {
     e.preventDefault(); setError(null); setBusy(true)
-    try { const u = await login({ email, password }); navigate(nextPath(params) || (u.role === 'admin' ? '/admin' : u.role === 'seller' ? '/studio' : '/account')) }
-    catch (err) { setError(err) } finally { setBusy(false) }
+    try { const u = await login({ email, password, ...(needsMfa ? { totp } : {}) }); navigate(nextPath(params) || (u.role === 'admin' ? '/admin' : u.role === 'seller' ? '/studio' : '/account')) }
+    catch (err) { if (err.code === 'STAFF_MFA_REQUIRED' || err.code === 'INVALID_MFA') setNeedsMfa(true); setError(err) } finally { setBusy(false) }
   }
   return <AuthLayout title="Welcome back" subtitle="Sign in to track orders, message makers and manage your shop.">
     <form onSubmit={submit} className="vx-auth-form" noValidate>
@@ -56,6 +57,7 @@ export function LoginPage({ params }) {
           <button type="button" className="vx-password-toggle" onClick={() => setVisible(!visible)} aria-label={visible ? 'Hide password' : 'Show password'}>{visible ? 'Hide' : 'Show'}</button>
         </div>
       </div>
+      {needsMfa && <Field label="Authenticator code" id="login-totp" inputMode="numeric" autoComplete="one-time-code" value={totp} onChange={(e) => setTotp(e.target.value)} required />}
       <button className="vx-button vx-button-primary" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
     </form>
     <p className="vx-auth-switch">New to VoxBazaar? <a href={href('/register' + (nextPath(params) ? '?next=' + encodeURIComponent(nextPath(params)) : ''))}>Create an account</a></p>

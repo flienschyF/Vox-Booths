@@ -1,8 +1,8 @@
 // Remote implementation of the VoxBazaar API contract (see docs/API_CONTRACT.md).
 // The local adapter in ./local implements exactly the same functions.
-import { http, refreshSession, tokenStore } from './client'
+import { http, refreshSession, tokenStore, beginAuthentication, acceptAuthentication, logoutSession } from './client'
 
-const withToken = (data) => { if (data?.accessToken) tokenStore.set(data.accessToken); return data }
+const authenticate = async (path, body) => { const ticket = beginAuthentication(); const data = await http.post(path, body, { auth: false }); acceptAuthentication(data, ticket); return data.user }
 
 export const httpApi = {
   mode: 'remote',
@@ -13,9 +13,9 @@ export const httpApi = {
       try { return (await refreshSession()) ? await http.get('/api/auth/me') : null }
       catch { return null }
     },
-    login: (body) => http.post('/api/auth/login', body, { auth: false }).then(withToken).then((d) => d.user),
-    register: (body) => http.post('/api/auth/register', body, { auth: false }).then(withToken).then((d) => d.user),
-    logout: () => http.post('/api/auth/logout').finally(() => tokenStore.set(null)),
+    login: (body) => authenticate('/api/auth/login', body),
+    register: (body) => authenticate('/api/auth/register', body),
+    logout: () => logoutSession(),
     requestPasswordReset: (email) => http.post('/api/auth/password-reset', { email }, { auth: false }),
     confirmPasswordReset: (body) => http.post('/api/auth/password-reset/confirm', body, { auth: false }),
   },

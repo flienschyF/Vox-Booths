@@ -1,3 +1,4 @@
+import {assertAuthSchema} from './lib/auth'
 import { Router, ApiError, fail, json, corsHeaders, parseCookies, type Ctx } from './lib/http'
 import { env } from './lib/env'
 import { authRoutes } from './routes/auth'
@@ -46,6 +47,7 @@ export async function handle(req: Request, server?: { requestIP(r: Request): { a
 }
 
 if (import.meta.main) {
+  await assertAuthSchema()
   const server = Bun.serve({ port: env.port, maxRequestBodySize: 110 * 1024 * 1024, fetch: (req, srv) => handle(req, srv) })
   console.log(`VoxBazaar API listening on ${server.url}`)
 }

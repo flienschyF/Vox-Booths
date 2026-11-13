@@ -2,10 +2,10 @@ import { startConnectOnboarding } from '../lib/connect-onboarding'
 import { US_STATES, slugify, isEmail, isStrongPassword, isZip, RESERVED_SLUGS, VENDOR_ORDER_FLOW, OPEN_VENDOR_STATUSES, formatCents } from '@voxbazaar/shared'
 import { Router, fail, invalid, notFound } from '../lib/http'
 import { sql, uid, audit, textArray, getSettings } from '../lib/db'
-import { currentUser, requireSeller, hashPassword, publicUser, signAccess, issueRefresh } from '../lib/auth'
+import { currentUser, requireSeller, hashPassword, publicUser, signAccess, currentSessionId } from '../lib/auth'
 import { toShop, toProduct } from '../lib/catalog'
 import { env } from '../lib/env'
-import { cookie } from '../lib/http'
+import { sessionResponse } from './auth'
 import { sendMail, mailLayout } from '../lib/services'
 import { toVendorOrder } from './orders'
 import { toReview } from './catalog'
@@ -38,23 +38,25 @@ export function sellerRoutes(r: Router) {
     } else if (user.role !== 'buyer') details.push({ field: 'email', message: 'This account already has a shop or staff role.' })
     if (details.length) invalid(details)
     const settings = await getSettings()
+    let newRefresh: string | undefined
+    const existingSid = user ? await currentSessionId(ctx) : undefined
     const out = await sql.begin(async (tx) => {
       let userId = user?.id
-      if (!userId) { userId = uid('usr'); await tx`insert into users (id, email, password_hash, full_name) values (${userId}, ${e}, ${await hashPassword(password)}, ${String(fullName).trim()})` }
+      if (!userId) { userId = uid('usr'); const passwordHash=await hashPassword(password); await tx`insert into users(id,email,password_hash,full_name) values(${userId},${e},${passwordHash},${String(fullName).trim()})`; const [created]=await tx`select * from issue_verified_login(${userId},${passwordHash})`; newRefresh=created.refresh_token }
       const [{ n }] = await tx`select count(*)::int as n from shops where founding`
       const shopId = uid('shp')
       await tx`insert into shops (id, slug, owner_id, name, category, city, state, founding) values (${shopId}, ${slug}, ${userId}, ${name}, ${category}, ${String(city).trim()}, ${state}, ${n < settings.foundingQuota})`
       await tx`insert into verifications (shop_id) values (${shopId})`
       await tx`insert into payout_accounts (shop_id) values (${shopId})`
-      const [u] = await tx`update users set role = 'seller', shop_id = ${shopId} where id = ${userId} returning *`
+      await tx`select become_seller(${userId}, ${shopId})`
+      const [u] = await tx`select * from users where id = ${userId}`
       await audit(u.email, `Seller application: ${name}`, tx)
       return u
     })
     sendMail(out.email, 'Your VoxBazaar shop is being set up', mailLayout('Welcome, maker!', `<p>${name} is under review. Meanwhile, verify your identity, connect payouts and add products in <a href="${env.webUrl}/studio">My Shop Dashboard</a>.</p>`))
-    const mobile = ctx.body?.client === 'mobile'
-    const refreshToken = await issueRefresh(out.id)
-    if (!mobile) ctx.setCookie.push(cookie('vb_refresh', refreshToken, env.refreshTtlSec))
-    return { user: publicUser(out), accessToken: await signAccess(out.id), ...(mobile ? { refreshToken } : {}) }
+    if (newRefresh) return sessionResponse(ctx, out, newRefresh)
+    // An authenticated buyer keeps the same revocable session; native clients retain their stored refresh token.
+    return { user: publicUser(out), accessToken: await signAccess(out.id, existingSid!) }
   })
 
   r.get('/api/seller/dashboard', async (ctx) => {

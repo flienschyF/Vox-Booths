@@ -1,0 +1,231 @@
+-- UNNUMBERED AMENDMENT FOR REVIEW against PR62 d3a676b4348459cf57999d8289956c56918afe00.
+-- Canonical proposed sequence: 0008 staff -> 0009 lineage + this amendment -> 0010 revocation -> new API (maintenance cutover).
+-- No competing migration number. No plaintext password or password verifier in this amendment.
+DO $$ BEGIN IF to_regclass('voxbazaar.login_sessions') IS NULL THEN RAISE EXCEPTION 'AUTH_PREREQUISITE_0009'; END IF; END $$;
+ALTER TABLE voxbazaar.login_sessions ADD COLUMN staff_session_id bigint REFERENCES voxbazaar.staff_sessions(id);
+ALTER TABLE voxbazaar.login_sessions ADD CONSTRAINT login_sessions_id_user UNIQUE(id,user_id);
+ALTER TABLE voxbazaar.refresh_tokens ADD CONSTRAINT refresh_owner_matches_session FOREIGN KEY(session_id,user_id) REFERENCES voxbazaar.login_sessions(id,user_id);
+ALTER TABLE voxbazaar.refresh_tokens ADD CONSTRAINT refresh_successor_exists FOREIGN KEY(replaced_by) REFERENCES voxbazaar.refresh_tokens(id);
+CREATE UNIQUE INDEX refresh_one_parent ON voxbazaar.refresh_tokens(replaced_by) WHERE replaced_by IS NOT NULL;
+-- Legacy JWTs and pre-cutover unrelated token rows cannot be treated as linked sessions. Force reauthentication.
+UPDATE voxbazaar.login_sessions SET revoked_at=clock_timestamp(),revoked_reason='expired' WHERE revoked_at IS NULL;
+UPDATE voxbazaar.refresh_tokens SET revoked_at=now() WHERE revoked_at IS NULL;
+CREATE FUNCTION voxbazaar.session_family_guard() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,voxbazaar,pg_temp AS $$
+BEGIN
+ IF NEW.id IS DISTINCT FROM OLD.id OR NEW.user_id IS DISTINCT FROM OLD.user_id OR NEW.created_at IS DISTINCT FROM OLD.created_at
+ OR (OLD.revoked_at IS NOT NULL AND (NEW.revoked_at IS DISTINCT FROM OLD.revoked_at OR NEW.revoked_reason IS DISTINCT FROM OLD.revoked_reason))
+ OR (OLD.staff_session_id IS NOT NULL AND NEW.staff_session_id IS DISTINCT FROM OLD.staff_session_id) THEN RAISE EXCEPTION 'AUTH_IMMUTABLE_FAMILY'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER session_family_guard BEFORE UPDATE ON voxbazaar.login_sessions FOR EACH ROW EXECUTE FUNCTION voxbazaar.session_family_guard();
+CREATE OR REPLACE FUNCTION voxbazaar.refresh_tokens_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.created_at := now();
+    IF NEW.id !~ '^(rt|pr)_' THEN RAISE EXCEPTION 'VBX_TOKEN_POLICY: unknown token kind %', NEW.id USING ERRCODE = '23514'; END IF;
+    IF NEW.revoked_at IS NOT NULL OR NEW.replaced_by IS NOT NULL OR NEW.expires_at <= now() OR NEW.expires_at > now() +
+       (CASE WHEN NEW.id LIKE 'pr\_%' THEN interval '1 hour 5 minutes' ELSE interval '30 days 5 minutes' END) THEN
+      RAISE EXCEPTION 'VBX_TOKEN_POLICY: token lifetime outside policy' USING ERRCODE = '23514';
+    END IF;
+    IF NEW.id LIKE 'pr\_%' AND NEW.session_id IS NOT NULL THEN
+      RAISE EXCEPTION 'VBX_TOKEN_POLICY: reset tokens have no session' USING ERRCODE = '23514';
+    END IF;
+    IF NEW.id LIKE 'rt\_%' AND NEW.session_id IS NULL THEN
+      INSERT INTO voxbazaar.login_sessions (id, user_id) VALUES ('ls_' || NEW.id, NEW.user_id);
+      NEW.session_id := 'ls_' || NEW.id;
+    END IF;
+  ELSE
+    IF NEW.id <> OLD.id OR NEW.user_id <> OLD.user_id OR NEW.token_hash <> OLD.token_hash OR NEW.expires_at <> OLD.expires_at
+       OR NEW.created_at <> OLD.created_at OR NEW.session_id IS DISTINCT FROM OLD.session_id
+       OR (OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at)
+       OR (OLD.replaced_by IS NOT NULL AND NEW.replaced_by IS DISTINCT FROM OLD.replaced_by) THEN
+      RAISE EXCEPTION 'VBX_TOKEN_POLICY: a token can only be revoked, once' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+  IF NEW.replaced_by IS NOT NULL AND NOT EXISTS (SELECT 1 FROM voxbazaar.refresh_tokens c WHERE c.id=NEW.replaced_by AND c.session_id=NEW.session_id AND c.user_id=NEW.user_id) THEN RAISE EXCEPTION 'AUTH_INVALID_SUCCESSOR'; END IF;
+  RETURN NEW;
+END
+$fn$;
+
+CREATE FUNCTION voxbazaar.family_revoked() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,voxbazaar,pg_temp AS $$
+BEGIN
+ IF OLD.revoked_at IS NULL AND NEW.revoked_at IS NOT NULL THEN
+  UPDATE voxbazaar.refresh_tokens SET revoked_at=now() WHERE session_id=NEW.id AND revoked_at IS NULL;
+  UPDATE voxbazaar.staff_sessions SET revoked_at=now() WHERE id=NEW.staff_session_id AND revoked_at IS NULL;
+ END IF; RETURN NEW;
+END $$;
+CREATE TRIGGER family_revoked AFTER UPDATE ON voxbazaar.login_sessions FOR EACH ROW EXECUTE FUNCTION voxbazaar.family_revoked();
+CREATE FUNCTION voxbazaar.account_sessions_revoked() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,voxbazaar,pg_temp AS $$
+BEGIN
+ IF NEW.password_hash IS DISTINCT FROM OLD.password_hash OR (NEW.status IS DISTINCT FROM OLD.status AND NEW.status<>'active') THEN
+  UPDATE voxbazaar.login_sessions SET revoked_at=clock_timestamp(),revoked_reason=CASE WHEN NEW.password_hash IS DISTINCT FROM OLD.password_hash THEN 'password_reset' ELSE 'disabled' END WHERE user_id=NEW.id AND revoked_at IS NULL;
+  UPDATE voxbazaar.refresh_tokens SET revoked_at=now() WHERE user_id=NEW.id AND revoked_at IS NULL;
+  UPDATE voxbazaar.staff_sessions SET revoked_at=now() WHERE user_id=NEW.id AND revoked_at IS NULL;
+ END IF; RETURN NEW;
+END $$;
+CREATE TRIGGER account_sessions_revoked AFTER UPDATE OF password_hash,status ON voxbazaar.users FOR EACH ROW EXECUTE FUNCTION voxbazaar.account_sessions_revoked();
+CREATE FUNCTION voxbazaar.auth_session_active(p_user_id text,p_sid text) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,voxbazaar,pg_temp AS $$
+DECLARE u voxbazaar.users; f voxbazaar.login_sessions;
+BEGIN
+ SELECT * INTO u FROM voxbazaar.users WHERE id=p_user_id FOR KEY SHARE;
+ IF NOT FOUND OR u.status<>'active' THEN RETURN false; END IF;
+ SELECT * INTO f FROM voxbazaar.login_sessions WHERE id=p_sid AND user_id=u.id FOR SHARE;
+ IF NOT FOUND OR f.revoked_at IS NOT NULL OR NOT EXISTS(SELECT 1 FROM voxbazaar.refresh_tokens live WHERE live.session_id=f.id AND live.revoked_at IS NULL AND live.expires_at>clock_timestamp()) THEN RETURN false; END IF;
+ IF u.role='admin' THEN
+  UPDATE voxbazaar.staff_sessions SET last_used_at=clock_timestamp()
+   WHERE id=f.staff_session_id AND user_id=u.id AND revoked_at IS NULL AND expires_at>clock_timestamp()
+    AND last_used_at>clock_timestamp()-interval '30 minutes'
+    AND EXISTS(SELECT 1 FROM voxbazaar.staff_mfa WHERE user_id=u.id AND confirmed_at IS NOT NULL);
+  IF NOT FOUND THEN RETURN false; END IF;
+ END IF;
+ RETURN true;
+END $$;
+CREATE FUNCTION voxbazaar.session_for_refresh(p_token text) RETURNS TABLE(user_id text,session_id text) LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,voxbazaar,pg_temp AS $$
+DECLARE r voxbazaar.refresh_tokens;
+BEGIN
+ SELECT * INTO r FROM voxbazaar.refresh_tokens WHERE token_hash=voxbazaar.token_hash(coalesce(p_token,'')) AND id LIKE 'rt\_%';
+ IF NOT FOUND OR r.revoked_at IS NOT NULL OR r.expires_at<=clock_timestamp() OR r.session_id IS NULL THEN RETURN; END IF;
+ IF voxbazaar.auth_session_active(r.user_id,r.session_id) THEN RETURN QUERY SELECT r.user_id,r.session_id; END IF;
+END $$;
+CREATE FUNCTION voxbazaar.bind_staff_login(p_refresh text,p_staff text) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,voxbazaar,pg_temp AS $$
+DECLARE r voxbazaar.refresh_tokens; s voxbazaar.staff_sessions;
+BEGIN
+ SELECT * INTO r FROM voxbazaar.refresh_tokens WHERE token_hash=voxbazaar.token_hash(p_refresh) AND revoked_at IS NULL AND expires_at>clock_timestamp();
+ IF NOT FOUND THEN RETURN false; END IF;
+ PERFORM 1 FROM voxbazaar.users WHERE id=r.user_id AND status='active' AND role='admin' FOR UPDATE;
+ IF NOT FOUND THEN RETURN false; END IF;
+ PERFORM 1 FROM voxbazaar.login_sessions WHERE id=r.session_id AND revoked_at IS NULL FOR UPDATE;
+ IF NOT FOUND THEN RETURN false; END IF;
+ SELECT * INTO r FROM voxbazaar.refresh_tokens WHERE id=r.id FOR UPDATE;
+ IF r.revoked_at IS NOT NULL OR r.expires_at<=clock_timestamp() THEN RETURN false; END IF;
+ SELECT * INTO s FROM voxbazaar.staff_sessions WHERE token_hash=voxbazaar.token_hash(p_staff) AND user_id=r.user_id AND revoked_at IS NULL
+  AND expires_at>clock_timestamp() AND last_used_at>clock_timestamp()-interval '30 minutes' FOR UPDATE;
+ IF NOT FOUND THEN RETURN false; END IF;
+ UPDATE voxbazaar.login_sessions SET staff_session_id=s.id WHERE id=r.session_id AND staff_session_id IS NULL;
+ RETURN FOUND;
+END $$;
+CREATE FUNCTION voxbazaar.staff_token_bound(p_uid text,p_sid text,p_token text) RETURNS boolean LANGUAGE sql SECURITY DEFINER
+ SET search_path=pg_catalog,voxbazaar,pg_temp AS $$
+ SELECT EXISTS(SELECT 1 FROM voxbazaar.login_sessions f JOIN voxbazaar.staff_sessions s ON s.id=f.staff_session_id
+ WHERE f.id=p_sid AND f.user_id=p_uid AND s.user_id=p_uid AND s.token_hash=voxbazaar.token_hash(p_token)
+ AND f.revoked_at IS NULL AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp())
+$$;
+CREATE OR REPLACE FUNCTION voxbazaar.staff_actor(p_session_token text, p_allowed text[]) RETURNS voxbazaar.users LANGUAGE plpgsql
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE s voxbazaar.staff_sessions; a voxbazaar.users;
+BEGIN
+  PERFORM 1 FROM voxbazaar.users WHERE id=(SELECT user_id FROM voxbazaar.staff_sessions WHERE token_hash=voxbazaar.token_hash(coalesce(p_session_token,''))) FOR KEY SHARE;
+  SELECT * INTO s FROM voxbazaar.staff_sessions
+   WHERE token_hash = voxbazaar.token_hash(coalesce(p_session_token, '')) FOR NO KEY UPDATE;
+  IF NOT FOUND OR s.revoked_at IS NOT NULL OR s.expires_at <= now() OR s.last_used_at < now() - interval '30 minutes' THEN
+    RAISE EXCEPTION 'VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again' USING ERRCODE = '42501';
+  END IF;
+  SELECT * INTO a FROM voxbazaar.users WHERE id = s.user_id FOR KEY SHARE;
+  IF a.status <> 'active' OR a.role <> 'admin' OR NOT EXISTS (
+       SELECT 1 FROM voxbazaar.staff_mfa m WHERE m.user_id = a.id AND m.confirmed_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'VBX_STAFF_SESSION_INVALID: account is no longer active staff' USING ERRCODE = '42501';
+  END IF;
+  IF NOT (a.staff_role = ANY (p_allowed)) THEN
+    RAISE EXCEPTION 'VBX_FORBIDDEN: % may not perform this change', a.staff_role USING ERRCODE = '42501';
+  END IF;
+  UPDATE voxbazaar.staff_sessions SET last_used_at = now() WHERE id = s.id;
+  RETURN a;
+END
+$fn$;
+
+CREATE OR REPLACE FUNCTION voxbazaar.rotate_login_session(p_refresh_token text)
+  RETURNS TABLE (user_id text, session_id text, refresh_token text) LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE tok voxbazaar.refresh_tokens; ls voxbazaar.login_sessions; u voxbazaar.users; nt record; rotated_at timestamptz;
+BEGIN
+  SELECT * INTO tok FROM voxbazaar.refresh_tokens r WHERE r.token_hash = voxbazaar.token_hash(coalesce(p_refresh_token, '')) AND r.id LIKE 'rt\_%';
+  IF NOT FOUND OR tok.session_id IS NULL THEN RETURN; END IF;
+  PERFORM 1 FROM voxbazaar.users WHERE id=tok.user_id FOR UPDATE;
+  SELECT * INTO ls FROM voxbazaar.login_sessions s WHERE s.id = tok.session_id FOR UPDATE;
+  SELECT * INTO tok FROM voxbazaar.refresh_tokens r WHERE r.id = tok.id;            -- re-read under the session lock
+  IF ls.revoked_at IS NOT NULL THEN RETURN; END IF;
+  SELECT * INTO u FROM voxbazaar.users x WHERE x.id = tok.user_id;
+  IF u.status <> 'active' THEN PERFORM voxbazaar.revoke_login_session_row(ls.id, 'disabled'); RETURN; END IF;
+  IF tok.revoked_at IS NOT NULL THEN
+    SELECT r.created_at INTO rotated_at FROM voxbazaar.refresh_tokens r WHERE r.id = tok.replaced_by;
+    IF tok.replaced_by IS NULL OR rotated_at < now() - interval '10 seconds' THEN
+      PERFORM voxbazaar.revoke_login_session_row(ls.id, 'reuse_detected');
+      INSERT INTO voxbazaar.audit_log (actor, action) VALUES ('system', 'Refresh token reuse: session ' || ls.id || ' of ' || u.email || ' revoked');
+    END IF;
+    RETURN;
+  END IF;
+  IF tok.expires_at <= now() THEN PERFORM voxbazaar.revoke_login_session_row(ls.id, 'expired'); RETURN; END IF;
+  IF NOT voxbazaar.auth_session_active(u.id,ls.id) THEN RETURN; END IF;
+  UPDATE voxbazaar.refresh_tokens SET revoked_at=now() WHERE id=tok.id;
+  nt := voxbazaar.new_refresh_token(u.id, ls.id);
+  UPDATE voxbazaar.refresh_tokens r SET revoked_at = now(), replaced_by = nt.token_id WHERE r.id = tok.id;
+  UPDATE voxbazaar.login_sessions s SET last_rotated_at = clock_timestamp() WHERE s.id = ls.id;
+  RETURN QUERY SELECT u.id, ls.id, nt.raw;
+END
+$fn$;
+
+CREATE OR REPLACE FUNCTION voxbazaar.logout_session(p_refresh_token text) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE sid text; uid text;
+BEGIN
+  SELECT r.session_id INTO sid FROM voxbazaar.refresh_tokens r WHERE r.token_hash = voxbazaar.token_hash(coalesce(p_refresh_token, ''));
+  IF sid IS NULL THEN RETURN false; END IF;
+  SELECT user_id INTO uid FROM voxbazaar.login_sessions WHERE id=sid;
+  PERFORM 1 FROM voxbazaar.users WHERE id=uid FOR UPDATE;
+  PERFORM 1 FROM voxbazaar.login_sessions WHERE id = sid FOR UPDATE;
+  PERFORM voxbazaar.revoke_login_session_row(sid, 'logout');
+  RETURN true;
+END
+$fn$;
+
+CREATE OR REPLACE FUNCTION voxbazaar.logout_all_sessions(p_refresh_token text) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE uid text; n integer;
+BEGIN
+  SELECT r.user_id INTO uid FROM voxbazaar.refresh_tokens r JOIN voxbazaar.login_sessions s ON s.id = r.session_id
+   WHERE r.token_hash = voxbazaar.token_hash(coalesce(p_refresh_token, '')) AND s.revoked_at IS NULL;
+  IF uid IS NULL THEN RETURN 0; END IF;
+  PERFORM 1 FROM voxbazaar.users WHERE id=uid FOR UPDATE;
+  PERFORM 1 FROM voxbazaar.login_sessions WHERE user_id = uid AND revoked_at IS NULL ORDER BY id FOR UPDATE;
+  SELECT count(*) INTO n FROM voxbazaar.login_sessions WHERE user_id = uid AND revoked_at IS NULL;
+  PERFORM voxbazaar.revoke_all_login_sessions(uid, 'logout_all');
+  UPDATE voxbazaar.staff_sessions SET revoked_at = now() WHERE staff_sessions.user_id = uid AND revoked_at IS NULL;
+  RETURN n;
+END
+$fn$;
+
+CREATE FUNCTION voxbazaar.issue_verified_login(p_user_id text,p_observed_hash text)
+ RETURNS TABLE(session_id text,refresh_token text) LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,voxbazaar,pg_temp AS $$
+BEGIN
+ -- Concurrency fence only: API verified Argon2id. This does NOT claim to close arbitrary-SQL RT01.
+ PERFORM 1 FROM voxbazaar.users WHERE id=p_user_id AND status='active' AND password_hash=p_observed_hash FOR UPDATE;
+ IF NOT FOUND THEN RETURN; END IF;
+ RETURN QUERY SELECT * FROM voxbazaar.issue_login_session(p_user_id);
+END $$;
+CREATE OR REPLACE FUNCTION voxbazaar.complete_password_reset(p_token text,p_password_hash text) RETURNS text
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,voxbazaar,pg_temp AS $$
+DECLARE uid text; r voxbazaar.password_resets;
+BEGIN
+ IF p_password_hash IS NULL OR p_password_hash !~ '^\$argon2id\$v=19\$m=[0-9]+,t=[0-9]+,p=[0-9]+\$[A-Za-z0-9+/]+\$[A-Za-z0-9+/]+$' THEN RAISE EXCEPTION 'VBX_INVALID: Argon2id required' USING ERRCODE='22023'; END IF;
+ SELECT user_id INTO uid FROM voxbazaar.password_resets WHERE token_hash=voxbazaar.token_hash(coalesce(p_token,''));
+ IF NOT FOUND THEN RAISE EXCEPTION 'VBX_INVALID_TOKEN' USING ERRCODE='42501'; END IF;
+ PERFORM 1 FROM voxbazaar.users WHERE id=uid FOR UPDATE;
+ SELECT * INTO r FROM voxbazaar.password_resets WHERE token_hash=voxbazaar.token_hash(p_token) FOR UPDATE;
+ IF r.used_at IS NOT NULL OR r.revoked_at IS NOT NULL OR r.expires_at<=clock_timestamp() THEN RAISE EXCEPTION 'VBX_INVALID_TOKEN' USING ERRCODE='42501'; END IF;
+ UPDATE voxbazaar.password_resets SET used_at=now() WHERE id=r.id;
+ UPDATE voxbazaar.users SET password_hash=p_password_hash WHERE id=uid;
+ PERFORM voxbazaar.revoke_all_login_sessions(uid,'password_reset');
+ UPDATE voxbazaar.password_resets SET revoked_at=now() WHERE user_id=uid AND used_at IS NULL AND revoked_at IS NULL;
+ UPDATE voxbazaar.staff_sessions SET revoked_at=now() WHERE user_id=uid AND revoked_at IS NULL;
+ DELETE FROM voxbazaar.login_throttle WHERE email=(SELECT email FROM voxbazaar.users WHERE id=uid);
+ INSERT INTO voxbazaar.audit_log(actor,action) SELECT email,'Password reset: all sessions revoked' FROM voxbazaar.users WHERE id=uid;
+ RETURN uid;
+END $$;
+REVOKE ALL ON FUNCTION voxbazaar.session_family_guard(),voxbazaar.family_revoked(),voxbazaar.account_sessions_revoked(),voxbazaar.auth_session_active(text,text),voxbazaar.session_for_refresh(text),voxbazaar.bind_staff_login(text,text),voxbazaar.staff_token_bound(text,text,text),voxbazaar.issue_verified_login(text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION voxbazaar.auth_session_active(text,text),voxbazaar.session_for_refresh(text),voxbazaar.bind_staff_login(text,text),voxbazaar.staff_token_bound(text,text,text),voxbazaar.issue_verified_login(text,text) TO vb_app;
