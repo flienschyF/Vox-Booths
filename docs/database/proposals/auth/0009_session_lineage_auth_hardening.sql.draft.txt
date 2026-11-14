@@ -19,11 +19,18 @@ CREATE FUNCTION voxbazaar.migration_0009_precheck() RETURNS void LANGUAGE plpgsq
   SET search_path = pg_catalog, voxbazaar, pg_temp
 AS $fn$
 BEGIN
-  IF to_regprocedure('voxbazaar.staff_actor(text,text)') IS NULL OR to_regprocedure('voxbazaar.review_shop(text,text,text,text,boolean)') IS NULL THEN
+  IF to_regprocedure('voxbazaar.staff_actor(text,text)') IS NULL OR to_regprocedure('voxbazaar.review_shop(text,text,text,text,boolean,text)') IS NULL THEN
     RAISE EXCEPTION 'VBX_PREREQUISITE: apply 0008 first';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'vb_mailer') THEN
     RAISE EXCEPTION 'VBX_PREREQUISITE: role vb_mailer must exist (operator bootstrap step)';
+  END IF;
+  -- Review finding F12: the mail worker's role must be a plain login role, with no inherited or extra powers.
+  IF EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname = 'vb_mailer' AND (r.rolsuper OR r.rolcreatedb OR r.rolcreaterole
+               OR r.rolreplication OR r.rolbypassrls OR r.rolinherit OR NOT r.rolcanlogin))
+     OR EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member WHERE r.rolname = 'vb_mailer')
+     OR EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid WHERE r.rolname = 'vb_mailer') THEN
+    RAISE EXCEPTION 'VBX_PREREQUISITE: vb_mailer must be LOGIN NOINHERIT with no other attribute and no role membership';
   END IF;
 END
 $fn$;
@@ -41,6 +48,12 @@ CREATE TABLE voxbazaar.login_sessions (
     ('logout', 'logout_all', 'password_reset', 'disabled', 'reuse_detected', 'session_cap', 'expired')))
 );
 CREATE INDEX login_sessions_user_active_idx ON voxbazaar.login_sessions (user_id) WHERE revoked_at IS NULL;
+-- Review finding F6: a staff session belongs to one login session (one device, password checked) and ends with it.
+-- Staff sessions opened before this migration (none in practice: no API release uses 0008 yet) are ended.
+ALTER TABLE voxbazaar.staff_sessions ADD COLUMN login_session_id text REFERENCES voxbazaar.login_sessions(id) ON DELETE CASCADE;
+UPDATE voxbazaar.staff_sessions SET revoked_at = now() WHERE revoked_at IS NULL;
+ALTER TABLE voxbazaar.staff_sessions ADD CONSTRAINT staff_sessions_bound CHECK (login_session_id IS NOT NULL OR revoked_at IS NOT NULL);
+CREATE INDEX staff_sessions_login_idx ON voxbazaar.staff_sessions (login_session_id);
 ALTER TABLE voxbazaar.refresh_tokens
   ADD COLUMN session_id  text REFERENCES voxbazaar.login_sessions(id) ON DELETE CASCADE,
   ADD COLUMN replaced_by text;
@@ -110,6 +123,7 @@ CREATE TABLE voxbazaar.mail_outbox (
   payload    jsonb NOT NULL DEFAULT '{}'::jsonb,   -- raw reset token until sent, expired or dead; then cleared
   created_at timestamptz NOT NULL DEFAULT now(),
   claimed_at timestamptz,
+  claim_hash text,                                 -- hash of the current lease's claim token (review finding F11)
   attempts   integer NOT NULL DEFAULT 0,
   last_error text,
   sent_at    timestamptz,
@@ -128,13 +142,17 @@ CREATE FUNCTION voxbazaar.revoke_login_session_row(p_session_id text, p_reason t
 AS $$
   UPDATE voxbazaar.login_sessions SET revoked_at = now(), revoked_reason = p_reason WHERE id = p_session_id AND revoked_at IS NULL;
   UPDATE voxbazaar.refresh_tokens SET revoked_at = now() WHERE session_id = p_session_id AND revoked_at IS NULL;
+  UPDATE voxbazaar.staff_sessions SET revoked_at = now() WHERE login_session_id = p_session_id AND revoked_at IS NULL;
 $$;
 
 CREATE FUNCTION voxbazaar.revoke_all_login_sessions(p_user_id text, p_reason text) RETURNS void LANGUAGE sql
   SET search_path = pg_catalog, voxbazaar, pg_temp
 AS $$
+  -- Lock order (review finding F9): the user's live sessions in id order, as logout_all_sessions and issue_login_session do.
+  SELECT 1 FROM voxbazaar.login_sessions WHERE user_id = p_user_id AND revoked_at IS NULL ORDER BY id FOR UPDATE;
   UPDATE voxbazaar.login_sessions SET revoked_at = now(), revoked_reason = p_reason WHERE user_id = p_user_id AND revoked_at IS NULL;
   UPDATE voxbazaar.refresh_tokens SET revoked_at = now() WHERE user_id = p_user_id AND revoked_at IS NULL;
+  UPDATE voxbazaar.staff_sessions SET revoked_at = now() WHERE user_id = p_user_id AND revoked_at IS NULL;
 $$;
 
 CREATE FUNCTION voxbazaar.new_refresh_token(p_user_id text, p_session_id text)
@@ -184,7 +202,9 @@ END
 $fn$;
 
 -- 6. Sessions. issue_login_session is called by the API only after its own Argon2id password check succeeded.
-CREATE FUNCTION voxbazaar.issue_login_session(p_user_id text)
+-- p_password_hash: the exact users.password_hash the API verified (review finding F10). If the password changed in
+-- between (for example a reset completed during this sign-in), no session is issued.
+CREATE FUNCTION voxbazaar.issue_login_session(p_user_id text, p_password_hash text)
   RETURNS TABLE (session_id text, refresh_token text) LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, voxbazaar, pg_temp
 AS $fn$
@@ -194,10 +214,14 @@ BEGIN
   IF NOT FOUND OR u.status <> 'active' THEN
     RAISE EXCEPTION 'VBX_FORBIDDEN: no session for this account' USING ERRCODE = '42501';
   END IF;
+  IF p_password_hash IS DISTINCT FROM u.password_hash THEN
+    RAISE EXCEPTION 'VBX_CREDENTIAL_CHANGED: the password changed during sign-in; sign in again' USING ERRCODE = '42501';
+  END IF;
   IF NOT voxbazaar.login_allowed(u.email) THEN
     RAISE EXCEPTION 'VBX_LOCKED: too many failed sign-ins; try again later' USING ERRCODE = '42501';
   END IF;
   UPDATE voxbazaar.login_throttle lt SET failures = 0, locked_until = NULL, window_started_at = now() WHERE lt.email = u.email;
+  PERFORM 1 FROM voxbazaar.login_sessions ls WHERE ls.user_id = u.id AND ls.revoked_at IS NULL ORDER BY ls.id FOR UPDATE;   -- lock order (F9)
   PERFORM voxbazaar.revoke_login_session_row(s.id, 'session_cap') FROM (
     SELECT ls.id FROM voxbazaar.login_sessions ls WHERE ls.user_id = u.id AND ls.revoked_at IS NULL
      ORDER BY ls.last_rotated_at DESC, ls.created_at DESC OFFSET 19) s;
@@ -328,39 +352,45 @@ $fn$;
 
 -- 8. Mail worker (vb_mailer only). Claims are leased for 5 minutes (a crashed worker's mail is re-offered); 5 attempts
 -- at most; links older than 1 hour are never sent; every final state clears the token from the payload.
+-- Each claim returns a fresh claim token; complete_outbox and fail_outbox accept only the token of the CURRENT lease, so a
+-- worker whose lease expired and was taken over cannot mark the mail (review finding F11). Delivery is at least once:
+-- a worker slower than the 5-minute lease can still cause a second send, so workers must finish well inside the lease.
 CREATE FUNCTION voxbazaar.claim_outbox(p_limit integer)
-  RETURNS TABLE (id bigint, to_email text, template text, payload jsonb) LANGUAGE plpgsql SECURITY DEFINER
+  RETURNS TABLE (id bigint, to_email text, template text, payload jsonb, claim_token text) LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, voxbazaar, pg_temp
 AS $fn$
+DECLARE ct text := voxbazaar.new_token();
 BEGIN
   UPDATE voxbazaar.mail_outbox m SET payload = '{}'::jsonb, dead_at = now(), last_error = coalesce(m.last_error, 'link expired before sending')
    WHERE m.sent_at IS NULL AND m.dead_at IS NULL AND m.template = 'password_reset' AND m.created_at < now() - interval '1 hour';
   RETURN QUERY
-  UPDATE voxbazaar.mail_outbox m SET claimed_at = now(), attempts = m.attempts + 1
+  UPDATE voxbazaar.mail_outbox m SET claimed_at = now(), attempts = m.attempts + 1, claim_hash = voxbazaar.token_hash(ct || ':' || m.id)
    WHERE m.id IN (SELECT o.id FROM voxbazaar.mail_outbox o WHERE o.sent_at IS NULL AND o.dead_at IS NULL AND o.attempts < 5
                     AND (o.claimed_at IS NULL OR o.claimed_at < now() - interval '5 minutes')
                   ORDER BY o.id LIMIT least(greatest(coalesce(p_limit, 10), 1), 50) FOR UPDATE SKIP LOCKED)
-  RETURNING m.id, m.to_email, m.template, m.payload;
+  RETURNING m.id, m.to_email, m.template, m.payload, ct || ':' || m.id;
 END
 $fn$;
 
-CREATE FUNCTION voxbazaar.complete_outbox(p_id bigint) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
+CREATE FUNCTION voxbazaar.complete_outbox(p_id bigint, p_claim_token text) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, voxbazaar, pg_temp
 AS $fn$
 BEGIN
-  UPDATE voxbazaar.mail_outbox SET sent_at = now(), payload = '{}'::jsonb WHERE id = p_id AND sent_at IS NULL AND dead_at IS NULL;
+  UPDATE voxbazaar.mail_outbox o SET sent_at = now(), payload = '{}'::jsonb, claim_hash = NULL
+   WHERE o.id = p_id AND o.sent_at IS NULL AND o.dead_at IS NULL AND o.claim_hash = voxbazaar.token_hash(coalesce(p_claim_token, ''));
   RETURN FOUND;
 END
 $fn$;
 
 -- A failed send: release the lease now; after the 5th attempt the mail is dead (token cleared, audit row).
-CREATE FUNCTION voxbazaar.fail_outbox(p_id bigint, p_error text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER
+CREATE FUNCTION voxbazaar.fail_outbox(p_id bigint, p_claim_token text, p_error text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, voxbazaar, pg_temp
 AS $fn$
 DECLARE m voxbazaar.mail_outbox;
 BEGIN
-  UPDATE voxbazaar.mail_outbox o SET claimed_at = NULL, last_error = left(coalesce(p_error, 'unknown'), 500)
-   WHERE o.id = p_id AND o.sent_at IS NULL AND o.dead_at IS NULL RETURNING * INTO m;
+  UPDATE voxbazaar.mail_outbox o SET claimed_at = NULL, claim_hash = NULL, last_error = left(coalesce(p_error, 'unknown'), 500)
+   WHERE o.id = p_id AND o.sent_at IS NULL AND o.dead_at IS NULL AND o.claim_hash = voxbazaar.token_hash(coalesce(p_claim_token, ''))
+  RETURNING * INTO m;
   IF m.id IS NOT NULL AND m.attempts >= 5 THEN
     UPDATE voxbazaar.mail_outbox SET dead_at = now(), payload = '{}'::jsonb WHERE id = m.id;
     INSERT INTO voxbazaar.audit_log (actor, action) VALUES ('system', 'Mail gave up after 5 attempts (' || m.template || ') to ' || m.to_email);
@@ -384,10 +414,52 @@ $fn$;
 CREATE TRIGGER users_disable_revokes_sessions AFTER UPDATE OF status ON voxbazaar.users
   FOR EACH ROW EXECUTE FUNCTION voxbazaar.users_disable_revokes_sessions();
 
+-- 9b. Staff sign-in bound to a login session (review finding F6). Same rules as the 0008 two-argument form (which loses
+-- vb_app's EXECUTE below, and whose sessions the staff_sessions_bound check now refuses), plus: the login session must be
+-- live and belong to the same user. Ending that login session (logout, sign out everywhere, reset, disable, theft
+-- detection, cap) ends the staff session in the same transaction.
+CREATE FUNCTION voxbazaar.open_staff_session(p_login_session_id text, p_user_id text, p_code text)
+  RETURNS TABLE (session_token text, expires_at timestamptz) LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE u voxbazaar.users; m voxbazaar.staff_mfa; st bigint; t text;
+BEGIN
+  SELECT * INTO u FROM voxbazaar.users x WHERE x.id = p_user_id FOR KEY SHARE;
+  IF NOT EXISTS (SELECT 1 FROM voxbazaar.login_sessions ls WHERE ls.id = p_login_session_id AND ls.user_id = p_user_id
+                   AND ls.revoked_at IS NULL) THEN
+    RETURN;
+  END IF;
+  SELECT * INTO m FROM voxbazaar.staff_mfa x WHERE x.user_id = p_user_id FOR NO KEY UPDATE;
+  IF u.id IS NULL OR u.status <> 'active' OR u.role <> 'admin' OR m.user_id IS NULL OR m.confirmed_at IS NULL
+     OR (m.locked_until IS NOT NULL AND m.locked_until > now()) THEN
+    RETURN;
+  END IF;
+  IF m.locked_until IS NOT NULL THEN m.failed_attempts := 0; m.locked_until := NULL; END IF;   -- expired lock (F7)
+  st := voxbazaar.totp_match(m.secret, p_code, m.last_step);
+  IF st IS NULL THEN
+    UPDATE voxbazaar.staff_mfa x SET failed_attempts = m.failed_attempts + 1,
+      locked_until = CASE WHEN m.failed_attempts + 1 >= 5 THEN now() + interval '15 minutes' ELSE NULL END,
+      updated_at = now() WHERE x.user_id = p_user_id;
+    IF m.failed_attempts + 1 >= 5 THEN
+      INSERT INTO voxbazaar.audit_log (actor, action) VALUES ('system', 'Staff second factor locked after 5 failed codes: ' || u.email);
+    END IF;
+    RETURN;
+  END IF;
+  UPDATE voxbazaar.staff_mfa x SET last_step = st, failed_attempts = 0, locked_until = NULL, updated_at = now() WHERE x.user_id = p_user_id;
+  t := voxbazaar.new_token();
+  INSERT INTO voxbazaar.staff_sessions (user_id, token_hash, expires_at, login_session_id)
+  VALUES (p_user_id, voxbazaar.token_hash(t), now() + interval '8 hours', p_login_session_id);
+  INSERT INTO voxbazaar.audit_log (actor, action) VALUES (u.email, 'Staff session opened');
+  RETURN QUERY SELECT t, now() + interval '8 hours';
+END
+$fn$;
+REVOKE EXECUTE ON FUNCTION voxbazaar.open_staff_session(text, text) FROM vb_app;
+
 -- 10. Grants. The reset functions (request_password_reset, complete_password_reset) get NO grant here: while no mail
 -- worker delivers reset links, vb_app must not be able to queue them (owner item 4). 0011 grants them at cutover.
-GRANT EXECUTE ON FUNCTION voxbazaar.login_allowed(text), voxbazaar.record_login_failure(text), voxbazaar.issue_login_session(text),
+GRANT EXECUTE ON FUNCTION voxbazaar.login_allowed(text), voxbazaar.record_login_failure(text), voxbazaar.issue_login_session(text, text),
+  voxbazaar.open_staff_session(text, text, text),
   voxbazaar.validate_access_session(text, text),
   voxbazaar.rotate_login_session(text), voxbazaar.logout_session(text), voxbazaar.logout_all_sessions(text) TO vb_app;
 GRANT USAGE ON SCHEMA voxbazaar TO vb_mailer;
-GRANT EXECUTE ON FUNCTION voxbazaar.claim_outbox(integer), voxbazaar.complete_outbox(bigint), voxbazaar.fail_outbox(bigint, text) TO vb_mailer;
+GRANT EXECUTE ON FUNCTION voxbazaar.claim_outbox(integer), voxbazaar.complete_outbox(bigint, text), voxbazaar.fail_outbox(bigint, text, text) TO vb_mailer;

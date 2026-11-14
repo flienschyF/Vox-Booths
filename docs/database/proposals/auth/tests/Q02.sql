@@ -12,5 +12,5 @@ SELECT voxbazaar.record_login_failure('aud-buyer@example.test');
 SELECT voxbazaar.record_login_failure('aud-buyer@example.test');
 SELECT voxbazaar.record_login_failure('aud-buyer@example.test');
 SELECT CASE WHEN NOT voxbazaar.login_allowed('aud-buyer@example.test') THEN 'ok: locked' ELSE vbx_test.fail('locked') END AS check;
-SELECT * FROM voxbazaar.issue_login_session('aud_buyer');
+SELECT * FROM voxbazaar.issue_login_session('aud_buyer', vbx_test.pw('aud_buyer'));
 ROLLBACK;

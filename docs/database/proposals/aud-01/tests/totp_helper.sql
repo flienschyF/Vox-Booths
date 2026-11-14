@@ -24,6 +24,15 @@ CREATE FUNCTION vbx_test.code(p_user_id text, p_offset int) RETURNS text LANGUAG
   SELECT vbx_test.totp(secret_base32, p_offset) FROM vbx_test.secrets WHERE user_id = p_user_id $$;
 CREATE FUNCTION vbx_test.fail(p_label text) RETURNS text LANGUAGE plpgsql VOLATILE AS $$
 BEGIN RAISE EXCEPTION 'CHECK FAILED: %', p_label; END $$;
+-- Revision 6 (review F6/F10): staff sign-in needs a live login session, and issuing one needs the verified password hash.
+-- Test helpers, run with the caller's rights (vb_app may read users.password_hash, as the API does).
+CREATE FUNCTION vbx_test.pw(p_user_id text) RETURNS text LANGUAGE sql STABLE AS $$
+  SELECT password_hash FROM voxbazaar.users WHERE id = p_user_id $$;
+CREATE FUNCTION vbx_test.login(p_user_id text) RETURNS text LANGUAGE plpgsql VOLATILE AS $fn$
+BEGIN
+  RETURN (SELECT session_id FROM voxbazaar.issue_login_session(p_user_id, vbx_test.pw(p_user_id)));
+EXCEPTION WHEN others THEN RETURN 'ls_none';   -- disabled or locked accounts: the staff sign-in must then refuse on its own
+END $fn$;
 GRANT USAGE ON SCHEMA vbx_test TO vb_app, vb_migrator, vb_owner;
 GRANT SELECT, INSERT ON vbx_test.secrets TO vb_app, vb_migrator, vb_owner;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA vbx_test TO vb_app, vb_migrator, vb_owner;

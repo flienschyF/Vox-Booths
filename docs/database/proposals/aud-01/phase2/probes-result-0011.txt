@@ -1,0 +1,18 @@
+BEGIN
+P2-01 product removed without a staff session:|val_p_a1
+UPDATE 1
+P2-02 removed listing republished and featured:|val_p_a1
+UPDATE 1
+P2-03 platform fee changed:|platformFeeRate|0
+INSERT 0 1
+P2-04 audit entry under a staff member's name:|aud-super-1@example.test
+INSERT 0 1
+P2-05 report created already dismissed:|rpt_probe
+INSERT 0 1
+P2-06 report status changed without a staff session:|rpt_probe
+UPDATE 1
+P2-07 category created:|vbx-probe
+INSERT 0 1
+P2-08 category deactivated:|vbx-probe
+UPDATE 1
+ROLLBACK

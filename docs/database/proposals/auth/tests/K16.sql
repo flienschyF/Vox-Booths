@@ -1,7 +1,7 @@
 -- K16 | stage=AB | role=vb_app | expect=ok | Inside the 10-second window nothing restores a logged-out session: neither the old nor the new token, nor the sid
 -- Runs in its own transaction and is rolled back.
 BEGIN;
-SELECT session_id AS t0_sid, refresh_token AS t0 FROM voxbazaar.issue_login_session('aud_buyer') \gset
+SELECT session_id AS t0_sid, refresh_token AS t0 FROM voxbazaar.issue_login_session('aud_buyer', vbx_test.pw('aud_buyer')) \gset
 SELECT refresh_token AS t1 FROM voxbazaar.rotate_login_session(:'t0') \gset
 SELECT voxbazaar.logout_session(:'t1');
 SELECT count(*) AS n FROM voxbazaar.rotate_login_session(:'t0') \gset

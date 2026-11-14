@@ -5,7 +5,7 @@ Status: **proposals and local tests only**. Nothing is applied, nothing is in `m
 **Revision 5 (2026-11-13): executable candidates.** Start with [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md), which answers the owner's coordination request: approach, ordering and ownership, dependencies, blockers and deliverables. In short:
 - 0008–0011 now pass the repository's own migration SQL policy, with a minimal, tested policy v2;
 - they are applied by the **real executor** on disposable clusters (`executor/`);
-- every staff action derives its actor from an MFA-bound staff session, including **shop review**, which is new (`review_shop`), and a catalog verifier proves it;
+- every staff action derives its actor from an MFA-bound staff session, including **shop review**, which is new (`review_shop`). A catalog verifier checks it: source pins plus structural rules, with a negative control (revision 6; REVIEW_FINDINGS.md F3);
 - a privilege collector and reviewed allow-lists cover every stage (`privileges/`);
 - reset functions are granted to `vb_app` only by the **0011 cutover**, after the mail worker has delivered a canary ([MAILER_CONTRACT.md](MAILER_CONTRACT.md)).
 
@@ -32,7 +32,10 @@ The aim is one design and one set of migrations for `users` and `refresh_tokens`
 | `../aud-01/` | staff identity details (0008), operator procedure |
 | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | **revision 5:** plan, ordering, ownership, dependencies, blockers, deliverables |
 | [MAILER_CONTRACT.md](MAILER_CONTRACT.md) | **revision 5:** mailer contract, 0011 maintenance cutover, rollback and recovery |
-| [`privileges/`](privileges/README.md) | **revision 5:** privilege collector, allow-lists per stage, staff-function verifier |
+| [`privileges/`](privileges/README.md) | privilege collector, allow-lists per stage, staff-function verifier with source pins, negative controls (revision 6) |
+| [REVIEW_FINDINGS.md](REVIEW_FINDINGS.md) | **revision 6:** independent review of revision 5 and the fixes |
+| [CONTRACTS.md](CONTRACTS.md) | **revision 6:** privileged-function and grant contracts |
+| [GO_NO_GO.md](GO_NO_GO.md) | **revision 6:** evidence-backed GO/NO-GO and remaining owner decisions |
 | [`executor/`](executor/apply-candidates.ts) | **revision 5:** local candidate executor using `apps/api/db` migration code; SHA-256 pins |
 | [TEST_RESULTS.md](TEST_RESULTS.md) | full output of `run-tests.sh` |
 
@@ -72,17 +75,17 @@ Before this revision there were four drafts touching the same tables (`0008a`, `
 
 The numbers are proposals; the backend team is asked to confirm them ([BACKEND_COORDINATION.md](BACKEND_COORDINATION.md) §6).
 
-SHA-256 of the drafts (revision 5; forward ones are also pinned in `executor/candidates.json`):
+SHA-256 of the drafts (revision 6; forward ones are also pinned in `executor/candidates.json`):
 
 | File | SHA-256 |
 | --- | --- |
-| 0008 | `19fa1c3a30b24ae144cb9c254a8287753ed8c8430b59909bf76674a620206584` |
-| 0009 | `de65737c85f8285f9afb42498f13809440bd5e482a71435ca4475b4c0ea15d86` |
-| 0010 | `1f9edc3d2e720fbb691fb25abe99f57ee5b7b15229fa370f3bea7f365609365e` |
+| 0008 | `633ff2090e1b3d77f14731cf2d837682937af1203d0afaf77ceb012678a87159` |
+| 0009 | `46d096e91ca88ea1c2a1d3a1fe2f072d83549d94b02f7c3f0655c95ef118517b` |
+| 0010 | `884d36f722ffd6b2e417a18db14c589994963dc97f99dafaf61af315bec1d68c` |
 | 0011 | `4f28e22683c154ea537055b1fcda6d6da2a0d4d95edde921d69e3a70fbd5e4c9` |
-| 0008 reverse | `3416ef33b3f47a2bcbd0055c114c14e715186c4b43f8ef25a307ad924269d7c7` |
-| 0009 reverse | `7c96b246ae0de3fa9b4a661ba6bc9ad230548754c85d7c0e829c5a83175d0fbd` |
-| 0010 reverse | `5e6692745271595048136781dc67dda4842c806372d9104230da19afc2e817e1` |
+| 0008 reverse | `ac35d552850cf192e3cf29b0576c819adc6ce537c9531656719cc53b5125908c` |
+| 0009 reverse | `ca548cd01107cc07a7e19b763bd48e76601ec8a8692e106e24d51eaa113bc87f` |
+| 0010 reverse | `301ea126f5e6cff5a41bbb854353ae96bf83f21be8739960cad59038cc7d24ad` |
 | 0011 reverse | `9760bf71bef3532411d54a9d3a6a6505aae0aa077a6c6e08437258207c70a6a6` |
 
 ## 3. Status of the findings
@@ -152,7 +155,7 @@ Run `run-tests.sh` on a new empty cluster (revision 5: forward steps through the
 7. the earlier evidence again;
 8. the full rollback round trip (0011 → 0008), then the executor re-applies everything.
 
-**Result of revision 5: 303 PASS, 0 FAIL.** Full output: [TEST_RESULTS.md](TEST_RESULTS.md).
+**Result of revision 6: 320 PASS, 0 FAIL.** Full output: [TEST_RESULTS.md](TEST_RESULTS.md). Revision 6 adds M-2, PV-neg, an extended SF-neg, L02, K26, E21, W22, W23, X27–X29; the counts below are from revision 5.
 
 | Group | Cases | Result |
 | --- | --- | --- |

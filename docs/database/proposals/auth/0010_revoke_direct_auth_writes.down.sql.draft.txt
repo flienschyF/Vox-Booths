@@ -10,6 +10,7 @@ DROP TRIGGER verifications_guard ON voxbazaar.verifications;
 DROP FUNCTION voxbazaar.verifications_guard(), voxbazaar.migration_0010_precheck();
 REVOKE INSERT (shop_id) ON voxbazaar.verifications FROM vb_app;
 GRANT INSERT ON voxbazaar.verifications TO vb_app;
+GRANT UPDATE (status, data, submitted_at) ON voxbazaar.verifications TO vb_app;
 REVOKE INSERT (id, slug, owner_id, name, category, city, state, founding) ON voxbazaar.shops FROM vb_app;
 GRANT INSERT ON voxbazaar.shops TO vb_app;
 GRANT UPDATE (status, status_reason, featured) ON voxbazaar.shops TO vb_app;

@@ -1,4 +1,12 @@
-# AUD-01 remediation proposal: user privileges (revision 5)
+# AUD-01 remediation proposal: user privileges (revision 6)
+
+> **Revision 6 (2026-11-14), after the independent review** ([`../auth/REVIEW_FINDINGS.md`](../auth/REVIEW_FINDINGS.md)):
+> - **F1:** seller verification data changes only through `submit_verification` (refused once verified). `review_shop` approves only the submission the reviewer saw (`verification_digest`).
+> - **F7:** an expired TOTP lock starts a new count.
+> - **F8:** staff administration locks Super Admin rows in a fixed order (no deadlock).
+> - **F15:** emails must be lower-case and trimmed.
+> - **F6 (0009):** staff sign-in is `open_staff_session(login_session_id, user_id, code)` and ends with that login session.
+> - **Phase 2 (AUD-01b):** scope and priority in [`phase2/PLAN.md`](phase2/PLAN.md).
 
 > **Revision 5 (2026-11-13):** 0008 is now an **executable candidate migration**, accepted by the repository SQL policy and applied by the real executor in the tests ([`../auth/IMPLEMENTATION_PLAN.md`](../auth/IMPLEMENTATION_PLAN.md)).
 > - `staff_actor(session_token, permission)` takes a permission name (`staff:manage`, `users:manage`, `sellers:review`, the same role lists as `packages/shared` `PERMISSIONS`) instead of an array of roles.

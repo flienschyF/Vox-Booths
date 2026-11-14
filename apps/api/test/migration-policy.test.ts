@@ -89,3 +89,41 @@ describe('Auth candidate migrations 0008-0011 (proposal, not in manifest.json)',
     expect(await loadMigrations()).toHaveLength(7)   // the candidates are not real migrations yet
   })
 })
+describe('SQL policy v3 (independent review of revision 5, finding F4)', () => {
+  const body = (b: string) => `CREATE FUNCTION voxbazaar.p() RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog, voxbazaar, pg_temp AS $fn$\nBEGIN ${b} END\n$fn$;`
+  test.each([
+    ['UPDATE qualified', body('UPDATE voxbazaar.t SET a = 1;')],
+    ['UPDATE unqualified', body('UPDATE t SET a = 1;')],
+    ['UPDATE with alias', body('UPDATE voxbazaar.t x SET a = 1 WHERE x.id = 1;')],
+    ['UPDATE with AS alias', body('UPDATE voxbazaar.t AS x SET a = 1;')],
+    ['UPDATE ONLY', body('UPDATE ONLY voxbazaar.t SET a = 1;')],
+    ['RETURN QUERY UPDATE', body('RETURN QUERY UPDATE voxbazaar.t m SET a = 1 RETURNING m.a;')],
+    ['quoted keyword as a column name', 'CREATE TABLE voxbazaar.q ("drop" text, "owner" text);'],
+    ['object GRANT', 'GRANT SELECT ON voxbazaar.t TO vb_app;'],
+  ])('%s is accepted', (_n, sql) => expect(() => assertMigrationPolicy('v3.sql', sql)).not.toThrow())
+  test.each([
+    ['ALTER ROUTINE in a body (parameter named update)', body('ALTER ROUTINE voxbazaar.victim(update text) SET search_path = public;')],
+    ['quoted "set_config" in a body', body(`PERFORM pg_catalog."set_config"('search_path', 'public', true);`)],
+    ['query_to_xml dynamic SQL', body(`PERFORM query_to_xml('SELECT 1', true, true, '');`)],
+    ['cursor_to_xml', body(`PERFORM cursor_to_xml(c, 1, true, true, '');`)],
+    ['second SET after an UPDATE statement', body('UPDATE voxbazaar.t SET a = 1; SET search_path = public;')],
+    ['SET inside an UPDATE subquery position', body('UPDATE voxbazaar.t SET a = (SELECT 1) SET b = 2;')],
+    ['CREATE inside a body', body('CREATE TABLE voxbazaar.x (a int);')],
+    ['GRANT inside a body', body('GRANT SELECT ON voxbazaar.t TO vb_app;')],
+    ['ALTER TABLE inside a body', body('ALTER TABLE voxbazaar.t DISABLE TRIGGER g;')],
+    ['top-level SET ROLE', 'SET ROLE vb_app;'],
+    ['top-level SET search_path', 'SET search_path = public;'],
+    ['top-level RESET ROLE', 'RESET ROLE;'],
+    ['top-level set_config', "SELECT set_config('role', 'vb_app', false);"],
+    ['MERGE ... DELETE', 'MERGE INTO voxbazaar.t USING voxbazaar.u ON true WHEN MATCHED THEN DELETE;'],
+    ['ALTER ROUTINE', 'ALTER ROUTINE voxbazaar.f() RESET search_path;'],
+    ['ALTER TABLE DISABLE TRIGGER', 'ALTER TABLE voxbazaar.t DISABLE TRIGGER g;'],
+    ['ALTER TABLE OWNER TO', 'ALTER TABLE voxbazaar.t OWNER TO vb_app;'],
+    ['role membership GRANT', 'GRANT vb_owner TO vb_app;'],
+    ['CREATE ROLE', 'CREATE ROLE x;'],
+    ['CREATE POLICY', 'CREATE POLICY p ON voxbazaar.t USING (true);'],
+    ['CREATE VIEW', 'CREATE VIEW voxbazaar.v AS SELECT 1;'],
+    ['ALTER ROLE', 'ALTER ROLE vb_app SET search_path = public;'],
+    ['COPY', 'COPY voxbazaar.t FROM STDIN;'],
+  ])('%s is refused', (_n, sql) => expect(() => assertMigrationPolicy('v3.sql', sql)).toThrow('Unsupported destructive/nontransactional migration'))
+})

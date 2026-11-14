@@ -2,7 +2,7 @@
 -- Runs in its own transaction and is rolled back.
 BEGIN;
 SET LOCAL ROLE vb_owner;
-SELECT session_id AS sid, refresh_token AS rt FROM voxbazaar.issue_login_session('aud_buyer') \gset
+SELECT session_id AS sid, refresh_token AS rt FROM voxbazaar.issue_login_session('aud_buyer', vbx_test.pw('aud_buyer')) \gset
 UPDATE users SET status = 'disabled' WHERE id = 'aud_buyer';
 UPDATE users SET status = 'active' WHERE id = 'aud_buyer';
 SELECT count(*) AS v FROM voxbazaar.validate_access_session(:'sid', 'aud_buyer') \gset

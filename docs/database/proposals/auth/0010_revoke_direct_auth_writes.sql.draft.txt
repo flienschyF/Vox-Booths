@@ -18,6 +18,9 @@ BEGIN
   IF EXISTS (SELECT 1 FROM voxbazaar.verifications v WHERE v.status NOT IN ('not_started', 'submitted', 'verified')) THEN
     RAISE EXCEPTION 'VBX_PREREQUISITE: unexpected verification status; review before restricting verification writes';
   END IF;
+  IF to_regprocedure('voxbazaar.submit_verification(text,text,jsonb)') IS NULL THEN
+    RAISE EXCEPTION 'VBX_PREREQUISITE: submit_verification (0008 revision 6) is missing';
+  END IF;
 END
 $fn$;
 SELECT voxbazaar.migration_0010_precheck();
@@ -36,18 +39,23 @@ ALTER TABLE voxbazaar.refresh_tokens ADD CONSTRAINT refresh_tokens_login_has_ses
 REVOKE INSERT ON voxbazaar.shops FROM vb_app;
 GRANT INSERT (id, slug, owner_id, name, category, city, state, founding) ON voxbazaar.shops TO vb_app;
 REVOKE UPDATE (status, status_reason, featured) ON voxbazaar.shops FROM vb_app;
--- Verification: the seller may submit (status 'submitted'); only review_shop (running as the owner) may mark it verified.
+-- Verification (review finding F1): the seller submits only through submit_verification (0008), which refuses once the
+-- data is verified; only review_shop marks it verified, and only the submission the reviewer saw. vb_app keeps INSERT of
+-- shop_id (the empty row created at "Open Your Shop") and loses every direct UPDATE. The trigger is defence in depth
+-- for any future grant: verified data, status and submission time change only inside the owner's functions.
 REVOKE INSERT ON voxbazaar.verifications FROM vb_app;
 GRANT INSERT (shop_id) ON voxbazaar.verifications TO vb_app;
+REVOKE UPDATE ON voxbazaar.verifications FROM vb_app;
+REVOKE UPDATE (status, data, submitted_at) ON voxbazaar.verifications FROM vb_app;
 CREATE FUNCTION voxbazaar.verifications_guard() RETURNS trigger LANGUAGE plpgsql
   SET search_path = pg_catalog, voxbazaar, pg_temp
 AS $fn$
 BEGIN
-  IF current_user <> 'vb_owner' AND NEW.status IS DISTINCT FROM OLD.status AND NEW.status <> 'submitted' THEN
-    RAISE EXCEPTION 'VBX_FORBIDDEN: only staff review (review_shop) can set verification status %', NEW.status USING ERRCODE = '42501';
+  IF current_user <> 'vb_owner' THEN
+    RAISE EXCEPTION 'VBX_FORBIDDEN: verifications change only through submit_verification and review_shop' USING ERRCODE = '42501';
   END IF;
   RETURN NEW;
 END
 $fn$;
-CREATE TRIGGER verifications_guard BEFORE UPDATE OF status ON voxbazaar.verifications
+CREATE TRIGGER verifications_guard BEFORE UPDATE ON voxbazaar.verifications
   FOR EACH ROW EXECUTE FUNCTION voxbazaar.verifications_guard();

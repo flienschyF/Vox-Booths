@@ -14,6 +14,17 @@ For the backend team. The database side is proposed in this folder and tested lo
 - **Disabling an account** now ends its login sessions in the same transaction (trigger, including today's direct UPDATE). The `sid` check fails at once, and re-enabling never revives them (K24).
 - The forward migrations stay out of `manifest.json` until both teams have aligned and the owner approves. Please do not take numbers 0008–0012 in another branch.
 
+**Revision 6 (2026-11-14), contract changes after the independent review.** Full table: [CONTRACTS.md](CONTRACTS.md).
+- `issue_login_session(user_id, password_hash)`: pass the exact hash the Argon2id check used. A reset in between gives `VBX_CREDENTIAL_CHANGED` (sign in again).
+- **Staff login:**
+  - `open_staff_session(login_session_id, user_id, code)`, with the `session_id` of the user's own login.
+  - The two-argument form is closed.
+  - Logging out of that login (or any other revocation) ends the staff session too.
+- **Seller verification:**
+  - `submit_verification(user_id, shop_id, data)` replaces the direct `UPDATE verifications`.
+  - `review_shop(…, verification_digest)` must send back the digest of the submission the reviewer saw (`VBX_STALE` → 409 otherwise).
+- **Mail worker:** `claim_outbox` returns `claim_token`; `complete_outbox(id, claim_token)` and `fail_outbox(id, claim_token, error)`.
+
 **Coordination status:** the database team has no read access to the backend branches. Please share the P1 fix and the session-revocation amendment (PR #65/#66: branch name, or a ZIP) and answer §6, so 0009 is aligned to your design rather than added next to it.
 
 ## 1. The P1 race, as reproduced on the database

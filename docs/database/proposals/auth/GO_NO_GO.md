@@ -1,0 +1,50 @@
+# GO/NO-GO recommendation and remaining owner decisions (revision 6, 2026-11-14)
+
+This is the database team's recommendation, backed by the evidence below. Decisions remain the owner's. Nothing here authorizes a hosted migration, a manifest promotion, a merge, a deployment or Stripe activation.
+
+## 1. Evidence
+
+| Gate | Result | Where |
+| --- | --- | --- |
+| Integrated suite on a disposable PostgreSQL 16 cluster: real executor, prechecks, stages A/B/C, negative controls, concurrency, full rollback round trip | **320 PASS, 0 FAIL** | TEST_RESULTS.md |
+| API offline suite, including SQL policy v3 (89 cases) and the candidate pin/policy test | **664 pass, 0 fail** | `apps/api` `bun run test:offline` |
+| Independent review of revision 5 | 15 findings: 12 fixed with regression tests; F14 corrected in the documentation; F13 moved to AUD-01b phase 2 and the payments track; F5 (PG17) mitigated, its PG17 run still open | REVIEW_FINDINGS.md |
+| Privilege allow-lists per stage, and after each rollback | equal (PV0007–PV0011); the collector negative control catches all 9 blind spots | `privileges/` |
+| Staff actions derive the actor from an MFA-bound staff session | verifier clean at every stage, sources equal reviewed pins; negative control catches all 5 tricks | SF0008–SF0011, SF-neg |
+| Remaining direct staff writes (AUD-01b) | **8 of 8 probes still succeed** at state 0011 (expected: phase 2 not built) | `../aud-01/phase2/probes-result-0011.txt` |
+| Backend alignment of 0009 with PR #64–#66 | **not done**: the source export has not arrived | IMPLEMENTATION_PLAN.md B1 |
+| PostgreSQL 17 (Supabase's version) | **not run**: no PG17 binary in the sandbox | RISK_REGISTER.md PG17 |
+
+## 2. Recommendation
+
+| Decision | Recommendation | Why |
+| --- | --- | --- |
+| Continue local, disposable-only work: 0009 alignment, AUD-01b phase 2 contracts and drafts | **GO** | no external effect; the plan and tests are in place |
+| Backend builds the API release and the mail worker **in a branch**, against CONTRACTS.md, tested together with the candidates on a disposable cluster | **GO** (after B1 alignment) | the contracts are stable apart from the 0009 alignment |
+| Promote 0008–0011 into `apps/api/db/migrations/manifest.json` | **NO-GO** | needs: the backend compatibility matrix (B1); one PG17 run; owner acceptance of policy v3; a re-review of revision 6 |
+| Any hosted Supabase migration | **NO-GO** | the promotion gate above, plus the hosted executor and TEMP approvals (B8) and the logging settings L1/L2 (B7) |
+| Integration / public deployment | **NO-GO** | RT01 open (B6); AUD-01b P1 items (platform fee, product moderation, audit provenance) open; payments PAY1 open; RT01 and AUD-01b are both marked "before final security acceptance" |
+
+**Shortest path to promotion GO:**
+1. B1 export → compatibility matrix and 0009 alignment.
+2. One PG17 disposable run.
+3. A re-review of the revision 6 changes (independent).
+4. Owner accepts policy v3.
+5. Written approval for the final manifest commit.
+
+## 3. Owner decisions still needed
+
+1. **Policy v3.** Accept the stricter repository migration policy (top-level statement allow-list, quoted-name bans, no DDL in function bodies). It applies to every future migration, not only these.
+2. **Human review.** Is an independent *human* security review required before production? This round was an independent AI reviewer (RISK_REGISTER.md HUM).
+3. **PG17 environment.** Approve a disposable PostgreSQL 17 environment (for example a CI job or a local container) for the PG17 gate. The sandbox cannot install one: network installs are blocked.
+4. **AUD-01b priorities** (`../aud-01/phase2/PLAN.md` §5):
+   - P1 = platform fee, product moderation, audit provenance, before final security acceptance;
+   - refunds designed with payments;
+   - the seller `draft`/`published` versus moderation `removed` rule.
+5. **RT01 / Option B.** Must RT01 be closed before production? If yes, approve drafting 0012 with Bun's native async Argon2 (OPTION_B_SPIKE.md §6). Nothing is drafted until then.
+6. **Verified seller data.** After F1, verified identity data can no longer be changed by the seller. Who may reopen it: Support or Moderator through a future staff function, or a new submission only after staff reject it?
+7. **Payments track (PAY1).** Who owns closing the direct `orders.payment` and `payout_accounts` writes? It is tied to Stripe activation, which stays unauthorized.
+8. Unchanged from earlier rounds:
+   - logging settings L1/L2 (`log_parameter_max_length`, `auto_explain.log_parameter_max_length` to 0);
+   - the hosted TEMP exception;
+   - the hosted executor approval.

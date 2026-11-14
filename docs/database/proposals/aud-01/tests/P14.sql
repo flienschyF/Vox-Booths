@@ -4,7 +4,7 @@ BEGIN;
 INSERT INTO shops (id, slug, owner_id, name, category, city, state, founding) VALUES ('aud_shop_p14', 'aud-shop-p14', 'aud_applicant', 'P14', 'Ceramics', 'Asheville', 'NC', false);
 INSERT INTO verifications (shop_id) VALUES ('aud_shop_p14');
 SELECT role AS r FROM voxbazaar.become_seller('aud_applicant', 'aud_shop_p14') \gset
-UPDATE verifications SET status = 'submitted', data = '{"businessType":"individual"}', submitted_at = now() WHERE shop_id = 'aud_shop_p14';
+SELECT verification_status AS v FROM voxbazaar.submit_verification('aud_applicant', 'aud_shop_p14', '{"businessType":"individual"}') \gset
 UPDATE shops SET name = 'P14 renamed', tagline = 'Handmade', shipping = shipping WHERE id = 'aud_shop_p14';
-SELECT CASE WHEN :'r' = 'seller' AND (SELECT status FROM shops WHERE id = 'aud_shop_p14') = 'pending' THEN 'ok: seller, shop pending review' ELSE vbx_test.fail('seller, shop pending review') END AS check;
+SELECT CASE WHEN :'r' = 'seller' AND :'v' = 'submitted' AND (SELECT status FROM shops WHERE id = 'aud_shop_p14') = 'pending' THEN 'ok: seller, verification submitted, shop pending review' ELSE vbx_test.fail('seller flows') END AS check;
 ROLLBACK;

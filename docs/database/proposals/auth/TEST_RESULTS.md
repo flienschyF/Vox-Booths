@@ -1,33 +1,34 @@
 # Auth candidate migrations (0008–0011): test results
 
-Run: 2026-11-13, `run-tests.sh` (revision 5), on a new local PostgreSQL 16 cluster (pgcrypto in schema `extensions`, as on Supabase; `TEMPORARY` revoked from `PUBLIC` for the executor's strict local policy). No hosted database was contacted.
+Run: 2026-11-14, `run-tests.sh` (revision 6), on a new local PostgreSQL 16 cluster (pgcrypto in schema `extensions`, as on Supabase; `TEMPORARY` revoked from `PUBLIC` for the executor's strict local policy). No hosted database was contacted.
 
-- **Forward steps** are applied by the repository's own executor (`executor/apply-candidates.ts`).
+- **Forward steps** are applied by the repository's own executor (`executor/apply-candidates.ts`), which now also requires the disposable enrollment marker.
 - **Reverse steps** are the operator scripts.
 - Each case line shows `id/stage`: A = after 0008 + 0009, B = after 0010, C = after 0011. Error cases show the database's message.
 
-**Result: 303 PASS, 0 FAIL** (exit code 0).
+**Result: 320 PASS, 0 FAIL** (exit code 0).
 
 ```
 == Baseline 0001-0007 with existing accounts and sessions; operator creates vb_mailer
-PASS PV0007 privileges equal the reviewed allow-list baseline-0007.txt (348 lines)
+PASS PV0007 privileges equal the reviewed allow-list baseline-0007.txt (198 lines)
 INFO H01 today vb_app can make a buyer Super Admin with one UPDATE
 INFO H03 today vb_app can mint a 100-year session for a Super Admin
 == 0008 (staff identity, additive)
 PASS M-1 offline: candidate checksums pinned and the repository SQL policy accepts 0008-0011
+PASS M-2 the candidate executor refuses a cluster not enrolled for this token (F12)
 PASS M00 0008 refuses without pgcrypto in schema extensions (nothing recorded)
 PASS T00 test TOTP helper matches the RFC 6238 SHA-1 vectors
 PASS M01 0008 refuses while a user points at a shop they do not own
 PASS M02 the real executor applies 0008 over existing valid accounts and records it
-PASS PV0008 privileges equal the reviewed allow-list baseline-0008.txt (446 lines)
-PASS SF0008 staff functions derive the actor from an MFA-bound staff session only: checked 10 functions executable by vb_app (10 SECURITY DEFINER), 5 staff functions
+PASS PV0008 privileges equal the reviewed allow-list baseline-0008.txt (262 lines)
+PASS SF0008 staff functions derive the actor from an MFA-bound staff session; sources equal the reviewed pins (12): checked 11 functions executable by vb_app (11 SECURITY DEFINER), 5 staff functions
 PASS T03 staff_actor permissions equal packages/shared PERMISSIONS: staff:manage=super_admin users:manage=super_admin,support sellers:review=moderator,super_admin 
 PASS T01 draft TOTP and base32 match RFC 6238 and RFC 4648
 == 0009 (sessions, throttle, reset outbox, additive)
 PASS M03 0009 refuses until the operator has created vb_mailer
 PASS M04 0009 applies over existing tokens (backfilled into sessions)
-PASS PV0009 privileges equal the reviewed allow-list baseline-0009.txt (560 lines)
-PASS SF0009 staff functions derive the actor from an MFA-bound staff session only: checked 17 functions executable by vb_app (17 SECURITY DEFINER), 5 staff functions
+PASS PV0009 privileges equal the reviewed allow-list baseline-0009.txt (325 lines)
+PASS SF0009 staff functions derive the actor from an MFA-bound staff session; sources equal the reviewed pins (19): checked 18 functions executable by vb_app (18 SECURITY DEFINER), 5 staff functions
 PASS M05 0010 refuses while no Super Admin has a second factor
 == Transition: existing staff enroll a second factor
 PASS T02 SQL test helper and Python hmac compute the same code
@@ -86,10 +87,14 @@ PASS W16/A | stage=AB | role=vb_migrator | expect=error (VBX_REASON_REQUIRED) | 
 PASS W17/A | stage=AB | role=vb_app | expect=ok | Support disables a buyer with a reason; the reason is audited (owner decision 1)
 PASS W18/A | stage=AB | role=vb_app | expect=error (VBX_REASON_REQUIRED) | Support cannot disable a buyer without a reason
     -> ERROR:  VBX_REASON_REQUIRED: give a reason (5-500 characters)
-PASS W19/A | stage=AB | role=vb_app | expect=ok | Moderator approves a shop through review_shop: status set, submitted verification verified, audited
+PASS W19/A | stage=AB | role=vb_app | expect=ok | Moderator approves a shop with the digest of the submission they reviewed: shop approved, verification verified, audited
 PASS W20/A | stage=AB | role=vb_app | expect=error (VBX_REASON_REQUIRED) | Rejecting or suspending a shop needs a reason the seller will see
     -> ERROR:  VBX_REASON_REQUIRED: give a reason (5-500 characters)
 PASS W21/A | stage=AB | role=vb_app | expect=ok | Super Admin suspends with a reason and features a shop; status unchanged when only featuring
+PASS W22/A | stage=AB | role=vb_app | expect=error (VBX_STALE) | F1: approval refused when the seller replaced the data after the reviewer looked at it
+    -> ERROR:  VBX_STALE: the verification changed since it was reviewed; reload it
+PASS W23/A | stage=AB | role=vb_app | expect=error (VBX_ALREADY_VERIFIED) | F1: verified identity data cannot be replaced by the seller
+    -> ERROR:  VBX_ALREADY_VERIFIED: verified data can only be changed through Marketplace Admin
 PASS X01/A | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | A made-up session token is refused
     -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
 PASS X02/A | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | Passing a Super Admin user id where the session token goes is refused
@@ -137,7 +142,12 @@ PASS X25/A | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | Support (no
     -> ERROR:  VBX_FORBIDDEN: support may not perform this change
 PASS X26/A | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | review_shop with a forged or a plain login token is refused
     -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
-# aud-01 stage A: total=66 pass=66 fail=0
+PASS X27/A | stage=AB | role=vb_app | expect=error (permission denied for function open_staff_session) | F6: the 0008 two-argument staff sign-in (no login session) is closed after 0009
+    -> ERROR:  permission denied for function open_staff_session
+PASS X28/A | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | F6: staff sign-in refuses another user's login session, and logging out ends the staff session
+    -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
+PASS X29/A | stage=AB | role=vb_migrator | expect=ok | F7: after a lock expires, one wrong code does not lock the second factor again; the right code works
+# aud-01 stage A: total=71 pass=71 fail=0
 PASS E00/A | stage=AB | role=vb_app | expect=error (permission denied for function request_password_reset) | Before the 0011 cutover vb_app cannot queue reset links (no mail worker yet)
     -> E00.sql:4: ERROR:  permission denied for function request_password_reset
 PASS E02/A | stage=AB | role=vb_migrator | expect=ok | Unknown email: same empty result, nothing queued (no enumeration)
@@ -166,6 +176,7 @@ PASS E18/A | stage=AB | role=vb_app | expect=error (permission denied) | The API
     -> E18.sql:4: ERROR:  permission denied for function claim_outbox
 PASS E19/A | stage=AB | role=vb_app | expect=error (permission denied for function complete_password_reset) | Before the 0011 cutover vb_app cannot complete a reset either
     -> E19.sql:4: ERROR:  permission denied for function complete_password_reset
+PASS E21/A | stage=AB | role=vb_migrator | expect=ok | F11: after the lease is taken over, the first worker's claim token can neither complete nor fail the mail
 PASS G01/A | stage=AB | role=vb_migrator | expect=error (VBX_TOKEN_POLICY) | RT02: a 100-year token is refused (even for the owner)
     -> ERROR:  VBX_TOKEN_POLICY: token lifetime outside policy
 PASS G02/A | stage=AB | role=vb_migrator | expect=ok | RT02: a backdated creation time is replaced by now()
@@ -202,6 +213,8 @@ PASS K21/A | stage=AB | role=vb_app | expect=ok | Sign out everywhere ends the a
 PASS K22/A | stage=AB | role=vb_app | expect=ok | A legitimate refresh keeps the same sid valid and returns the current role
 PASS K23/A | stage=AB | role=vb_migrator | expect=ok | The session cap ends the access tokens of the session it revokes
 PASS K24/A | stage=AB | role=vb_migrator | expect=ok | Session revocation amendment: disable then re-enable never revives an old session or access token
+PASS K26/A | stage=AB | role=vb_migrator | expect=error (VBX_CREDENTIAL_CHANGED) | F10: a sign-in checked against the old password hash gets no session once the password changed
+    -> ERROR:  VBX_CREDENTIAL_CHANGED: the password changed during sign-in; sign in again
 PASS Q01/A | stage=AB | role=vb_app | expect=ok | A legitimate user who mistypes 3 times then signs in: allowed, and the counter is cleared
 PASS Q02/A | stage=AB | role=vb_app | expect=error (VBX_LOCKED) | After 10 failures in 15 minutes sign-in is locked, even with the right password
     -> ERROR:  VBX_LOCKED: too many failed sign-ins; try again later
@@ -216,13 +229,13 @@ PASS Y02/A | stage=A | role=vb_app | expect=ok | Legacy rotateRefresh (UPDATE th
 PASS Y03/A | stage=A | role=vb_app | expect=ok | Legacy logout (revoke by hash) still works
 PASS Y04/A | stage=A | role=vb_app | expect=ok | Legacy reset-link INSERT (1 hour) still works and gets no session
 PASS Y05/A | stage=A | role=vb_app | expect=ok | Existing tokens were backfilled into sessions and still rotate through the new function
-# auth stage A: total=59 pass=59 fail=0
+# auth stage A: total=61 pass=61 fail=0
 == L19 control: the P1 race with today's statements (rotateRefresh vs revokeRefresh), before 0010
 INFO L19 reproduced: the logout matched nothing and the token issued by the racing refresh is still valid
 == 0010 (revocation)
 PASS M06 0010 applies once every active staff member has a second factor
-PASS PV0010 privileges equal the reviewed allow-list baseline-0010.txt (567 lines)
-PASS SF0010 staff functions derive the actor from an MFA-bound staff session only: checked 17 functions executable by vb_app (17 SECURITY DEFINER), 5 staff functions
+PASS PV0010 privileges equal the reviewed allow-list baseline-0010.txt (327 lines)
+PASS SF0010 staff functions derive the actor from an MFA-bound staff session; sources equal the reviewed pins (19): checked 18 functions executable by vb_app (18 SECURITY DEFINER), 5 staff functions
 == Stage B: after 0010
 PASS B01/B | stage=AB | role=vb_migrator | expect=error (VBX_FORBIDDEN) | Operator bootstrap is refused once a Super Admin exists
     -> ERROR:  VBX_FORBIDDEN: a Super Admin already exists
@@ -265,8 +278,8 @@ PASS P09/B | stage=B | role=vb_app | expect=ok | Registration still works and al
 PASS P10/B | stage=B | role=vb_app | expect=ok | Profile name changes still work
 PASS P11/B | stage=B | role=vb_app | expect=error (permission denied) | After 0010 vb_app cannot change a shop's review status directly
     -> ERROR:  permission denied for table shops
-PASS P12/B | stage=B | role=vb_app | expect=error (VBX_FORBIDDEN) | After 0010 vb_app cannot mark a verification verified
-    -> ERROR:  VBX_FORBIDDEN: only staff review (review_shop) can set verification status verified
+PASS P12/B | stage=B | role=vb_app | expect=error (permission denied) | F1: after 0010 vb_app cannot change a verification directly (status or data)
+    -> ERROR:  permission denied for table verifications
 PASS P13/B | stage=B | role=vb_app | expect=error (permission denied) | After 0010 vb_app cannot create a shop that is already approved or featured
     -> ERROR:  permission denied for table shops
 PASS P14/B | stage=B | role=vb_app | expect=ok | After 0010 the seller flows keep working: open a shop, submit verification, edit the profile
@@ -296,10 +309,14 @@ PASS W16/B | stage=AB | role=vb_migrator | expect=error (VBX_REASON_REQUIRED) | 
 PASS W17/B | stage=AB | role=vb_app | expect=ok | Support disables a buyer with a reason; the reason is audited (owner decision 1)
 PASS W18/B | stage=AB | role=vb_app | expect=error (VBX_REASON_REQUIRED) | Support cannot disable a buyer without a reason
     -> ERROR:  VBX_REASON_REQUIRED: give a reason (5-500 characters)
-PASS W19/B | stage=AB | role=vb_app | expect=ok | Moderator approves a shop through review_shop: status set, submitted verification verified, audited
+PASS W19/B | stage=AB | role=vb_app | expect=ok | Moderator approves a shop with the digest of the submission they reviewed: shop approved, verification verified, audited
 PASS W20/B | stage=AB | role=vb_app | expect=error (VBX_REASON_REQUIRED) | Rejecting or suspending a shop needs a reason the seller will see
     -> ERROR:  VBX_REASON_REQUIRED: give a reason (5-500 characters)
 PASS W21/B | stage=AB | role=vb_app | expect=ok | Super Admin suspends with a reason and features a shop; status unchanged when only featuring
+PASS W22/B | stage=AB | role=vb_app | expect=error (VBX_STALE) | F1: approval refused when the seller replaced the data after the reviewer looked at it
+    -> ERROR:  VBX_STALE: the verification changed since it was reviewed; reload it
+PASS W23/B | stage=AB | role=vb_app | expect=error (VBX_ALREADY_VERIFIED) | F1: verified identity data cannot be replaced by the seller
+    -> ERROR:  VBX_ALREADY_VERIFIED: verified data can only be changed through Marketplace Admin
 PASS X01/B | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | A made-up session token is refused
     -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
 PASS X02/B | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | Passing a Super Admin user id where the session token goes is refused
@@ -347,7 +364,12 @@ PASS X25/B | stage=AB | role=vb_app | expect=error (VBX_FORBIDDEN) | Support (no
     -> ERROR:  VBX_FORBIDDEN: support may not perform this change
 PASS X26/B | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | review_shop with a forged or a plain login token is refused
     -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
-# aud-01 stage B: total=73 pass=73 fail=0
+PASS X27/B | stage=AB | role=vb_app | expect=error (permission denied for function open_staff_session) | F6: the 0008 two-argument staff sign-in (no login session) is closed after 0009
+    -> ERROR:  permission denied for function open_staff_session
+PASS X28/B | stage=AB | role=vb_app | expect=error (VBX_STAFF_SESSION_INVALID) | F6: staff sign-in refuses another user's login session, and logging out ends the staff session
+    -> ERROR:  VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again
+PASS X29/B | stage=AB | role=vb_migrator | expect=ok | F7: after a lock expires, one wrong code does not lock the second factor again; the right code works
+# aud-01 stage B: total=78 pass=78 fail=0
 PASS E00/B | stage=AB | role=vb_app | expect=error (permission denied for function request_password_reset) | Before the 0011 cutover vb_app cannot queue reset links (no mail worker yet)
     -> E00.sql:4: ERROR:  permission denied for function request_password_reset
 PASS E02/B | stage=AB | role=vb_migrator | expect=ok | Unknown email: same empty result, nothing queued (no enumeration)
@@ -376,6 +398,7 @@ PASS E18/B | stage=AB | role=vb_app | expect=error (permission denied) | The API
     -> E18.sql:4: ERROR:  permission denied for function claim_outbox
 PASS E19/B | stage=AB | role=vb_app | expect=error (permission denied for function complete_password_reset) | Before the 0011 cutover vb_app cannot complete a reset either
     -> E19.sql:4: ERROR:  permission denied for function complete_password_reset
+PASS E21/B | stage=AB | role=vb_migrator | expect=ok | F11: after the lease is taken over, the first worker's claim token can neither complete nor fail the mail
 PASS G01/B | stage=AB | role=vb_migrator | expect=error (VBX_TOKEN_POLICY) | RT02: a 100-year token is refused (even for the owner)
     -> ERROR:  VBX_TOKEN_POLICY: token lifetime outside policy
 PASS G02/B | stage=AB | role=vb_migrator | expect=ok | RT02: a backdated creation time is replaced by now()
@@ -412,6 +435,8 @@ PASS K21/B | stage=AB | role=vb_app | expect=ok | Sign out everywhere ends the a
 PASS K22/B | stage=AB | role=vb_app | expect=ok | A legitimate refresh keeps the same sid valid and returns the current role
 PASS K23/B | stage=AB | role=vb_migrator | expect=ok | The session cap ends the access tokens of the session it revokes
 PASS K24/B | stage=AB | role=vb_migrator | expect=ok | Session revocation amendment: disable then re-enable never revives an old session or access token
+PASS K26/B | stage=AB | role=vb_migrator | expect=error (VBX_CREDENTIAL_CHANGED) | F10: a sign-in checked against the old password hash gets no session once the password changed
+    -> ERROR:  VBX_CREDENTIAL_CHANGED: the password changed during sign-in; sign in again
 PASS Q01/B | stage=AB | role=vb_app | expect=ok | A legitimate user who mistypes 3 times then signs in: allowed, and the counter is cleared
 PASS Q02/B | stage=AB | role=vb_app | expect=error (VBX_LOCKED) | After 10 failures in 15 minutes sign-in is locked, even with the right password
     -> ERROR:  VBX_LOCKED: too many failed sign-ins; try again later
@@ -430,13 +455,14 @@ PASS Z03/B | stage=B | role=vb_app | expect=error (permission denied) | RT05: vb
 PASS Z04/B | stage=B | role=vb_app | expect=error (permission denied) | RT04: vb_app cannot update tokens
     -> ERROR:  permission denied for table refresh_tokens
 PASS Z05/B | stage=B | role=vb_app | expect=ok | After 0010 the whole legitimate session life cycle still works through functions
-# auth stage B: total=59 pass=59 fail=0
-PASS SF-neg verifier control: a forged actor-id function and a review_shop without staff_actor are both reported (4 violations; rolled back)
+# auth stage B: total=61 pass=61 fail=0
+PASS SF-neg verifier control: forged actor id, comment-only check, swallowing EXCEPTION handler, DECLARE side effect and unreviewed overload all reported; 5 changed pins (rolled back)
 == Password-reset cutover (0011): only after the mail worker has delivered a canary
 PASS M07 0011 refuses until the mail worker has delivered a reset mail
 PASS M08 0011 applies after the canary; vb_app may now request and complete resets
-PASS PV0011 privileges equal the reviewed allow-list baseline-0011.txt (572 lines)
-PASS SF0011 staff functions derive the actor from an MFA-bound staff session only: checked 19 functions executable by vb_app (19 SECURITY DEFINER), 5 staff functions
+PASS PV0011 privileges equal the reviewed allow-list baseline-0011.txt (331 lines)
+PASS SF0011 staff functions derive the actor from an MFA-bound staff session; sources equal the reviewed pins (21): checked 20 functions executable by vb_app (20 SECURITY DEFINER), 5 staff functions
+PASS PV-neg collector control: grant option, disabled trigger, foreign grantee, policy, changed body, role setting, parameter ACL, publication and schema grant all appear in the diff (rolled back)
 PASS M09 re-running the executor is a no-op (history and checksums verified)
 == Stage C: after 0011
 # aud-01 stage C: total=0 pass=0 fail=0
@@ -449,9 +475,10 @@ PASS L20 P1 race, refresh first: logout waits for the rotation, then also kills 
 PASS L21 P1 race, logout first: the waiting refresh gets nothing
 PASS L22 two tabs refresh the same token at once: one rotation, the other gets nothing, the session stays alive
 PASS L23 two mail workers claim at the same time: disjoint mails (2 + 2), none sent twice
-PASS L01 two Super Admins demote each other at once: one commits, the other gets VBX_LAST_SUPER_ADMIN, one Super Admin remains
+PASS L02 ten unstaggered rounds of two Super Admins demoting each other: no deadlock (fixed lock order)
+PASS L01 two Super Admins demote each other at once: one commits, the other gets VBX_FORBIDDEN, one Super Admin remains
 == Cost of the per-request access-token check (validate_access_session), informational
-INFO PERF validate_access_session: 0.061 ms per call inside the database (2000 calls, local PostgreSQL 16; network round trip not included)
+INFO PERF validate_access_session: 0.071 ms per call inside the database (2000 calls, local PostgreSQL 16; network round trip not included)
 == Earlier evidence re-checked after 0010
 PASS V01 PR #61 probes: S14 (vb_app changes users.role) now denied; the other 31 unchanged
 PASS V02 RT01 (refresh-token review) now refused
@@ -460,12 +487,12 @@ PASS V02 RT03 (refresh-token review) now refused
 PASS V02 RT04 (refresh-token review) now refused
 == Rollback round trip (schema fingerprints; reverse drafts also remove their history row)
 PASS RB00 0009 reverse refuses while a later migration is applied
-PASS PV0010 privileges equal the reviewed allow-list baseline-0010.txt (567 lines)
+PASS PV0010 privileges equal the reviewed allow-list baseline-0010.txt (327 lines)
 PASS RB01a 0011 reversed: reset functions no longer executable by vb_app; equal to post-0010
 PASS RB01 0010 reversed: schema and privileges equal the post-0009 state
-PASS RB02 0009 reversed: equal to post-0008 (tokens kept: 12)
+PASS RB02 0009 reversed: equal to post-0008 (tokens kept: 15)
 PASS RB03 0008 reversed: equal to the 0001-0007 baseline (accounts kept: 13)
-PASS PV0007 privileges equal the reviewed allow-list baseline-0007.txt (348 lines)
+PASS PV0007 privileges equal the reviewed allow-list baseline-0007.txt (198 lines)
 PASS RB03b history is back to 0007, so the executor sees a clean prefix
 PASS RB04 the executor re-applies 0008-0011 (staff re-enrolled, canary re-sent) and reproduces the same schema
 ```

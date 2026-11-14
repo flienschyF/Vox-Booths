@@ -71,3 +71,30 @@ Status: **spike results, not an implementation proposal.** Owner decision 2026-1
 - **Backend:** confirm the API runtime pin (Bun ≥ 1.4.4) and CI equivalence test, the async usage, and how the login route is restructured (two DB calls: read salt and parameters, then present the digest).
 - **Database:** a draft (proposed **0012**, after the 0011 reset cutover) with `user_credentials`, `login_with_digest`, an in-place migration of existing hashes, and tests. It will be drafted only after the owner accepts these spike results.
 - **Owner:** decide whether RT01 must be closed before production, which would make 0012 part of the launch plan.
+
+## 6. Comparison with the hash-wasm proposal (owner request 2026-11-14)
+
+Owner request: compare the Bun 1.4.4 native Argon2 results with the backend's earlier **hash-wasm** proposal, and recommend the safest, lowest-dependency implementation. This is a recommendation only: Option B is not implemented, and 0012 is not drafted.
+
+**Limits of this comparison**
+- Package installs are blocked in the database team's sandbox, so hash-wasm itself was **not run** here. Its rows below come from its design and documentation, and the backend should confirm them with its own measurement.
+- The backend's proposal text sits in PR #64–#66, which the database team cannot read yet. This section is revised once the export arrives.
+
+| Criterion | Bun native `node:crypto.argon2` (async) | hash-wasm `argon2id` |
+| --- | --- | --- |
+| New dependency | **none** (part of the runtime) | one npm package (zero transitive dependencies), to pin and review on every update |
+| Same digest as today's `Bun.password` hashes | **measured: 6/6 equal** (§1) | expected (same Argon2id spec); must be proven with the same equivalence test |
+| Where the work runs | libuv **threadpool**: the event loop keeps serving requests. Measured with 8 concurrent logins: 542 ms wall, longest stall 4 ms, 490 timer ticks (`spike/event-loop.ts`) | WebAssembly runs **on the calling JS thread**. Its maintainer recommends moving heavy hashing to a worker ([hash-wasm#46](https://github.com/Daninet/hash-wasm/issues/46)). Main-thread equivalent measured here with `argon2Sync`: 8 logins 924 ms wall, **no timer fired during the whole run** (event loop blocked) |
+| Extra code needed to be safe in a server | none | a worker pool (or `Bun.Worker`) around it; otherwise every login stalls all requests for ~100 ms |
+| Runtime coupling | needs Bun ≥ 1.4.4, or Node ≥ 24.7, where the API is marked "release candidate" (stability 1.2) in the Node 24.8 docs; **not in Node 22** (the brief's target stack) | runs on any runtime with WebAssembly, including Node 22 |
+| Supply-chain surface | the runtime the API already trusts | an extra package and its WebAssembly binary |
+
+**Recommendation: Bun native `node:crypto.argon2`, async only**, under these conditions:
+1. Pin the API runtime (Bun ≥ 1.4.4) in `package.json` engines and CI.
+2. Keep the spike's equivalence test in CI: raw digest equals today's `Bun.password` hash for the six cases.
+3. Never use `argon2Sync` in request handling.
+4. Re-evaluate only if the API moves to Node 22 (the brief's target stack). Then the choice is Node ≥ 24.7, or hash-wasm **inside a worker pool**, with the same equivalence test.
+
+hash-wasm on the main thread is **not recommended** for a server: one login blocks every other request.
+
+**Still open (owner):** whether RT01 must be closed before production. Option B (0012) is drafted only after explicit approval.

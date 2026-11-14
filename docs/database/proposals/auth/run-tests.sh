@@ -23,12 +23,16 @@ privs(){ local want="$PRIV/baseline-$1.txt" got; got=$(P supabase_admin -At -f "
   if [ "${VBX_WRITE_BASELINES:-0}" = 1 ]; then printf '%s\n' "$got" > "$want"; echo "INFO wrote $(basename "$want")"; return; fi
   if diff <(printf '%s\n' "$got") "$want" > /tmp/vbx_priv.diff; then pass "PV$1 privileges equal the reviewed allow-list baseline-$1.txt ($(wc -l < "$want") lines)"
   else failc "PV$1 privileges differ from baseline-$1.txt"; sed 's/^/      | /' /tmp/vbx_priv.diff | head -20; fi; rm -f /tmp/vbx_priv.diff; }
-verify_staff(){ local out; out=$(P supabase_admin -At -f "$PRIV/verify-staff-functions.sql")
+verify_staff(){ local out want="$PRIV/reviewed-functions-$1.txt"; out=$(P supabase_admin -At -f "$PRIV/verify-staff-functions.sql" 2>&1)
   grep -q VIOLATION <<<"$out" && { failc "SF$1 $(grep VIOLATION <<<"$out")"; return; }
-  pass "SF$1 staff functions derive the actor from an MFA-bound staff session only: $(tail -1 <<<"$out")"; }
+  if [ "${VBX_WRITE_BASELINES:-0}" = 1 ]; then grep '^PIN ' <<<"$out" > "$want"; echo "INFO wrote $(basename "$want")"; fi
+  if ! diff <(grep '^PIN ' <<<"$out") "$want" > /tmp/vbx_pin.diff; then failc "SF$1 function sources differ from the reviewed pins"; sed 's/^/      | /' /tmp/vbx_pin.diff | head; rm -f /tmp/vbx_pin.diff; return; fi
+  rm -f /tmp/vbx_pin.diff
+  pass "SF$1 staff functions derive the actor from an MFA-bound staff session; sources equal the reviewed pins ($(grep -c '^PIN ' <<<"$out")): $(tail -1 <<<"$out")"; }
 canary(){ # Maintenance-window canary (MAILER_CONTRACT.md §6): the operator queues one reset mail, the worker delivers it.
   P vb_migrator -c "SET ROLE vb_owner; SELECT voxbazaar.request_password_reset('aud-super-1@example.test')" >/dev/null
-  id=$(P vb_mailer -At -c "SELECT id FROM voxbazaar.claim_outbox(1)"); P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($id)" >/dev/null; }
+  c=$(P vb_mailer -At -F' ' -c "SELECT id, claim_token FROM voxbazaar.claim_outbox(1)")
+  P vb_mailer -At -c "SELECT voxbazaar.complete_outbox(${c%% *}, '${c#* }')" >/dev/null; }
 ok=0; pass(){ echo "PASS $*"; }; failc(){ echo "FAIL $*"; ok=1; }
 # Each session's full output is captured first (a reader that stops early would kill psql mid-transaction).
 two(){ ( o=$(P vb_app -At -f - <<<"$1" 2>&1); grep -m1 -oE "$3" <<<"$o" > /tmp/vbx_c1 ) & sleep 0.3
@@ -78,6 +82,8 @@ out=$(P vb_app -At -c "BEGIN; INSERT INTO refresh_tokens (id, user_id, token_has
 
 echo "== 0008 (staff identity, additive)"
 out=$( cd "$ROOT/apps/api" && bun "$HERE/executor/apply-candidates.ts" --check 2>&1 ); grep -q '^OK 7 repository migrations + 4 candidates' <<<"$out" && pass "M-1 offline: candidate checksums pinned and the repository SQL policy accepts 0008-0011" || failc "M-1 $out"
+out=$( cd "$ROOT/apps/api" && VB_DISPOSABLE_TOKEN=$(printf '0%.0s' $(seq 32)) bun "$HERE/executor/apply-candidates.ts" 0008 2>&1 )
+grep -q 'REFUSED Refusing: disposable enrollment marker' <<<"$out" && pass "M-2 the candidate executor refuses a cluster not enrolled for this token (F12)" || failc "M-2 $out"
 P supabase_admin -c "ALTER SCHEMA extensions RENAME TO extensions_hidden"
 out=$(mig 0008); grep -q 'REFUSED.*VBX_PREREQUISITE: pgcrypto' <<<"$out" && pass "M00 0008 refuses without pgcrypto in schema extensions (nothing recorded)" || failc "M00 $out"
 P supabase_admin -c "ALTER SCHEMA extensions_hidden RENAME TO extensions"
@@ -127,29 +133,29 @@ out=$(mig 0010); [ "$out" = "APPLIED 0010_revoke_direct_auth_writes.sql" ] && pa
 F10=$(FP); privs 0010; verify_staff 0010
 echo "== Stage B: after 0010"
 run_cases B "$AUD01/tests"; run_cases B "$HERE/tests"
-out=$(P supabase_admin -At -f - 2>&1 <<<"BEGIN; SET LOCAL ROLE vb_owner;
-  CREATE FUNCTION voxbazaar.vbx_forged(p_actor_id text, p_target text) RETURNS void LANGUAGE sql SECURITY DEFINER AS 'SELECT 1';
-  GRANT EXECUTE ON FUNCTION voxbazaar.vbx_forged(text, text) TO vb_app;
-  CREATE OR REPLACE FUNCTION voxbazaar.review_shop(p_session_token text, p_shop_id text, p_status text, p_reason text, p_featured boolean)
-    RETURNS TABLE (shop_id text, shop_status text, shop_status_reason text, shop_featured boolean) LANGUAGE sql SECURITY DEFINER
-    SET search_path = pg_catalog, voxbazaar, pg_temp AS 'SELECT id, status, status_reason, featured FROM voxbazaar.shops WHERE id = p_shop_id';
-\\i $PRIV/verify-staff-functions.sql
-ROLLBACK;")
-[ "$(grep -c VIOLATION <<<"$out")" -ge 4 ] && grep -q 'R1 voxbazaar.vbx_forged' <<<"$out" && grep -q 'R4 voxbazaar.review_shop.*staff session' <<<"$out" &&
-  pass "SF-neg verifier control: a forged actor-id function and a review_shop without staff_actor are both reported ($(grep -c VIOLATION <<<"$out") violations; rolled back)" || failc "SF-neg $out"
+out=$(P supabase_admin -At -f "$PRIV/verifier-negative-control.sql" 2>&1)
+miss=""; for want in 'R1 voxbazaar.vbx_forged' 'R2 voxbazaar.vbx_forged' 'R4 voxbazaar.review_shop.*staff session' 'R4 voxbazaar.set_user_status.*EXCEPTION' \
+  'R4 voxbazaar.reset_staff_mfa.*DECLARE' 'R2 voxbazaar.set_staff_role\(text,text\) ' ; do grep -qE "VIOLATION $want" <<<"$out" || miss="$miss [$want]"; done
+pins=$(diff <(grep '^PIN ' <<<"$out") "$PRIV/reviewed-functions-0010.txt" | grep -c '^<')
+[ -z "$miss" ] && [ "$pins" -ge 3 ] && pass "SF-neg verifier control: forged actor id, comment-only check, swallowing EXCEPTION handler, DECLARE side effect and unreviewed overload all reported; $pins changed pins (rolled back)" || failc "SF-neg missing:$miss pins=$pins"
 
 echo "== Password-reset cutover (0011): only after the mail worker has delivered a canary"
 out=$(mig 0011); grep -q 'REFUSED.*no reset mail was delivered' <<<"$out" && pass "M07 0011 refuses until the mail worker has delivered a reset mail" || failc "M07 $out"
 canary
 out=$(mig 0011); [ "$out" = "APPLIED 0011_password_reset_cutover.sql" ] && pass "M08 0011 applies after the canary; vb_app may now request and complete resets" || { failc "M08 $out"; exit 1; }
 F11=$(FP); privs 0011; verify_staff 0011
+out=$(P supabase_admin -At -f "$PRIV/collector-negative-control.sql" 2>&1); d=$(diff <(printf '%s\n' "$out") "$PRIV/baseline-0011.txt" | grep '^<')
+miss=""; for want in 'users \| vb_mailer \| SELECT .*WITH GRANT OPTION' 'verifications_guard.*enabled=D' 'staff_mfa \| pg_monitor' 'policy voxbazaar.reports \| vbx_probe' \
+  'login_allowed\(text\) \| definer .*src-md5' 'role-setting vb_app .*work_mem' 'parameter session_replication_role \| vb_app' 'publication vbx_probe' 'schema voxbazaar \| pg_monitor'; do
+  grep -qE "$want" <<<"$d" || miss="$miss [$want]"; done
+[ -z "$miss" ] && pass "PV-neg collector control: grant option, disabled trigger, foreign grantee, policy, changed body, role setting, parameter ACL, publication and schema grant all appear in the diff (rolled back)" || failc "PV-neg missing:$miss"
 out=$(mig 0011); [ "$out" = "APPLIED nothing (already current)" ] && pass "M09 re-running the executor is a no-op (history and checksums verified)" || failc "M09 $out"
 echo "== Stage C: after 0011"
 run_cases C "$AUD01/tests"; run_cases C "$HERE/tests"
 
 echo "== Concurrency (two real sessions each)"
 
-new_session(){ P vb_app -At -c "SELECT refresh_token FROM voxbazaar.issue_login_session('$1')"; }
+new_session(){ P vb_app -At -c "SELECT refresh_token FROM voxbazaar.issue_login_session('$1', vbx_test.pw('$1'))"; }
 T=$(new_session aud_buyer)
 two "BEGIN; SELECT 'ROTATED:' || refresh_token FROM voxbazaar.rotate_login_session('$T'); SELECT pg_sleep(1.5); COMMIT;" \
     "SELECT 'LOGOUT:' || voxbazaar.logout_session('$T');" 'ROTATED:[0-9a-f]{64}|LOGOUT:(true|false)'
@@ -175,7 +181,19 @@ P vb_app -c "SELECT voxbazaar.request_password_reset('aud-applicant@example.test
 both=$(cat /tmp/vbx_c1 /tmp/vbx_c2 | sort | uniq -d | wc -l); n1=$(wc -l < /tmp/vbx_c1); n2=$(wc -l < /tmp/vbx_c2)
 [ "$both" = 0 ] && [ "$n1" -ge 1 ] && [ "$n2" -ge 1 ] && pass "L23 two mail workers claim at the same time: disjoint mails ($n1 + $n2), none sent twice" || failc "L23 dup=$both n1=$n1 n2=$n2"
 rm -f /tmp/vbx_c1 /tmp/vbx_c2
-dem(){ printf '%s\n' "BEGIN;" "SELECT session_token AS t FROM voxbazaar.open_staff_session('$1', vbx_test.code('$1', 1)) \\gset" \
+# L02 (review finding F8): ten rounds of two Super Admins demoting each other with no stagger, each rolled back. The
+# fixed lock order (all Super Admin rows in id order before the target) must never deadlock. Sign-in happens first, in
+# its own committed transactions, as in the API (a sign-in inside the same transaction would add its own row lock).
+st1=$(P vb_app -At -c "SELECT session_token FROM voxbazaar.open_staff_session(vbx_test.login('aud_super_1'), 'aud_super_1', vbx_test.code('aud_super_1', -1))")
+st2=$(P vb_app -At -c "SELECT session_token FROM voxbazaar.open_staff_session(vbx_test.login('aud_super_2'), 'aud_super_2', vbx_test.code('aud_super_2', -1))")
+dem2(){ printf '%s\n' "BEGIN;" "SELECT staff_role FROM voxbazaar.set_staff_role('$1', '$2', 'support', 'lock order test');" "SELECT pg_sleep(0.2);" "ROLLBACK;" |
+  { o=$(P vb_app -At -f - 2>&1); grep -c 'deadlock detected' <<<"$o"; }; }
+dl=0; for r in 1 2 3 4 5 6 7 8 9 10; do
+  ( dem2 "$st1" aud_super_2 > /tmp/vbx_d1 ) & ( dem2 "$st2" aud_super_1 > /tmp/vbx_d2 ) & wait
+  dl=$((dl + $(cat /tmp/vbx_d1) + $(cat /tmp/vbx_d2))); done; rm -f /tmp/vbx_d1 /tmp/vbx_d2
+P vb_app -c "SELECT voxbazaar.close_staff_session('$st1'), voxbazaar.close_staff_session('$st2')" >/dev/null
+[ "$dl" = 0 ] && pass "L02 ten unstaggered rounds of two Super Admins demoting each other: no deadlock (fixed lock order)" || failc "L02 $dl deadlocks"
+dem(){ printf '%s\n' "BEGIN;" "SELECT session_token AS t FROM voxbazaar.open_staff_session(vbx_test.login('$1'), '$1', vbx_test.code('$1', 1)) \\gset" \
   "SELECT staff_role FROM voxbazaar.set_staff_role(:'t', '$2', 'support', 'concurrency test');" "SELECT pg_sleep(1.5);" "COMMIT;" "SELECT 'COMMITTED';" |
   { o=$(P vb_app -At -f - 2>&1); grep -m1 -oE 'COMMITTED|VBX_[A-Z_]+|deadlock detected' <<<"$o"; }; }
 ( dem aud_super_1 aud_super_2 > /tmp/vbx_l1 ) & sleep 0.2; ( dem aud_super_2 aud_super_1 > /tmp/vbx_l2 ) & wait
@@ -186,7 +204,7 @@ left=$(P vb_app -At -c "SELECT count(*) FROM users WHERE staff_role = 'super_adm
 $b"), one Super Admin remains" || failc "L01 $a | $b | $left"
 
 echo "== Cost of the per-request access-token check (validate_access_session), informational"
-T=$(new_session aud_seller_a); SID=$(P vb_app -At -c "SELECT session_id FROM voxbazaar.issue_login_session('aud_seller_a')")
+T=$(new_session aud_seller_a); SID=$(P vb_app -At -c "SELECT session_id FROM voxbazaar.issue_login_session('aud_seller_a', vbx_test.pw('aud_seller_a'))")
 ms=$(P vb_app -At -c "\\timing off" -c "DO \$\$ DECLARE t0 timestamptz := clock_timestamp(); n int; BEGIN FOR i IN 1..2000 LOOP SELECT count(*) INTO n FROM voxbazaar.validate_access_session('$SID', 'aud_seller_a'); END LOOP; RAISE NOTICE 'MS:%', round(extract(epoch FROM clock_timestamp() - t0) * 1000 / 2000, 3); END \$\$;" 2>&1 | grep -o 'MS:[0-9.]*' | cut -d: -f2)
 echo "INFO PERF validate_access_session: ${ms} ms per call inside the database (2000 calls, local PostgreSQL 16; network round trip not included)"
 

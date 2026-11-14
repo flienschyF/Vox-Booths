@@ -7,7 +7,7 @@ Revision 5, 2026-11-13. Status: **proposal**. Today's application has **no worki
 | Party | Database role | May | May not |
 | --- | --- | --- | --- |
 | API | `vb_app` | after 0011 only: `request_password_reset(email)` → nothing; `complete_password_reset(token, argon2id_hash)` → user id | read or write `password_resets` or `mail_outbox`; see a raw reset token; execute the outbox functions |
-| Mail worker | `vb_mailer` (`LOGIN NOINHERIT`, its own credential) | `claim_outbox(limit)`, `complete_outbox(id)`, `fail_outbox(id, error)`; `USAGE` on schema `voxbazaar` | read any table; create reset links; see accounts, sessions or tokens other than the claimed mails |
+| Mail worker | `vb_mailer` (`LOGIN NOINHERIT`, its own credential) | `claim_outbox(limit)`, `complete_outbox(id, claim_token)`, `fail_outbox(id, claim_token, error)`; `USAGE` on schema `voxbazaar` | read any table; create reset links; see accounts, sessions or tokens other than the claimed mails |
 | Operator | `vb_migrator`, then `SET ROLE vb_owner` | create `vb_mailer` and rotate its credential; send the canary (§6); apply and reverse 0011 | none of this without written owner approval on hosted environments |
 
 The privilege facts are pinned in `privileges/baseline-0009.txt` to `baseline-0011.txt`: `vb_mailer` has exactly `schema voxbazaar USAGE` plus EXECUTE on the three outbox functions. `vb_app` gets EXECUTE on the two reset functions only in `baseline-0011.txt`.
@@ -17,7 +17,8 @@ The privilege facts are pinned in `privileges/baseline-0009.txt` to `baseline-00
 | Field | Guarantee |
 | --- | --- |
 | `id` | bigint; pass back unchanged to `complete_outbox` / `fail_outbox` |
-| `to_email` | the account's normalised email at request time |
+| `claim_token` | revision 6: identifies this lease; required by `complete_outbox` / `fail_outbox`. A worker whose lease was taken over can no longer mark the mail (E21) |
+| `to_email` | the account's email at request time; lower-case and trimmed, enforced by `users_email_normalized` (revision 6) |
 | `template` | `password_reset` (CHECK constraint; new templates need a migration) |
 | `payload` | `{"token": "<64 hex>"}`; the raw single-use link token. **A credential**: never log it, never put it in an error, never store it outside the outgoing message. |
 
@@ -25,7 +26,7 @@ The privilege facts are pinned in `privileges/baseline-0009.txt` to `baseline-00
 
 ## 3. Database guarantees (tested)
 
-- **Exactly-one claim.** A mail is never handed to two workers at once: `FOR UPDATE SKIP LOCKED` (L23). A claim is a **5-minute lease**: a crashed worker's mail is offered again after the lease (E10).
+- **One lease at a time.** A mail is never claimed by two workers while a lease runs: `FOR UPDATE SKIP LOCKED` (L23). A claim is a **5-minute lease**: a crashed worker's mail is offered again after it expires (E10). Delivery is therefore **at least once**: a worker still sending after its lease expired can cause a second send. It cannot mark the mail anymore (E21), so a send must finish well inside 5 minutes.
 - **Bounded retries.** At most 5 attempts. After the 5th failure the mail is dead, its token is cleared and an audit row is written (E12).
 - **Expiry.** A link older than 1 hour is never sent; it is cleared at the next claim (E13). Reset tokens expire after 1 hour and work once (E06, E07).
 - **Final states clear the token.** Sent, dead and expired all set `payload = {}` (E12–E14). A second `complete_outbox` changes nothing (E14).

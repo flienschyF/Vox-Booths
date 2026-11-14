@@ -4,13 +4,26 @@ Revision 5, 2026-11-13. Answer to the owner's coordination request of 2026-11-13
 
 **Scope.** Preparation only, on disposable local clusters. Nothing here applies a hosted migration, merges a PR, or changes a production service. Integration stays **NO-GO** until RT01, database readiness and the mandatory security gates are resolved.
 
-## 1. What changed in this revision
+## 0. Revision 6 (2026-11-14): independent review and fixes
+
+- **Independent review.** An independent reviewer that had not written the code reported 15 findings (2 High, 4 Medium). The database team re-checked every reproduced finding. 12 are fixed with a regression test, F14 is corrected in the documentation, F13 moved to AUD-01b phase 2 and the payments track, and F5 is mitigated, with the PG17 run still open. Details: [REVIEW_FINDINGS.md](REVIEW_FINDINGS.md).
+- **New in this revision:**
+  - Function and grant contracts in one place: [CONTRACTS.md](CONTRACTS.md).
+  - AUD-01b phase 2 scope and priority: [`../aud-01/phase2/PLAN.md`](../aud-01/phase2/PLAN.md), with probes that show the remaining direct writes.
+  - Option B library comparison: [OPTION_B_SPIKE.md](OPTION_B_SPIKE.md) §6.
+  - GO/NO-GO and remaining owner decisions: [GO_NO_GO.md](GO_NO_GO.md).
+- **Results:**
+  - `run-tests.sh`: **320 PASS, 0 FAIL**.
+  - `bun run test:offline`: **664 pass, 0 fail**.
+- **Not yet done:** the backend compatibility matrix for 0009. It needs the PR #64–#66 export (blocker B1).
+
+## 1. What changed in revision 5
 
 | Owner item | Result | Evidence (run-tests.sh, see TEST_RESULTS.md) |
 | --- | --- | --- |
 | 1. Turn the 0008–0010 drafts into **executable** migrations, including the session-revocation amendment; keep ownership and ordering consistent | The drafts are now **candidate migrations** that pass the repository's own SQL policy and are applied by the **real executor** (`executeMigrations` + `migrationDriver` from `apps/api/db`). They are pinned by SHA-256 in `executor/candidates.json`, and are **not** in `apps/api/db/migrations/manifest.json` yet. Session-revocation amendment: every way an account loses access revokes its `login_sessions` row (new: disabling, including today's direct UPDATE, through a trigger); re-enabling never revives an old session. | M-1, M00–M09, K15–K24, RB00–RB04 |
 | 2. Privileged functions authorize through an **MFA-verified staff session**, never a caller-supplied actor id | Staff role changes, user status, MFA resets, staff creation and (new) **shop review / seller approval** all start with `staff_actor(p_session_token, '<permission>')`. A catalog **verifier** checks this for every function `vb_app` can execute, with a negative control. | SF0008–SF0011, SF-neg, X01–X26, W19–W21 |
-| 3. Finalize the privilege allow-list; verify column-level permissions; provide a complete baseline and collector | `privileges/collect.sql` (read-only collector, 572 facts after 0011) and one reviewed **baseline per stage**. Every stage, and every rollback step, is compared line by line. | PV0007–PV0011 |
+| 3. Finalize the privilege allow-list; verify column-level permissions; provide a complete baseline and collector | `privileges/collect.sql` (read-only collector; revision 6 also covers grant options, every grantee, triggers, policies, function bodies, role settings, parameter ACLs and publications) and one reviewed **baseline per stage**. Every stage, and every rollback step, is compared line by line. | PV0007–PV0011 |
 | 4. Revoke `vb_app` EXECUTE on `request_password_reset` while reset delivery is unavailable | 0009 no longer grants the reset functions. New **0011 cutover** grants them only after the mail worker has delivered a canary. | E00, E19 (denied before 0011), M07–M08, E01/E09 (stage C) |
 | 5. Deployment safety: dependency checks, rollback, acceptance tests in an isolated disposable PostgreSQL | Each candidate starts with a **precheck function** (refuses with `VBX_PREREQUISITE`, and the executor then records nothing). The reverse drafts check that their migration is the **latest** in history and remove its history row. Mailer contract and maintenance cutover with rollback and recovery: [MAILER_CONTRACT.md](MAILER_CONTRACT.md). | M00, M01, M03, M05, M07, RB00–RB04 |
 
@@ -29,7 +42,13 @@ Revision 5, 2026-11-13. Answer to the owner's coordination request of 2026-11-13
 **Rules that keep the numbers consistent.**
 - One sequence for the whole repository. The executor refuses gaps and any history that is not an exact prefix with matching checksums, so no other branch may take 0008–0011 while these are open. The backend's P1 work is part of 0009 (one unified session-lineage implementation), not a separate migration.
 - A candidate becomes a real migration in **one final commit**: copy the file to `apps/api/db/migrations/<name>.sql`, add it to `manifest.json` with the SHA-256 from `candidates.json`, and update the test `loadMigrations().toHaveLength(7)`. This happens only after owner approval of the PR and backend alignment. Until then nothing changes for `pnpm db:migrate`.
-- The SQL policy change needed for these files (policy **v2**, `apps/api/db/migration-sql-policy.ts`) is minimal and tested: `RETURNS TABLE (name type, …)` and a few scalar return types; inside function bodies `SET` only as the SET clause of an `UPDATE`. `SET ROLE`, `SET search_path`, `set_config`, `RESET`, `pg_settings`, `DO`, `DROP`, `DELETE FROM` and `ON CONFLICT DO` stay refused (`test/migration-policy.test.ts`, 26 new cases).
+- **The SQL policy (`apps/api/db/migration-sql-policy.ts`), revision 6 = policy v3.**
+  - **Correction:** the independent review showed that the v2 claim "SET ROLE, set_config, RESET, DELETE FROM stay refused" was **false**. Several gaps were older than v2 (REVIEW_FINDINGS.md F4).
+  - **Top-level statements are now an allow-list:** `CREATE TABLE/INDEX/UNIQUE INDEX/TRIGGER/CONSTRAINT TRIGGER/FUNCTION`, `ALTER TABLE` (no `DISABLE`, no `OWNER`), `ALTER DEFAULT PRIVILEGES`, object `GRANT`/`REVOKE` (never role membership), `INSERT`, `UPDATE`, `SELECT`.
+  - **Refused everywhere,** even when quoted: `set_config`, `*_to_xml`, `dblink`, large-object and file functions, `pg_settings`.
+  - **Refused as keywords:** `DO`, `DROP`, `TRUNCATE`, `MERGE`, `ROUTINE`, `RESET`, `COPY`, `EXECUTE` (except in GRANT/REVOKE and `EXECUTE FUNCTION` in a trigger), `DELETE FROM`.
+  - **Inside function bodies,** no DDL or privilege statement, and `SET` only directly after `UPDATE name [alias]`.
+  - **Tests:** 89 cases in `test/migration-policy.test.ts`. All of 0001–0007 still pass.
 
 ## 3. How the executor proves it (local)
 

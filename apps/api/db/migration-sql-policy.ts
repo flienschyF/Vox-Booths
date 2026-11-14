@@ -56,33 +56,57 @@ function tokenize(sql: string): Token[] {
   return out
 }
 const words = (tokens: Token[]) => tokens.filter(t => t.kind === 'word').map(t => t.value)
-// Policy v2 (proposal, AUD-01/auth plan): inside a function body, SET is accepted only as the SET clause of an UPDATE
-// statement. Walking back from SET to the start of its statement (a semicolon, the body start, or a PL/pgSQL block word)
-// must find the word UPDATE. A SET that starts a statement (SET ROLE, SET search_path, IF ... THEN SET ...) stays refused,
-// and so does any mention of pg_settings (UPDATE pg_settings changes configuration like SET does).
-const STATEMENT_START = ['then', 'else', 'elsif', 'loop', 'begin', 'declare', 'exception']
+// Policy v3 (proposal, AUD-01/auth plan, after the independent review of revision 5; finding F4).
+// Keywords refused anywhere (a quoted identifier such as "drop" is a name, not the keyword, and stays allowed).
+const BANNED = ['drop', 'truncate', 'commit', 'rollback', 'concurrently', 'do', 'execute', 'procedure', 'routine', 'merge',
+  'reset', 'copy', 'disable', 'owner']
+// Callable or relation names refused also when quoted: "set_config" names the same function as set_config, and the
+// *_to_xml functions run arbitrary SQL text.
+const BANNED_NAMES = ['set_config', 'query_to_xml', 'query_to_xml_and_xmlschema', 'cursor_to_xml', 'table_to_xml', 'dblink',
+  'dblink_exec', 'lo_import', 'lo_export', 'pg_settings', 'pg_read_file', 'pg_read_binary_file', 'pg_ls_dir']
+// Additionally refused inside a function body: DDL and privilege changes run from PL/pgSQL.
+const BANNED_IN_BODY = ['function', 'alter', 'grant', 'revoke', 'create', 'security']
+// Inside a body, SET is accepted only as the SET clause directly after UPDATE [ONLY] name[.name] [[AS] alias].
 function setIsUpdateClause(tokens: Token[], at: number) {
-  for (let j = at - 1; j >= 0; j--) {
-    const t = tokens[j]!
-    if (t.kind === 'symbol' && t.value === ';') return false
-    if (t.kind !== 'word') continue
-    if (t.value === 'update') return true
-    if (STATEMENT_START.includes(t.value)) return false
+  const KEYWORDS = ['update', 'only', 'as', 'set', 'from', 'where', 'returning', 'for', 'select', 'into', 'then', 'else', 'loop']
+  const isName = (j: number) => { const t = tokens[j]; return !!t && (t.kind === 'word' || t.kind === 'identifier') && !KEYWORDS.includes(t.value) }
+  const is = (j: number, w: string) => tokens[j]?.kind === 'word' && tokens[j]!.value === w
+  // name[.name] ending at j, then optional ONLY, then UPDATE
+  const tableThenUpdate = (j: number) => {
+    if (!isName(j)) return false
+    j--
+    if (tokens[j]?.kind === 'symbol' && tokens[j]!.value === '.') { j--; if (!isName(j)) return false; j-- }
+    if (is(j, 'only')) j--
+    return is(j, 'update')
   }
-  return false
+  const j = at - 1
+  return tableThenUpdate(j) ||                                  // UPDATE t SET / UPDATE s.t SET
+    (isName(j) && tableThenUpdate(j - 1)) ||                    // UPDATE s.t alias SET
+    (isName(j) && is(j - 1, 'as') && tableThenUpdate(j - 2))    // UPDATE s.t AS alias SET
 }
 function inspect(tokens: Token[], body = false) {
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i]!
     if (t.kind === 'dollar') throw new Error('dollar-quoted SQL outside supported function body')
-    if (body && t.value === 'pg_settings') throw new Error('forbidden statement')
+    if (t.kind !== 'word' && t.kind !== 'identifier') continue
+    const v = t.value.toLowerCase()
+    if (BANNED_NAMES.includes(v)) throw new Error('forbidden statement')
     if (t.kind !== 'word') continue
-    if (['drop','truncate','commit','rollback','concurrently','do','execute','procedure'].includes(t.value) ||
-        (!body && t.value === 'begin') || (body && ['reset','set_config','function'].includes(t.value)) ||
-        (body && t.value === 'set' && !setIsUpdateClause(tokens, i)) ||
-        (t.value === 'delete' && tokens[i + 1]?.kind === 'word' && tokens[i + 1]?.value === 'from'))
+    if (BANNED.includes(v) || (body && BANNED_IN_BODY.includes(v))) throw new Error('forbidden statement')
+    if ((!body && v === 'begin') ||
+        (body && v === 'set' && !setIsUpdateClause(tokens, i)) ||
+        (v === 'delete' && tokens[i + 1]?.kind === 'word' && tokens[i + 1]?.value === 'from'))
       throw new Error('forbidden statement')
   }
+}
+// Top-level statement allow-list (first words). Anything else (SET, RESET, ALTER ROLE/ROUTINE/DATABASE, MERGE, COPY,
+// COMMENT, SECURITY LABEL, CREATE ROLE/SCHEMA/EXTENSION/VIEW/RULE/POLICY, ...) is refused.
+function statementAllowed(w: string[]) {
+  const [a, b, c] = w
+  if (a === 'create') return ['table', 'index', 'trigger'].includes(b || '') || (b === 'unique' && c === 'index') || (b === 'constraint' && c === 'trigger')
+  if (a === 'alter') return b === 'table' || (b === 'default' && c === 'privileges')
+  if (a === 'grant' || a === 'revoke') return w.includes('on')   // object privileges only, never role membership
+  return ['insert', 'update', 'select'].includes(a || '')
 }
 function functionPolicy(tokens: Token[]) {
   let i = 1
@@ -150,6 +174,7 @@ export function assertMigrationPolicy(name: string, sql: string) {
       if (statement[0]?.value === 'create' && (w[1] === 'function' || (w[1] === 'or' && w[2] === 'replace' && w[3] === 'function'))) {
         functionPolicy(statement)
       } else {
+        if (!statementAllowed(w)) throw new Error('unsupported statement')
         // EXECUTE FUNCTION is permitted only in a CREATE TRIGGER declaration, never as dynamic SQL.
         const trigger = w[0] === 'create' && (w[1] === 'trigger' || (w[1] === 'constraint' && w[2] === 'trigger'))
         if (w.includes('function') && !trigger && !['revoke','grant'].includes(w[0] || '')) throw new Error('unsupported function form')

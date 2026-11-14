@@ -6,8 +6,12 @@
 -- Tested only on disposable local replicas. No hosted migration is approved.
 --
 -- Trusted-actor boundary: no privileged function accepts an actor id. The actor is derived inside the database from a
--- STAFF SESSION token, and a staff session can only be opened with a current TOTP code that the database verifies
--- against a secret vb_app cannot read. Passing another user's id (or anything else vb_app can read) is never enough.
+-- STAFF SESSION token, and a staff session can only be opened with a current TOTP code that the database verifies.
+-- Only hashes of staff session tokens, enrollment tokens and the TOTP secret's use are stored where vb_app could read
+-- them; vb_app can read no table of this migration. Limits (review finding F14): the secret and enrollment links pass
+-- THROUGH the API once (staff_mfa_begin returns the secret to show the QR code; staff administration returns the
+-- enrollment link), so this protects against SQL injection and data leaks, not against a compromised API process.
+-- From 0009 on, a staff session also requires a live login session of the same user (password checked) and ends with it.
 --
 -- Written for the repository SQL policy (apps/api/db/migration-sql-policy.ts, v2): no DO blocks, no DELETE, no ON
 -- CONFLICT, no backslashes, no volatility options, no argument defaults, exact search_path pins. A precheck that must
@@ -20,6 +24,10 @@ AS $fn$
 BEGIN
   IF to_regprocedure('extensions.hmac(bytea,bytea,text)') IS NULL OR to_regprocedure('extensions.gen_random_bytes(integer)') IS NULL THEN
     RAISE EXCEPTION 'VBX_PREREQUISITE: pgcrypto must be installed in schema extensions';
+  END IF;
+  IF EXISTS (SELECT 1 FROM voxbazaar.users u WHERE u.email <> lower(btrim(u.email))) THEN
+    RAISE EXCEPTION 'VBX_PREREQUISITE: % account(s) have an email that is not lower-case and trimmed; fix them first',
+      (SELECT count(*) FROM voxbazaar.users u WHERE u.email <> lower(btrim(u.email)));
   END IF;
   IF NOT has_schema_privilege('extensions', 'USAGE')
      OR NOT has_function_privilege('extensions.hmac(bytea,bytea,text)', 'EXECUTE')
@@ -34,7 +42,8 @@ SELECT voxbazaar.migration_0008_precheck();
 ALTER TABLE voxbazaar.users
   ADD CONSTRAINT users_staff_role_matches_role CHECK ((role = 'admin') = (staff_role IS NOT NULL)),
   ADD CONSTRAINT users_seller_has_shop CHECK ((role = 'seller') = (shop_id IS NOT NULL)),
-  ADD CONSTRAINT users_password_hash_format CHECK (password_hash ~ '^[$]argon2id[$]');
+  ADD CONSTRAINT users_password_hash_format CHECK (password_hash ~ '^[$]argon2id[$]'),
+  ADD CONSTRAINT users_email_normalized CHECK (email = lower(btrim(email)));   -- finding F15; the API already lowercases
 ALTER TABLE voxbazaar.shops ADD CONSTRAINT shops_id_owner_key UNIQUE (id, owner_id);
 ALTER TABLE voxbazaar.users ADD CONSTRAINT users_shop_owned_fk
   FOREIGN KEY (shop_id, id) REFERENCES voxbazaar.shops (id, owner_id) DEFERRABLE INITIALLY DEFERRED;
@@ -234,6 +243,7 @@ $fn$;
 
 -- Opens a staff session after the API has verified the password. A wrong code returns no row (and is counted; the
 -- count commits, so do not call this inside a larger transaction). Five failures lock the second factor for 15 minutes.
+-- 0009 revokes vb_app's EXECUTE on this two-argument form and adds open_staff_session(login_session_id, user_id, code).
 CREATE FUNCTION voxbazaar.open_staff_session(p_user_id text, p_code text)
   RETURNS TABLE (session_token text, expires_at timestamptz) LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, voxbazaar, pg_temp
@@ -246,11 +256,13 @@ BEGIN
      OR (m.locked_until IS NOT NULL AND m.locked_until > now()) THEN
     RETURN;
   END IF;
+  -- An expired lock starts a new count (finding F7): one wrong code after a lockout does not lock again at once.
+  IF m.locked_until IS NOT NULL THEN m.failed_attempts := 0; m.locked_until := NULL; END IF;
   st := voxbazaar.totp_match(m.secret, p_code, m.last_step);
   IF st IS NULL THEN
-    UPDATE voxbazaar.staff_mfa SET failed_attempts = failed_attempts + 1,
-      locked_until = CASE WHEN failed_attempts + 1 >= 5 THEN now() + interval '15 minutes' ELSE locked_until END,
-      updated_at = now() WHERE staff_mfa.user_id = p_user_id;
+    UPDATE voxbazaar.staff_mfa x SET failed_attempts = m.failed_attempts + 1,
+      locked_until = CASE WHEN m.failed_attempts + 1 >= 5 THEN now() + interval '15 minutes' ELSE NULL END,
+      updated_at = now() WHERE x.user_id = p_user_id;
     IF m.failed_attempts + 1 >= 5 THEN
       INSERT INTO voxbazaar.audit_log (actor, action) VALUES ('system', 'Staff second factor locked after 5 failed codes: ' || u.email);
     END IF;
@@ -303,6 +315,8 @@ BEGIN
   IF p_staff_role IS NOT NULL AND p_staff_role NOT IN ('super_admin', 'support', 'moderator') THEN
     RAISE EXCEPTION 'VBX_INVALID: staff role %', p_staff_role USING ERRCODE = '22023';
   END IF;
+  -- Lock order (finding F8): all Super Admin rows in id order first, then the target, as assert_keeps_super_admin does.
+  PERFORM 1 FROM voxbazaar.users x WHERE x.staff_role = 'super_admin' ORDER BY x.id FOR NO KEY UPDATE;
   SELECT * INTO t FROM voxbazaar.users u WHERE u.id = p_target_id FOR NO KEY UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'VBX_NOT_FOUND: user %', p_target_id USING ERRCODE = 'P0002'; END IF;
   IF p_staff_role IS NULL AND t.role <> 'admin' THEN
@@ -341,6 +355,7 @@ BEGIN
   IF p_status IS NULL OR p_status NOT IN ('active', 'disabled') THEN
     RAISE EXCEPTION 'VBX_INVALID: status %', coalesce(p_status, '(none)') USING ERRCODE = '22023';
   END IF;
+  PERFORM 1 FROM voxbazaar.users x WHERE x.staff_role = 'super_admin' ORDER BY x.id FOR NO KEY UPDATE;   -- lock order (F8)
   SELECT * INTO t FROM voxbazaar.users x WHERE x.id = p_target_id FOR NO KEY UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'VBX_NOT_FOUND: user %', p_target_id USING ERRCODE = 'P0002'; END IF;
   IF t.role = 'admin' AND a.actor_staff_role <> 'super_admin' THEN
@@ -367,6 +382,7 @@ DECLARE a record; t voxbazaar.users; why text := voxbazaar.require_reason(p_reas
 BEGIN
   SELECT * INTO a FROM voxbazaar.staff_actor(p_session_token, 'staff:manage');
   IF p_target_id = a.actor_id THEN RAISE EXCEPTION 'VBX_SELF_CHANGE: you cannot change your own account' USING ERRCODE = '42501'; END IF;
+  PERFORM 1 FROM voxbazaar.users x WHERE x.staff_role = 'super_admin' ORDER BY x.id FOR NO KEY UPDATE;   -- lock order (F8)
   SELECT * INTO t FROM voxbazaar.users x WHERE x.id = p_target_id FOR NO KEY UPDATE;
   IF NOT FOUND OR t.role <> 'admin' THEN RAISE EXCEPTION 'VBX_NOT_FOUND: staff user %', p_target_id USING ERRCODE = 'P0002'; END IF;
   IF t.staff_role = 'super_admin' THEN PERFORM voxbazaar.assert_keeps_super_admin(t.id); END IF;
@@ -400,11 +416,43 @@ BEGIN
 END
 $fn$;
 
+-- Seller identity verification (INFORM Consumers Act data). Self-service step of the seller, like become_seller (the
+-- API authenticates the user; residual SH1). The data can be replaced until staff have verified it, never after
+-- (review finding F1: after 0010 vb_app has no direct UPDATE on verifications). Returns the digest staff approve.
+CREATE FUNCTION voxbazaar.verification_digest(p_data jsonb) RETURNS text LANGUAGE sql
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $$ SELECT encode(sha256(convert_to(coalesce(p_data, 'null'::jsonb)::text, 'UTF8')), 'hex') $$;
+CREATE FUNCTION voxbazaar.submit_verification(p_user_id text, p_shop_id text, p_data jsonb)
+  RETURNS TABLE (shop_id text, verification_status text, data_digest text) LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE v voxbazaar.verifications;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM voxbazaar.shops s JOIN voxbazaar.users u ON u.id = s.owner_id
+                  WHERE s.id = p_shop_id AND s.owner_id = p_user_id AND u.status = 'active') THEN
+    RAISE EXCEPTION 'VBX_FORBIDDEN: shop % is not owned by an active user %', p_shop_id, p_user_id USING ERRCODE = '42501';
+  END IF;
+  IF p_data IS NULL OR jsonb_typeof(p_data) <> 'object' THEN
+    RAISE EXCEPTION 'VBX_INVALID: verification data must be an object' USING ERRCODE = '22023';
+  END IF;
+  SELECT * INTO v FROM voxbazaar.verifications x WHERE x.shop_id = p_shop_id FOR NO KEY UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'VBX_NOT_FOUND: verification for shop %', p_shop_id USING ERRCODE = 'P0002'; END IF;
+  IF v.status = 'verified' THEN
+    RAISE EXCEPTION 'VBX_ALREADY_VERIFIED: verified data can only be changed through Marketplace Admin' USING ERRCODE = '55000';
+  END IF;
+  UPDATE voxbazaar.verifications x SET status = 'submitted', data = p_data, submitted_at = now() WHERE x.shop_id = p_shop_id RETURNING * INTO v;
+  RETURN QUERY SELECT v.shop_id, v.status, voxbazaar.verification_digest(v.data);
+END
+$fn$;
+
 -- Staff review of a shop (Marketplace Admin, permission sellers:review: Super Admin or Moderator). Replaces the direct
 -- UPDATEs in PATCH /api/admin/sellers/:id. p_status NULL leaves the status; p_featured NULL leaves the flag. Rejecting
 -- or suspending needs a reason the seller will see (5-500 characters). Approval also marks a submitted verification
--- as verified. After 0010, vb_app can no longer write shops.status, status_reason, featured or a 'verified' status.
-CREATE FUNCTION voxbazaar.review_shop(p_session_token text, p_shop_id text, p_status text, p_reason text, p_featured boolean)
+-- as verified, but only the submission the reviewer saw: p_verification_digest must equal verification_digest(data)
+-- of the current submission (review finding F1), else VBX_STALE. After 0010, vb_app can no longer write
+-- shops.status, status_reason, featured, or any verification column.
+CREATE FUNCTION voxbazaar.review_shop(p_session_token text, p_shop_id text, p_status text, p_reason text, p_featured boolean,
+  p_verification_digest text)
   RETURNS TABLE (shop_id text, shop_status text, shop_status_reason text, shop_featured boolean) LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, voxbazaar, pg_temp
 AS $fn$
@@ -421,14 +469,19 @@ BEGIN
   END IF;
   SELECT * INTO sh FROM voxbazaar.shops s WHERE s.id = p_shop_id FOR NO KEY UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'VBX_NOT_FOUND: shop %', p_shop_id USING ERRCODE = 'P0002'; END IF;
+  PERFORM 1 FROM voxbazaar.verifications v WHERE v.shop_id = sh.id FOR NO KEY UPDATE;   -- serialise with submit_verification
   IF p_featured IS NOT NULL THEN
     UPDATE voxbazaar.shops s SET featured = p_featured WHERE s.id = sh.id RETURNING * INTO sh;
     INSERT INTO voxbazaar.audit_log (actor, action) VALUES (a.actor_email, 'Shop ' || sh.name || ' featured=' || p_featured);
   END IF;
   IF p_status IS NOT NULL THEN
     UPDATE voxbazaar.shops s SET status = p_status, status_reason = why WHERE s.id = sh.id RETURNING * INTO sh;
-    IF p_status = 'approved' THEN
-      UPDATE voxbazaar.verifications v SET status = 'verified' WHERE v.shop_id = sh.id AND v.status = 'submitted';
+    IF p_status = 'approved' AND EXISTS (SELECT 1 FROM voxbazaar.verifications v WHERE v.shop_id = sh.id AND v.status = 'submitted') THEN
+      UPDATE voxbazaar.verifications v SET status = 'verified'
+       WHERE v.shop_id = sh.id AND v.status = 'submitted' AND voxbazaar.verification_digest(v.data) = coalesce(p_verification_digest, '');
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'VBX_STALE: the verification changed since it was reviewed; reload it' USING ERRCODE = '55000';
+      END IF;
     END IF;
     INSERT INTO voxbazaar.audit_log (actor, action)
     VALUES (a.actor_email, 'Seller ' || sh.name || ' -> ' || p_status || CASE WHEN why <> '' THEN ' (' || why || ')' ELSE '' END);
@@ -491,6 +544,7 @@ GRANT EXECUTE ON FUNCTION voxbazaar.staff_mfa_begin(text), voxbazaar.staff_mfa_c
   voxbazaar.open_staff_session(text, text), voxbazaar.close_staff_session(text),
   voxbazaar.create_staff_user(text, text, text, text, text, text), voxbazaar.set_staff_role(text, text, text, text),
   voxbazaar.set_user_status(text, text, text, text), voxbazaar.reset_staff_mfa(text, text, text),
-  voxbazaar.become_seller(text, text), voxbazaar.review_shop(text, text, text, text, boolean) TO vb_app;
+  voxbazaar.become_seller(text, text), voxbazaar.submit_verification(text, text, jsonb),
+  voxbazaar.review_shop(text, text, text, text, boolean, text) TO vb_app;
 -- bootstrap_super_admin and operator_issue_staff_enrollment(text, text) get no grant: only their owner can run them, i.e. an operator
 -- session that logged in as vb_migrator and ran SET ROLE vb_owner (the functions also require session_user = vb_migrator).

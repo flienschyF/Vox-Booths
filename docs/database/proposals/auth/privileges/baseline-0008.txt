@@ -1,148 +1,123 @@
-column voxbazaar.audit_log.action | vb_app | INSERT
-column voxbazaar.audit_log.actor | vb_app | INSERT
-column voxbazaar.categories."position" | vb_app | UPDATE
-column voxbazaar.categories.active | vb_app | UPDATE
-column voxbazaar.categories.image | vb_app | UPDATE
-column voxbazaar.categories.name | vb_app | UPDATE
-column voxbazaar.orders.payment | vb_app | UPDATE
-column voxbazaar.payout_accounts.status | vb_app | UPDATE
-column voxbazaar.payout_accounts.stripe_account_id | vb_app | UPDATE
-column voxbazaar.products.category | vb_app | UPDATE
-column voxbazaar.products.description | vb_app | UPDATE
-column voxbazaar.products.dimensions | vb_app | UPDATE
-column voxbazaar.products.featured | vb_app | UPDATE
-column voxbazaar.products.images | vb_app | UPDATE
-column voxbazaar.products.materials | vb_app | UPDATE
-column voxbazaar.products.moderation_reason | vb_app | UPDATE
-column voxbazaar.products.personalization | vb_app | UPDATE
-column voxbazaar.products.price_cents | vb_app | UPDATE
-column voxbazaar.products.processing_days | vb_app | UPDATE
-column voxbazaar.products.sale_price_cents | vb_app | UPDATE
-column voxbazaar.products.status | vb_app | UPDATE
-column voxbazaar.products.stock | vb_app | UPDATE
-column voxbazaar.products.tags | vb_app | UPDATE
-column voxbazaar.products.title | vb_app | UPDATE
-column voxbazaar.products.updated_at | vb_app | UPDATE
-column voxbazaar.products.variants | vb_app | UPDATE
-column voxbazaar.products.video_url | vb_app | UPDATE
-column voxbazaar.products.weight_oz | vb_app | UPDATE
-column voxbazaar.refresh_tokens.revoked_at | vb_app | UPDATE
-column voxbazaar.reports.note | vb_app | UPDATE
-column voxbazaar.reports.status | vb_app | UPDATE
-column voxbazaar.reviews.reply | vb_app | UPDATE
-column voxbazaar.reviews.status | vb_app | UPDATE
-column voxbazaar.seller_transfer_operations.attempt_count | vb_app | UPDATE
-column voxbazaar.seller_transfer_operations.completed_at | vb_app | UPDATE
-column voxbazaar.seller_transfer_operations.last_error_code | vb_app | UPDATE
-column voxbazaar.seller_transfer_operations.lease_expires_at | vb_app | UPDATE
-column voxbazaar.seller_transfer_operations.state | vb_app | UPDATE
-column voxbazaar.seller_transfer_operations.stripe_transfer_id | vb_app | UPDATE
-column voxbazaar.seller_transfer_operations.updated_at | vb_app | UPDATE
-column voxbazaar.settings.value | vb_app | UPDATE
-column voxbazaar.shops.brand_color | vb_app | UPDATE
-column voxbazaar.shops.category | vb_app | UPDATE
-column voxbazaar.shops.city | vb_app | UPDATE
-column voxbazaar.shops.cover | vb_app | UPDATE
-column voxbazaar.shops.featured | vb_app | UPDATE
-column voxbazaar.shops.founding | vb_app | UPDATE
-column voxbazaar.shops.instagram | vb_app | UPDATE
-column voxbazaar.shops.logo | vb_app | UPDATE
-column voxbazaar.shops.name | vb_app | UPDATE
-column voxbazaar.shops.policies | vb_app | UPDATE
-column voxbazaar.shops.shipping | vb_app | UPDATE
-column voxbazaar.shops.slug | vb_app | UPDATE
-column voxbazaar.shops.state | vb_app | UPDATE
-column voxbazaar.shops.status | vb_app | UPDATE
-column voxbazaar.shops.status_reason | vb_app | UPDATE
-column voxbazaar.shops.story | vb_app | UPDATE
-column voxbazaar.shops.tagline | vb_app | UPDATE
-column voxbazaar.shops.website | vb_app | UPDATE
-column voxbazaar.stripe_webhook_events.outcome | vb_app | UPDATE
-column voxbazaar.threads.messages | vb_app | UPDATE
-column voxbazaar.threads.updated_at | vb_app | UPDATE
-column voxbazaar.users.full_name | vb_app | UPDATE
-column voxbazaar.users.password_hash | vb_app | UPDATE
-column voxbazaar.users.role | vb_app | UPDATE
-column voxbazaar.users.shop_id | vb_app | UPDATE
-column voxbazaar.users.staff_role | vb_app | UPDATE
-column voxbazaar.users.status | vb_app | UPDATE
-column voxbazaar.vendor_orders.carrier | vb_app | UPDATE
-column voxbazaar.vendor_orders.history | vb_app | UPDATE
-column voxbazaar.vendor_orders.status | vb_app | UPDATE
-column voxbazaar.vendor_orders.tracking | vb_app | UPDATE
-column voxbazaar.verifications.data | vb_app | UPDATE
-column voxbazaar.verifications.status | vb_app | UPDATE
-column voxbazaar.verifications.submitted_at | vb_app | UPDATE
-database PUBLIC | CONNECT
+column voxbazaar.audit_log.action | vb_app | INSERT | grantor=vb_owner
+column voxbazaar.audit_log.actor | vb_app | INSERT | grantor=vb_owner
+column voxbazaar.categories."position" | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.categories.active | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.categories.image | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.categories.name | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.orders.payment | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.payout_accounts.status | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.payout_accounts.stripe_account_id | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.category | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.description | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.dimensions | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.featured | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.images | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.materials | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.moderation_reason | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.personalization | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.price_cents | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.processing_days | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.sale_price_cents | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.status | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.stock | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.tags | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.title | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.updated_at | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.variants | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.video_url | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.products.weight_oz | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.refresh_tokens.revoked_at | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.reports.note | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.reports.status | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.reviews.reply | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.reviews.status | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.seller_transfer_operations.attempt_count | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.seller_transfer_operations.completed_at | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.seller_transfer_operations.last_error_code | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.seller_transfer_operations.lease_expires_at | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.seller_transfer_operations.state | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.seller_transfer_operations.stripe_transfer_id | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.seller_transfer_operations.updated_at | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.settings.value | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.brand_color | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.category | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.city | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.cover | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.featured | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.founding | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.instagram | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.logo | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.name | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.policies | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.shipping | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.slug | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.state | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.status | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.status_reason | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.story | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.tagline | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.shops.website | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.stripe_webhook_events.outcome | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.threads.messages | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.threads.updated_at | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.users.full_name | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.users.password_hash | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.users.role | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.users.shop_id | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.users.staff_role | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.users.status | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.vendor_orders.carrier | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.vendor_orders.history | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.vendor_orders.status | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.vendor_orders.tracking | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.verifications.data | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.verifications.status | vb_app | UPDATE | grantor=vb_owner
+column voxbazaar.verifications.submitted_at | vb_app | UPDATE | grantor=vb_owner
+database postgres | PUBLIC | CONNECT | grantor=postgres
 default vb_owner | (all schemas) | f | vb_owner | EXECUTE
-function voxbazaar.assert_keeps_super_admin(text) | vb_owner | EXECUTE
-function voxbazaar.base32(bytea) | vb_owner | EXECUTE
-function voxbazaar.become_seller(text,text) | vb_app | EXECUTE
-function voxbazaar.become_seller(text,text) | vb_owner | EXECUTE
-function voxbazaar.bootstrap_super_admin(text,text,text,text) | vb_owner | EXECUTE
-function voxbazaar.close_staff_session(text) | vb_app | EXECUTE
-function voxbazaar.close_staff_session(text) | vb_owner | EXECUTE
-function voxbazaar.create_staff_user(text,text,text,text,text,text) | vb_app | EXECUTE
-function voxbazaar.create_staff_user(text,text,text,text,text,text) | vb_owner | EXECUTE
-function voxbazaar.derive_order_items(voxbazaar.vendor_orders) | vb_owner | EXECUTE
-function voxbazaar.issue_staff_enrollment(text) | vb_owner | EXECUTE
-function voxbazaar.migration_0008_precheck() | vb_owner | EXECUTE
-function voxbazaar.new_token() | vb_owner | EXECUTE
-function voxbazaar.open_staff_session(text,text) | vb_app | EXECUTE
-function voxbazaar.open_staff_session(text,text) | vb_owner | EXECUTE
-function voxbazaar.operator_issue_staff_enrollment(text,text) | vb_owner | EXECUTE
-function voxbazaar.orders_check_totals() | vb_owner | EXECUTE
-function voxbazaar.refunds_check_cap() | vb_owner | EXECUTE
-function voxbazaar.require_reason(text) | vb_owner | EXECUTE
-function voxbazaar.reset_staff_mfa(text,text,text) | vb_app | EXECUTE
-function voxbazaar.reset_staff_mfa(text,text,text) | vb_owner | EXECUTE
-function voxbazaar.review_shop(text,text,text,text,boolean) | vb_app | EXECUTE
-function voxbazaar.review_shop(text,text,text,text,boolean) | vb_owner | EXECUTE
-function voxbazaar.set_staff_role(text,text,text,text) | vb_app | EXECUTE
-function voxbazaar.set_staff_role(text,text,text,text) | vb_owner | EXECUTE
-function voxbazaar.set_user_status(text,text,text,text) | vb_app | EXECUTE
-function voxbazaar.set_user_status(text,text,text,text) | vb_owner | EXECUTE
-function voxbazaar.staff_actor(text,text) | vb_owner | EXECUTE
-function voxbazaar.staff_mfa_begin(text) | vb_app | EXECUTE
-function voxbazaar.staff_mfa_begin(text) | vb_owner | EXECUTE
-function voxbazaar.staff_mfa_confirm(text,text) | vb_app | EXECUTE
-function voxbazaar.staff_mfa_confirm(text,text) | vb_owner | EXECUTE
-function voxbazaar.token_hash(text) | vb_owner | EXECUTE
-function voxbazaar.totp_at(bytea,bigint) | vb_owner | EXECUTE
-function voxbazaar.totp_match(bytea,text,bigint) | vb_owner | EXECUTE
-function voxbazaar.validate_existing_financials() | vb_owner | EXECUTE
-function voxbazaar.vendor_orders_check_transition() | vb_owner | EXECUTE
-function voxbazaar.vendor_orders_derive_items() | vb_owner | EXECUTE
-function voxbazaar.vendor_orders_record_status() | vb_owner | EXECUTE
-function-meta voxbazaar.assert_keeps_super_admin(text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.base32(bytea) | invoker | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.become_seller(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.bootstrap_super_admin(text,text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.close_staff_session(text) | definer | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.create_staff_user(text,text,text,text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.derive_order_items(voxbazaar.vendor_orders) | definer | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.issue_staff_enrollment(text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.migration_0008_precheck() | invoker | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.new_token() | invoker | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.open_staff_session(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.operator_issue_staff_enrollment(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.orders_check_totals() | definer | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.refunds_check_cap() | definer | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.require_reason(text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.reset_staff_mfa(text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.review_shop(text,text,text,text,boolean) | definer | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.set_staff_role(text,text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.set_user_status(text,text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.staff_actor(text,text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.staff_mfa_begin(text) | definer | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.staff_mfa_confirm(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.token_hash(text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.totp_at(bytea,bigint) | invoker | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.totp_match(bytea,text,bigint) | invoker | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.validate_existing_financials() | invoker | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.vendor_orders_check_transition() | invoker | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.vendor_orders_derive_items() | definer | search_path=pg_catalog, voxbazaar, pg_temp
-function-meta voxbazaar.vendor_orders_record_status() | definer | search_path=pg_catalog, voxbazaar, pg_temp
+function voxbazaar.become_seller(text,text) | vb_app | EXECUTE | grantor=vb_owner
+function voxbazaar.close_staff_session(text) | vb_app | EXECUTE | grantor=vb_owner
+function voxbazaar.create_staff_user(text,text,text,text,text,text) | vb_app | EXECUTE | grantor=vb_owner
+function voxbazaar.open_staff_session(text,text) | vb_app | EXECUTE | grantor=vb_owner
+function voxbazaar.reset_staff_mfa(text,text,text) | vb_app | EXECUTE | grantor=vb_owner
+function voxbazaar.review_shop(text,text,text,text,boolean,text) | vb_app | EXECUTE | grantor=vb_owner
+function voxbazaar.set_staff_role(text,text,text,text) | vb_app | EXECUTE | grantor=vb_owner
+function voxbazaar.set_user_status(text,text,text,text) | vb_app | EXECUTE | grantor=vb_owner
+function voxbazaar.staff_mfa_begin(text) | vb_app | EXECUTE | grantor=vb_owner
+function voxbazaar.staff_mfa_confirm(text,text) | vb_app | EXECUTE | grantor=vb_owner
+function voxbazaar.submit_verification(text,text,jsonb) | vb_app | EXECUTE | grantor=vb_owner
+function-meta voxbazaar.assert_keeps_super_admin(text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=0aced68fbaefa0e6ef8b1464cf0cb1d3
+function-meta voxbazaar.base32(bytea) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=8abc07a6b8292d91b59c789dbe936d3a
+function-meta voxbazaar.become_seller(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=8bad0d8baa7073001d08112493819bb6
+function-meta voxbazaar.bootstrap_super_admin(text,text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=c22ceeeb4e0847b256a98771cba67b90
+function-meta voxbazaar.close_staff_session(text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=2042b03a2e14c8a1a8d7eb63328d06d9
+function-meta voxbazaar.create_staff_user(text,text,text,text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=dee4b65bfd3d073302698479d7fc0455
+function-meta voxbazaar.derive_order_items(voxbazaar.vendor_orders) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=358672fbd76dabf40809bdc35bc6bc65
+function-meta voxbazaar.issue_staff_enrollment(text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=2320be8332a90624b0a67b3e2dd11077
+function-meta voxbazaar.migration_0008_precheck() | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=ddec1dc8cc53906f0ebcfb5bef172672
+function-meta voxbazaar.new_token() | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=f8361345fec3f08e9e7a8046bd5cf889
+function-meta voxbazaar.open_staff_session(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=341e4eb087da2544492b5bcd25928c91
+function-meta voxbazaar.operator_issue_staff_enrollment(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=abeedc489c3ac1245c0dec981a7d01cc
+function-meta voxbazaar.orders_check_totals() | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=f54a84c04812be79aa89ab45a69f6f12
+function-meta voxbazaar.refunds_check_cap() | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=653f6d4f33235d03adca131dd7172902
+function-meta voxbazaar.require_reason(text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=dcc6af58626e6e323e56820fdf759394
+function-meta voxbazaar.reset_staff_mfa(text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=83b668551aff4df4a7bf4b6ece9f122e
+function-meta voxbazaar.review_shop(text,text,text,text,boolean,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=cb5f976771bd9ec03a87265aa8d4980c
+function-meta voxbazaar.set_staff_role(text,text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=286f20a19287ce2d51d2c1159e0aed8c
+function-meta voxbazaar.set_user_status(text,text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=a5aa6d1e753a1fdd636d3b016b61937f
+function-meta voxbazaar.staff_actor(text,text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=2b47086ac0dbdd61a0e538ce007099a5
+function-meta voxbazaar.staff_mfa_begin(text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=97f0a946a32326b69db3c621af0d463d
+function-meta voxbazaar.staff_mfa_confirm(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=29f067b478e34701781d8bb0b1f7f80a
+function-meta voxbazaar.submit_verification(text,text,jsonb) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=ecbfe0457bf983067cd91e364b5eae3f
+function-meta voxbazaar.token_hash(text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=2cc01b7beeeb3331214f8c295fbc8ba6
+function-meta voxbazaar.totp_at(bytea,bigint) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=3c60519e716cd9cff9665a1d88fbd9e2
+function-meta voxbazaar.totp_match(bytea,text,bigint) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=6ac8991604a5bee21076030304b3f057
+function-meta voxbazaar.validate_existing_financials() | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=2bbae630a10ef8c022ad71ab562d30b7
+function-meta voxbazaar.vendor_orders_check_transition() | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=3ce69065f78ca0643fd4c244f87f38df
+function-meta voxbazaar.vendor_orders_derive_items() | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=0183d09c8d9f199888065c7769e51fb1
+function-meta voxbazaar.vendor_orders_record_status() | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=55ed00f2bbc5a3861333013321044d81
+function-meta voxbazaar.verification_digest(jsonb) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=6dce61551591a658304d1bc63da369f0
+large-objects | count=0 | with-acl=0
 member postgres | vb_app | admin=t
 member postgres | vb_migrator | admin=t
 member postgres | vb_owner | admin=t
@@ -163,12 +138,13 @@ owner function | voxbazaar.orders_check_totals() | vb_owner
 owner function | voxbazaar.refunds_check_cap() | vb_owner
 owner function | voxbazaar.require_reason(text) | vb_owner
 owner function | voxbazaar.reset_staff_mfa(text,text,text) | vb_owner
-owner function | voxbazaar.review_shop(text,text,text,text,boolean) | vb_owner
+owner function | voxbazaar.review_shop(text,text,text,text,boolean,text) | vb_owner
 owner function | voxbazaar.set_staff_role(text,text,text,text) | vb_owner
 owner function | voxbazaar.set_user_status(text,text,text,text) | vb_owner
 owner function | voxbazaar.staff_actor(text,text) | vb_owner
 owner function | voxbazaar.staff_mfa_begin(text) | vb_owner
 owner function | voxbazaar.staff_mfa_confirm(text,text) | vb_owner
+owner function | voxbazaar.submit_verification(text,text,jsonb) | vb_owner
 owner function | voxbazaar.token_hash(text) | vb_owner
 owner function | voxbazaar.totp_at(bytea,bigint) | vb_owner
 owner function | voxbazaar.totp_match(bytea,text,bigint) | vb_owner
@@ -176,6 +152,7 @@ owner function | voxbazaar.validate_existing_financials() | vb_owner
 owner function | voxbazaar.vendor_orders_check_transition() | vb_owner
 owner function | voxbazaar.vendor_orders_derive_items() | vb_owner
 owner function | voxbazaar.vendor_orders_record_status() | vb_owner
+owner function | voxbazaar.verification_digest(jsonb) | vb_owner
 owner schema | voxbazaar | vb_owner
 owner sequence | voxbazaar.audit_log_id_seq | vb_owner
 owner sequence | voxbazaar.order_items_id_seq | vb_owner
@@ -229,218 +206,57 @@ role vb_app | login=t super=f createdb=f createrole=f replication=f bypassrls=f 
 role vb_mailer | login=t super=f createdb=f createrole=f replication=f bypassrls=f inherit=f
 role vb_migrator | login=t super=f createdb=f createrole=f replication=f bypassrls=f inherit=f
 role vb_owner | login=f super=f createdb=f createrole=f replication=f bypassrls=f inherit=f
-schema extensions | vb_owner | USAGE
-schema public | PUBLIC | USAGE
-schema voxbazaar | vb_app | USAGE
-schema voxbazaar | vb_owner | CREATE
-schema voxbazaar | vb_owner | USAGE
-table voxbazaar.audit_log | vb_app | SELECT
-table voxbazaar.audit_log | vb_owner | DELETE
-table voxbazaar.audit_log | vb_owner | INSERT
-table voxbazaar.audit_log | vb_owner | REFERENCES
-table voxbazaar.audit_log | vb_owner | SELECT
-table voxbazaar.audit_log | vb_owner | TRIGGER
-table voxbazaar.audit_log | vb_owner | TRUNCATE
-table voxbazaar.audit_log | vb_owner | UPDATE
-table voxbazaar.audit_log_id_seq | vb_app | USAGE
-table voxbazaar.audit_log_id_seq | vb_owner | SELECT
-table voxbazaar.audit_log_id_seq | vb_owner | UPDATE
-table voxbazaar.audit_log_id_seq | vb_owner | USAGE
-table voxbazaar.categories | vb_app | INSERT
-table voxbazaar.categories | vb_app | SELECT
-table voxbazaar.categories | vb_owner | DELETE
-table voxbazaar.categories | vb_owner | INSERT
-table voxbazaar.categories | vb_owner | REFERENCES
-table voxbazaar.categories | vb_owner | SELECT
-table voxbazaar.categories | vb_owner | TRIGGER
-table voxbazaar.categories | vb_owner | TRUNCATE
-table voxbazaar.categories | vb_owner | UPDATE
-table voxbazaar.order_items | vb_app | SELECT
-table voxbazaar.order_items | vb_owner | DELETE
-table voxbazaar.order_items | vb_owner | INSERT
-table voxbazaar.order_items | vb_owner | REFERENCES
-table voxbazaar.order_items | vb_owner | SELECT
-table voxbazaar.order_items | vb_owner | TRIGGER
-table voxbazaar.order_items | vb_owner | TRUNCATE
-table voxbazaar.order_items | vb_owner | UPDATE
-table voxbazaar.order_items_id_seq | vb_owner | SELECT
-table voxbazaar.order_items_id_seq | vb_owner | UPDATE
-table voxbazaar.order_items_id_seq | vb_owner | USAGE
-table voxbazaar.order_status_history | vb_app | SELECT
-table voxbazaar.order_status_history | vb_owner | DELETE
-table voxbazaar.order_status_history | vb_owner | INSERT
-table voxbazaar.order_status_history | vb_owner | REFERENCES
-table voxbazaar.order_status_history | vb_owner | SELECT
-table voxbazaar.order_status_history | vb_owner | TRIGGER
-table voxbazaar.order_status_history | vb_owner | TRUNCATE
-table voxbazaar.order_status_history | vb_owner | UPDATE
-table voxbazaar.order_status_history_id_seq | vb_owner | SELECT
-table voxbazaar.order_status_history_id_seq | vb_owner | UPDATE
-table voxbazaar.order_status_history_id_seq | vb_owner | USAGE
-table voxbazaar.orders | vb_app | INSERT
-table voxbazaar.orders | vb_app | SELECT
-table voxbazaar.orders | vb_owner | DELETE
-table voxbazaar.orders | vb_owner | INSERT
-table voxbazaar.orders | vb_owner | REFERENCES
-table voxbazaar.orders | vb_owner | SELECT
-table voxbazaar.orders | vb_owner | TRIGGER
-table voxbazaar.orders | vb_owner | TRUNCATE
-table voxbazaar.orders | vb_owner | UPDATE
-table voxbazaar.payout_accounts | vb_app | INSERT
-table voxbazaar.payout_accounts | vb_app | SELECT
-table voxbazaar.payout_accounts | vb_owner | DELETE
-table voxbazaar.payout_accounts | vb_owner | INSERT
-table voxbazaar.payout_accounts | vb_owner | REFERENCES
-table voxbazaar.payout_accounts | vb_owner | SELECT
-table voxbazaar.payout_accounts | vb_owner | TRIGGER
-table voxbazaar.payout_accounts | vb_owner | TRUNCATE
-table voxbazaar.payout_accounts | vb_owner | UPDATE
-table voxbazaar.products | vb_app | DELETE
-table voxbazaar.products | vb_app | INSERT
-table voxbazaar.products | vb_app | SELECT
-table voxbazaar.products | vb_owner | DELETE
-table voxbazaar.products | vb_owner | INSERT
-table voxbazaar.products | vb_owner | REFERENCES
-table voxbazaar.products | vb_owner | SELECT
-table voxbazaar.products | vb_owner | TRIGGER
-table voxbazaar.products | vb_owner | TRUNCATE
-table voxbazaar.products | vb_owner | UPDATE
-table voxbazaar.refresh_tokens | vb_app | INSERT
-table voxbazaar.refresh_tokens | vb_app | SELECT
-table voxbazaar.refresh_tokens | vb_owner | DELETE
-table voxbazaar.refresh_tokens | vb_owner | INSERT
-table voxbazaar.refresh_tokens | vb_owner | REFERENCES
-table voxbazaar.refresh_tokens | vb_owner | SELECT
-table voxbazaar.refresh_tokens | vb_owner | TRIGGER
-table voxbazaar.refresh_tokens | vb_owner | TRUNCATE
-table voxbazaar.refresh_tokens | vb_owner | UPDATE
-table voxbazaar.refunds | vb_app | INSERT
-table voxbazaar.refunds | vb_app | SELECT
-table voxbazaar.refunds | vb_owner | DELETE
-table voxbazaar.refunds | vb_owner | INSERT
-table voxbazaar.refunds | vb_owner | REFERENCES
-table voxbazaar.refunds | vb_owner | SELECT
-table voxbazaar.refunds | vb_owner | TRIGGER
-table voxbazaar.refunds | vb_owner | TRUNCATE
-table voxbazaar.refunds | vb_owner | UPDATE
-table voxbazaar.reports | vb_app | INSERT
-table voxbazaar.reports | vb_app | SELECT
-table voxbazaar.reports | vb_owner | DELETE
-table voxbazaar.reports | vb_owner | INSERT
-table voxbazaar.reports | vb_owner | REFERENCES
-table voxbazaar.reports | vb_owner | SELECT
-table voxbazaar.reports | vb_owner | TRIGGER
-table voxbazaar.reports | vb_owner | TRUNCATE
-table voxbazaar.reports | vb_owner | UPDATE
-table voxbazaar.reviews | vb_app | INSERT
-table voxbazaar.reviews | vb_app | SELECT
-table voxbazaar.reviews | vb_owner | DELETE
-table voxbazaar.reviews | vb_owner | INSERT
-table voxbazaar.reviews | vb_owner | REFERENCES
-table voxbazaar.reviews | vb_owner | SELECT
-table voxbazaar.reviews | vb_owner | TRIGGER
-table voxbazaar.reviews | vb_owner | TRUNCATE
-table voxbazaar.reviews | vb_owner | UPDATE
-table voxbazaar.schema_migrations | vb_app | SELECT
-table voxbazaar.schema_migrations | vb_owner | DELETE
-table voxbazaar.schema_migrations | vb_owner | INSERT
-table voxbazaar.schema_migrations | vb_owner | REFERENCES
-table voxbazaar.schema_migrations | vb_owner | SELECT
-table voxbazaar.schema_migrations | vb_owner | TRIGGER
-table voxbazaar.schema_migrations | vb_owner | TRUNCATE
-table voxbazaar.schema_migrations | vb_owner | UPDATE
-table voxbazaar.seller_transfer_operations | vb_app | INSERT
-table voxbazaar.seller_transfer_operations | vb_app | SELECT
-table voxbazaar.seller_transfer_operations | vb_owner | DELETE
-table voxbazaar.seller_transfer_operations | vb_owner | INSERT
-table voxbazaar.seller_transfer_operations | vb_owner | REFERENCES
-table voxbazaar.seller_transfer_operations | vb_owner | SELECT
-table voxbazaar.seller_transfer_operations | vb_owner | TRIGGER
-table voxbazaar.seller_transfer_operations | vb_owner | TRUNCATE
-table voxbazaar.seller_transfer_operations | vb_owner | UPDATE
-table voxbazaar.settings | vb_app | INSERT
-table voxbazaar.settings | vb_app | SELECT
-table voxbazaar.settings | vb_owner | DELETE
-table voxbazaar.settings | vb_owner | INSERT
-table voxbazaar.settings | vb_owner | REFERENCES
-table voxbazaar.settings | vb_owner | SELECT
-table voxbazaar.settings | vb_owner | TRIGGER
-table voxbazaar.settings | vb_owner | TRUNCATE
-table voxbazaar.settings | vb_owner | UPDATE
-table voxbazaar.shops | vb_app | INSERT
-table voxbazaar.shops | vb_app | SELECT
-table voxbazaar.shops | vb_owner | DELETE
-table voxbazaar.shops | vb_owner | INSERT
-table voxbazaar.shops | vb_owner | REFERENCES
-table voxbazaar.shops | vb_owner | SELECT
-table voxbazaar.shops | vb_owner | TRIGGER
-table voxbazaar.shops | vb_owner | TRUNCATE
-table voxbazaar.shops | vb_owner | UPDATE
-table voxbazaar.staff_mfa | vb_owner | DELETE
-table voxbazaar.staff_mfa | vb_owner | INSERT
-table voxbazaar.staff_mfa | vb_owner | REFERENCES
-table voxbazaar.staff_mfa | vb_owner | SELECT
-table voxbazaar.staff_mfa | vb_owner | TRIGGER
-table voxbazaar.staff_mfa | vb_owner | TRUNCATE
-table voxbazaar.staff_mfa | vb_owner | UPDATE
-table voxbazaar.staff_sessions | vb_owner | DELETE
-table voxbazaar.staff_sessions | vb_owner | INSERT
-table voxbazaar.staff_sessions | vb_owner | REFERENCES
-table voxbazaar.staff_sessions | vb_owner | SELECT
-table voxbazaar.staff_sessions | vb_owner | TRIGGER
-table voxbazaar.staff_sessions | vb_owner | TRUNCATE
-table voxbazaar.staff_sessions | vb_owner | UPDATE
-table voxbazaar.staff_sessions_id_seq | vb_owner | SELECT
-table voxbazaar.staff_sessions_id_seq | vb_owner | UPDATE
-table voxbazaar.staff_sessions_id_seq | vb_owner | USAGE
-table voxbazaar.stripe_webhook_events | vb_app | INSERT
-table voxbazaar.stripe_webhook_events | vb_app | SELECT
-table voxbazaar.stripe_webhook_events | vb_owner | DELETE
-table voxbazaar.stripe_webhook_events | vb_owner | INSERT
-table voxbazaar.stripe_webhook_events | vb_owner | REFERENCES
-table voxbazaar.stripe_webhook_events | vb_owner | SELECT
-table voxbazaar.stripe_webhook_events | vb_owner | TRIGGER
-table voxbazaar.stripe_webhook_events | vb_owner | TRUNCATE
-table voxbazaar.stripe_webhook_events | vb_owner | UPDATE
-table voxbazaar.threads | vb_app | INSERT
-table voxbazaar.threads | vb_app | SELECT
-table voxbazaar.threads | vb_owner | DELETE
-table voxbazaar.threads | vb_owner | INSERT
-table voxbazaar.threads | vb_owner | REFERENCES
-table voxbazaar.threads | vb_owner | SELECT
-table voxbazaar.threads | vb_owner | TRIGGER
-table voxbazaar.threads | vb_owner | TRUNCATE
-table voxbazaar.threads | vb_owner | UPDATE
-table voxbazaar.users | vb_app | INSERT
-table voxbazaar.users | vb_app | SELECT
-table voxbazaar.users | vb_owner | DELETE
-table voxbazaar.users | vb_owner | INSERT
-table voxbazaar.users | vb_owner | REFERENCES
-table voxbazaar.users | vb_owner | SELECT
-table voxbazaar.users | vb_owner | TRIGGER
-table voxbazaar.users | vb_owner | TRUNCATE
-table voxbazaar.users | vb_owner | UPDATE
-table voxbazaar.vendor_orders | vb_app | INSERT
-table voxbazaar.vendor_orders | vb_app | SELECT
-table voxbazaar.vendor_orders | vb_owner | DELETE
-table voxbazaar.vendor_orders | vb_owner | INSERT
-table voxbazaar.vendor_orders | vb_owner | REFERENCES
-table voxbazaar.vendor_orders | vb_owner | SELECT
-table voxbazaar.vendor_orders | vb_owner | TRIGGER
-table voxbazaar.vendor_orders | vb_owner | TRUNCATE
-table voxbazaar.vendor_orders | vb_owner | UPDATE
-table voxbazaar.verifications | vb_app | INSERT
-table voxbazaar.verifications | vb_app | SELECT
-table voxbazaar.verifications | vb_owner | DELETE
-table voxbazaar.verifications | vb_owner | INSERT
-table voxbazaar.verifications | vb_owner | REFERENCES
-table voxbazaar.verifications | vb_owner | SELECT
-table voxbazaar.verifications | vb_owner | TRIGGER
-table voxbazaar.verifications | vb_owner | TRUNCATE
-table voxbazaar.verifications | vb_owner | UPDATE
-trigger voxbazaar.orders | orders_check_vendor_totals | voxbazaar.orders_check_totals()
-trigger voxbazaar.refunds | refunds_check_cap | voxbazaar.refunds_check_cap()
-trigger voxbazaar.vendor_orders | vendor_orders_check_order_totals | voxbazaar.orders_check_totals()
-trigger voxbazaar.vendor_orders | vendor_orders_check_transition | voxbazaar.vendor_orders_check_transition()
-trigger voxbazaar.vendor_orders | vendor_orders_derive_items | voxbazaar.vendor_orders_derive_items()
-trigger voxbazaar.vendor_orders | vendor_orders_record_status | voxbazaar.vendor_orders_record_status()
+role-setting vb_app | (all databases) | search_path=pg_catalog, voxbazaar, pg_temp statement_timeout=30s lock_timeout=5s
+role-setting vb_migrator | (all databases) | search_path=pg_catalog, voxbazaar, pg_temp idle_in_transaction_session_timeout=90s
+schema extensions | vb_owner | USAGE | grantor=supabase_admin
+schema public | PUBLIC | USAGE | grantor=pg_database_owner
+schema public | anon | USAGE | grantor=pg_database_owner
+schema public | authenticated | USAGE | grantor=pg_database_owner
+schema public | authenticator | USAGE | grantor=pg_database_owner
+schema public | postgres | USAGE | grantor=pg_database_owner
+schema public | service_role | USAGE | grantor=pg_database_owner
+schema voxbazaar | vb_app | USAGE | grantor=vb_owner
+table voxbazaar.audit_log | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.audit_log_id_seq | vb_app | USAGE | grantor=vb_owner
+table voxbazaar.categories | vb_app | INSERT | grantor=vb_owner
+table voxbazaar.categories | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.order_items | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.order_status_history | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.orders | vb_app | INSERT | grantor=vb_owner
+table voxbazaar.orders | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.payout_accounts | vb_app | INSERT | grantor=vb_owner
+table voxbazaar.payout_accounts | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.products | vb_app | DELETE | grantor=vb_owner
+table voxbazaar.products | vb_app | INSERT | grantor=vb_owner
+table voxbazaar.products | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.refresh_tokens | vb_app | INSERT | grantor=vb_owner
+table voxbazaar.refresh_tokens | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.refunds | vb_app | INSERT | grantor=vb_owner
+table voxbazaar.refunds | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.reports | vb_app | INSERT | grantor=vb_owner
+table voxbazaar.reports | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.reviews | vb_app | INSERT | grantor=vb_owner
+table voxbazaar.reviews | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.schema_migrations | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.seller_transfer_operations | vb_app | INSERT | grantor=vb_owner
+table voxbazaar.seller_transfer_operations | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.settings | vb_app | INSERT | grantor=vb_owner
+table voxbazaar.settings | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.shops | vb_app | INSERT | grantor=vb_owner
+table voxbazaar.shops | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.stripe_webhook_events | vb_app | INSERT | grantor=vb_owner
+table voxbazaar.stripe_webhook_events | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.threads | vb_app | INSERT | grantor=vb_owner
+table voxbazaar.threads | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.users | vb_app | INSERT | grantor=vb_owner
+table voxbazaar.users | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.vendor_orders | vb_app | INSERT | grantor=vb_owner
+table voxbazaar.vendor_orders | vb_app | SELECT | grantor=vb_owner
+table voxbazaar.verifications | vb_app | INSERT | grantor=vb_owner
+table voxbazaar.verifications | vb_app | SELECT | grantor=vb_owner
+trigger voxbazaar.orders | orders_check_vendor_totals | voxbazaar.orders_check_totals() | enabled=O
+trigger voxbazaar.refunds | refunds_check_cap | voxbazaar.refunds_check_cap() | enabled=O
+trigger voxbazaar.vendor_orders | vendor_orders_check_order_totals | voxbazaar.orders_check_totals() | enabled=O
+trigger voxbazaar.vendor_orders | vendor_orders_check_transition | voxbazaar.vendor_orders_check_transition() | enabled=O
+trigger voxbazaar.vendor_orders | vendor_orders_derive_items | voxbazaar.vendor_orders_derive_items() | enabled=O
+trigger voxbazaar.vendor_orders | vendor_orders_record_status | voxbazaar.vendor_orders_record_status() | enabled=O

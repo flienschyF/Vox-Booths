@@ -1,8 +1,8 @@
 -- W05 | stage=AB | role=vb_app | expect=ok | Support disables a seller with a reason; sessions revoked, reason audited (owner policy)
 -- Runs in its own transaction and is rolled back.
 BEGIN;
-SELECT refresh_token AS rt FROM voxbazaar.issue_login_session('aud_seller_a') \gset
-SELECT session_token AS sp FROM voxbazaar.open_staff_session('aud_support', vbx_test.code('aud_support', 1)) \gset
+SELECT refresh_token AS rt FROM voxbazaar.issue_login_session('aud_seller_a', vbx_test.pw('aud_seller_a')) \gset
+SELECT session_token AS sp FROM voxbazaar.open_staff_session(vbx_test.login('aud_support'), 'aud_support', vbx_test.code('aud_support', 1)) \gset
 SELECT status FROM voxbazaar.set_user_status(:'sp', 'aud_seller_a', 'disabled', 'counterfeit listings reported') \gset
 SELECT CASE WHEN :'status' = 'disabled' THEN 'ok: seller disabled' ELSE vbx_test.fail('seller disabled') END AS check;
 SELECT count(*) AS n FROM voxbazaar.rotate_login_session(:'rt') \gset

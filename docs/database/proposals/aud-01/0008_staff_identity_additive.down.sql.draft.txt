@@ -9,7 +9,8 @@ DO $g$ BEGIN
   END IF;
 END $g$;
 DROP FUNCTION voxbazaar.operator_issue_staff_enrollment(text, text), voxbazaar.bootstrap_super_admin(text, text, text, text),
-  voxbazaar.review_shop(text, text, text, text, boolean),
+  voxbazaar.review_shop(text, text, text, text, boolean, text), voxbazaar.submit_verification(text, text, jsonb),
+  voxbazaar.verification_digest(jsonb),
   voxbazaar.become_seller(text, text), voxbazaar.reset_staff_mfa(text, text, text), voxbazaar.set_user_status(text, text, text, text),
   voxbazaar.set_staff_role(text, text, text, text), voxbazaar.create_staff_user(text, text, text, text, text, text),
   voxbazaar.close_staff_session(text), voxbazaar.open_staff_session(text, text), voxbazaar.staff_mfa_confirm(text, text),
@@ -19,6 +20,7 @@ DROP FUNCTION voxbazaar.operator_issue_staff_enrollment(text, text), voxbazaar.b
   voxbazaar.migration_0008_precheck();
 DROP TABLE voxbazaar.staff_sessions, voxbazaar.staff_mfa;
 ALTER TABLE voxbazaar.users DROP CONSTRAINT users_shop_owned_fk, DROP CONSTRAINT users_password_hash_format,
+  DROP CONSTRAINT users_email_normalized,
   DROP CONSTRAINT users_seller_has_shop, DROP CONSTRAINT users_staff_role_matches_role;
 ALTER TABLE voxbazaar.shops DROP CONSTRAINT shops_id_owner_key;
 DELETE FROM voxbazaar.schema_migrations WHERE id = '0008';
