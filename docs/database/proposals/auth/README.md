@@ -76,16 +76,16 @@ Before this revision there were four drafts touching the same tables (`0008a`, `
 
 The numbers are proposals; the backend team is asked to confirm them ([BACKEND_COORDINATION.md](BACKEND_COORDINATION.md) §6).
 
-SHA-256 of the drafts (revision 7; forward ones are also pinned in `executor/candidates.json`):
+SHA-256 of the drafts (revision 8; forward ones are also pinned in `executor/candidates.json`):
 
 | File | SHA-256 |
 | --- | --- |
 | 0008 | `633ff2090e1b3d77f14731cf2d837682937af1203d0afaf77ceb012678a87159` |
-| 0009 | `63a37f38252ce225b4399b21da3a56ec18154b1f74402530c87b9610b7731f57` |
+| 0009 | `e88fd8e4fecae0b156d2ed13e03b2e6a98649dfa4a5391c40bfbb105128d2e39` |
 | 0010 | `da5ce8feecbd138ccc9713580df6455b78f03dba44602123f1bc962eace53b16` |
 | 0011 | `4f28e22683c154ea537055b1fcda6d6da2a0d4d95edde921d69e3a70fbd5e4c9` |
 | 0008 reverse | `ac35d552850cf192e3cf29b0576c819adc6ce537c9531656719cc53b5125908c` |
-| 0009 reverse | `a86bfca06bb439107281969952f366c96ca94d8157025dd63523d33f909b8743` |
+| 0009 reverse | `9f6856ed69b9b34cff6eca3e5a0a15591a17432c673ddca62ba6616cbef1343f` |
 | 0010 reverse | `301ea126f5e6cff5a41bbb854353ae96bf83f21be8739960cad59038cc7d24ad` |
 | 0011 reverse | `9760bf71bef3532411d54a9d3a6a6505aae0aa077a6c6e08437258207c70a6a6` |
 
@@ -156,7 +156,7 @@ Run `run-tests.sh` on a new empty cluster (revision 5: forward steps through the
 7. the earlier evidence again;
 8. the full rollback round trip (0011 → 0008), then the executor re-applies everything.
 
-**Result of revision 7: 332 PASS, 0 FAIL.** Full output: [TEST_RESULTS.md](TEST_RESULTS.md). Revisions 6 and 7 add M-2, M06b, PV-neg, an extended SF-neg, L02, L24–L28, K26–K29, E21, W22, W23, X27–X29; the counts below are from revision 5.
+**Result of revision 8: 334 PASS, 0 FAIL.** Full output: [TEST_RESULTS.md](TEST_RESULTS.md). Revisions 6 and 7 add M-2, M06b, PV-neg, an extended SF-neg, L02, L24–L28, K26–K30, E21, W22, W23, X27–X29; the counts below are from revision 5.
 
 | Group | Cases | Result |
 | --- | --- | --- |

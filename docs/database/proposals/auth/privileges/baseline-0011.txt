@@ -95,6 +95,7 @@ function voxbazaar.request_password_reset(text) | vb_app | EXECUTE | grantor=vb_
 function voxbazaar.reset_staff_mfa(text,text,text) | vb_app | EXECUTE | grantor=vb_owner
 function voxbazaar.review_shop(text,text,text,text,boolean,text) | vb_app | EXECUTE | grantor=vb_owner
 function voxbazaar.rotate_login_session(text) | vb_app | EXECUTE | grantor=vb_owner
+function voxbazaar.session_for_refresh(text) | vb_app | EXECUTE | grantor=vb_owner
 function voxbazaar.set_staff_role(text,text,text,text) | vb_app | EXECUTE | grantor=vb_owner
 function voxbazaar.set_user_status(text,text,text,text) | vb_app | EXECUTE | grantor=vb_owner
 function voxbazaar.staff_mfa_begin(text) | vb_app | EXECUTE | grantor=vb_owner
@@ -140,6 +141,7 @@ function-meta voxbazaar.review_shop(text,text,text,text,boolean,text) | definer 
 function-meta voxbazaar.revoke_all_login_sessions(text,text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=9871260fb2de938ff6a5871d4c5c4d2e
 function-meta voxbazaar.revoke_login_session_row(text,text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=c3c9570d491ef4cd1b0e841884fbbaa7
 function-meta voxbazaar.rotate_login_session(text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=73352b00a07fc8c158d8c61a0971cda1
+function-meta voxbazaar.session_for_refresh(text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=2cbb8c9825a55d51d926699e13f7065c
 function-meta voxbazaar.set_staff_role(text,text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=286f20a19287ce2d51d2c1159e0aed8c
 function-meta voxbazaar.set_user_status(text,text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=a5aa6d1e753a1fdd636d3b016b61937f
 function-meta voxbazaar.staff_actor(text,text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=2b47086ac0dbdd61a0e538ce007099a5
@@ -201,6 +203,7 @@ owner function | voxbazaar.review_shop(text,text,text,text,boolean,text) | vb_ow
 owner function | voxbazaar.revoke_all_login_sessions(text,text) | vb_owner
 owner function | voxbazaar.revoke_login_session_row(text,text) | vb_owner
 owner function | voxbazaar.rotate_login_session(text) | vb_owner
+owner function | voxbazaar.session_for_refresh(text) | vb_owner
 owner function | voxbazaar.set_staff_role(text,text,text,text) | vb_owner
 owner function | voxbazaar.set_user_status(text,text,text,text) | vb_owner
 owner function | voxbazaar.staff_actor(text,text) | vb_owner

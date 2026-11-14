@@ -26,6 +26,7 @@ All functions are `SECURITY DEFINER`, owned by `vb_owner`, with `search_path = p
 | `logout_all_sessions(refresh_token)` | token | count | none |
 | **`auth_session_active(user_id, sid)`** (backend name, rev. 7) | login session; for staff accounts also a live staff session bound to it | boolean | false → 401 |
 | **`staff_token_bound(user_id, sid, staff_token)`** (backend name, rev. 7) | login session + staff token | boolean | false → 401 `STAFF_REAUTH` |
+| **`session_for_refresh(refresh_token)`** (backend name, rev. 8) | token | 0/1 row `user_id, session_id` | no row → 401 |
 | **`open_staff_session(login_session_id, user_id, totp_code)`** | login session + TOTP | 0/1 row `session_token, expires_at` | no row → 401 (wrong code, locked, not staff, or another user's login session) |
 | `close_staff_session(staff_token)` | token | void | none |
 | `staff_mfa_begin(enrollment_token)` / `staff_mfa_confirm(enrollment_token, code)` | token | secret and URI once / boolean | `VBX_INVALID_TOKEN` → 400 |

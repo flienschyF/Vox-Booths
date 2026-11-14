@@ -1,12 +1,12 @@
 # Auth candidate migrations (0008–0011): test results
 
-Run: 2026-11-14, `run-tests.sh` (revision 7), on a new local PostgreSQL 16 cluster (pgcrypto in schema `extensions`, as on Supabase; `TEMPORARY` revoked from `PUBLIC` for the executor's strict local policy). No hosted database was contacted.
+Run: 2026-11-14, `run-tests.sh` (revision 8), on a new local PostgreSQL 16 cluster (pgcrypto in schema `extensions`, as on Supabase; `TEMPORARY` revoked from `PUBLIC` for the executor's strict local policy). No hosted database was contacted.
 
 - **Forward steps** are applied by the repository's own executor (`executor/apply-candidates.ts`), which requires the disposable enrollment marker.
 - **Reverse steps** are the operator scripts.
 - Each case line shows `id/stage`: A = after 0008 + 0009, B = after 0010, C = after 0011. Error cases show the database's message.
 
-**Result: 332 PASS, 0 FAIL** (exit code 0).
+**Result: 334 PASS, 0 FAIL** (exit code 0).
 
 ```
 == Baseline 0001-0007 with existing accounts and sessions; operator creates vb_mailer
@@ -27,8 +27,8 @@ PASS T01 draft TOTP and base32 match RFC 6238 and RFC 4648
 == 0009 (sessions, throttle, reset outbox, additive)
 PASS M03 0009 refuses until the operator has created vb_mailer
 PASS M04 0009 applies over existing tokens (backfilled into sessions)
-PASS PV0009 privileges equal the reviewed allow-list baseline-0009.txt (331 lines)
-PASS SF0009 staff functions derive the actor from an MFA-bound staff session; sources equal the reviewed pins (20): checked 19 functions executable by vb_app (19 SECURITY DEFINER), 5 staff functions
+PASS PV0009 privileges equal the reviewed allow-list baseline-0009.txt (334 lines)
+PASS SF0009 staff functions derive the actor from an MFA-bound staff session; sources equal the reviewed pins (21): checked 20 functions executable by vb_app (20 SECURITY DEFINER), 5 staff functions
 PASS M05 0010 refuses while no Super Admin has a second factor
 == Transition: existing staff enroll a second factor
 PASS T02 SQL test helper and Python hmac compute the same code
@@ -218,6 +218,7 @@ PASS K27/A | stage=AB | role=vb_app | expect=ok | Backend contract: a staff acco
 PASS K28/A | stage=AB | role=vb_migrator | expect=error (VBX_SESSION_IMMUTABLE) | Backend amendment: a revoked session cannot be revived, even by the owner role
     -> ERROR:  VBX_SESSION_IMMUTABLE: a session keeps its identity and a revocation is final
 PASS K29/A | stage=AB | role=vb_migrator | expect=ok | Backend amendment: any password change ends every session at once (also outside complete_password_reset)
+PASS K30/A | stage=AB | role=vb_app | expect=ok | Backend contract: session_for_refresh returns the session of a live refresh token, nothing after rotation or logout
 PASS Q01/A | stage=AB | role=vb_app | expect=ok | A legitimate user who mistypes 3 times then signs in: allowed, and the counter is cleared
 PASS Q02/A | stage=AB | role=vb_app | expect=error (VBX_LOCKED) | After 10 failures in 15 minutes sign-in is locked, even with the right password
     -> ERROR:  VBX_LOCKED: too many failed sign-ins; try again later
@@ -232,13 +233,13 @@ PASS Y02/A | stage=A | role=vb_app | expect=ok | Legacy rotateRefresh (UPDATE th
 PASS Y03/A | stage=A | role=vb_app | expect=ok | Legacy logout (revoke by hash) still works
 PASS Y04/A | stage=A | role=vb_app | expect=ok | Legacy reset-link INSERT (1 hour) still works and gets no session
 PASS Y05/A | stage=A | role=vb_app | expect=ok | Existing tokens were backfilled into sessions and still rotate through the new function
-# auth stage A: total=64 pass=64 fail=0
+# auth stage A: total=65 pass=65 fail=0
 == L19 control: the P1 race with today's statements (rotateRefresh vs revokeRefresh), before 0010
 INFO L19 reproduced: the logout matched nothing and the token issued by the racing refresh is still valid
 == 0010 (revocation)
 PASS M06 0010 applies once every active staff member has a second factor
-PASS PV0010 privileges equal the reviewed allow-list baseline-0010.txt (333 lines)
-PASS SF0010 staff functions derive the actor from an MFA-bound staff session; sources equal the reviewed pins (20): checked 19 functions executable by vb_app (19 SECURITY DEFINER), 5 staff functions
+PASS PV0010 privileges equal the reviewed allow-list baseline-0010.txt (336 lines)
+PASS SF0010 staff functions derive the actor from an MFA-bound staff session; sources equal the reviewed pins (21): checked 20 functions executable by vb_app (20 SECURITY DEFINER), 5 staff functions
 PASS M06b cutover: every session and reset link created by today's API ends at 0010 (one forced sign-in)
 == Stage B: after 0010
 PASS B01/B | stage=AB | role=vb_migrator | expect=error (VBX_FORBIDDEN) | Operator bootstrap is refused once a Super Admin exists
@@ -444,6 +445,7 @@ PASS K27/B | stage=AB | role=vb_app | expect=ok | Backend contract: a staff acco
 PASS K28/B | stage=AB | role=vb_migrator | expect=error (VBX_SESSION_IMMUTABLE) | Backend amendment: a revoked session cannot be revived, even by the owner role
     -> ERROR:  VBX_SESSION_IMMUTABLE: a session keeps its identity and a revocation is final
 PASS K29/B | stage=AB | role=vb_migrator | expect=ok | Backend amendment: any password change ends every session at once (also outside complete_password_reset)
+PASS K30/B | stage=AB | role=vb_app | expect=ok | Backend contract: session_for_refresh returns the session of a live refresh token, nothing after rotation or logout
 PASS Q01/B | stage=AB | role=vb_app | expect=ok | A legitimate user who mistypes 3 times then signs in: allowed, and the counter is cleared
 PASS Q02/B | stage=AB | role=vb_app | expect=error (VBX_LOCKED) | After 10 failures in 15 minutes sign-in is locked, even with the right password
     -> ERROR:  VBX_LOCKED: too many failed sign-ins; try again later
@@ -462,13 +464,13 @@ PASS Z03/B | stage=B | role=vb_app | expect=error (permission denied) | RT05: vb
 PASS Z04/B | stage=B | role=vb_app | expect=error (permission denied) | RT04: vb_app cannot update tokens
     -> ERROR:  permission denied for table refresh_tokens
 PASS Z05/B | stage=B | role=vb_app | expect=ok | After 0010 the whole legitimate session life cycle still works through functions
-# auth stage B: total=64 pass=64 fail=0
+# auth stage B: total=65 pass=65 fail=0
 PASS SF-neg verifier control: forged actor id, comment-only check, swallowing EXCEPTION handler, DECLARE side effect and unreviewed overload all reported; 5 changed pins (rolled back)
 == Password-reset cutover (0011): only after the mail worker has delivered a canary
 PASS M07 0011 refuses until the mail worker has delivered a reset mail
 PASS M08 0011 applies after the canary; vb_app may now request and complete resets
-PASS PV0011 privileges equal the reviewed allow-list baseline-0011.txt (337 lines)
-PASS SF0011 staff functions derive the actor from an MFA-bound staff session; sources equal the reviewed pins (22): checked 21 functions executable by vb_app (21 SECURITY DEFINER), 5 staff functions
+PASS PV0011 privileges equal the reviewed allow-list baseline-0011.txt (340 lines)
+PASS SF0011 staff functions derive the actor from an MFA-bound staff session; sources equal the reviewed pins (23): checked 22 functions executable by vb_app (22 SECURITY DEFINER), 5 staff functions
 PASS PV-neg collector control: grant option, disabled trigger, foreign grantee, policy, changed body, role setting, parameter ACL, publication and schema grant all appear in the diff (rolled back)
 PASS M09 re-running the executor is a no-op (history and checksums verified)
 == Stage C: after 0011
@@ -490,7 +492,7 @@ PASS L28 five stale failure reports cannot release, dead-letter or annotate a ne
 PASS L02 ten unstaggered rounds of two Super Admins demoting each other: no deadlock (fixed lock order)
 PASS L01 two Super Admins demote each other at once: one commits, the other gets VBX_FORBIDDEN, one Super Admin remains
 == Cost of the per-request access-token check (auth_session_active), informational
-INFO PERF auth_session_active: 0.015 ms per call inside the database (2000 calls, local PostgreSQL 16; network round trip not included)
+INFO PERF auth_session_active: 0.024 ms per call inside the database (2000 calls, local PostgreSQL 16; network round trip not included)
 == Earlier evidence re-checked after 0010
 PASS V01 PR #61 probes: S14 (vb_app changes users.role) now denied; the other 31 unchanged
 PASS V02 RT01 (refresh-token review) now refused
@@ -499,7 +501,7 @@ PASS V02 RT03 (refresh-token review) now refused
 PASS V02 RT04 (refresh-token review) now refused
 == Rollback round trip (schema fingerprints; reverse drafts also remove their history row)
 PASS RB00 0009 reverse refuses while a later migration is applied
-PASS PV0010 privileges equal the reviewed allow-list baseline-0010.txt (333 lines)
+PASS PV0010 privileges equal the reviewed allow-list baseline-0010.txt (336 lines)
 PASS RB01a 0011 reversed: reset functions no longer executable by vb_app; equal to post-0010
 PASS RB01 0010 reversed: schema and privileges equal the post-0009 state
 PASS RB02 0009 reversed: equal to post-0008 (tokens kept: 15)

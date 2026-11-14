@@ -352,6 +352,19 @@ BEGIN
 END
 $fn$;
 
+-- Backend helper (PR #64 lib/auth.ts sessionIdentity, revision 8): the session of a live refresh token, if that session
+-- passes the same check as an access token. Read-only apart from auth_session_active's staff activity stamp.
+CREATE FUNCTION voxbazaar.session_for_refresh(p_refresh_token text) RETURNS TABLE (user_id text, session_id text) LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+DECLARE r voxbazaar.refresh_tokens;
+BEGIN
+  SELECT * INTO r FROM voxbazaar.refresh_tokens x WHERE x.token_hash = voxbazaar.token_hash(coalesce(p_refresh_token, '')) AND left(x.id, 3) = 'rt_';
+  IF NOT FOUND OR r.revoked_at IS NOT NULL OR r.expires_at <= now() OR r.session_id IS NULL THEN RETURN; END IF;
+  IF voxbazaar.auth_session_active(r.user_id, r.session_id) THEN RETURN QUERY SELECT r.user_id, r.session_id; END IF;
+END
+$fn$;
+
 -- Backend helper for Marketplace Admin routes: the staff token belongs to the caller's CURRENT login session.
 CREATE FUNCTION voxbazaar.staff_token_bound(p_user_id text, p_sid text, p_staff_token text) RETURNS boolean LANGUAGE sql SECURITY DEFINER
   SET search_path = pg_catalog, voxbazaar, pg_temp
@@ -516,6 +529,7 @@ REVOKE EXECUTE ON FUNCTION voxbazaar.open_staff_session(text, text) FROM vb_app;
 -- worker delivers reset links, vb_app must not be able to queue them (owner item 4). 0011 grants them at cutover.
 GRANT EXECUTE ON FUNCTION voxbazaar.login_allowed(text), voxbazaar.record_login_failure(text), voxbazaar.issue_verified_login(text, text),
   voxbazaar.open_staff_session(text, text, text), voxbazaar.auth_session_active(text, text), voxbazaar.staff_token_bound(text, text, text),
+  voxbazaar.session_for_refresh(text),
   voxbazaar.rotate_login_session(text), voxbazaar.logout_session(text), voxbazaar.logout_all_sessions(text) TO vb_app;
 GRANT USAGE ON SCHEMA voxbazaar TO vb_mailer;
 GRANT EXECUTE ON FUNCTION voxbazaar.claim_outbox(integer), voxbazaar.complete_outbox(bigint, text), voxbazaar.fail_outbox(bigint, text, text) TO vb_mailer;

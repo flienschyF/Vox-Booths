@@ -10,13 +10,13 @@ Revision 5, 2026-11-13. Answer to the owner's coordination request of 2026-11-13
   - 0009 now uses the backend's function names where its code calls them: `issue_verified_login`, `auth_session_active`, `staff_token_bound`.
   - The amendment's integrity rules are folded in: owner and successor FKs, immutable sessions, revocation on password change, lock order account → session → token.
   - The cutover's forced sign-in happens at 0010.
-  - Matrix and the three remaining backend changes: [BACKEND_COMPATIBILITY.md](BACKEND_COMPATIBILITY.md).
+  - Matrix, the PR #67 cross-check (revision 8) and the remaining backend changes: [BACKEND_COMPATIBILITY.md](BACKEND_COMPATIBILITY.md). Revision 8 adds `session_for_refresh`, so one sign-in call change plus the seller and staff adapters remain.
 - **Numbers.** No numbering conflict: the backend added no migration (identical manifest). 0008–0011 stay with the database team; Option B stays reserved as 0012.
 - **PR #67 (backend tested revision 5 on PG17: 8 PASS / 2 FAIL).**
   - **MAILER_STALE_ACK_ACCEPTED** was already closed in revision 6 by claim-generation tokens. Revision 7 adds concurrency regressions L24–L28 (reclaim during an ack, lost ack, expired claim, duplicate acks, stale failure reports).
   - **RT01** remains a correct FAIL by design (Option C). Closing it needs the Option B approval (0012).
 - **Results:**
-  - `run-tests.sh`: **332 PASS, 0 FAIL**.
+  - `run-tests.sh`: **334 PASS, 0 FAIL** (revision 8).
   - `bun run test:offline`: **664 pass**.
 
 ## 0. Revision 6 (2026-11-14): independent review and fixes

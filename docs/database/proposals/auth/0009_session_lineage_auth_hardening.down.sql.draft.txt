@@ -16,7 +16,7 @@ DROP FUNCTION voxbazaar.users_disable_revokes_sessions(), voxbazaar.refresh_toke
   voxbazaar.login_allowed(text), voxbazaar.record_login_failure(text), voxbazaar.issue_verified_login(text, text), voxbazaar.staff_token_bound(text, text, text),
   voxbazaar.open_staff_session(text, text, text),
   voxbazaar.rotate_login_session(text), voxbazaar.logout_session(text), voxbazaar.logout_all_sessions(text),
-  voxbazaar.auth_session_active(text, text), voxbazaar.login_sessions_guard(), voxbazaar.request_password_reset(text), voxbazaar.complete_password_reset(text, text),
+  voxbazaar.auth_session_active(text, text), voxbazaar.login_sessions_guard(), voxbazaar.session_for_refresh(text), voxbazaar.request_password_reset(text), voxbazaar.complete_password_reset(text, text),
   voxbazaar.claim_outbox(integer), voxbazaar.complete_outbox(bigint, text), voxbazaar.fail_outbox(bigint, text, text),
   voxbazaar.migration_0009_precheck();
 ALTER TABLE voxbazaar.refresh_tokens DROP COLUMN replaced_by, DROP COLUMN session_id;
