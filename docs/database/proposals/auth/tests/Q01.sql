@@ -5,7 +5,7 @@ SELECT voxbazaar.record_login_failure('aud-buyer@example.test');
 SELECT voxbazaar.record_login_failure('aud-buyer@example.test');
 SELECT voxbazaar.record_login_failure('aud-buyer@example.test');
 SELECT CASE WHEN voxbazaar.login_allowed('aud-buyer@example.test') THEN 'ok: allowed' ELSE vbx_test.fail('allowed') END AS check;
-SELECT session_id AS t_sid, refresh_token AS t FROM voxbazaar.issue_login_session('aud_buyer', vbx_test.pw('aud_buyer')) \gset
+SELECT session_id AS t_sid, refresh_token AS t FROM voxbazaar.issue_verified_login('aud_buyer', vbx_test.pw('aud_buyer')) \gset
 SELECT voxbazaar.record_login_failure('aud-buyer@example.test');
 SELECT voxbazaar.record_login_failure('aud-buyer@example.test');
 SELECT voxbazaar.record_login_failure('aud-buyer@example.test');

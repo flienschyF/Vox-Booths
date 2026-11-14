@@ -26,7 +26,20 @@ The privilege facts are pinned in `privileges/baseline-0009.txt` to `baseline-00
 
 ## 3. Database guarantees (tested)
 
-- **One lease at a time.** A mail is never claimed by two workers while a lease runs: `FOR UPDATE SKIP LOCKED` (L23). A claim is a **5-minute lease**: a crashed worker's mail is offered again after it expires (E10). Delivery is therefore **at least once**: a worker still sending after its lease expired can cause a second send. It cannot mark the mail anymore (E21), so a send must finish well inside 5 minutes.
+- **Claim-generation fencing (revision 6/7; owner finding MAILER_STALE_ACK_ACCEPTED in PR #67).** Every successful `claim_outbox` starts a new claim generation and returns its `claim_token`. Only the hash of the newest token is stored. `complete_outbox` and `fail_outbox` act only when the presented token belongs to the newest generation, so a worker whose lease was taken over can neither complete, fail, release nor dead-letter the mail. The id-only acknowledgement of revision 5 no longer exists, and the mail worker must not be built against it. Tested with separate worker connections:
+
+  | Test | Situation | Result |
+  | --- | --- | --- |
+  | L24 | an old worker acknowledges while a newer worker is reclaiming (row lock held) | refused once the reclaim commits; its failure report is refused too; the new claim completes once |
+  | L25 | lost acknowledgement | the mail is offered again after the lease (second attempt); the newest claim completes; the old worker's retried ack is refused |
+  | L26 | expired claim that nobody took over | it is still the newest generation, so its ack is accepted (the mail was sent) and the mail is not offered again |
+  | L27 | two simultaneous acks with one token | exactly one succeeds |
+  | L28 | five stale failure reports | cannot release, dead-letter or annotate a newer claim |
+  | E21 | stale-token unit case | refused |
+- **One lease at a time.**
+  - Two workers never hold a lease on the same mail at once: `FOR UPDATE SKIP LOCKED` (L23).
+  - A claim is a **5-minute lease**. A crashed worker's mail is offered again after it expires (E10).
+  - Delivery is therefore **at least once**: a worker still sending after its lease expired can cause a second send (L25). A send must therefore finish well inside 5 minutes, and the provider call should carry an idempotency key, for example the mail id, where the provider supports one.
 - **Bounded retries.** At most 5 attempts. After the 5th failure the mail is dead, its token is cleared and an audit row is written (E12).
 - **Expiry.** A link older than 1 hour is never sent; it is cleared at the next claim (E13). Reset tokens expire after 1 hour and work once (E06, E07).
 - **Final states clear the token.** Sent, dead and expired all set `payload = {}` (E12–E14). A second `complete_outbox` changes nothing (E14).
@@ -85,5 +98,11 @@ The privilege facts are pinned in `privileges/baseline-0009.txt` to `baseline-00
 | R3 | A completed reset does not end sessions or the new password does not work | R1 at once, then investigate with the test results E05/K20 as the reference | none beyond the test account |
 | R4 | `vb_mailer` credential leaked | Rotate it (operator, owner approval). Optionally R1 until rotated. Exposure: only unsent mails younger than 1 hour | affected users request new links |
 | R5 | 0011 applied in the wrong environment or by mistake | R1 (reverse draft), then a written incident note | none |
+
+**API rollback after 0010 (backend coordination, revision 7).** Old API workers do not check `sid`. Running them again needs:
+- owner-approved rotation of the JWT signing key (forced sign-in);
+- complete draining of the new workers.
+
+Prefer a forward fix.
 
 **Order of reversal if everything must go back:** 0011 → 0010 → 0009 → 0008. Each reverse draft refuses unless it is reversing the latest applied migration (RB00). Before 0010 is applied, rolling back the API release alone is enough.

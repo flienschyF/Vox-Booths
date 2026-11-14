@@ -33,6 +33,7 @@ The aim is one design and one set of migrations for `users` and `refresh_tokens`
 | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | **revision 5:** plan, ordering, ownership, dependencies, blockers, deliverables |
 | [MAILER_CONTRACT.md](MAILER_CONTRACT.md) | **revision 5:** mailer contract, 0011 maintenance cutover, rollback and recovery |
 | [`privileges/`](privileges/README.md) | privilege collector, allow-lists per stage, staff-function verifier with source pins, negative controls (revision 6) |
+| [BACKEND_COMPATIBILITY.md](BACKEND_COMPATIBILITY.md) | **revision 7:** 0009 / backend (PR #64–#66) compatibility matrix |
 | [REVIEW_FINDINGS.md](REVIEW_FINDINGS.md) | **revision 6:** independent review of revision 5 and the fixes |
 | [CONTRACTS.md](CONTRACTS.md) | **revision 6:** privileged-function and grant contracts |
 | [GO_NO_GO.md](GO_NO_GO.md) | **revision 6:** evidence-backed GO/NO-GO and remaining owner decisions |
@@ -47,7 +48,7 @@ The aim is one design and one set of migrations for `users` and `refresh_tokens`
 | Option B approved for a feasibility spike; Argon2id model unchanged | `OPTION_B_SPIKE.md`; no draft, no code change |
 | Supabase logging: strictly read-only review | done: one `SELECT` on settings, nothing changed, no credential values, no project reference in the report |
 | One unified session-lineage implementation with the backend | 0009 is the single proposal; `BACKEND_COORDINATION.md` asks for the backend's P1 branch so the two align before any number is fixed |
-| Immediate access-token invalidation after logout: `sid` claim plus database validation | 0009 `validate_access_session`; tests K15–K23 |
+| Immediate access-token invalidation after logout: `sid` claim plus database validation | 0009 `auth_session_active`; tests K15–K23 |
 | The 10-second window is accepted for testing only and must never issue a token or restore authentication after logout | K01, K16, L21, L22; `RISK_REGISTER.md` G1 |
 
 ## 1. Owner decisions (2026-11-12) and how they are applied
@@ -75,16 +76,16 @@ Before this revision there were four drafts touching the same tables (`0008a`, `
 
 The numbers are proposals; the backend team is asked to confirm them ([BACKEND_COORDINATION.md](BACKEND_COORDINATION.md) §6).
 
-SHA-256 of the drafts (revision 6; forward ones are also pinned in `executor/candidates.json`):
+SHA-256 of the drafts (revision 7; forward ones are also pinned in `executor/candidates.json`):
 
 | File | SHA-256 |
 | --- | --- |
 | 0008 | `633ff2090e1b3d77f14731cf2d837682937af1203d0afaf77ceb012678a87159` |
-| 0009 | `46d096e91ca88ea1c2a1d3a1fe2f072d83549d94b02f7c3f0655c95ef118517b` |
-| 0010 | `884d36f722ffd6b2e417a18db14c589994963dc97f99dafaf61af315bec1d68c` |
+| 0009 | `63a37f38252ce225b4399b21da3a56ec18154b1f74402530c87b9610b7731f57` |
+| 0010 | `da5ce8feecbd138ccc9713580df6455b78f03dba44602123f1bc962eace53b16` |
 | 0011 | `4f28e22683c154ea537055b1fcda6d6da2a0d4d95edde921d69e3a70fbd5e4c9` |
 | 0008 reverse | `ac35d552850cf192e3cf29b0576c819adc6ce537c9531656719cc53b5125908c` |
-| 0009 reverse | `ca548cd01107cc07a7e19b763bd48e76601ec8a8692e106e24d51eaa113bc87f` |
+| 0009 reverse | `a86bfca06bb439107281969952f366c96ca94d8157025dd63523d33f909b8743` |
 | 0010 reverse | `301ea126f5e6cff5a41bbb854353ae96bf83f21be8739960cad59038cc7d24ad` |
 | 0011 reverse | `9760bf71bef3532411d54a9d3a6a6505aae0aa077a6c6e08437258207c70a6a6` |
 
@@ -96,7 +97,7 @@ SHA-256 of the drafts (revision 6; forward ones are also pinned in `executor/can
 | P1 logout-vs-refresh race | P1 | **closed** (L19 reproduces today's race; L20–L22 show the fix) |
 | RT03 reset token generation | High | **closed**: the link exists only in the database and the mail worker (E01–E04, E15–E18, Z02) |
 | RT02 free lifetimes / RT04 revived sessions / RT05 readable hashes / RT06 unlimited sessions | Medium / Low | **closed** (G01–G05, Z03–Z04, K09) |
-| RT01 session creation | High | **OPEN, tracked in the risk register; Option C is interim, not for production**. Narrowed: Sessions can only be created through `issue_login_session`, which is throttled, capped, audited for staff and refuses disabled accounts; staff power also needs TOTP. Code running as `vb_app` can still call it for a buyer or seller id. Full closure: Option B, spike done and feasible (OPTION_B_SPIKE.md); an implementation draft (now numbered 0012) awaits owner acceptance of the spike. |
+| RT01 session creation | High | **OPEN, tracked in the risk register; Option C is interim, not for production**. Narrowed: Sessions can only be created through `issue_verified_login`, which is throttled, capped, audited for staff and refuses disabled accounts; staff power also needs TOTP. Code running as `vb_app` can still call it for a buyer or seller id. Full closure: Option B, spike done and feasible (OPTION_B_SPIKE.md); an implementation draft (now numbered 0012) awaits owner acceptance of the spike. |
 
 ## 4. Privilege model after 0010
 
@@ -104,7 +105,7 @@ SHA-256 of the drafts (revision 6; forward ones are also pinned in `executor/can
 | --- | --- | --- | --- |
 | `users` | SELECT; INSERT (id, email, password_hash, full_name, created_at); UPDATE (full_name) | none | through migrations |
 | account and seller changes | `become_seller`, `set_user_status`, `set_staff_role`, `create_staff_user`, `reset_staff_mfa`, `review_shop` (rev. 5), staff MFA and session functions (0008) | none | `bootstrap_super_admin`, `operator_issue_staff_enrollment` (owner only, `session_user` checked) |
-| `refresh_tokens`, `login_sessions`, `login_throttle` | none directly; `validate_access_session`, `issue_login_session`, `rotate_login_session`, `logout_session`, `logout_all_sessions`, `login_allowed`, `record_login_failure` | none | — |
+| `refresh_tokens`, `login_sessions`, `login_throttle` | none directly; `auth_session_active`, `issue_verified_login`, `rotate_login_session`, `logout_session`, `logout_all_sessions`, `login_allowed`, `record_login_failure` | none | — |
 | `shops`, `verifications` (rev. 5) | INSERT of the columns the seller route uses; no UPDATE of `status`, `status_reason`, `featured`; a verification can only be set to `submitted` | none | — |
 | `password_resets`, `mail_outbox` | none directly; `request_password_reset`, `complete_password_reset` **only after 0011** | `claim_outbox`, `complete_outbox`, `fail_outbox` | — |
 | `staff_mfa`, `staff_sessions` | none directly | none | — |
@@ -155,7 +156,7 @@ Run `run-tests.sh` on a new empty cluster (revision 5: forward steps through the
 7. the earlier evidence again;
 8. the full rollback round trip (0011 → 0008), then the executor re-applies everything.
 
-**Result of revision 6: 320 PASS, 0 FAIL.** Full output: [TEST_RESULTS.md](TEST_RESULTS.md). Revision 6 adds M-2, PV-neg, an extended SF-neg, L02, K26, E21, W22, W23, X27–X29; the counts below are from revision 5.
+**Result of revision 7: 332 PASS, 0 FAIL.** Full output: [TEST_RESULTS.md](TEST_RESULTS.md). Revisions 6 and 7 add M-2, M06b, PV-neg, an extended SF-neg, L02, L24–L28, K26–K29, E21, W22, W23, X27–X29; the counts below are from revision 5.
 
 | Group | Cases | Result |
 | --- | --- | --- |

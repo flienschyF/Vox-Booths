@@ -30,7 +30,7 @@ CREATE FUNCTION vbx_test.pw(p_user_id text) RETURNS text LANGUAGE sql STABLE AS 
   SELECT password_hash FROM voxbazaar.users WHERE id = p_user_id $$;
 CREATE FUNCTION vbx_test.login(p_user_id text) RETURNS text LANGUAGE plpgsql VOLATILE AS $fn$
 BEGIN
-  RETURN (SELECT session_id FROM voxbazaar.issue_login_session(p_user_id, vbx_test.pw(p_user_id)));
+  RETURN (SELECT session_id FROM voxbazaar.issue_verified_login(p_user_id, vbx_test.pw(p_user_id)));
 EXCEPTION WHEN others THEN RETURN 'ls_none';   -- disabled or locked accounts: the staff sign-in must then refuse on its own
 END $fn$;
 GRANT USAGE ON SCHEMA vbx_test TO vb_app, vb_migrator, vb_owner;

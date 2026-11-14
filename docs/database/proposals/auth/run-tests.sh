@@ -131,6 +131,9 @@ survived=$(P vb_app -At -c "SELECT count(*) FROM refresh_tokens WHERE token_hash
 echo "== 0010 (revocation)"
 out=$(mig 0010); [ "$out" = "APPLIED 0010_revoke_direct_auth_writes.sql" ] && pass "M06 0010 applies once every active staff member has a second factor" || { failc "M06 $out"; exit 1; }
 F10=$(FP); privs 0010; verify_staff 0010
+[ "$(P supabase_admin -At -c "SELECT count(*) FROM voxbazaar.login_sessions WHERE revoked_at IS NULL AND left(id, 6) = 'ls_rt_'")" = 0 ] &&
+  [ "$(P supabase_admin -At -c "SELECT count(*) FROM voxbazaar.refresh_tokens WHERE revoked_at IS NULL AND left(id, 3) = 'pr_'")" = 0 ] &&
+  pass "M06b cutover: every session and reset link created by today's API ends at 0010 (one forced sign-in)" || failc "M06b legacy sessions still live"
 echo "== Stage B: after 0010"
 run_cases B "$AUD01/tests"; run_cases B "$HERE/tests"
 out=$(P supabase_admin -At -f "$PRIV/verifier-negative-control.sql" 2>&1)
@@ -155,7 +158,7 @@ run_cases C "$AUD01/tests"; run_cases C "$HERE/tests"
 
 echo "== Concurrency (two real sessions each)"
 
-new_session(){ P vb_app -At -c "SELECT refresh_token FROM voxbazaar.issue_login_session('$1', vbx_test.pw('$1'))"; }
+new_session(){ P vb_app -At -c "SELECT refresh_token FROM voxbazaar.issue_verified_login('$1', vbx_test.pw('$1'))"; }
 T=$(new_session aud_buyer)
 two "BEGIN; SELECT 'ROTATED:' || refresh_token FROM voxbazaar.rotate_login_session('$T'); SELECT pg_sleep(1.5); COMMIT;" \
     "SELECT 'LOGOUT:' || voxbazaar.logout_session('$T');" 'ROTATED:[0-9a-f]{64}|LOGOUT:(true|false)'
@@ -181,6 +184,47 @@ P vb_app -c "SELECT voxbazaar.request_password_reset('aud-applicant@example.test
 both=$(cat /tmp/vbx_c1 /tmp/vbx_c2 | sort | uniq -d | wc -l); n1=$(wc -l < /tmp/vbx_c1); n2=$(wc -l < /tmp/vbx_c2)
 [ "$both" = 0 ] && [ "$n1" -ge 1 ] && [ "$n2" -ge 1 ] && pass "L23 two mail workers claim at the same time: disjoint mails ($n1 + $n2), none sent twice" || failc "L23 dup=$both n1=$n1 n2=$n2"
 rm -f /tmp/vbx_c1 /tmp/vbx_c2
+# Mailer fencing under concurrency (owner request 2026-11-14 after PR #67: MAILER_STALE_ACK_ACCEPTED). Separate worker
+# connections as vb_mailer; the operator (vb_owner) queues mails and simulates an expired lease. Every claim returns a
+# new claim token (a claim generation); only the newest generation may complete or fail the mail.
+queue(){ P vb_migrator -At -c "SET ROLE vb_owner; SELECT voxbazaar.request_password_reset('$1')" >/dev/null
+  P supabase_admin -At -c "SELECT max(id) FROM voxbazaar.mail_outbox WHERE to_email = '$1' AND sent_at IS NULL AND dead_at IS NULL"; }
+claim(){ P vb_mailer -At -F' ' -c "SELECT id, claim_token FROM voxbazaar.claim_outbox(50)" | awk -v id="$1" '$1 == id {print $2}'; }
+expire(){ P supabase_admin -At -c "UPDATE voxbazaar.mail_outbox SET claimed_at = now() - interval '6 minutes' WHERE id = $1" >/dev/null; }
+row(){ P supabase_admin -At -c "SELECT (sent_at IS NOT NULL)::int || '|' || attempts || '|' || coalesce(last_error, '-') || '|' || (payload = '{}'::jsonb)::int FROM voxbazaar.mail_outbox WHERE id = $1"; }
+# L24: the old worker acknowledges WHILE a newer worker is reclaiming (row lock held); after the reclaim commits, the old
+# acknowledgement and the old failure report change nothing; the new worker completes once.
+m=$(queue aud-seller-a@example.test); tA=$(claim $m); expire $m
+( P vb_mailer -At -F' ' -f - <<<"BEGIN; SELECT id, claim_token FROM voxbazaar.claim_outbox(50); SELECT pg_sleep(1); COMMIT;" | awk -v id="$m" '$1 == id {print $2}' > /tmp/vbx_tb ) & sleep 0.3
+ackA=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')"); wait; tB=$(cat /tmp/vbx_tb); rm -f /tmp/vbx_tb
+P vb_mailer -At -c "SELECT voxbazaar.fail_outbox($m, '$tA', 'late failure from the old worker')" >/dev/null
+before=$(row $m); ackB=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tB')"); after=$(row $m)
+[ -n "$tA" ] && [ -n "$tB" ] && [ "$tA" != "$tB" ] && [ "$ackA" = f ] && [ "$before" = "0|2|-|0" ] && [ "$ackB" = t ] && [ "$after" = "1|2|-|1" ] &&
+  pass "L24 reclaimed mail: the expired worker's acknowledgement (sent while the reclaim held the row) and its failure report are refused; the new claim completes once" || failc "L24 ackA=$ackA before=$before ackB=$ackB after=$after"
+# L25: a lost acknowledgement: the first worker sent but its ack never arrived; after the lease the mail is offered again
+# (a second delivery attempt: delivery is at least once), the second worker completes, the first worker's retried ack is refused.
+m=$(queue aud-support@example.test); tA=$(claim $m); expire $m; tB=$(claim $m)
+ackB=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tB')"); ackA=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')"); r=$(row $m)
+[ "$ackB" = t ] && [ "$ackA" = f ] && [ "$r" = "1|2|-|1" ] &&
+  pass "L25 lost acknowledgement: re-offered once after the lease (2 attempts, at-least-once), newest claim completes, the late retry of the old ack is refused" || failc "L25 ackB=$ackB ackA=$ackA row=$r"
+# L26: an expired claim that nobody took over is still the newest generation: its acknowledgement is accepted (the mail
+# was sent) and a fresh claim no longer sees the mail.
+m=$(queue aud-moderator@example.test); tA=$(claim $m); expire $m
+ackA=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')"); again=$(claim $m); r=$(row $m)
+[ "$ackA" = t ] && [ -z "$again" ] && [ "$r" = "1|1|-|1" ] &&
+  pass "L26 expired but not reclaimed: the newest claim may still acknowledge; the mail is not offered again" || failc "L26 ackA=$ackA again=$again row=$r"
+# L27: duplicate acknowledgements with the same token at the same moment: exactly one succeeds.
+m=$(queue aud-super-2@example.test); tA=$(claim $m)
+( P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')" > /tmp/vbx_k1 ) & ( P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')" > /tmp/vbx_k2 ) & wait
+both=$(cat /tmp/vbx_k1 /tmp/vbx_k2 | sort | tr '\n' ' '); rm -f /tmp/vbx_k1 /tmp/vbx_k2
+[ "$both" = "f t " ] && pass "L27 two simultaneous acknowledgements with one claim token: exactly one succeeds" || failc "L27 $both"
+# L28: a stale worker cannot fail a newer claim into the dead letter: five stale failure reports leave the newest lease intact.
+m=$(queue aud-buyer@example.test)
+tA=$(claim $m); expire $m; tB=$(claim $m)
+for i in 1 2 3 4 5; do P vb_mailer -At -c "SELECT voxbazaar.fail_outbox($m, '$tA', 'stale $i')" >/dev/null; done
+r=$(row $m); ackB=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tB')")
+[ "$r" = "0|2|-|0" ] && [ "$ackB" = t ] &&
+  pass "L28 five stale failure reports cannot release, dead-letter or annotate a newer claim; the newer worker still completes" || failc "L28 row=$r ackB=$ackB"
 # L02 (review finding F8): ten rounds of two Super Admins demoting each other with no stagger, each rolled back. The
 # fixed lock order (all Super Admin rows in id order before the target) must never deadlock. Sign-in happens first, in
 # its own committed transactions, as in the API (a sign-in inside the same transaction would add its own row lock).
@@ -203,10 +247,10 @@ left=$(P vb_app -At -c "SELECT count(*) FROM users WHERE staff_role = 'super_adm
   pass "L01 two Super Admins demote each other at once: one commits, the other gets $(grep -v COMMITTED <<<"$a
 $b"), one Super Admin remains" || failc "L01 $a | $b | $left"
 
-echo "== Cost of the per-request access-token check (validate_access_session), informational"
-T=$(new_session aud_seller_a); SID=$(P vb_app -At -c "SELECT session_id FROM voxbazaar.issue_login_session('aud_seller_a', vbx_test.pw('aud_seller_a'))")
-ms=$(P vb_app -At -c "\\timing off" -c "DO \$\$ DECLARE t0 timestamptz := clock_timestamp(); n int; BEGIN FOR i IN 1..2000 LOOP SELECT count(*) INTO n FROM voxbazaar.validate_access_session('$SID', 'aud_seller_a'); END LOOP; RAISE NOTICE 'MS:%', round(extract(epoch FROM clock_timestamp() - t0) * 1000 / 2000, 3); END \$\$;" 2>&1 | grep -o 'MS:[0-9.]*' | cut -d: -f2)
-echo "INFO PERF validate_access_session: ${ms} ms per call inside the database (2000 calls, local PostgreSQL 16; network round trip not included)"
+echo "== Cost of the per-request access-token check (auth_session_active), informational"
+T=$(new_session aud_seller_a); SID=$(P vb_app -At -c "SELECT session_id FROM voxbazaar.issue_verified_login('aud_seller_a', vbx_test.pw('aud_seller_a'))")
+ms=$(P vb_app -At -c "\\timing off" -c "DO \$\$ DECLARE t0 timestamptz := clock_timestamp(); n int; BEGIN FOR i IN 1..2000 LOOP SELECT voxbazaar.auth_session_active('aud_seller_a', '$SID')::int INTO n; END LOOP; RAISE NOTICE 'MS:%', round(extract(epoch FROM clock_timestamp() - t0) * 1000 / 2000, 3); END \$\$;" 2>&1 | grep -o 'MS:[0-9.]*' | cut -d: -f2)
+echo "INFO PERF auth_session_active: ${ms} ms per call inside the database (2000 calls, local PostgreSQL 16; network round trip not included)"
 
 echo "== Earlier evidence re-checked after 0010"
 vp=0; s14=""

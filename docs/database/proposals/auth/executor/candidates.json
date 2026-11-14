@@ -1,6 +1,6 @@
 [
   {"id":"0008","name":"0008_staff_identity_additive.sql","draft":"../../aud-01/0008_staff_identity_additive.sql.draft.txt","sha256":"633ff2090e1b3d77f14731cf2d837682937af1203d0afaf77ceb012678a87159"},
-  {"id":"0009","name":"0009_session_lineage_auth_hardening.sql","draft":"../0009_session_lineage_auth_hardening.sql.draft.txt","sha256":"46d096e91ca88ea1c2a1d3a1fe2f072d83549d94b02f7c3f0655c95ef118517b"},
-  {"id":"0010","name":"0010_revoke_direct_auth_writes.sql","draft":"../0010_revoke_direct_auth_writes.sql.draft.txt","sha256":"884d36f722ffd6b2e417a18db14c589994963dc97f99dafaf61af315bec1d68c"},
+  {"id":"0009","name":"0009_session_lineage_auth_hardening.sql","draft":"../0009_session_lineage_auth_hardening.sql.draft.txt","sha256":"63a37f38252ce225b4399b21da3a56ec18154b1f74402530c87b9610b7731f57"},
+  {"id":"0010","name":"0010_revoke_direct_auth_writes.sql","draft":"../0010_revoke_direct_auth_writes.sql.draft.txt","sha256":"da5ce8feecbd138ccc9713580df6455b78f03dba44602123f1bc962eace53b16"},
   {"id":"0011","name":"0011_password_reset_cutover.sql","draft":"../0011_password_reset_cutover.sql.draft.txt","sha256":"4f28e22683c154ea537055b1fcda6d6da2a0d4d95edde921d69e3a70fbd5e4c9"}
 ]

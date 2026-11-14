@@ -4,6 +4,21 @@ Revision 5, 2026-11-13. Answer to the owner's coordination request of 2026-11-13
 
 **Scope.** Preparation only, on disposable local clusters. Nothing here applies a hosted migration, merges a PR, or changes a production service. Integration stays **NO-GO** until RT01, database readiness and the mandatory security gates are resolved.
 
+## 0a. Revision 7 (2026-11-14): one session model with the backend; mailer fencing under concurrency
+
+- **Backend source.** PR #64–#66 (bundle SHA-256 `51ecd2ee…3657`; #66 = `75eff89`), reviewed read-only.
+  - 0009 now uses the backend's function names where its code calls them: `issue_verified_login`, `auth_session_active`, `staff_token_bound`.
+  - The amendment's integrity rules are folded in: owner and successor FKs, immutable sessions, revocation on password change, lock order account → session → token.
+  - The cutover's forced sign-in happens at 0010.
+  - Matrix and the three remaining backend changes: [BACKEND_COMPATIBILITY.md](BACKEND_COMPATIBILITY.md).
+- **Numbers.** No numbering conflict: the backend added no migration (identical manifest). 0008–0011 stay with the database team; Option B stays reserved as 0012.
+- **PR #67 (backend tested revision 5 on PG17: 8 PASS / 2 FAIL).**
+  - **MAILER_STALE_ACK_ACCEPTED** was already closed in revision 6 by claim-generation tokens. Revision 7 adds concurrency regressions L24–L28 (reclaim during an ack, lost ack, expired claim, duplicate acks, stale failure reports).
+  - **RT01** remains a correct FAIL by design (Option C). Closing it needs the Option B approval (0012).
+- **Results:**
+  - `run-tests.sh`: **332 PASS, 0 FAIL**.
+  - `bun run test:offline`: **664 pass**.
+
 ## 0. Revision 6 (2026-11-14): independent review and fixes
 
 - **Independent review.** An independent reviewer that had not written the code reported 15 findings (2 High, 4 Medium). The database team re-checked every reproduced finding. 12 are fixed with a regression test, F14 is corrected in the documentation, F13 moved to AUD-01b phase 2 and the payments track, and F5 is mitigated, with the PG17 run still open. Details: [REVIEW_FINDINGS.md](REVIEW_FINDINGS.md).
@@ -15,7 +30,7 @@ Revision 5, 2026-11-13. Answer to the owner's coordination request of 2026-11-13
 - **Results:**
   - `run-tests.sh`: **320 PASS, 0 FAIL**.
   - `bun run test:offline`: **664 pass, 0 fail**.
-- **Not yet done:** the backend compatibility matrix for 0009. It needs the PR #64–#66 export (blocker B1).
+- **Done in revision 7:** the backend compatibility matrix for 0009 (B1).
 
 ## 1. What changed in revision 5
 

@@ -28,9 +28,9 @@ WITH reviewed(sig, kind, permission) AS (VALUES
   ('voxbazaar.become_seller(text,text)', 'self-service', NULL),
   ('voxbazaar.submit_verification(text,text,jsonb)', 'self-service', NULL),
   ('voxbazaar.login_allowed(text)', 'session', NULL), ('voxbazaar.record_login_failure(text)', 'session', NULL),
-  ('voxbazaar.issue_login_session(text,text)', 'session', NULL), ('voxbazaar.rotate_login_session(text)', 'session', NULL),
+  ('voxbazaar.issue_verified_login(text,text)', 'session', NULL), ('voxbazaar.rotate_login_session(text)', 'session', NULL),
   ('voxbazaar.logout_session(text)', 'session', NULL), ('voxbazaar.logout_all_sessions(text)', 'session', NULL),
-  ('voxbazaar.validate_access_session(text,text)', 'session', NULL),
+  ('voxbazaar.auth_session_active(text,text)', 'session', NULL), ('voxbazaar.staff_token_bound(text,text,text)', 'session', NULL),
   ('voxbazaar.request_password_reset(text)', 'reset', NULL), ('voxbazaar.complete_password_reset(text,text)', 'reset', NULL)
 ), app_fn AS (
   SELECT p.oid, p.proname, replace(p.oid::regprocedure::text, ' ', '') AS sig, p.prosecdef, p.proconfig, p.proargnames, p.prosrc

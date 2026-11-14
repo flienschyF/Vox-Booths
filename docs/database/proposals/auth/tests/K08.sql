@@ -2,7 +2,7 @@
 -- Runs in its own transaction and is rolled back.
 BEGIN;
 SET LOCAL ROLE vb_owner;
-SELECT session_id AS t0_sid, refresh_token AS t0 FROM voxbazaar.issue_login_session('aud_buyer', vbx_test.pw('aud_buyer')) \gset
+SELECT session_id AS t0_sid, refresh_token AS t0 FROM voxbazaar.issue_verified_login('aud_buyer', vbx_test.pw('aud_buyer')) \gset
 ALTER TABLE refresh_tokens DISABLE TRIGGER refresh_tokens_guard;
 UPDATE refresh_tokens SET created_at = now() - interval '31 days', expires_at = now() - interval '1 day' WHERE session_id = :'t0_sid';
 ALTER TABLE refresh_tokens ENABLE TRIGGER refresh_tokens_guard;

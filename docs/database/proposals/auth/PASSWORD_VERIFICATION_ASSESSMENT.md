@@ -25,7 +25,7 @@ The question this document answers: how do we close **RT01** (code running as `v
 
 | | A. bcrypt in PostgreSQL (rev. 2.1, withdrawn) | B. Split verifier: Argon2id in API, SHA-256 check in DB | C. API-trusted issuance, hardened (**in 0009 now**) | D. Separate auth service with its own DB role | E. External identity provider (e.g. Supabase Auth) |
 | --- | --- | --- | --- | --- | --- |
-| How | DB stores bcrypt(SHA-256(password)); the API sends the plain password to a DB login function | the salt and parameters stay readable; the DB stores SHA-256(Argon2id digest) in a table `vb_app` cannot read; the API recomputes the digest and the DB compares | the API verifies Argon2id, then calls `issue_login_session(user_id)`; the DB enforces throttle, cap and audit | a small service owns login and password hashes (role `vb_auth`); the API asks it to issue sessions | move accounts and sessions to a managed auth product |
+| How | DB stores bcrypt(SHA-256(password)); the API sends the plain password to a DB login function | the salt and parameters stay readable; the DB stores SHA-256(Argon2id digest) in a table `vb_app` cannot read; the API recomputes the digest and the DB compares | the API verifies Argon2id, then calls `issue_verified_login(user_id, password_hash)`; the DB enforces throttle, cap and audit | a small service owns login and password hashes (role `vb_auth`); the API asks it to issue sessions | move accounts and sessions to a managed auth product |
 | RT01 closed? | yes | yes: issuing a session needs the digest, which needs the password | **no, narrowed**: still possible for buyers and sellers by code running as `vb_app`; staff power still needs TOTP | yes for the API; moves to the auth service | yes, by design |
 | Password hashing strength | weaker: bcrypt is not memory-hard | unchanged (Argon2id) | unchanged | unchanged | provider's choice |
 | Plain password reaches the database | **yes** (logging risk) | no; a password-equivalent digest does (same logging rule as other tokens) | no | no | no |
@@ -75,7 +75,7 @@ The question this document answers: how do we close **RT01** (code running as `v
 - **Cap:** at most 20 active sessions per account (K09).
 - **Lineage, theft detection and server-authoritative logout:** P1 race closed (L20–L22).
 - **Staff:** privileged actions need a TOTP staff session (0008), so a minted login session does not give staff power.
-- **Residual RT01:** code running as `vb_app` can still call `issue_login_session` for a buyer or seller id. Options B or D close it.
+- **Residual RT01:** code running as `vb_app` can still call `issue_verified_login` for a buyer or seller id. Options B or D close it.
 
 ## 6. Logging check needed before any hosted step (all options)
 

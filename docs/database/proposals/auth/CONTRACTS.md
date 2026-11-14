@@ -20,11 +20,12 @@ All functions are `SECURITY DEFINER`, owned by `vb_owner`, with `search_path = p
 | --- | --- | --- | --- |
 | `login_allowed(email)` | public pre-check | boolean | none; false → 429 |
 | `record_login_failure(email)` | public | void | none |
-| **`issue_login_session(user_id, password_hash)`** | API verified Argon2id against exactly this hash | `session_id, refresh_token` | `VBX_LOCKED` → 429; `VBX_FORBIDDEN` → 403; **`VBX_CREDENTIAL_CHANGED`** → 401 (sign in again) |
+| **`issue_verified_login(user_id, password_hash)`** (backend name, rev. 7) | API verified Argon2id against exactly this hash | `session_id, refresh_token`; **no row** if the hash changed meanwhile → 401 (sign in again) | `VBX_LOCKED` → 429; `VBX_FORBIDDEN` → 403 |
 | `rotate_login_session(refresh_token)` | token | 0/1 row `user_id, session_id, refresh_token` | no row → 401 |
 | `logout_session(refresh_token)` | token | boolean | none; also ends the staff session of that login session |
 | `logout_all_sessions(refresh_token)` | token | count | none |
-| `validate_access_session(sid, user_id)` | login session | 0/1 row `user_id, role, staff_role, shop_id` | no row → 401 |
+| **`auth_session_active(user_id, sid)`** (backend name, rev. 7) | login session; for staff accounts also a live staff session bound to it | boolean | false → 401 |
+| **`staff_token_bound(user_id, sid, staff_token)`** (backend name, rev. 7) | login session + staff token | boolean | false → 401 `STAFF_REAUTH` |
 | **`open_staff_session(login_session_id, user_id, totp_code)`** | login session + TOTP | 0/1 row `session_token, expires_at` | no row → 401 (wrong code, locked, not staff, or another user's login session) |
 | `close_staff_session(staff_token)` | token | void | none |
 | `staff_mfa_begin(enrollment_token)` / `staff_mfa_confirm(enrollment_token, code)` | token | secret and URI once / boolean | `VBX_INVALID_TOKEN` → 400 |

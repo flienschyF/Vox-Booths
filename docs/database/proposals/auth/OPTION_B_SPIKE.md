@@ -32,7 +32,7 @@ Status: **spike results, not an implementation proposal.** Owner decision 2026-1
 | `node:crypto.argon2` (async), one login | 107 ms |
 | `Bun.password.verify`, one login (today) | 116 ms |
 | 4 concurrent async digests | 274 ms wall time; the event loop kept running (248 timer ticks of 1 ms in that window) |
-| Database: SHA-256 compare plus session insert | under 1 ms (the comparable `validate_access_session` measured under 0.1 ms per call) |
+| Database: SHA-256 compare plus session insert | under 1 ms (the comparable `auth_session_active` measured under 0.1 ms per call) |
 
 **Conclusion:**
 - **API CPU:** unchanged; the same Argon2id work, just a different call.
@@ -50,7 +50,7 @@ Status: **spike results, not an implementation proposal.** Owner decision 2026-1
 
 **What Option B would change for an attacker running as `vb_app`** (bug or SQL injection):
 - **Today:** they can read every full PHC string, including the digest, and mint sessions directly.
-- **After 0010 (Option C):** they cannot mint sessions directly, but they can still call `issue_login_session(any id)`. This is RT01, narrowed.
+- **After 0010 (Option C):** they cannot mint sessions directly, but they can still call `issue_verified_login(any id, its readable hash)`. This is RT01, narrowed.
 - **With Option B:** they would need the digest. They can no longer read it (the PHC string loses the digest; the verifier is unreadable and is only a hash of it), and computing it requires the password. **RT01 would be closed.**
 
 **What it does not change:**

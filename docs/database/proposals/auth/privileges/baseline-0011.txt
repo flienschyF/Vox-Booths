@@ -77,6 +77,7 @@ column voxbazaar.vendor_orders.tracking | vb_app | UPDATE | grantor=vb_owner
 column voxbazaar.verifications.shop_id | vb_app | INSERT | grantor=vb_owner
 database postgres | PUBLIC | CONNECT | grantor=postgres
 default vb_owner | (all schemas) | f | vb_owner | EXECUTE
+function voxbazaar.auth_session_active(text,text) | vb_app | EXECUTE | grantor=vb_owner
 function voxbazaar.become_seller(text,text) | vb_app | EXECUTE | grantor=vb_owner
 function voxbazaar.claim_outbox(integer) | vb_mailer | EXECUTE | grantor=vb_owner
 function voxbazaar.close_staff_session(text) | vb_app | EXECUTE | grantor=vb_owner
@@ -84,7 +85,7 @@ function voxbazaar.complete_outbox(bigint,text) | vb_mailer | EXECUTE | grantor=
 function voxbazaar.complete_password_reset(text,text) | vb_app | EXECUTE | grantor=vb_owner
 function voxbazaar.create_staff_user(text,text,text,text,text,text) | vb_app | EXECUTE | grantor=vb_owner
 function voxbazaar.fail_outbox(bigint,text,text) | vb_mailer | EXECUTE | grantor=vb_owner
-function voxbazaar.issue_login_session(text,text) | vb_app | EXECUTE | grantor=vb_owner
+function voxbazaar.issue_verified_login(text,text) | vb_app | EXECUTE | grantor=vb_owner
 function voxbazaar.login_allowed(text) | vb_app | EXECUTE | grantor=vb_owner
 function voxbazaar.logout_all_sessions(text) | vb_app | EXECUTE | grantor=vb_owner
 function voxbazaar.logout_session(text) | vb_app | EXECUTE | grantor=vb_owner
@@ -98,24 +99,26 @@ function voxbazaar.set_staff_role(text,text,text,text) | vb_app | EXECUTE | gran
 function voxbazaar.set_user_status(text,text,text,text) | vb_app | EXECUTE | grantor=vb_owner
 function voxbazaar.staff_mfa_begin(text) | vb_app | EXECUTE | grantor=vb_owner
 function voxbazaar.staff_mfa_confirm(text,text) | vb_app | EXECUTE | grantor=vb_owner
+function voxbazaar.staff_token_bound(text,text,text) | vb_app | EXECUTE | grantor=vb_owner
 function voxbazaar.submit_verification(text,text,jsonb) | vb_app | EXECUTE | grantor=vb_owner
-function voxbazaar.validate_access_session(text,text) | vb_app | EXECUTE | grantor=vb_owner
 function-meta voxbazaar.assert_keeps_super_admin(text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=0aced68fbaefa0e6ef8b1464cf0cb1d3
+function-meta voxbazaar.auth_session_active(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=7e6991ff40d00251861350665a81b970
 function-meta voxbazaar.base32(bytea) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=8abc07a6b8292d91b59c789dbe936d3a
 function-meta voxbazaar.become_seller(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=8bad0d8baa7073001d08112493819bb6
 function-meta voxbazaar.bootstrap_super_admin(text,text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=c22ceeeb4e0847b256a98771cba67b90
 function-meta voxbazaar.claim_outbox(integer) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=5e3512aa1468ad632039e5275406c0d3
 function-meta voxbazaar.close_staff_session(text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=2042b03a2e14c8a1a8d7eb63328d06d9
 function-meta voxbazaar.complete_outbox(bigint,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=6ed0014219399e3711a6a4e4aacb18ac
-function-meta voxbazaar.complete_password_reset(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=11769728e8e6a31d5c16761141cdc5f0
+function-meta voxbazaar.complete_password_reset(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=d27f1d82378cf0b68a0e5d1f70fb4703
 function-meta voxbazaar.create_staff_user(text,text,text,text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=dee4b65bfd3d073302698479d7fc0455
 function-meta voxbazaar.derive_order_items(voxbazaar.vendor_orders) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=358672fbd76dabf40809bdc35bc6bc65
 function-meta voxbazaar.fail_outbox(bigint,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=f00e0dab6f8c49cced332b295aa9b80c
-function-meta voxbazaar.issue_login_session(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=24c3511474187b2fcbc59390f93ab95d
 function-meta voxbazaar.issue_staff_enrollment(text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=2320be8332a90624b0a67b3e2dd11077
+function-meta voxbazaar.issue_verified_login(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=77fea4e444dfa0f9e047e0e435df1414
 function-meta voxbazaar.login_allowed(text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=6232224d2e5b9767fa30058de89667db
-function-meta voxbazaar.logout_all_sessions(text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=dd5408cf3415ab1e64802def7b934ed8
-function-meta voxbazaar.logout_session(text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=600a1da2566dc9b7f1a3be4035726e69
+function-meta voxbazaar.login_sessions_guard() | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=14dcb213f8757473d7ccba7214ed1cdc
+function-meta voxbazaar.logout_all_sessions(text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=019e232f2453130b46fd74eeadf5edff
+function-meta voxbazaar.logout_session(text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=4aef3796431c429da49c9ec34f7bdf2e
 function-meta voxbazaar.migration_0008_precheck() | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=ddec1dc8cc53906f0ebcfb5bef172672
 function-meta voxbazaar.migration_0009_precheck() | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=2009596c2869047d7a6fd34d001ce8f5
 function-meta voxbazaar.migration_0010_precheck() | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=047d3ad0cbe26e007cfb67dafc10474f
@@ -134,20 +137,20 @@ function-meta voxbazaar.request_password_reset(text) | definer | search_path=pg_
 function-meta voxbazaar.require_reason(text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=dcc6af58626e6e323e56820fdf759394
 function-meta voxbazaar.reset_staff_mfa(text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=83b668551aff4df4a7bf4b6ece9f122e
 function-meta voxbazaar.review_shop(text,text,text,text,boolean,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=cb5f976771bd9ec03a87265aa8d4980c
-function-meta voxbazaar.revoke_all_login_sessions(text,text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=5be8b72d26641618a525b622b764ac7c
+function-meta voxbazaar.revoke_all_login_sessions(text,text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=9871260fb2de938ff6a5871d4c5c4d2e
 function-meta voxbazaar.revoke_login_session_row(text,text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=c3c9570d491ef4cd1b0e841884fbbaa7
-function-meta voxbazaar.rotate_login_session(text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=6117f600284402b9ec96a714c0912c25
+function-meta voxbazaar.rotate_login_session(text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=73352b00a07fc8c158d8c61a0971cda1
 function-meta voxbazaar.set_staff_role(text,text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=286f20a19287ce2d51d2c1159e0aed8c
 function-meta voxbazaar.set_user_status(text,text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=a5aa6d1e753a1fdd636d3b016b61937f
 function-meta voxbazaar.staff_actor(text,text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=2b47086ac0dbdd61a0e538ce007099a5
 function-meta voxbazaar.staff_mfa_begin(text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=97f0a946a32326b69db3c621af0d463d
 function-meta voxbazaar.staff_mfa_confirm(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=29f067b478e34701781d8bb0b1f7f80a
+function-meta voxbazaar.staff_token_bound(text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=6d4343363da79dee727ccd1ce37789e0
 function-meta voxbazaar.submit_verification(text,text,jsonb) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=ecbfe0457bf983067cd91e364b5eae3f
 function-meta voxbazaar.token_hash(text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=2cc01b7beeeb3331214f8c295fbc8ba6
 function-meta voxbazaar.totp_at(bytea,bigint) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=3c60519e716cd9cff9665a1d88fbd9e2
 function-meta voxbazaar.totp_match(bytea,text,bigint) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=6ac8991604a5bee21076030304b3f057
-function-meta voxbazaar.users_disable_revokes_sessions() | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=5357863894182b3ca78da69a1f2d8a5f
-function-meta voxbazaar.validate_access_session(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=f9821abe2c7738fb726891482e29a68a
+function-meta voxbazaar.users_disable_revokes_sessions() | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=f07ba5a358576a8559cd207836ffe6bb
 function-meta voxbazaar.validate_existing_financials() | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=2bbae630a10ef8c022ad71ab562d30b7
 function-meta voxbazaar.vendor_orders_check_transition() | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=3ce69065f78ca0643fd4c244f87f38df
 function-meta voxbazaar.vendor_orders_derive_items() | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=0183d09c8d9f199888065c7769e51fb1
@@ -160,6 +163,7 @@ member postgres | vb_migrator | admin=t
 member postgres | vb_owner | admin=t
 member vb_migrator | vb_owner | admin=f
 owner function | voxbazaar.assert_keeps_super_admin(text) | vb_owner
+owner function | voxbazaar.auth_session_active(text,text) | vb_owner
 owner function | voxbazaar.base32(bytea) | vb_owner
 owner function | voxbazaar.become_seller(text,text) | vb_owner
 owner function | voxbazaar.bootstrap_super_admin(text,text,text,text) | vb_owner
@@ -170,9 +174,10 @@ owner function | voxbazaar.complete_password_reset(text,text) | vb_owner
 owner function | voxbazaar.create_staff_user(text,text,text,text,text,text) | vb_owner
 owner function | voxbazaar.derive_order_items(voxbazaar.vendor_orders) | vb_owner
 owner function | voxbazaar.fail_outbox(bigint,text,text) | vb_owner
-owner function | voxbazaar.issue_login_session(text,text) | vb_owner
 owner function | voxbazaar.issue_staff_enrollment(text) | vb_owner
+owner function | voxbazaar.issue_verified_login(text,text) | vb_owner
 owner function | voxbazaar.login_allowed(text) | vb_owner
+owner function | voxbazaar.login_sessions_guard() | vb_owner
 owner function | voxbazaar.logout_all_sessions(text) | vb_owner
 owner function | voxbazaar.logout_session(text) | vb_owner
 owner function | voxbazaar.migration_0008_precheck() | vb_owner
@@ -201,12 +206,12 @@ owner function | voxbazaar.set_user_status(text,text,text,text) | vb_owner
 owner function | voxbazaar.staff_actor(text,text) | vb_owner
 owner function | voxbazaar.staff_mfa_begin(text) | vb_owner
 owner function | voxbazaar.staff_mfa_confirm(text,text) | vb_owner
+owner function | voxbazaar.staff_token_bound(text,text,text) | vb_owner
 owner function | voxbazaar.submit_verification(text,text,jsonb) | vb_owner
 owner function | voxbazaar.token_hash(text) | vb_owner
 owner function | voxbazaar.totp_at(bytea,bigint) | vb_owner
 owner function | voxbazaar.totp_match(bytea,text,bigint) | vb_owner
 owner function | voxbazaar.users_disable_revokes_sessions() | vb_owner
-owner function | voxbazaar.validate_access_session(text,text) | vb_owner
 owner function | voxbazaar.validate_existing_financials() | vb_owner
 owner function | voxbazaar.vendor_orders_check_transition() | vb_owner
 owner function | voxbazaar.vendor_orders_derive_items() | vb_owner
@@ -320,6 +325,7 @@ table voxbazaar.users | vb_app | SELECT | grantor=vb_owner
 table voxbazaar.vendor_orders | vb_app | INSERT | grantor=vb_owner
 table voxbazaar.vendor_orders | vb_app | SELECT | grantor=vb_owner
 table voxbazaar.verifications | vb_app | SELECT | grantor=vb_owner
+trigger voxbazaar.login_sessions | login_sessions_guard | voxbazaar.login_sessions_guard() | enabled=O
 trigger voxbazaar.orders | orders_check_vendor_totals | voxbazaar.orders_check_totals() | enabled=O
 trigger voxbazaar.refresh_tokens | refresh_tokens_guard | voxbazaar.refresh_tokens_guard() | enabled=O
 trigger voxbazaar.refunds | refunds_check_cap | voxbazaar.refunds_check_cap() | enabled=O

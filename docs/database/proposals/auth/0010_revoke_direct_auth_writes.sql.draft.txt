@@ -30,6 +30,12 @@ REVOKE INSERT ON voxbazaar.users FROM vb_app;
 GRANT INSERT (id, email, password_hash, full_name, created_at) ON voxbazaar.users TO vb_app;
 REVOKE UPDATE (password_hash, role, staff_role, status, shop_id) ON voxbazaar.users FROM vb_app;
 
+-- Cutover (backend amendment, revision 7): sessions and reset links created by today's API (direct token inserts, given a
+-- session 'ls_rt_...' by the 0009 trigger or backfill) cannot be trusted as a lineage; they end here, so every user signs
+-- in once through the new API. This runs in the maintenance window, after the old API workers are drained.
+SELECT voxbazaar.revoke_login_session_row(s.id, 'expired') FROM voxbazaar.login_sessions s WHERE s.revoked_at IS NULL AND left(s.id, 6) = 'ls_rt_';
+UPDATE voxbazaar.refresh_tokens SET revoked_at = now() WHERE left(id, 3) = 'pr_' AND revoked_at IS NULL;
+
 -- Sessions and reset tokens: only through 0009 functions.
 REVOKE SELECT, INSERT, UPDATE ON voxbazaar.refresh_tokens FROM vb_app;
 ALTER TABLE voxbazaar.refresh_tokens ADD CONSTRAINT refresh_tokens_login_has_session CHECK (left(id, 3) <> 'rt_' OR session_id IS NOT NULL);

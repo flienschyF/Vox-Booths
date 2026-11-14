@@ -2,7 +2,7 @@
 -- Runs in its own transaction and is rolled back.
 BEGIN;
 SET LOCAL ROLE vb_owner;
-SELECT session_id AS t0_sid, refresh_token AS t0 FROM voxbazaar.issue_login_session('aud_buyer', vbx_test.pw('aud_buyer')) \gset
+SELECT session_id AS t0_sid, refresh_token AS t0 FROM voxbazaar.issue_verified_login('aud_buyer', vbx_test.pw('aud_buyer')) \gset
 UPDATE users SET status = 'disabled' WHERE id = 'aud_buyer';
 SELECT count(*) AS n FROM voxbazaar.rotate_login_session(:'t0') \gset
 SELECT CASE WHEN :n = 0 THEN 'ok: refused' ELSE vbx_test.fail('refused') END AS check;

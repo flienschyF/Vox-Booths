@@ -1,4 +1,4 @@
-# GO/NO-GO recommendation and remaining owner decisions (revision 6, 2026-11-14)
+# GO/NO-GO recommendation and remaining owner decisions (revision 7, 2026-11-14)
 
 This is the database team's recommendation, backed by the evidence below. Decisions remain the owner's. Nothing here authorizes a hosted migration, a manifest promotion, a merge, a deployment or Stripe activation.
 
@@ -6,14 +6,15 @@ This is the database team's recommendation, backed by the evidence below. Decisi
 
 | Gate | Result | Where |
 | --- | --- | --- |
-| Integrated suite on a disposable PostgreSQL 16 cluster: real executor, prechecks, stages A/B/C, negative controls, concurrency, full rollback round trip | **320 PASS, 0 FAIL** | TEST_RESULTS.md |
+| Integrated suite on a disposable PostgreSQL 16 cluster: real executor, prechecks, stages A/B/C, negative controls, concurrency (including mailer fencing L24–L28), full rollback round trip | **332 PASS, 0 FAIL** | TEST_RESULTS.md |
 | API offline suite, including SQL policy v3 (89 cases) and the candidate pin/policy test | **664 pass, 0 fail** | `apps/api` `bun run test:offline` |
 | Independent review of revision 5 | 15 findings: 12 fixed with regression tests; F14 corrected in the documentation; F13 moved to AUD-01b phase 2 and the payments track; F5 (PG17) mitigated, its PG17 run still open | REVIEW_FINDINGS.md |
 | Privilege allow-lists per stage, and after each rollback | equal (PV0007–PV0011); the collector negative control catches all 9 blind spots | `privileges/` |
 | Staff actions derive the actor from an MFA-bound staff session | verifier clean at every stage, sources equal reviewed pins; negative control catches all 5 tricks | SF0008–SF0011, SF-neg |
 | Remaining direct staff writes (AUD-01b) | **8 of 8 probes still succeed** at state 0011 (expected: phase 2 not built) | `../aud-01/phase2/probes-result-0011.txt` |
-| Backend alignment of 0009 with PR #64–#66 | **not done**: the source export has not arrived | IMPLEMENTATION_PLAN.md B1 |
-| PostgreSQL 17 (Supabase's version) | **not run**: no PG17 binary in the sandbox | RISK_REGISTER.md PG17 |
+| Backend alignment of 0009 with PR #64–#66 | **done on the database side**: one session model; the backend's function names kept; three small backend changes listed | BACKEND_COMPATIBILITY.md |
+| Backend test of revision 5 on PG17 (PR #67) | 8 PASS / 2 FAIL: MAILER_STALE_ACK_ACCEPTED (fixed since revision 6, concurrency-tested in revision 7) and RT01 (open by design; needs Option B) | PR #67; MAILER_CONTRACT.md §3 |
+| PostgreSQL 17 (Supabase's version) | **not run by the database team** (no PG17 binary in the sandbox). The backend's PR #67 environment runs PG17.11; re-running its R1–R14 against revision 7 is the next gate | RISK_REGISTER.md PG17 |
 
 ## 2. Recommendation
 
@@ -21,14 +22,14 @@ This is the database team's recommendation, backed by the evidence below. Decisi
 | --- | --- | --- |
 | Continue local, disposable-only work: 0009 alignment, AUD-01b phase 2 contracts and drafts | **GO** | no external effect; the plan and tests are in place |
 | Backend builds the API release and the mail worker **in a branch**, against CONTRACTS.md, tested together with the candidates on a disposable cluster | **GO** (after B1 alignment) | the contracts are stable apart from the 0009 alignment |
-| Promote 0008–0011 into `apps/api/db/migrations/manifest.json` | **NO-GO** | needs: the backend compatibility matrix (B1); one PG17 run; owner acceptance of policy v3; a re-review of revision 6 |
+| Promote 0008–0011 into `apps/api/db/migrations/manifest.json` | **NO-GO** | needs: the backend's R1–R14 re-run against revision 7 on PG17 (re-pinned fixture); owner acceptance of policy v3; an independent re-review of revisions 6 and 7 |
 | Any hosted Supabase migration | **NO-GO** | the promotion gate above, plus the hosted executor and TEMP approvals (B8) and the logging settings L1/L2 (B7) |
 | Integration / public deployment | **NO-GO** | RT01 open (B6); AUD-01b P1 items (platform fee, product moderation, audit provenance) open; payments PAY1 open; RT01 and AUD-01b are both marked "before final security acceptance" |
 
 **Shortest path to promotion GO:**
-1. B1 export → compatibility matrix and 0009 alignment.
-2. One PG17 disposable run.
-3. A re-review of the revision 6 changes (independent).
+1. ~~B1 export → compatibility matrix and 0009 alignment~~ (revision 7).
+2. The backend re-pins its fixture to revision 7 and re-runs R1–R14 on PG17. Expected: everything passes except RT01.
+3. An independent re-review of the revision 6 and 7 changes.
 4. Owner accepts policy v3.
 5. Written approval for the final manifest commit.
 
