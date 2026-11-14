@@ -207,12 +207,12 @@ m=$(queue aud-support@example.test); tA=$(claim $m); expire $m; tB=$(claim $m)
 ackB=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tB')"); ackA=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')"); r=$(row $m)
 [ "$ackB" = t ] && [ "$ackA" = f ] && [ "$r" = "1|2|-|1" ] &&
   pass "L25 lost acknowledgement: re-offered once after the lease (2 attempts, at-least-once), newest claim completes, the late retry of the old ack is refused" || failc "L25 ackB=$ackB ackA=$ackA row=$r"
-# L26: an expired claim that nobody took over is still the newest generation: its acknowledgement is accepted (the mail
-# was sent) and a fresh claim no longer sees the mail.
+# L26 independent hard-expiry alternative: expiry rejects the callback even before reclamation.
 m=$(queue aud-moderator@example.test); tA=$(claim $m); expire $m
-ackA=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')"); again=$(claim $m); r=$(row $m)
-[ "$ackA" = t ] && [ -z "$again" ] && [ "$r" = "1|1|-|1" ] &&
-  pass "L26 expired but not reclaimed: the newest claim may still acknowledge; the mail is not offered again" || failc "L26 ackA=$ackA again=$again row=$r"
+ackA=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')"); again=$(claim $m)
+ackB=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$again')"); r=$(row $m)
+[ "$ackA" = f ] && [ -n "$again" ] && [ "$again" != "$tA" ] && [ "$ackB" = t ] && [ "$r" = "1|2|-|1" ] &&
+  pass "L26 expired unreclaimed acknowledgement refused; fresh claim completes" || failc "L26 ackA=$ackA ackB=$ackB row=$r"
 # L27: duplicate acknowledgements with the same token at the same moment: exactly one succeeds.
 m=$(queue aud-super-2@example.test); tA=$(claim $m)
 ( P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')" > /tmp/vbx_k1 ) & ( P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')" > /tmp/vbx_k2 ) & wait

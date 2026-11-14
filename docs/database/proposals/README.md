@@ -1,3 +1,5 @@
+> Packaging candidate (2026-11-14): executable proposal inputs are inert .draft.txt artifacts. Old command examples refer only to an explicitly materialized disposable copy, never this source tree. See [safe local preparation](PACKAGING.md). Historical evidence is not new acceptance.
+
 # Database proposals: documentation only
 
 **Claude's R2 editing is complete (revision 3).** The current 21-table proposal and its SQL/test/reset tooling are stored as `.draft.txt` files. They remain review material, not approved migrations. Current review results and exact hashes are recorded in `../../collaboration/evidence/r2-final-review.json` and `../../collaboration/first-push-readiness-report.md`. The independent review passed 121/121 tests in the suite's own disposable PostgreSQL 16.15 cluster, and the source-only proposal guard passes.

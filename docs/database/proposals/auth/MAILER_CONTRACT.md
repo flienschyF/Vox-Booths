@@ -1,5 +1,7 @@
 # Secure mailer contract and password-reset maintenance cutover
 
+**Independent alternative on Revision8, not the unavailable Database Team Revision9:** both callbacks require the current claim token and a live five-minute lease, checked atomically with `clock_timestamp()` after acquiring the row lock. Expiry rejects completion and failure without requiring reclamation. Expired final attempts are dead-lettered on the next claim sweep with delivery outcome explicitly uncertain. See [INDEPENDENT_HARD_EXPIRY.md](INDEPENDENT_HARD_EXPIRY.md) for current validation and duplicate-delivery limits; historical Revision8 evidence below is not inherited.
+
 Revision 5, 2026-11-13. Status: **proposal**. Today's application has **no working reset-email worker**, so password reset stays **unavailable** until the cutover in §6. The day-to-day operation (worker loop, failure handling, monitoring) is in [MAIL_WORKER_RUNBOOK.md](MAIL_WORKER_RUNBOOK.md); this document is the contract between the database, the API and the worker, plus the cutover plan.
 
 ## 1. Parties and what each may do
@@ -32,7 +34,7 @@ The privilege facts are pinned in `privileges/baseline-0009.txt` to `baseline-00
   | --- | --- | --- |
   | L24 | an old worker acknowledges while a newer worker is reclaiming (row lock held) | refused once the reclaim commits; its failure report is refused too; the new claim completes once |
   | L25 | lost acknowledgement | the mail is offered again after the lease (second attempt); the newest claim completes; the old worker's retried ack is refused |
-  | L26 | expired claim that nobody took over | it is still the newest generation, so its ack is accepted (the mail was sent) and the mail is not offered again |
+  | L26 | expired claim that nobody took over | callback is refused; a fresh claim with a new token can complete (independent alternative) |
   | L27 | two simultaneous acks with one token | exactly one succeeds |
   | L28 | five stale failure reports | cannot release, dead-letter or annotate a newer claim |
   | E21 | stale-token unit case | refused |

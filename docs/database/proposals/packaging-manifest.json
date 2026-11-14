@@ -1,0 +1,1261 @@
+{
+  "SchemaVersion": 1,
+  "Purpose": "Inert review inputs; no authorization to execute",
+  "SourceCandidateTree": "081d311cf4ecb884d2bc66078a428c6805152891",
+  "InputCount": 179,
+  "Files": [
+    {
+      "packagedPath": "docs/database/proposals/aud-01/phase2/probes.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/phase2/probes.sql",
+      "sha256": "16727ec92e0406fb9829c59ba5347d422f178e7de79073317c04e08c1c64560d",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/00_existing_users.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/00_existing_users.sql",
+      "sha256": "0be32b3917f5ef25afa08b74385901161644fd3db45e05056c19d940550303c0",
+      "classification": "synthetic-fixture",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/B01.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/B01.sql",
+      "sha256": "3c89b31aaada1e670241cf2ef8828fde5072cdabc7f9a7d48705f7b1403e73a3",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/B02.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/B02.sql",
+      "sha256": "905ef37c21711fd1014a23de3c1b7bdb619e91ef1cc49cc52d1a4e80aa50ea77",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/C01.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/C01.sql",
+      "sha256": "34d91cc4055ee2666dedcf86e130682c50f7b1d355f746504851ea0e3579b3d2",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/C02.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/C02.sql",
+      "sha256": "165dcb9d08f8c6f1c1aa9d75a544bbf711cca07ccecffd87d1dba55253cbe23a",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/C03.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/C03.sql",
+      "sha256": "224fe0a559d1ec2a132718d0d61067e8bfa13545888131b1502d2467b41897e1",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/C04.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/C04.sql",
+      "sha256": "f698a1d2acd2041e4d3a9ba98a75354f96e95401a188181f4074ffc1c8a4b619",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/C05.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/C05.sql",
+      "sha256": "ff7caca8b70297a96bd8587ec87fa4bce24c06b43cf5d296bd39847a80f03233",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/C06.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/C06.sql",
+      "sha256": "a938c049fba5680cdfee3dcf1542940e679a15985bb966635805d21c478e20a4",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/C07.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/C07.sql",
+      "sha256": "b9f4c8fec3b0fbd4fdf856771744b329639b4fa186598c3036286bf7c42fd421",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/F01.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/F01.sql",
+      "sha256": "edfae3389f2476199d347fe93ef4ec7e0256ce6c9002c2c1bed4297ec9100a0a",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/F02.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/F02.sql",
+      "sha256": "08d65db791e1e0b90db7723ac3f5b28259d429128bd8f0fe526365e03eded60e",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/F03.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/F03.sql",
+      "sha256": "b8a787242c5902897771ab5157702d81c0e71d06fa518b1544f4316026f9f9f0",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/F04.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/F04.sql",
+      "sha256": "aa5dff463675eee779cd89e98ee79be0399baabfaf2929f226b4c8e9575e42c9",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/F05.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/F05.sql",
+      "sha256": "512cf40ca717c47b67e5fa025c80b4942c671c09354f8f2cf2ae81ba920b7212",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/F06.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/F06.sql",
+      "sha256": "817f9ab26b35c7fb5b0fc2c9aaeb84db09a6d475176ba7e52cc46648c6308d69",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/O01.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/O01.sql",
+      "sha256": "5659014be783f67f049151a4c4fea10e8136f49b71ad53d1468a74dbb8f5ef4e",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/O02.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/O02.sql",
+      "sha256": "1b5cfbf95779c48c3ea51481c03396517c6195c608c2722fc6cdfcc736855ecc",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/O03.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/O03.sql",
+      "sha256": "b10fabb0834bcc83380ade1ae59711fb8462eee1e40cf024c6a5453e5ad30604",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/O04.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/O04.sql",
+      "sha256": "a43400b6fa08e01b7ab0d6b2dced40c9a1c7d264fc632450bff8d4255b1794e2",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/P01.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/P01.sql",
+      "sha256": "ce0ce784670b1859678f3b3ce2b9544c66e0e2d40a55f45668ffd06f7a459e9d",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/P02.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/P02.sql",
+      "sha256": "7ab822a81dafdcc8d9b8c939f64637b3a8720f7a9714490f9db27d698f6e1399",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/P03.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/P03.sql",
+      "sha256": "1af233974945cf0e51e8810fb54d6792f580a6e65ca8494c389f2c49c01facb0",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/P04.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/P04.sql",
+      "sha256": "7a694776b623a128f5566c732c9eb74431c3a589dbbaa209b4726cd925b36c77",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/P05.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/P05.sql",
+      "sha256": "49da4cfe236b7bfa677d0d5a9e2af413fddd4deabf8e2a53870520d4a55d1e13",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/P06.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/P06.sql",
+      "sha256": "172165c36550b98bd5bc8ba45bb1daf2984562a86d3e4c5b87ade2c832a1248f",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/P07.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/P07.sql",
+      "sha256": "8a793cad2389dfda6a566ef92ebd7e970045dcdf4cd8cd858f9b9a6f2e41350a",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/P08.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/P08.sql",
+      "sha256": "1954f8bb72355e8ae32583ec11748295dc7a9685f317023bd620b6f6326b5e35",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/P09.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/P09.sql",
+      "sha256": "aa4227cf4df4ff4e97745d65abbe9170319153997341413d03d37e078855fdd7",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/P10.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/P10.sql",
+      "sha256": "27db67559f2f66ebec420f237f01b8e9e722b5aa66cb373d024ff3a6f4ba8d6e",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/P11.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/P11.sql",
+      "sha256": "0bb4693cb3ca22d9d67c1ea299777c4fb13d758cab4f141eab30c365d667ee72",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/P12.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/P12.sql",
+      "sha256": "2f935ef83127933594b32d26f84e9b8769819165df02203b5bf428e0e74a5c61",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/P13.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/P13.sql",
+      "sha256": "c0f2b70fd3bc6ff556c84c6a9c5b662c925ac834840f8b2e40a696b2e1876925",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/P14.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/P14.sql",
+      "sha256": "b05d79462d69bd6703241c9076143ea5549650b87317b81bcfc7fcf6579554e2",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W01.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W01.sql",
+      "sha256": "9db8407b0686ad93d753440291cbff67765a6bc32eee37757e060189a9dad998",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W02.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W02.sql",
+      "sha256": "e6892b3d009c4f6dddd1529b915b99cbcf35fd0b88db90143b192785a7a2debe",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W03.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W03.sql",
+      "sha256": "217c7ffdcddf6beffca227ad8f79cf7c241b87e504cbb4f37cd13f27eba2685e",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W04.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W04.sql",
+      "sha256": "6eb78cca8c14878cb45e857ebfdc32f986cc3eb17218b302531e42fbf2ba61d3",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W05.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W05.sql",
+      "sha256": "02568ec5cba41d236ca2cdcb7ec3daabff52f5d227bc14420624f054971278ec",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W06.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W06.sql",
+      "sha256": "2d779e12a5e06ba6ad2a87bc26385b56b01a8286f15bbf641c9bde00ce30d763",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W07.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W07.sql",
+      "sha256": "29ac31cf934371f155ae3d67add7bb8a09f4939bfc903666f7a44ab3fcad5b15",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W08.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W08.sql",
+      "sha256": "f9f347852ef9b67291cd59f10f9c7f429c9dd39e2df493068c0e331eebcde95d",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W09.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W09.sql",
+      "sha256": "dfc042be4db5a9def4138a1e28ba0e01dc8bd26a08192c46d7361c52844e7819",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W10.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W10.sql",
+      "sha256": "1761c7be813167c79f0a4eb155b78e5e9deb2fa724cd15f71f74d30d154b06a1",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W11.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W11.sql",
+      "sha256": "67f45aba42d7bb72b2126d7d688693546e13e75079256e3aa5ba01c64eb8e606",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W12.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W12.sql",
+      "sha256": "5a81fe50e566cc89716dfcbe59651eab99b74a89d758298fe56347b95350a75c",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W13.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W13.sql",
+      "sha256": "cd2db822b603746d28c352931d8c1eff5a98d87695c4d14a2fa4e6d36e957bb9",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W14.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W14.sql",
+      "sha256": "d50970a95c1115536b08281559106a0a4c7a73a8284110dcaeb4010a0b42c08c",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W15.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W15.sql",
+      "sha256": "201197cc3173ee0e965a377cf5b677a4f8d898e234565c707a14e2f5149e4814",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W16.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W16.sql",
+      "sha256": "8dcdccc80ff090201621530e8eedbdd1b7ce434de47f906419d5014049d52da9",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W17.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W17.sql",
+      "sha256": "7ef8a5bb1863fa520beff374a5c35346069ce268b4ba7d8d85a0c1c88237f4ff",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W18.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W18.sql",
+      "sha256": "135d2f3384f0169c0132b28f4efc990f4715d9cc592790daf9974a9a52150110",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W19.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W19.sql",
+      "sha256": "56976704a8db442d5f87f7d499e137fdd62cccc299dc5b887c4b762952bc8b47",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W20.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W20.sql",
+      "sha256": "08d8274740e7c26971f6c1e6c89ae0336563ad060a23856f02c2c83b99fee5ba",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W21.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W21.sql",
+      "sha256": "f9bd3a3b1df7c1ca0e01c7cfbb752f39629b2c3cd80e5e117de7b96498ef5e1c",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W22.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W22.sql",
+      "sha256": "cc56d5f2a843d68696a297d18834e12abf4351da36c8720007ed8afff43b3c33",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/W23.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/W23.sql",
+      "sha256": "12d359254c065d3443914ced1520839794901c96ae00bbe8c7daa8a4f46e0afb",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X01.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X01.sql",
+      "sha256": "c18915d9632d6dd3cf186666d46ef8cd02fc799cc72285c9f161eb207e9a7452",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X02.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X02.sql",
+      "sha256": "f41fc9a84712f79c90d3bf67f3bd3bae02f7a142b8baaa8a366653f76b0f9eae",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X03.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X03.sql",
+      "sha256": "c8e2ab882f358b07ba73b722d5ce8955ca7c27ea9aa8df1ac3b66ef27124243b",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X04.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X04.sql",
+      "sha256": "4df6f16b5f92fa1ef5d170b25737cd08433399f5afa72c393e55f1580e9d22bf",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X05.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X05.sql",
+      "sha256": "1f7eca2d7233d7b743590d29a855abfd45e5da7b48f57390121e07a835e31b72",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X06.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X06.sql",
+      "sha256": "0d9c314bf82b1f492f2e832843db399992403d6dfc9855958871e26aab74391d",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X07.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X07.sql",
+      "sha256": "ae9efa5e5fdf5701ae6ad4cd677b931eff8bf242af7e77635bae4b422875af86",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X08.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X08.sql",
+      "sha256": "dc1967ef391b49f4af18eaacbc775d7afb22e2bd8e6d51ce6ee5192d827b5f43",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X09.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X09.sql",
+      "sha256": "aaf156e8b235ed7259526d133b89fa4b973631320683b2f35a2812c44fa2e144",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X10.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X10.sql",
+      "sha256": "1d605531da6c70321edf57215637cc42255be3688b50eaba54048a13b3e50ac3",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X11.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X11.sql",
+      "sha256": "135a1ba4ddb5415fe0fe1dc0738aab57f1e606a2e3cfea5326edd3e92e916d57",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X12.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X12.sql",
+      "sha256": "7a0829e0be46668462be9ca45a84acd257d950a01cebda81c9b6129162e8e639",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X13.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X13.sql",
+      "sha256": "4409c81aa2282f7493aca15f86b2a693b1d3d261f5ae7bf9e24d74909d879c7b",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X14.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X14.sql",
+      "sha256": "b22e5266cd69bfda30ea9ffda7f9fef408e32ba42f16cfcaa6332288d713e993",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X15.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X15.sql",
+      "sha256": "69ae1835735665e66674f9ab7f1db074d5c9c1fb1f2bb1588a43e3c18d784968",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X16.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X16.sql",
+      "sha256": "8909bf33aa2d13fd38c9821675ffe02b5cbc275bbeb2f0c88329fe2693c882c6",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X17.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X17.sql",
+      "sha256": "de49b8a951e77dc5cf8660adf84cd06492949194f2272e52766ef4a480623ef8",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X18.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X18.sql",
+      "sha256": "9779ce31911180f9c59faf3e95a2f83d59fe43bf1b074945e2646ecc82d4b215",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X19.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X19.sql",
+      "sha256": "4d1a33e293d984ad1726ad573d202c650df078da64af8b8a8a1ab381a8b74578",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X20.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X20.sql",
+      "sha256": "6757da5e4598fbfb1cc1e348a573cc85e102062d03c9d2e31b0ef3cd993ede60",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X21.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X21.sql",
+      "sha256": "62a5e249136fcc0b95139d34c31530e289d1a3082a32c1d47cc3d2c93b9aca96",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X22.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X22.sql",
+      "sha256": "a85b447b81f27861df906bbf2a17586d4bcb254bb1472bd78a47dd7bfca40cbf",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X23.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X23.sql",
+      "sha256": "0b2f8fb3357fec9d76a6922d217c794cdf89e26d6420ce8695cb87b9563fe59d",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X24.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X24.sql",
+      "sha256": "162668f3ffa7d752ce777130209d12485bedb858a2cd04fef639c05f0e539ea4",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X25.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X25.sql",
+      "sha256": "7a9291841290d6804b8aec7390da0957427f087f4897601bd28faccad62d270f",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X26.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X26.sql",
+      "sha256": "d02d8dddd393d240da627587e20f2b3762b46fec9495a9d36bbf16061149fe7e",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X27.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X27.sql",
+      "sha256": "996769fff6ed2f3b72745f5afeeb4f80bfff66dc94fcf26a11fb92c618243d66",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X28.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X28.sql",
+      "sha256": "d9c30637351026de146f98f27be057b86e572857c14b257244a75eab609d07ef",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/X29.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/X29.sql",
+      "sha256": "6f66c13267e7ce9c8152fdc4262b30a99a4da9c934eccc062c69f4e51401ff8e",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/aud-01/tests/totp_helper.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/aud-01/tests/totp_helper.sql",
+      "sha256": "2e6cdb30e9ba43dbb9b4265965e3e0e5147038b55c4c5ef66512d14f840b6a5a",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/executor/apply-candidates.ts.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/executor/apply-candidates.ts",
+      "sha256": "1f90ddb8b37830c1b8b41f55f619fbdce337a934c5f9839dd76d499aef06c16d",
+      "classification": "local-candidate-executor",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/privileges/collect.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/privileges/collect.sql",
+      "sha256": "2ce69a0c7ae041fb5a349ed9f44a3ea99d54161b3cde140873e59a768054b18e",
+      "classification": "read-only-privilege-collector",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/privileges/collector-negative-control.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/privileges/collector-negative-control.sql",
+      "sha256": "afbd256288c5e8ffe0b424c0f6e9e79f7d477491adcf93c45729b673fdfa0d55",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/privileges/verifier-negative-control.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/privileges/verifier-negative-control.sql",
+      "sha256": "5ca657df2b1f0d66402e401de84d8789350e950123979b2b399cdd0365894843",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/privileges/verify-staff-functions.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/privileges/verify-staff-functions.sql",
+      "sha256": "bf08d786b3eeb857fcd09eadfd3a561cc58abeadd4b87e4251ef5c6a845038f0",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/run-tests.sh.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/run-tests.sh",
+      "sha256": "d812dcd184e84121f11453fc485930bd55618cb2c52fb7741de89cf09014ff47",
+      "classification": "local-review-runner",
+      "originalMode": "100755"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/spike/event-loop.ts.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/spike/event-loop.ts",
+      "sha256": "4335ec8061b59d4450bb478a92ea8d19b958b84828afd6356371b443228e9d17",
+      "classification": "offline-feasibility-tool",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/spike/option-b-spike.ts.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/spike/option-b-spike.ts",
+      "sha256": "41e328b92dddbdbfe6ab77b91c09741758c6cc726367fff133b6eb78e3c27d8e",
+      "classification": "offline-feasibility-tool",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/spike/run-spike.sh.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/spike/run-spike.sh",
+      "sha256": "c4c3794b92ce8314cb0341d52d8022a5fbe7d26aee0f093aa32cf235433c2694",
+      "classification": "offline-feasibility-tool",
+      "originalMode": "100755"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E00.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E00.sql",
+      "sha256": "6fdffcbd4a267a383f8202e58ae3e9caf18ca9af8656ef69488eeb510df64bba",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E01.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E01.sql",
+      "sha256": "a94855408ea441f386b430186ab38d30a074b886f68c61c023a2c3327412883e",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E02.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E02.sql",
+      "sha256": "8ed4c0c25902fa3409e2c4697c9c8d4fe704dedbba9541d3c0064b3730131f97",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E03.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E03.sql",
+      "sha256": "4514ee01ef4f9d7051ff4eb0c44bc63381d53a1b6565d8a5698054a5fc569e9c",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E04.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E04.sql",
+      "sha256": "72e84554a11a08b8e1d47ff84f8e53516a763e03f239b55d73d1286c0a44195c",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E05.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E05.sql",
+      "sha256": "d315bfb885c8316eac59eb65c7f080b07a3165b937b70bfe3b0a2bb6fedbf728",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E06.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E06.sql",
+      "sha256": "7c62a746014022721d526d8e3d794a2c9d59a949f481739dcc4d42b5ef026c06",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E07.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E07.sql",
+      "sha256": "739e7d32febd51d044417f51ad39c5bcc953c36c24bff32e282d4eff9c8754bd",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E08.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E08.sql",
+      "sha256": "05aa6044f62473543fd15683e2a7b42d4498587b6876bf4effc42a093517abf7",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E09.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E09.sql",
+      "sha256": "d7c635e9b5b44903a58524411e1bc6019fc16b2e0c8911bc664663c87d8f4762",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E10.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E10.sql",
+      "sha256": "ae39858ca7079413c92dddab81d3b545aad6c0bbd4baad293f2b99e7eb4c63a1",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E11.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E11.sql",
+      "sha256": "217b5a449be92f322696ba635a6ed51361f42144ec4d568e61202d07e169dd8c",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E12.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E12.sql",
+      "sha256": "e05b47e6260ae05ad62ff922e5bcc87c1b503e6e8aa447e0a9b474c9850a978c",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E13.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E13.sql",
+      "sha256": "52d87602b92b43a2dc3c43dae2d0414ef2d5464e7b1d919036677350929c5fa4",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E14.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E14.sql",
+      "sha256": "cb8b0500580b1868ee67407133824f786865ed0a14bfa5292ec9e5ebbe701e60",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E15.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E15.sql",
+      "sha256": "d06b45ed88655241f46f21dd61722c1e5432cbdad51ed10708f8b1824a5d26c0",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E16.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E16.sql",
+      "sha256": "9b15aff21aee69f9792fd1d1546b49501b6e39d474c5e4da10b157800b57451f",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E17.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E17.sql",
+      "sha256": "b86f9a97ab73b950babdba1e68c6b96c215aa01e55e80b427346d9499f9aef69",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E18.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E18.sql",
+      "sha256": "a3f5e6ff666c68c499e786a3f8d7bc75e0f169c332104650fd9902f6e4cc20cf",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E19.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E19.sql",
+      "sha256": "94a9b1aef694aafe8cbe89688b9a713e89e9bf3cde2d0d9af482cac5ba67577c",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/E21.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/E21.sql",
+      "sha256": "49d77097f0c4a0c30c2198b2fb6250f172d7c171b1b228877f1f7390902dd184",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/G01.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/G01.sql",
+      "sha256": "5f5f991d22bc14a0301c754e34ef2c40316cd37f28819fc6366691e1c146d13c",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/G02.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/G02.sql",
+      "sha256": "6572381acec9b4ae59ea9dfc9bc5b42efffc94f76ca6f95811375966d56a99a7",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/G03.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/G03.sql",
+      "sha256": "d217351a3bbf3283d872d2ed5fe43e94f3fdf9df41651f9144c5625572be2e4e",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/G04.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/G04.sql",
+      "sha256": "52892c29fb4ace4eb5de4f4eff7d856edfa13cae2152848e8f70bf4ad3ade28d",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/G05.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/G05.sql",
+      "sha256": "e5a005e28ea18b1835bddf9845c40142a506ec8a07acc62790132df253d7e7df",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K01.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K01.sql",
+      "sha256": "038becf811a602e449df57478713231e4c18972fe9c4372ff1f135375a0bf155",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K02.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K02.sql",
+      "sha256": "2d6bbdf1b197551c3f81cba115c78dcc5e9771df199ace254022ba3b71139f36",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K03.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K03.sql",
+      "sha256": "55046d1433e2fe6d85afaffa7c827fa39d5a8270d1604bc9a6cccffffb013da7",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K04.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K04.sql",
+      "sha256": "f44f60ce90ababeed2f58ba00ba852ecd1eb3edf29e694ce75d5127943b7766e",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K05.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K05.sql",
+      "sha256": "1408c6306df9904b11a3f0e7f81759e201891f211571a59bd748ec2236586a4d",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K06.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K06.sql",
+      "sha256": "b6055d94f099f440f3e00cb8fd0ebcddf4022900dc8082f75e988e94029e2ddc",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K07.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K07.sql",
+      "sha256": "aa2a9e98e98cf49a7460a7021db44e2903924c432e9d27e4c792ea724a3bb975",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K08.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K08.sql",
+      "sha256": "fccc00169ca00f5c0dd4459eac9fb9b77fe6d20c49fce8a1883ce083cd569d89",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K09.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K09.sql",
+      "sha256": "fa2699b66c538d33a13e56f6082e69736bef5c1afb09deb5049e178b827dd58f",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K10.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K10.sql",
+      "sha256": "2b59a0ca65ec0be49c24b319efb803ec56174dd4ec78e3dd9f20f0ed46e32340",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K11.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K11.sql",
+      "sha256": "34bab91443b3db2a5b44598fadd6b3420e7a68e168b8aca4b6e8307ecff3873b",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K12.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K12.sql",
+      "sha256": "24bf9abce4fa3e8a33fc8a90f98be914f4e62f8b7bcf7903a76a11eb06079f80",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K13.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K13.sql",
+      "sha256": "778668500fa999de2327d5a7976b2d1de2b49f518a9ddfd2d8a2362ab6795a3d",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K14.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K14.sql",
+      "sha256": "aaec0588b04616abc4e5273e8ddd7ea7a477e9227ee2bf6b63c228182c5a90b2",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K15.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K15.sql",
+      "sha256": "12b7390fdf5b15cdf96c7a31564bc91a84a8a4fff391091033447b16137e4915",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K16.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K16.sql",
+      "sha256": "0d5f03007eddf39124a343e96dd2f5e2df888200aa397bdd27b09f66205eb75f",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K17.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K17.sql",
+      "sha256": "ad56fef948a5842d6e1a4043786d0d277f804781e07b52b14795ce77adcb0261",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K18.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K18.sql",
+      "sha256": "fcc478dd1f1b368bbcc6d921f2e079abe4dc19c3d799f2980adb749acdbf8ebf",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K19.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K19.sql",
+      "sha256": "f7a41a50e08d4e863742e8baa5fc2806f06a4646ddf70f8449b4dca908752089",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K20.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K20.sql",
+      "sha256": "9a3a2b12625896f76e9b9fb7bc3344e1ec170fc8533ac35b4f42355c2346517b",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K21.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K21.sql",
+      "sha256": "45bf31bfbc8a3a3199c040962fa67f971033d00150f02882b297179962fdfff6",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K22.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K22.sql",
+      "sha256": "3e7eaba423d51bef5454569fef5587bacc69d5a0c30dd3036930569d5097c5d3",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K23.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K23.sql",
+      "sha256": "67e23d140bcd7d19e227f3b89b4daa8506fdace24412a88713d6e08b9f6bd342",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K24.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K24.sql",
+      "sha256": "5129910c8f4b0d56e662ccbd3752484b5ae4c7dd89daf41f18f39c2ab8526c30",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K26.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K26.sql",
+      "sha256": "f8ca135d55d9786d0a92ae27af09e58e8dcfada66e04f5c16ba1c99542fc7a9a",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K27.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K27.sql",
+      "sha256": "913959df12f122ea1c63a6e9960934c224a06f1c43dc029fc9ad4efe685786f4",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K28.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K28.sql",
+      "sha256": "eda001ff8314f65348bfc818d2af7fd77ef9d5c0859e3a09d3806d2aab9cf59b",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K29.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K29.sql",
+      "sha256": "ebbd438489fab6834975368ac0ffd80735c106265cf0ba2add6d5ca305879071",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/K30.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/K30.sql",
+      "sha256": "1794fb7eca5667e484cf28da3472863370bb4820f52da181092ca56fc59aa693",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/Q01.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/Q01.sql",
+      "sha256": "b9d36cbc4860c2a7902f7ae06215286876f6a0e381759621330853de4265b3e0",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/Q02.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/Q02.sql",
+      "sha256": "813dbca5988d44f49e21a91ba245193ccce357830cbf267c8a86a62b1bc3d5d8",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/Q03.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/Q03.sql",
+      "sha256": "096726f618c1e30a99221c6cc184a67848832dcf7d04263c7b04b95901715cf7",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/Q04.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/Q04.sql",
+      "sha256": "9f855530873c7c88507e5c781a874ae2f533852aafcf77995ababa40932b4c15",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/Q05.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/Q05.sql",
+      "sha256": "11d7e770dedbf45c12ea0d7e00d6a63484f9f9f8be6d2e27ffb1050c21f790cc",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/Q06.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/Q06.sql",
+      "sha256": "85fe5c9a9e42e6b916f1442e1e450f0fb93bfcff69df9d34d640b27655579a3a",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/Q07.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/Q07.sql",
+      "sha256": "f2a1b4b84b3d29772d5a4771789405b9ba0e0f2d0ad69ca437940aba63349d33",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/Y01.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/Y01.sql",
+      "sha256": "8445877f7707685456a4ba2bb4ff354faaef460cc266577537947b7a2cf2beb7",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/Y02.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/Y02.sql",
+      "sha256": "ec2697c6666b369e1a92752e2d79774a496df23c92dff44333b21642f4ec01fe",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/Y03.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/Y03.sql",
+      "sha256": "2d52f4169ecf12b0f8f5fe83009cd595b00de2af5f897632f51d871b2efb7744",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/Y04.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/Y04.sql",
+      "sha256": "a520bab2cddaf003e64a6647b46c0328985eca67b2b7277b73db4a5564b04c19",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/Y05.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/Y05.sql",
+      "sha256": "67a13da5417135132a621e46452131474d589d412304990789d379f95b795214",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/Z01.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/Z01.sql",
+      "sha256": "44f6ce0aea4eef45e97909cfa5ff4ad90f015bca9fdc61e3ccee8c61e186806f",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/Z02.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/Z02.sql",
+      "sha256": "19c9a3d73a1e8c0940e904c22883099c00dee8558967719d06ba31e59ebd0ca9",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/Z03.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/Z03.sql",
+      "sha256": "ff6b464b9d09e2f33f9016eeed67a0947a6278f09b63fb75415e4c6e50006c86",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/Z04.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/Z04.sql",
+      "sha256": "2b4de2e0e7c060f36f38f8ec5ed9b79c5f6729f8ef7a249d9a5d32a4263269ac",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/auth/tests/Z05.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/auth/tests/Z05.sql",
+      "sha256": "509cd0eaa2fdcbbff2e2b560be6b1710f24499b2b36e82070b56e51e07b0870a",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/refresh-tokens/probes/RT01.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/refresh-tokens/probes/RT01.sql",
+      "sha256": "4e17f723eef7890d6663eeb4593a647b9adc537d88aa1fb44358333443f32bd1",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/refresh-tokens/probes/RT02.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/refresh-tokens/probes/RT02.sql",
+      "sha256": "8e743e7e88139275eb4cded4a2822a93acb5e351037304797942afac1a2d1ffe",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/refresh-tokens/probes/RT03.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/refresh-tokens/probes/RT03.sql",
+      "sha256": "1058d8dfdd7e8cad6981b69c90bdcf73c92a2301cad447e69370a8a0891c128e",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/refresh-tokens/probes/RT04.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/refresh-tokens/probes/RT04.sql",
+      "sha256": "23a851679c07ded76ecdc6305e4f19b2f0d39ddc6af5a19b2915d95f8fda66f2",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/refresh-tokens/probes/RT05.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/refresh-tokens/probes/RT05.sql",
+      "sha256": "d657b816d03ee48039f68821d7477d62e429be622317c852a9752b3f69a1925d",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/refresh-tokens/probes/RT06.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/refresh-tokens/probes/RT06.sql",
+      "sha256": "27b83cb232f5a18d587c86adac958c02b4c278c1585753b53654ae89cfd9cf81",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/refresh-tokens/probes/RT07.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/refresh-tokens/probes/RT07.sql",
+      "sha256": "e730cb69ccd59b80dddd77c0df59133171a9acd8331a811848a498ded99a093d",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/refresh-tokens/probes/RT08.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/refresh-tokens/probes/RT08.sql",
+      "sha256": "a33aca2032d32bcb731666c035e5a3c9e581063699bd3b294b7162986e7bdedb",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/refresh-tokens/probes/RT09.sql.draft.txt",
+      "materializedPath": "docs/database/proposals/refresh-tokens/probes/RT09.sql",
+      "sha256": "f63bd6e689396dcfff047efc12f9a6d7bbf37bc35afcaed2b7f47808c854c9fc",
+      "classification": "security-regression-probe",
+      "originalMode": "100644"
+    },
+    {
+      "packagedPath": "docs/database/proposals/refresh-tokens/run-review.sh.draft.txt",
+      "materializedPath": "docs/database/proposals/refresh-tokens/run-review.sh",
+      "sha256": "45dfb7b1df2fecd3750ee02b311eb2a25174873c95f2f312b58bb07681acb004",
+      "classification": "local-review-runner",
+      "originalMode": "100755"
+    }
+  ]
+}

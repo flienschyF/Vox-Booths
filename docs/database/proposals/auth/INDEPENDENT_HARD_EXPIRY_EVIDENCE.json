@@ -1,0 +1,260 @@
+{
+  "date": "2026-11-14",
+  "model": "Exact runtime model not exposed; requested gpt-6.1-sol is not independently verified",
+  "reasoningEffort": "not independently exposed",
+  "publication": "Pending publication; blocked by inherited SQL proposal guard failure",
+  "baseCommit": "0c2fc049abab53fd283b45e7e2e97760b5528639",
+  "baseTree": "4dcbb88ee3c0ccde5fc9e53a69a33f81e7d50549",
+  "testedFiles": [
+    {
+      "path": "apps/api/test/independent-mailer-expiry.integration.ts",
+      "sha256": "68189f2d02a57716ddb7c961779a0c2cc7337cadbed7b3e106cfc014f83ff972"
+    },
+    {
+      "path": "apps/api/test/independent-mailer-expiry.test.ts",
+      "sha256": "924d425a5406f325c99aa56a84e137149e438827570eded0585343a7c9dc6e37"
+    },
+    {
+      "path": "docs/database/proposals/auth/0009_session_lineage_auth_hardening.sql.draft.txt",
+      "sha256": "d44a048ae8cfa936b9de3eaaf3e4e6c78119e40ed30ac4193bf5ed9bce9916d5"
+    }
+  ],
+  "postgres": {
+    "label": "independent alternative; not Database Team Revision9 bytes",
+    "run": "a6f80c03-30b0-467a-88b1-407a888b910d",
+    "postgres": "17.11",
+    "cases": [
+      {
+        "id": "M01-active-and-duplicate-ack",
+        "status": "PASS"
+      },
+      {
+        "id": "M02-expired-unreclaimed-completion-rejected",
+        "status": "PASS"
+      },
+      {
+        "id": "M03-expired-unreclaimed-failure-rejected",
+        "status": "PASS"
+      },
+      {
+        "id": "M04-reclaimed-generation-fences-old-callbacks",
+        "status": "PASS"
+      },
+      {
+        "id": "M05-simultaneous-duplicate-acks-one-transition",
+        "status": "PASS"
+      },
+      {
+        "id": "M06-concurrent-reclaim-one-current-claim",
+        "status": "PASS"
+      },
+      {
+        "id": "M07-completion-checks-clock-after-lock-wait",
+        "status": "PASS"
+      },
+      {
+        "id": "M08-failure-checks-clock-after-lock-wait",
+        "status": "PASS"
+      },
+      {
+        "id": "M09-lease-boundaries",
+        "status": "PASS"
+      },
+      {
+        "id": "M10-transaction-start-time-cannot-extend-lease",
+        "status": "PASS"
+      },
+      {
+        "id": "M11-expired-fifth-attempt-dead-lettered-once",
+        "status": "PASS"
+      },
+      {
+        "id": "M12-live-fifth-attempt-is-not-prematurely-dead",
+        "status": "PASS"
+      },
+      {
+        "id": "M13-five-failures-bound-retries",
+        "status": "PASS"
+      },
+      {
+        "id": "M14-synthetic-provider-ambiguity-keeps-mail-id",
+        "status": "PASS",
+        "observation": {
+          "syntheticProviderOnly": true,
+          "providerAttempts": 2,
+          "providerUniqueEffects": 1,
+          "realProviderGuarantee": "NOT RUN"
+        }
+      },
+      {
+        "id": "M15-hour-expired-links-never-claimed",
+        "status": "PASS"
+      },
+      {
+        "id": "M16-grants-and-signatures-preserved",
+        "status": "PASS"
+      },
+      {
+        "id": "M17-concurrent-final-attempt-cleanup-audits-once",
+        "status": "PASS"
+      },
+      {
+        "id": "M18-sql-audit-does-not-disclose-secrets",
+        "status": "PASS",
+        "observation": {
+          "scope": "SQL audit and static terminal error only; production worker logging NOT RUN"
+        }
+      },
+      {
+        "id": "M19-function-integrity-receipts-match",
+        "status": "PASS"
+      },
+      {
+        "id": "M20-reclaim-versus-acknowledgement-races",
+        "status": "PASS"
+      }
+    ],
+    "counts": {
+      "PASS": 20,
+      "FAIL": 0,
+      "SKIP": 0,
+      "BLOCKED": 0,
+      "NOT RUN": 2
+    },
+    "diagnostics": [
+      {
+        "id": "RT01",
+        "status": "FAIL",
+        "error": "RT01_READABLE_HASH_ATTESTATION_BYPASS",
+        "scope": "separate known authentication blocker; original backend R10 source untouched"
+      }
+    ],
+    "candidates": [
+      {
+        "id": "0008",
+        "sha256": "633ff2090e1b3d77f14731cf2d837682937af1203d0afaf77ceb012678a87159"
+      },
+      {
+        "id": "0009",
+        "sha256": "d44a048ae8cfa936b9de3eaaf3e4e6c78119e40ed30ac4193bf5ed9bce9916d5"
+      },
+      {
+        "id": "0010",
+        "sha256": "da5ce8feecbd138ccc9713580df6455b78f03dba44602123f1bc962eace53b16"
+      },
+      {
+        "id": "0011",
+        "sha256": "4f28e22683c154ea537055b1fcda6d6da2a0d4d95edde921d69e3a70fbd5e4c9"
+      }
+    ],
+    "clusterStopped": true,
+    "realProviderCalls": 0,
+    "notRun": [
+      "real provider delivery/idempotency and production worker logging",
+      "full API/browser/hosted acceptance"
+    ]
+  },
+  "commands": [
+    {
+      "name": "focused-offline",
+      "command": "bun --no-env-file test ./test/independent-mailer-expiry.test.ts",
+      "exit": 0
+    },
+    {
+      "name": "backend-offline",
+      "command": "bun --no-env-file run test:offline",
+      "exit": 0
+    },
+    {
+      "name": "api-typecheck",
+      "exit": 0
+    }
+  ],
+  "focusedOffline": {
+    "PASS": 4,
+    "FAIL": 0,
+    "SKIP": 0
+  },
+  "backendOffline": {
+    "PASS": 664,
+    "FAIL": 0,
+    "SKIP": 0
+  },
+  "guard": {
+    "baseline": "0c2fc049abab53fd283b45e7e2e97760b5528639",
+    "baselineExit": 1,
+    "candidateExit": 1,
+    "sameRefusedPaths": true,
+    "finding": "Inherited SQL proposal archive policy conflict; guard left unchanged; publication blocked"
+  },
+  "previousAttempts": [
+    {
+      "run": "55ab86b7-564a-40bc-9e5a-b0c78b16ede1",
+      "sha256": "3b33be3633493ce7fe6eeb22c76a9c170c26c239696a728b97427578cfe8483e",
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "SKIP": 0,
+        "BLOCKED": 1,
+        "NOT RUN": 2
+      },
+      "setupError": "Only use sql.begin, sql.reserved or max: 1",
+      "failures": [],
+      "clusterStopped": true
+    },
+    {
+      "run": "51a54f68-6b7d-4ceb-8c90-c799e0f8eb8c",
+      "sha256": "0e47ed5878b65f5b3b459940cacb91b7d435d06627e203cdf13a6408a292cfdf",
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "SKIP": 0,
+        "BLOCKED": 1,
+        "NOT RUN": 2
+      },
+      "setupError": "Only use sql.begin, sql.reserved or max: 1",
+      "failures": [],
+      "clusterStopped": true
+    },
+    {
+      "run": "7d29e449-c84c-4bc7-af3a-8403f577fd3a",
+      "sha256": "7aa43166dbb75eb434474c61da3f9f935f9b266057f295bf6b0ee13729c91e7d",
+      "counts": {
+        "PASS": 17,
+        "FAIL": 2,
+        "SKIP": 0,
+        "BLOCKED": 0,
+        "NOT RUN": 2
+      },
+      "failures": [
+        {
+          "id": "M07-completion-checks-clock-after-lock-wait",
+          "status": "FAIL",
+          "error": "WAIT_TIMEOUT callback row lock",
+          "code": "Error"
+        },
+        {
+          "id": "M08-failure-checks-clock-after-lock-wait",
+          "status": "FAIL",
+          "error": "WAIT_TIMEOUT callback row lock",
+          "code": "Error"
+        }
+      ],
+      "clusterStopped": true
+    },
+    {
+      "run": "ba0e2325-772c-4853-9eb7-068aa625295b",
+      "sha256": "3da8a7d68434e774c08ca1cf6a156bbf4f0bf454c051a0f8d36c177d5a53fc02",
+      "counts": {
+        "PASS": 19,
+        "FAIL": 0,
+        "SKIP": 0,
+        "BLOCKED": 0,
+        "NOT RUN": 2
+      },
+      "failures": [],
+      "clusterStopped": true
+    }
+  ],
+  "scopeNote": "Provider/hosted/full API/browser not run; RT01 failure is separate and open; original R10 unchanged and not run here."
+}

@@ -1,3 +1,7 @@
+> Packaging candidate (2026-11-14): executable proposal inputs are inert .draft.txt artifacts. Old command examples refer only to an explicitly materialized disposable copy, never this source tree. See [safe local preparation](../PACKAGING.md). Historical evidence is not new acceptance.
+
+> Independent hard-expiry alternative on frozen Revision8; not the Database Team's unavailable Revision9. See [INDEPENDENT_HARD_EXPIRY.md](INDEPENDENT_HARD_EXPIRY.md). Historical test results below are not this proposal's validation.
+
 # Authentication and account security: consolidated design for independent review (revision 5)
 
 Status: **proposals and local tests only**. Nothing is applied, nothing is in `migrations/` or `manifest.json`, no API code is changed, and no hosted Supabase change is made or approved.
@@ -37,7 +41,7 @@ The aim is one design and one set of migrations for `users` and `refresh_tokens`
 | [REVIEW_FINDINGS.md](REVIEW_FINDINGS.md) | **revision 6:** independent review of revision 5 and the fixes |
 | [CONTRACTS.md](CONTRACTS.md) | **revision 6:** privileged-function and grant contracts |
 | [GO_NO_GO.md](GO_NO_GO.md) | **revision 6:** evidence-backed GO/NO-GO and remaining owner decisions |
-| [`executor/`](executor/apply-candidates.ts) | **revision 5:** local candidate executor using `apps/api/db` migration code; SHA-256 pins |
+| [`executor/`](executor/apply-candidates.ts.draft.txt) | **revision 5:** local candidate executor using `apps/api/db` migration code; SHA-256 pins |
 | [TEST_RESULTS.md](TEST_RESULTS.md) | full output of `run-tests.sh` |
 
 **Owner decisions of 2026-11-13, as applied:**
@@ -81,7 +85,7 @@ SHA-256 of the drafts (revision 8; forward ones are also pinned in `executor/can
 | File | SHA-256 |
 | --- | --- |
 | 0008 | `633ff2090e1b3d77f14731cf2d837682937af1203d0afaf77ceb012678a87159` |
-| 0009 | `e88fd8e4fecae0b156d2ed13e03b2e6a98649dfa4a5391c40bfbb105128d2e39` |
+| 0009 | `d44a048ae8cfa936b9de3eaaf3e4e6c78119e40ed30ac4193bf5ed9bce9916d5` |
 | 0010 | `da5ce8feecbd138ccc9713580df6455b78f03dba44602123f1bc962eace53b16` |
 | 0011 | `4f28e22683c154ea537055b1fcda6d6da2a0d4d95edde921d69e3a70fbd5e4c9` |
 | 0008 reverse | `ac35d552850cf192e3cf29b0576c819adc6ce537c9531656719cc53b5125908c` |

@@ -5,8 +5,8 @@ Status: **spike results, not an implementation proposal.** Owner decision 2026-1
 **Idea (from [PASSWORD_VERIFICATION_ASSESSMENT.md](PASSWORD_VERIFICATION_ASSESSMENT.md) §4).** The API keeps doing Argon2id. The database stores SHA-256 of the raw Argon2id digest in a table `vb_app` cannot read, and issues a session only when the API presents the matching digest. This would close RT01.
 
 **Scripts:**
-- [`spike/option-b-spike.ts`](spike/option-b-spike.ts) for the API side;
-- [`spike/run-spike.sh`](spike/run-spike.sh) for the database side, on an enrolled local replica.
+- [`spike/option-b-spike.ts`](spike/option-b-spike.ts.draft.txt) for the API side;
+- [`spike/run-spike.sh`](spike/run-spike.sh.draft.txt) for the database side, on an enrolled local replica.
 
 ## 1. Argon2id compatibility
 
