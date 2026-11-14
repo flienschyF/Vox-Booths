@@ -1,4 +1,4 @@
-import { databaseSqlState } from '../lib/database-errors'
+import { databaseSqlState, isInvalidResetProof } from '../lib/database-errors'
 import {isEmail,isStrongPassword} from '@voxbazaar/shared'
 import {Router,ApiError,fail,invalid,cookie,requireCookieOrigin,type Ctx} from '../lib/http'
 import {sql,uid} from '../lib/db'
@@ -74,7 +74,7 @@ export function authRoutes(router:Router){
  r.post('/api/auth/password-reset',()=>fail(503,'PASSWORD_RESET_UNAVAILABLE','Password reset is temporarily unavailable. Please try again later.'))
  r.post('/api/auth/password-reset/confirm',async ctx=>{
   limit(ctx,'reset-confirm');const{token,password}=ctx.body||{};if(!isStrongPassword(password))invalid([{field:'password',message:'At least 8 characters with a letter and a number'}])
-  try{await sql`select complete_password_reset(${String(token||'')},${await hashPassword(password)})`}catch(e:any){if(databaseSqlState(e)==='42501')fail(400,'INVALID_TOKEN','This reset link is invalid or expired.');throw e}
+  try{await sql`select complete_password_reset(${String(token||'')},${await hashPassword(password)})`}catch(e:any){if(isInvalidResetProof(e))fail(400,'INVALID_TOKEN','This reset link is invalid or expired.');throw e}
   return{reset:true}
  })
 }
