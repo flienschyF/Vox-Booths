@@ -47,10 +47,9 @@ export function authRoutes(router:Router){
   const result={user_id:u.id,session_token:issued.refresh_token};let staffToken:string|undefined
   if(u.role==='admin'){
    if(!ctx.body?.totp){await revokeRefresh(result.session_token);fail(401,'STAFF_MFA_REQUIRED','Enter your staff authenticator code.')}
-   const[s]=await sql`select * from open_staff_session(${u.id},${String(ctx.body.totp)})`
-   if(!s){await revokeRefresh(result.session_token);fail(401,'INVALID_MFA','The authenticator code is invalid or expired.')}
-   const[b]=await sql`select bind_staff_login(${result.session_token},${s.session_token}) as bound`
-   if(!b?.bound){await revokeRefresh(result.session_token);fail(401,'UNAUTHENTICATED','Staff session could not be established.')}
+   // Revision 8: the database creates an MFA session already bound to this login family.
+   const[s]=await sql`select * from open_staff_session(${issued.session_id},${u.id},${String(ctx.body.totp)})`
+   if(!s?.session_token){await revokeRefresh(result.session_token);fail(401,'INVALID_MFA','The authenticator code is invalid or expired.')}
    staffToken=s.session_token
   }
   return sessionResponse(ctx,u,result.session_token,staffToken)
