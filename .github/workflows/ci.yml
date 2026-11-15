@@ -30,6 +30,10 @@ jobs:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/voxbazaar_test
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch pinned integrity-test baseline
+        run: git fetch --no-tags --depth=1 origin 0c2fc049abab53fd283b45e7e2e97760b5528639
+      - name: Verify pinned baseline identity
+        run: node scripts/security/verify-mailer-baseline.mjs
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
