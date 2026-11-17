@@ -16,10 +16,18 @@ export function sqlStateOf(error: unknown): string | undefined {
   return undefined
 }
 
-/** Stack frames only. The first stack line(s) are "Name: message", and the message may contain user data. */
+// A stack frame: optional whitespace, "at ", and a code location ending in :line:col (or "native" / "<anonymous>").
+const FRAME = /^\s*at\s.*(?::\d+:\d+\)?|\(native\)|<anonymous>\)?)$/
+/**
+ * Stack frames only. A stack starts with "Name: message", and a message can span several lines and contain user data, so
+ * every line before the first frame is dropped, and after it only frame-shaped lines are kept. A message line that merely
+ * starts with "at " but has no code location is not a frame. No frame at all means no stack is logged.
+ */
 function framesOnly(stack: unknown): string[] {
   if (typeof stack !== 'string') return []
-  return stack.split('\n').map((line) => line.trim()).filter((line) => line.startsWith('at ')).slice(0, MAX_FRAMES)
+  const lines = stack.split('\n'), first = lines.findIndex((line) => FRAME.test(line))
+  if (first < 0) return []
+  return lines.slice(first).filter((line) => FRAME.test(line)).map((line) => line.trim()).slice(0, MAX_FRAMES)
 }
 
 export function unhandledErrorRecord(method: string, path: string, error: unknown): Record<string, unknown> {

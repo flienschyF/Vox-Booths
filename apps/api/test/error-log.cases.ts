@@ -81,6 +81,24 @@ describe('unhandled errors are logged without user data', () => {
     const record = unhandledErrorRecord('GET', '/api/x', Object.assign(new Error('write EPIPE'), { code: 'EPIPE', errno: -32 }))
     expect(record.event).toBe('unhandled_error'); expect(record.name).toBe('Error')
   })
+  test('a multi-line message (newline, then an email and an address) never reaches the log', async () => {
+    failWith = new Error(`category lookup failed\ncustomer ${FAKE_EMAIL}\nship to ${FAKE_ADDRESS}`)
+    const res = await call('GET', '/api/categories')
+    expect(res.status).toBe(500)
+    const record = JSON.parse(logged[0])
+    expect(record.stack.length).toBeGreaterThan(0)
+    for (const frame of record.stack) expect(frame).toMatch(/^at .*(?::\d+:\d+\)?|\(native\)|<anonymous>\)?)$/)
+    for (const leak of [FAKE_EMAIL, 'Hidden Lane', '23219', 'customer', 'ship to', 'category lookup failed']) expect(logged[0]).not.toContain(leak)
+  })
+  test('a message line that merely starts with "at " is not mistaken for a stack frame', () => {
+    const error = new Error('x'); error.stack = `Error: lookup failed\n    at ${FAKE_ADDRESS}\n    at ${FAKE_EMAIL}\n    at handler (/app/src/routes/catalog.ts:14:21)\n    at processTicksAndRejections (native)`
+    expect(unhandledErrorRecord('GET', '/x', error).stack).toEqual(['at handler (/app/src/routes/catalog.ts:14:21)', 'at processTicksAndRejections (native)'])
+  })
+  test('a stack without any frame logs no stack at all', () => {
+    const error = new Error('x'); error.stack = `Error: lookup failed\ncustomer ${FAKE_EMAIL}\nship to ${FAKE_ADDRESS}`
+    const record = unhandledErrorRecord('GET', '/x', error)
+    expect(record.stack).toEqual([]); expect(JSON.stringify(record)).not.toContain(FAKE_EMAIL); expect(JSON.stringify(record)).not.toContain('Hidden Lane')
+  })
   test('a non-Error throw logs only its type; an unsafe error name is replaced', () => {
     expect(unhandledErrorRecord('GET', '/x', `token ${FAKE_HASH}`)).toEqual({ event: 'unhandled_error', method: 'GET', path: '/x', name: 'non-error string', stack: [] })
     const odd = new Error('x'); odd.name = `Oops ${FAKE_EMAIL}`
