@@ -22,15 +22,15 @@ pnpm db:setup           # tables + seed data
 pnpm dev                # API :4000 and web :3000 (Turborepo)
 ```
 
-Open http://localhost:3000 and sign in with a seeded account:
+Open http://localhost:3000 and sign in with a seeded account. The local seed has no fixed passwords: it generates a random password for every synthetic account (`apps/api/db/seed-accounts.ts`) and writes them only to a private credentials file that you choose. The file must be an absolute path outside every Git checkout, and it is created new and never overwritten (`apps/api/db/seed.ts`, `apps/api/db/credentials-file.ts`). The seed refuses non-local databases.
 
-| Role | Email | Password |
-| --- | --- | --- |
-| Buyer | buyer@voxbazaar.dev | Buyer12345 |
-| Seller | blue-ridge-clayworks@voxbazaar.dev | Seller12345 |
-| Super Admin | admin@voxbazaar.dev | Admin12345 |
-| Support | support@voxbazaar.dev | Support12345 |
-| Moderator | moderator@voxbazaar.dev | Moderator12345 |
+```bash
+cd apps/api
+bun db/seed.ts --dry-run                                            # shows the plan; no passwords, no SQL
+bun db/seed.ts --apply --credentials-file=/absolute/private/path.json  # local database only
+```
+
+Accounts use `@example.test` addresses (buyers, sellers, Moderator, Support, Super Admin). Read their passwords from that file, and never commit it.
 
 Mobile: see `apps/mobile/README.md`.
 
