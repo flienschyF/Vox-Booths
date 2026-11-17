@@ -1,5 +1,5 @@
 import { contractError, redactedDatabaseError, type ContractErrors } from './database-errors'
-import { fail, invalid } from './http'
+import { ApiError, fail, invalid } from './http'
 
 /**
  * Runs one SECURITY DEFINER contract call. Documented errors become their API errors. Anything else is logged with
@@ -9,6 +9,7 @@ export async function callContract<T>(event: string, errors: ContractErrors, run
   try {
     return await run()
   } catch (error) {
+    if (error instanceof ApiError) throw error
     const known = contractError(error, errors)
     if (known?.field) invalid([{ field: known.field, message: known.message }])
     if (known) fail(known.status, known.code, known.message)

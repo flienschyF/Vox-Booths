@@ -18,7 +18,8 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
   let result: any[]
   if (/^(update|insert into|delete from) (shops|verifications|users)\b/.test(text)) throw new Error(`Direct write is forbidden after 0010: ${text}`)
   else if (text.startsWith('select auth_session_active(')) result = [{ active: values[1] === 'fixture-session' && users.get(values[0])?.status === 'active' }]
-  else if (text.startsWith('select * from users where id =')) result = users.has(values[0]) ? [users.get(values[0])] : []
+  else if (/^select \* from users where id ?=/.test(text)) result = users.has(values[0]) ? [users.get(values[0])] : []
+  else if (text.startsWith('select set_user_status(')) { takeError(); users.get(values[1]).status = values[2]; result = [{ set_user_status: null }] }
   else if (text.startsWith('select staff_token_bound(')) result = [{ valid: values[1] === 'fixture-session' && values[2] === `staff-token-${values[0]}` }]
   else if (text.startsWith('select s.*, v.status as verification_status')) result = [...shops.values()].map(s => ({ ...s,
     verification_status: 'submitted', verification_data: { legalName: 'Test Maker' }, verification_digest: DIGEST, payout_status: 'not_connected', owner_email: 'maker@example.test', owner_name: 'Test Maker' }))
@@ -38,7 +39,7 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
     users.set(values[1], { id: values[1], email: values[2], full_name: values[4], role: 'admin', staff_role: values[5], shop_id: null, status: 'active' })
     result = [{ user_id: values[1], enrollment_token: 'enroll-secret-new' }]
   }
-  else if (text.startsWith('select user_id, enrollment_token from set_staff_role(')) {
+  else if (/^select (user_id, )?enrollment_token from set_staff_role\(/.test(text)) {
     takeError()
     const u = users.get(values[1]), wasStaff = u.role === 'admin'
     Object.assign(u, { role: 'admin', staff_role: values[2] })
@@ -47,7 +48,9 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
   else throw new Error(`Unexpected fixture SQL: ${text}`)
   return Promise.resolve(structuredClone(result))
 }
-sql.begin = async () => { throw new Error('No transaction is expected on these routes') }
+// The transaction runs on the same recording fixture, so the direct-write guard covers it too.
+sql.begin = async (fn: (tx: any) => Promise<unknown>) => { transactions++; return fn(sql) }
+let transactions = 0
 sql.unsafe = () => { throw new Error('Raw SQL is forbidden in this suite') }
 
 const audit = mock(async () => {})
@@ -71,7 +74,7 @@ const originalError = console.error
 beforeEach(() => {
   for (const k of Object.keys(config)) delete config[k]
   Object.assign(config, { jwtSecret: 'h3-contract-unit-tests-only', accessTtlSec: 900, refreshTtlSec: 3600, corsOrigins: ['http://test'], webUrl: 'http://test', cookieSameSite: 'Lax', nodeEnv: 'test' })
-  users.clear(); shops.clear(); queries.length = 0; nextFunctionError = undefined; logged.length = 0
+  users.clear(); shops.clear(); queries.length = 0; nextFunctionError = undefined; logged.length = 0; transactions = 0
   audit.mockClear(); sendMail.mockClear(); forbiddenExternal.mockClear()
   console.error = (...args: unknown[]) => { logged.push(args.map(a => a instanceof Error ? `${a.message} ${JSON.stringify(a)}` : typeof a === 'string' ? a : JSON.stringify(a)).join(' ')) }
   for (const [id, staffRole] of [['admin-super', 'super_admin'], ['admin-mod', 'moderator'], ['admin-support', 'support']] as const)
@@ -266,5 +269,69 @@ describe('H3c staff creation and promotion', () => {
   test('a Super Admin without a bound staff token must reauthenticate', async () => {
     const res = await call('admin-super', 'POST', '/api/admin/staff', newStaff, 'origin-only')
     expect(res.status).toBe(401); expect(res.json.error.code).toBe('STAFF_REAUTH'); expect(calls('create_staff_user')).toEqual([])
+  })
+})
+
+describe('U1 PATCH /api/admin/users: enrollment token and contract error mapping', () => {
+  const promote = { staffRole: 'moderator', reason: 'Joins the moderation team' }
+  test('a Super Admin promotion returns the enrollment token once, uncached, unlogged and unmailed', async () => {
+    const res = await call('admin-super', 'PATCH', '/api/admin/users/buyer-a', promote)
+    expect(res.status).toBe(200)
+    expect(res.json.data).toMatchObject({ id: 'buyer-a', role: 'admin', staffRole: 'moderator', enrollmentToken: 'enroll-secret-promoted' })
+    expect(res.headers.get('cache-control')).toBe('no-store')
+    expect(calls('set_staff_role').map(q => q.values)).toEqual([['staff-token-admin-super', 'buyer-a', 'moderator', 'Joins the moderation team']])
+    expect(transactions).toBe(1)
+    expect(logged.join('\n')).not.toContain('enroll-secret'); expect(JSON.stringify(sendMail.mock.calls)).not.toContain('enroll-secret')
+  })
+  test('the existing response fields are unchanged and no token is returned when none is issued', async () => {
+    const res = await call('admin-super', 'PATCH', '/api/admin/users/admin-support', promote)
+    expect(res.status).toBe(200)
+    expect(Object.keys(res.json.data).sort()).toEqual(['email', 'fullName', 'id', 'role', 'shopId', 'staffRole', 'status'])
+    expect(res.headers.get('cache-control')).toBeNull()
+  })
+  test('a status change by Support uses set_user_status and returns no token', async () => {
+    const res = await call('admin-support', 'PATCH', '/api/admin/users/buyer-a', { status: 'disabled', reason: 'Chargeback abuse' })
+    expect(res.status).toBe(200); expect(res.json.data.status).toBe('disabled'); expect('enrollmentToken' in res.json.data).toBe(false)
+    expect(queries.filter(q => q.text.startsWith('select set_user_status(')).map(q => q.values)).toEqual([['staff-token-admin-support', 'buyer-a', 'disabled', 'Chargeback abuse']])
+    expect(calls('set_staff_role')).toEqual([])
+  })
+  test('Support cannot change a staff role; set_staff_role is never called', async () => {
+    const res = await call('admin-support', 'PATCH', '/api/admin/users/buyer-a', promote)
+    expect(res.status).toBe(403); expect(calls('set_staff_role')).toEqual([])
+  })
+  test('without a bound staff token the change needs reauthentication', async () => {
+    const res = await call('admin-super', 'PATCH', '/api/admin/users/buyer-a', promote, 'origin-only')
+    expect(res.status).toBe(401); expect(res.json.error.code).toBe('STAFF_REAUTH'); expect(transactions).toBe(0)
+  })
+  test.each([
+    [401, 'STAFF_REAUTH', 'VBX_STAFF_SESSION_INVALID', undefined, dbError('42501', 'VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again')],
+    [403, 'FORBIDDEN', 'VBX_FORBIDDEN', undefined, dbError('42501', 'VBX_FORBIDDEN: support may not perform this change')],
+    [503, 'AUTH_UNAVAILABLE', 'permission denied', undefined, dbError('42501', 'permission denied for function set_staff_role')],
+    [409, 'ACCOUNT_CONFLICT', 'VBX_SELF_CHANGE', undefined, dbError('42501', 'VBX_SELF_CHANGE: you cannot change your own account')],
+    [409, 'ACCOUNT_CONFLICT', 'VBX_LAST_SUPER_ADMIN', undefined, dbError('23514', 'VBX_LAST_SUPER_ADMIN: keep at least one active Super Admin with a second factor')],
+    [422, 'VALIDATION_ERROR', 'VBX_INVALID', 'staffRole', dbError('22023', 'VBX_INVALID: staff role x')],
+    [422, 'VALIDATION_ERROR', 'VBX_REASON_REQUIRED', 'reason', dbError('22023', 'VBX_REASON_REQUIRED: give a reason (5-500 characters)')],
+    [404, 'NOT_FOUND', 'VBX_NOT_FOUND', undefined, dbError('P0002', 'VBX_NOT_FOUND: user buyer-a')],
+  ] as const)('promotion maps to %d %s for %s', async (status, code, _label, field, error) => {
+    nextFunctionError = error
+    const res = await call('admin-super', 'PATCH', '/api/admin/users/buyer-a', promote)
+    expect(res.status).toBe(status); expect(res.json.error.code).toBe(code)
+    if (field) expect(res.json.error.details[0].field).toBe(field)
+    expect('enrollmentToken' in (res.json.data || {})).toBe(false)
+  })
+  test.each([
+    [401, 'STAFF_REAUTH', 'VBX_STAFF_SESSION_INVALID', dbError('42501', 'VBX_STAFF_SESSION_INVALID: sign in to Marketplace Admin again')],
+    [403, 'FORBIDDEN', 'VBX_FORBIDDEN', dbError('42501', 'VBX_FORBIDDEN: only a Super Admin can change a staff account')],
+    [503, 'AUTH_UNAVAILABLE', 'permission denied', dbError('42501', 'permission denied for function set_user_status')],
+  ] as const)('status change maps to %d %s for %s', async (status, code, _label, error) => {
+    nextFunctionError = error
+    const res = await call('admin-support', 'PATCH', '/api/admin/users/buyer-a', { status: 'disabled', reason: 'Chargeback abuse' })
+    expect(res.status).toBe(status); expect(res.json.error.code).toBe(code)
+  })
+  test('an unexpected error is a generic 500 and its row detail is never logged', async () => {
+    nextFunctionError = dbError('23514', 'new row violates check constraint', { detail: 'Failing row contains (secret-row-detail)', constraint: 'users_staff_role_matches_role' })
+    const res = await call('admin-super', 'PATCH', '/api/admin/users/buyer-a', promote)
+    expect(res.status).toBe(500)
+    expect(logged.join('\n')).toContain('users_staff_role_matches_role'); expect(logged.join('\n')).not.toContain('secret-row-detail')
   })
 })

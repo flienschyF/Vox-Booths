@@ -1,4 +1,4 @@
-import { databaseSqlState, type ContractErrors } from '../lib/database-errors'
+import type { ContractErrors } from '../lib/database-errors'
 import { callContract, STAFF_SESSION_ERRORS } from '../lib/database-contract'
 import { currentSessionId } from '../lib/auth'
 import { requireCookieOrigin } from '../lib/http'
@@ -31,6 +31,17 @@ const STAFF_ACCOUNT_ERRORS: ContractErrors = {
   '22023:VBX_INVALID': { status: 422, code: 'VALIDATION_ERROR', field: 'staffRole', message: 'Choose a role' },
   'P0002:VBX_NOT_FOUND': { status: 404, code: 'NOT_FOUND', message: 'User not found' },
   '23505:': { status: 409, code: 'EMAIL_TAKEN', message: 'An account with this email already exists.' },
+}
+
+// PATCH /api/admin/users keeps its existing 409 for self-change; 401/403/503 follow the staff-session contract (U1).
+const USER_CHANGE_ERRORS: ContractErrors = {
+  ...STAFF_SESSION_ERRORS,
+  '42501:VBX_FORBIDDEN': { status: 403, code: 'FORBIDDEN', message: 'This staff session cannot perform that change.' },
+  '42501:VBX_SELF_CHANGE': { status: 409, code: 'ACCOUNT_CONFLICT', message: 'This account change is not allowed.' },
+  '23514:VBX_LAST_SUPER_ADMIN': { status: 409, code: 'ACCOUNT_CONFLICT', message: 'This account change is not allowed.' },
+  '23514:VBX_IS_SELLER': { status: 409, code: 'ACCOUNT_CONFLICT', message: 'This account change is not allowed.' },
+  '22023:VBX_REASON_REQUIRED': { status: 422, code: 'VALIDATION_ERROR', field: 'reason', message: 'A valid reason (5–500 characters) is required.' },
+  'P0002:VBX_NOT_FOUND': { status: 404, code: 'NOT_FOUND', message: 'User not found' },
 }
 
 /** The caller's staff token, which must be bound to the login session of this access token (as PATCH /api/admin/users). */
@@ -195,17 +206,20 @@ export function adminRoutes(r: Router) {
     if (staffRole !== undefined) await requirePermission(ctx, 'staff:manage')
     if (status !== undefined && !['active','disabled'].includes(status)) invalid([{field:'status',message:'Invalid status'}])
     if (staffRole !== undefined && staffRole !== null && !['super_admin','support','moderator'].includes(staffRole)) invalid([{field:'staffRole',message:'Invalid staff role'}])
-    try { return await sql.begin(async tx => {
-      if (status !== undefined) await tx`select set_user_status(${credential},${ctx.params.id},${status},${String(reason || '')})`
-      if (staffRole !== undefined) await tx`select * from set_staff_role(${credential},${ctx.params.id},${staffRole},${String(reason || '')})`
-      const [u] = await tx`select * from users where id=${ctx.params.id}`; if (!u) notFound('User'); return publicUser(u)
-    }) } catch(e:any) {
-      const message=String(e.message)
-      if(message.includes('VBX_REASON_REQUIRED')||message.includes('VBX_INVALID:'))invalid([{field:'reason',message:'A valid reason (5–500 characters) is required.'}])
-      if(message.includes('VBX_SELF_CHANGE')||message.includes('VBX_LAST_SUPER_ADMIN')||message.includes('VBX_IS_SELLER'))fail(409,'ACCOUNT_CONFLICT','This account change is not allowed.')
-      if(databaseSqlState(e)==='42501')fail(403,'FORBIDDEN','This staff session cannot perform that change.')
-      throw e
+    const errors: ContractErrors = {
+      ...USER_CHANGE_ERRORS,
+      '22023:VBX_INVALID': { status: 422, code: 'VALIDATION_ERROR', field: staffRole !== undefined ? 'staffRole' : 'status', message: staffRole !== undefined ? 'Invalid staff role' : 'Invalid status' },
     }
+    const { user, enrollmentToken } = await callContract('user_change_error', errors, () => sql.begin(async tx => {
+      if (status !== undefined) await tx`select set_user_status(${credential},${ctx.params.id},${status},${String(reason || '')})`
+      // set_staff_role issues an enrollment token when a non-enrolled account becomes staff (Super Admin only: staff:manage).
+      const [role] = staffRole !== undefined ? await tx`select enrollment_token from set_staff_role(${credential},${ctx.params.id},${staffRole},${String(reason || '')})` : []
+      const [u] = await tx`select * from users where id=${ctx.params.id}`; if (!u) notFound('User')
+      return { user: publicUser(u), enrollmentToken: (role?.enrollment_token as string | null) || null }
+    }))
+    // Same one-time handling as POST /api/admin/staff: this response only, never cached, mailed or logged.
+    if (enrollmentToken) ctx.noStore = true
+    return { ...user, ...(enrollmentToken ? { enrollmentToken } : {}) }
   })
   r.post('/api/admin/staff', async (ctx) => {
     const me = await requirePermission(ctx, 'staff:manage')
