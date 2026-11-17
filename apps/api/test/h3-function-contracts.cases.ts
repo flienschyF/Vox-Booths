@@ -343,18 +343,21 @@ describe('U1 PATCH /api/admin/users: enrollment token and contract error mapping
 
 describe('S3 strict review inputs', () => {
   test.each([
-    [{ featured: 'false' }, 'featured'], [{ featured: 1 }, 'featured'], [{ featured: 'true' }, 'featured'],
-    [{ status: 123 }, 'status'], [{ status: '' }, 'status'], [{ status: 'APPROVED' }, 'status'],
+    [{ featured: null }, 'featured'], [{ featured: 'true' }, 'featured'], [{ featured: 'false' }, 'featured'], [{ featured: 1 }, 'featured'],
+    [{ featured: 0 }, 'featured'], [{ featured: '' }, 'featured'], [{ featured: {} }, 'featured'], [{ featured: [] }, 'featured'],
+    [{ status: null }, 'status'], [{ status: 123 }, 'status'], [{ status: '' }, 'status'], [{ status: 'APPROVED' }, 'status'], [{ status: {} }, 'status'],
   ] as const)('%p is refused with 422 on %s before any database function', async (body, field) => {
     const res = await call('admin-mod', 'PATCH', '/api/admin/sellers/shop-a', body)
-    expect(res.status).toBe(422); expect(res.json.error.details[0].field).toBe(field); expect(calls('review_shop')).toEqual([])
+    expect(res.status).toBe(422); expect(res.json.error.code).toBe('VALIDATION_ERROR'); expect(res.json.error.details[0].field).toBe(field)
+    if (field === 'featured') expect(res.json.error.details[0].message).toBe('Must be true or false')
+    expect(calls('review_shop')).toEqual([])
   })
-  test('featured false is passed as a real false', async () => {
-    const res = await call('admin-mod', 'PATCH', '/api/admin/sellers/shop-a', { featured: false })
-    expect(res.status).toBe(200); expect(calls('review_shop')[0].values[4]).toBe(false)
+  test.each([true, false])('featured %p is passed as a real boolean with status unchanged (NULL)', async (featured) => {
+    const res = await call('admin-mod', 'PATCH', '/api/admin/sellers/shop-a', { featured })
+    expect(res.status).toBe(200); expect(calls('review_shop')[0].values[2]).toBeNull(); expect(calls('review_shop')[0].values[4]).toBe(featured)
   })
-  test('null status and featured mean unchanged: no database function is called', async () => {
-    const res = await call('admin-mod', 'PATCH', '/api/admin/sellers/shop-a', { status: null, featured: null })
+  test('absent status and featured mean unchanged: no database function is called', async () => {
+    const res = await call('admin-mod', 'PATCH', '/api/admin/sellers/shop-a', {})
     expect(res.status).toBe(200); expect(calls('review_shop')).toEqual([])
   })
 })

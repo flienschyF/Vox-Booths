@@ -274,8 +274,9 @@ export function startFixtureApi({ port = 4000 } = {}) {
     const am = path.match(/^\/api\/admin\/(sellers|products)\/([^/]+)$/)
     if (am && req.method === 'PATCH') {
       if (am[1] === 'sellers') {
-        // S3: featured must be a real boolean (null = unchanged).
-        if (body.featured != null && typeof body.featured !== 'boolean') return send(invalid([{ field: 'featured', message: 'Use true or false' }]))
+        // S3: only an absent field means unchanged; a present featured must be true/false, a present status a listed value.
+        if (body.featured !== undefined && typeof body.featured !== 'boolean') return send(invalid([{ field: 'featured', message: 'Must be true or false' }]))
+        if (body.status !== undefined && !['approved', 'rejected', 'suspended', 'pending'].includes(body.status)) return send(invalid([{ field: 'status', message: 'Invalid status' }]))
         // review_shop: approving a submitted verification needs the digest the reviewer saw, else 409 (VBX_STALE).
         const shop = shopOf(am[2])
         if (body.status === 'approved' && shop && verificationOf(shop).status === 'submitted' && !(adminShopEdits[am[2]]?.status === 'approved') && body.verificationDigest !== digestOf(am[2]))

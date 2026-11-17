@@ -1,5 +1,5 @@
 'use client'
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { validateAdminReason, saveAdminUserChange, adminUserChangeError, adminUserChangeSignInPath } from '../lib/adminUserChange'
 import { ArrowDown, ArrowUp, ClipboardList, DollarSign, Flag, Plus, Store, UserPlus } from 'lucide-react'
 import { api } from '../api'
@@ -49,16 +49,23 @@ export function AdminUsers() {
     {enrollment && <EnrollmentTokenDialog enrollment={enrollment} onClose={() => setEnrollment(null)} />}
   </>
 }
+// One way out: "I’ve saved it", Esc and a backdrop click all close the dialog, and closing discards the token.
 function EnrollmentTokenDialog({ enrollment, onClose }) {
   const [copied, setCopied] = useState(null)
   const copy = () => navigator.clipboard?.writeText(enrollment.token).then(() => setCopied(true), () => setCopied(false))
-  return <ConfirmModal title="Enrollment token" confirmLabel="Done" onConfirm={onClose} onClose={onClose}
-    detail={`Give this token to ${enrollment.email} so they can set up their authenticator. It is shown only once.`}>
-    <div className="vb-modal-field"><label htmlFor="enrollment-token">Token</label>
-      <div className="flex gap-2"><input id="enrollment-token" readOnly value={enrollment.token} onFocus={(e) => e.target.select()} autoComplete="off" spellCheck={false} className="min-w-0 flex-1 font-mono" />
-        <button type="button" className="vb-outline-button shrink-0" onClick={copy}>Copy</button></div></div>
-    <p className="vb-dash-body-copy" role="status">{copied === true ? 'Copied. ' : copied === false ? 'Copy failed: select the token and copy it manually. ' : ''}Valid 72 hours, single use. Hand it over privately.</p>
-  </ConfirmModal>
+  useEffect(() => { const esc = (e) => { if (e.key === 'Escape') onClose() }; document.addEventListener('keydown', esc); return () => document.removeEventListener('keydown', esc) }, [onClose])
+  return <div className="vb-modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <section className="vb-modal" role="alertdialog" aria-modal="true" aria-labelledby="enrollment-token-title" aria-describedby="enrollment-token-once">
+      <h2 id="enrollment-token-title">Enrollment token</h2>
+      <p>Give this token to {enrollment.email} so they can set up their authenticator.</p>
+      <p id="enrollment-token-once"><strong>This token is shown only once.</strong></p>
+      <div className="vb-modal-field"><label htmlFor="enrollment-token">Token</label>
+        <div className="flex gap-2"><input id="enrollment-token" readOnly value={enrollment.token} onFocus={(e) => e.target.select()} autoComplete="off" spellCheck={false} className="min-w-0 flex-1 font-mono" />
+          <button type="button" className="vb-outline-button shrink-0" onClick={copy}>Copy</button></div></div>
+      <p className="vb-dash-body-copy" role="status">{copied === true ? 'Copied. ' : copied === false ? 'Copy failed: select the token and copy it manually. ' : ''}Valid 72 hours, single use. Hand it over privately.</p>
+      <div className="vb-modal-buttons"><button type="button" className="vb-button" onClick={onClose} autoFocus>I’ve saved it</button></div>
+    </section>
+  </div>
 }
 function AdminUserChangeModal({ change, onClose, onDone }) {
  const [reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(null),[attempted,setAttempted]=useState(false),locked=useRef(false)

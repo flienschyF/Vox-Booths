@@ -87,10 +87,11 @@ export function adminRoutes(r: Router) {
   r.patch('/api/admin/sellers/:id', async (ctx) => {
     const me = await requirePermission(ctx, 'sellers:review')
     const { status, reason = '', featured, verificationDigest } = ctx.body || {}
-    // S3: strict inputs. Absent or null means "unchanged"; anything else must be a listed status or a real boolean.
-    const hasStatus = status !== undefined && status !== null, hasFeatured = featured !== undefined && featured !== null
+    // S3 (DB Addendum 1 §A4): only an ABSENT field means "unchanged". A present status must be one of the four values and a
+    // present featured must be JSON true/false; null and every other value are refused.
+    const hasStatus = status !== undefined, hasFeatured = featured !== undefined
     if (hasStatus && !SHOP_STATUSES.includes(status)) invalid([{ field: 'status', message: 'Invalid status' }])
-    if (hasFeatured && typeof featured !== 'boolean') invalid([{ field: 'featured', message: 'Use true or false' }])
+    if (hasFeatured && typeof featured !== 'boolean') invalid([{ field: 'featured', message: 'Must be true or false' }])
     if (['rejected', 'suspended'].includes(status) && !String(reason).trim()) invalid([{ field: 'reason', message: 'Give a reason the seller will see' }])
     if (verificationDigest != null && !/^[0-9a-f]{64}$/.test(String(verificationDigest))) invalid([{ field: 'verificationDigest', message: 'Reload the seller and review the verification again' }])
     const credential = await boundStaffCredential(ctx, me)

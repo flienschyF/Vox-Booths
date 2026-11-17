@@ -2,10 +2,16 @@
 
 **Date:** 2026-11-17.
 **Author:** Claude Code, model `claude-opus-5-5`. The runtime does not expose the reasoning-effort setting.
-**Status:** uncommitted changes on the local branch `feature/h3-backend-db-alignment`.
-- No commit, push, PR, merge or deployment.
-- No migration and no SQL execution.
-- No hosted, shared or PostgreSQL database was contacted.
+**Status:** committed and pushed. Both are Draft PRs; nothing is merged or deployed.
+
+| Branch | Draft PR | Base | Commits |
+| --- | --- | --- | --- |
+| `feature/h3-backend-db-alignment` | #70 | `feature/staff-mfa-atomic-binding-draft` (#69, `a0847b0`) | `324c008`: the H3 change described in §1–§4 |
+| `feature/h3-followup-token-ui` | #72 | `feature/h3-backend-db-alignment` (#70) | `552ab35`, `75dc54c`, `9c1ef5c`, `3ffa249`, `4327b1a`, and the commit that last updated this report (see §8) |
+
+**Not done:**
+- no migration and no SQL execution;
+- no hosted, shared or PostgreSQL database was contacted.
 
 ## 0. Baseline and isolation
 
@@ -13,8 +19,8 @@
 | --- | --- |
 | Required baseline | PR #69 commit `a0847b0b7500129d287e725494648969f3eae795`, tree `d48ad9bf7879d70f9b812a67ebc9d0291c6e1311` |
 | Verified | ✅ both match. The work tree was clean before any change |
-| Where the work was done | A new standalone clone, `C:\PROJECT VBAZAAR\voxbazaar-h3-alignment`, branch `feature/h3-backend-db-alignment` created at `a0847b0` |
-| Discrepancy found | The active worktree `C:\PROJECT VBAZAAR\voxbazaar` is on `feature/ui-ux-redesign` at `33ace43` with 51 uncommitted entries, and did not contain the PR #69 commit. **It was not touched** |
+| Where the work was done | A separate clone of the repository. Branch `feature/h3-backend-db-alignment` was created at `a0847b0` |
+| Discrepancy found | The owner's active working copy is on `feature/ui-ux-redesign` at `33ace43`, with 51 uncommitted entries, and did not contain the PR #69 commit. **It was not touched** |
 | Database contract source | **0008 candidate**, SHA-256 `633ff2090e1b3d77f14731cf2d837682937af1203d0afaf77ceb012678a87159`. It is published in PR #62 Revision 8 (tree `4dcbb88ee3c0ccde5fc9e53a69a33f81e7d50549`) and byte-identical in the unpublished Revision 10 (tree `589e5d43e3587d0d43e3988f1f70e64216874a30`, verified by rebuild) |
 | Backend handoff contract | `handoff/BACKEND_HANDOFF_CONTRACT.md`, SHA-256 `172a74f8…`. It is in the Revision 10 line (unpublished; verified by rebuild) |
 | Function grants | `vb_app` EXECUTE, from 0008 `GRANT` and `privileges/baseline-0010.txt` |
@@ -99,10 +105,10 @@ All calls use bound parameters with explicit casts matching the function signatu
 | Staff session | `PATCH /api/admin/sellers/:id` and `POST /api/admin/staff` now require the staff token bound to the caller's login session: `x-staff-token`, or the `vb_staff` cookie plus a trusted `Origin`, checked with `staff_token_bound`. This is the same rule `PATCH /api/admin/users` already applies. The functions need the token, and the actor is derived from it in the database |
 | Seller ownership | `requireSeller(ctx, 'shop')` is unchanged. `submit_verification` re-checks ownership and the active owner |
 | Input validation before the database | • Shop status in the allowed list.<br>• Reason required for reject/suspend (the DB also enforces 5–500 characters).<br>• Digest format.<br>• Every verification field as before; the JSON object is built only from validated fields.<br>• Staff email, role, name and temporary password as before.<br>• **Reason 5–500 characters for promoting an existing account.** |
-| Enrollment token | Returned once, to the Super Admin, in the `POST /api/admin/staff` response only, with `Cache-Control: no-store` (new opt-in `ctx.noStore`). It is never mailed or logged (tested). The welcome mail is unchanged and contains no token |
+| Enrollment token | • Returned once, to the Super Admin, in the `POST /api/admin/staff` response (and, since PR #72 `552ab35`, in the `PATCH /api/admin/users/:id` promotion response).<br>• Sent with `Cache-Control: no-store` (new opt-in `ctx.noStore`).<br>• Never mailed or logged (tested).<br>• The welcome mail contains no token. Since PR #72 `9c1ef5c` (T6) it says that a second factor is required and that the token is handed over privately |
 
 **Behaviour changes, each required by the contract or by security:**
-1. **Promoting a disabled account no longer re-enables it.** The old route set `status='active'`; the owner policy in 0008 is "no automatic reactivation".
+1. **A disabled account is not re-enabled by promotion.** The old route set `status='active'`; the owner policy in 0008 is "no automatic reactivation". Since PR #72 `9c1ef5c` (T2) the API refuses such a promotion with 409 `ACCOUNT_CONFLICT` (`details[].reason` `ACCOUNT_DISABLED`) and never calls `set_staff_role`. This follows the Database team's recommendation and **awaits owner confirmation (D4)**.
 2. **Approving a shop whose verification is `submitted` now requires the digest** the reviewer saw. Without it the request returns 409.
 3. **A seller can no longer overwrite verified INFORM data.** The request now returns 409 instead of silently replacing the data.
 4. **Seller-review and staff audit rows come from the database functions** (actor = the staff session's email), not from `audit()` in the API, so there are no duplicates.
@@ -154,13 +160,13 @@ All calls use bound parameters with explicit casts matching the function signatu
 
 | Team | Item | Effect until done |
 | --- | --- | --- |
-| Frontend | Marketplace Admin › Sellers: send `verificationDetail.digest` back as `verificationDigest` when approving; handle 409 `CONFLICT` (reload) and 401 `STAFF_REAUTH`. `apps/web/tests/e2e/admin.test.mjs:58` and `scripts/mvp-seller-admin-browser.mjs` cover the approve and reject bodies | **Approving a shop with a submitted verification returns 409** |
-| Frontend | Staff form (`apps/web/src/admin/AdminPages.jsx:62`): a reason field for existing accounts, and a one-time display of `enrollmentToken` (copy once, never stored) | Promoting an existing account returns 422. The token cannot be handed over |
-| Frontend | Seller verification form: 409 "already verified" message | A generic error is shown |
-| Backend | **H2:** enrollment routes for `staff_mfa_begin` / `staff_mfa_confirm`, plus the page | The enrollment token cannot be used yet. New staff cannot sign in |
-| Backend | `PATCH /api/admin/users` (left unchanged under H3e) discards the `enrollment_token` that `set_staff_role` returns when it promotes a buyer | That promotion needs `reset_staff_mfa` later; return it there too |
-| Backend | Optional: add `has_function_privilege` for the four functions to `assertAuthSchema` (handoff §5) | A missing grant is found at the first request (it answers 503), not at startup |
-| Database | **Blocker: no delivery contract for enrollment tokens.** `mail_outbox.template` accepts only `password_reset`. Out-of-band handover is the documented interim (handoff §4) | Out-of-band only |
+| Frontend | Marketplace Admin › Sellers: send `verificationDetail.digest` back as `verificationDigest` when approving; handle 409 `CONFLICT` (reload) and 401 `STAFF_REAUTH` | **Done in PR #72** (`75dc54c`). Tested against the mock API only (e2e `h3-admin.test.mjs`) |
+| Frontend | Staff form: a reason field for existing accounts, and a one-time display of `enrollmentToken` | **Done in PR #72** (`75dc54c`, `3ffa249`, and the single-button dialog in §8). Mock-API e2e only |
+| Frontend | Seller verification form: 409 "already verified" message | **Done in PR #72** (`75dc54c`) |
+| Backend | **H2:** enrollment routes for `staff_mfa_begin` / `staff_mfa_confirm`, plus the page | Open. The enrollment token cannot be used yet, so new staff cannot sign in |
+| Backend | `PATCH /api/admin/users` discarded the `enrollment_token` that `set_staff_role` returns when it promotes a buyer | **Done in PR #72** (`552ab35`) |
+| Backend | Optional: add `has_function_privilege` for the four functions to `assertAuthSchema` (handoff §5) | Open. A missing grant is found at the first request (it answers 503), not at startup |
+| Owner (policy M8) | **Mailing enrollment tokens is an owner policy decision, not a database blocker.**<br>• The database outbox (`mail_outbox.template`) only allows `password_reset` mail.<br>• The API has its own mail path (Resend, `lib/services.ts` `sendMail`), so it could send a token without any database change.<br>• The current decision is **NO**: tokens are handed over privately, out of band (handoff §4).<br>• A database migration (a new outbox template) is needed only if token delivery must be audited through the outbox | Tokens are handed over privately until the owner decides otherwise |
 | Database / Backend | Re-pin `pr62-auth.json` to the reviewed candidates (M2), then a real-database H3 test on approved disposable PG17.11 | No behavioural database evidence |
 | Security / Owner | Authorize the disposable PG17.11 run | — |
 
@@ -168,17 +174,17 @@ All calls use bound parameters with explicit casts matching the function signatu
 
 | Item | Status |
 | --- | --- |
-| H3a, shop review and featuring | **PARTIALLY CLOSED.** Backend done and tested. Frontend digest pass-through is missing; no PG17 evidence |
+| H3a, shop review and featuring | **PARTIALLY CLOSED.** Backend and frontend (PR #72) done; tested offline and against the mock API. No PG17 evidence |
 | H3b, seller verification | **CLOSED at backend/offline level.** PG17 behavioural evidence is pending |
-| H3c, staff creation and promotion | **PARTIALLY CLOSED.** Backend done and tested. Blocked by the enrollment delivery contract (Database), H2 and the frontend form |
-| H3d, tests | **PARTIALLY CLOSED.** Offline behavioural coverage is complete, with a negative control. The PostgreSQL integration test is blocked by the Revision 3 fixture |
+| H3c, staff creation and promotion | **PARTIALLY CLOSED.** Backend and frontend done (PR #72). Waits for H2 enrollment routes. T2 waits for owner confirmation (D4). Token mailing is an owner policy decision (M8), currently NO |
+| H3d, tests | **PARTIALLY CLOSED.** Offline behavioural and mock-backed e2e coverage, with negative controls. The PostgreSQL integration test is blocked by the Revision 3 fixture |
 
 | Gate | Decision |
 | --- | --- |
-| Review of this change as a Draft stacked on PR #69 | **GO**, after owner approval to commit and push |
+| Review as Draft PRs #70 and #72 (stacked on #69) | **GO.** Pushed as Drafts; not ready for review |
 | Merge, 0010 cutover, integration, hosted migrations, payments, deployment | **NO-GO**: frontend items, H2, fixture re-pin and PG17 behavioural run, RT01/R10 **HIGH/OPEN** |
 
-## 7. Files changed (uncommitted)
+## 7. Files changed in commit `324c008` (PR #70)
 
 | File | Change |
 | --- | --- |
@@ -191,3 +197,20 @@ All calls use bound parameters with explicit casts matching the function signatu
 | `apps/api/test/shop-status.cases.ts` | Fixture follows `submit_verification` |
 | `apps/api/package.json` | New suite added to `test:offline` |
 | `docs/H3_BACKEND_DATABASE_ALIGNMENT_REPORT.md` (new) | This report |
+
+## 8. Follow-up on `feature/h3-followup-token-ui` (Draft PR #72)
+
+| Commit | Change |
+| --- | --- |
+| `552ab35` | `PATCH /api/admin/users/:id` returns the enrollment token once (`no-store`), and maps errors by contract: 401 `STAFF_REAUTH`, 503 for a missing grant, 403 `VBX_FORBIDDEN`. `VBX_INVALID` is reported on `staffRole` / `status` (DB notes U1, U2) |
+| `75dc54c` | Frontend: approval digest and stale-digest reload; required staff Reason field; one-time token dialog; already-verified message |
+| `9c1ef5c` | **S3:** strict review inputs.<br>**T2:** 409 for promoting a disabled account (awaits owner confirmation, D4).<br>**T6:** welcome-mail text.<br>**R2 A1:** redacted logging for `POST /api/seller/applications` |
+| `3ffa249` | Promotion 409s add `details[].reason` (`IS_SELLER`, `LAST_SUPER_ADMIN`). Same code and status as before |
+| `4327b1a` | Mock-backed e2e for the H3 admin flows. `.vb-dash-table-wrap` gets `position: relative`, because an absolutely positioned screen-reader table header widened phone layouts |
+| this commit | **S3 strict null rule (DB Addendum 1 §A4):** only an absent field means unchanged; `null` and every non-boolean `featured` / non-listed `status` → 422.<br>**Token dialog:** a single "I’ve saved it" button; Esc and a backdrop click close it the same way and discard the token.<br>**Report clean-up:** O1–O3 |
+
+**S3 rule:**
+- `featured` accepts only JSON `true` or `false`. `null`, `"true"`, `"false"`, `1`, `0`, `""`, objects and arrays are a 422 `VALIDATION_ERROR` on field `featured`, "Must be true or false".
+- `status` accepts one of `approved`, `rejected`, `suspended`, `pending`. `null` or anything else is a 422.
+- An absent field is unchanged.
+- Marketplace Admin never sends `null` for either field (`apps/web/src/admin/Sellers.tsx`, the only caller).

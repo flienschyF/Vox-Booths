@@ -41,19 +41,34 @@ describe('H3 Marketplace Admin flows (mock-backed)', { skip: suite.skip }, () =>
     const token = await page.inputValue('#enrollment-token')
     assert.match(token, /^fixture-enrollment-token-1-/)
     assert.equal(lastBody('POST', '/api/admin/staff').reason, 'Joins the support team for launch')
+    assert.match(await text(dialog(page)), /This token is shown only once\./)
     assert.match(await text(dialog(page)), /Valid 72 hours, single use\. Hand it over privately\./)
+    assert.deepEqual((await dialog(page).locator('button').allTextContents()).map((s) => s.trim()), ['Copy', 'I’ve saved it'], 'one way out, no Cancel')
     await dialog(page).locator('button:has-text("Copy")').click()
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), token)
     assert.match(await text(dialog(page).locator('p[role=status]')), /^Copied\./)
     const storage = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))
     assert.ok(!storage.includes(token), 'token must not be stored'); assert.ok(!page.url().includes(token), 'token must not be in the URL')
-    await dialog(page).locator('button:has-text("Done")').click()
+    await dialog(page).locator('button:has-text("I’ve saved it")').click()
     await page.waitForSelector('#enrollment-token', { state: 'detached' })
     assert.ok(!(await page.content()).includes(token), 'closing discards the token')
     assert.ok(!consoleLines.some((l) => l.includes(token)), 'token must not reach the console')
     // Opening the form again starts empty: the token is not shown a second time.
     await page.click('button:has-text("Add staff")'); await page.waitForSelector('[role=alertdialog]')
     assert.equal(await page.locator('#enrollment-token').count(), 0)
+  })
+
+  test('Esc and a backdrop click close the token dialog the same way: the token is discarded', async () => {
+    for (const [how, close] of [['Esc', (page) => page.keyboard.press('Escape')], ['backdrop', (page) => page.mouse.click(5, 5)]]) {
+      api.reset('busy')
+      const { page } = await openAddStaff()
+      await fillStaff(page, { email: `new.${how.toLowerCase()}@example.com` }); await submitDialog(page); await page.waitForSelector('#enrollment-token')
+      const token = await page.inputValue('#enrollment-token')
+      await close(page)
+      await page.waitForSelector('#enrollment-token', { state: 'detached' })
+      assert.equal(await page.locator('[role=alertdialog]').count(), 0, `${how} closes the dialog`)
+      assert.ok(!(await page.content()).includes(token), `${how} discards the token`)
+    }
   })
 
   test('the staff form without a reason shows the field error and sends nothing', async () => {
