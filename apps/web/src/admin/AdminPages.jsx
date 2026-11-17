@@ -19,6 +19,9 @@ export function AdminUsers() {
   const [q, setQ] = useState(''), [role, setRole] = useState('')
   const res = useResource(() => api.admin.users({ q, role }), [q, role])
   const [adding, setAdding] = useState(false), [error, setError] = useState(null), [change, setChange] = useState(null)
+  // The one-time enrollment token lives only in this state; closing its dialog discards it.
+  const [enrollment, setEnrollment] = useState(null)
+  const showToken = (result, email) => { if (result?.enrollmentToken) setEnrollment({ token: result.enrollmentToken, email }) }
   const update = (user, body) => { setError(null); setChange({ user, body }) }
   const canStaff = can(me, 'staff:manage')
   return <>
@@ -41,14 +44,26 @@ export function AdminUsers() {
         <td><DashBadge status={u.status} label={statusLabel(u.status)} /></td>
         <td>{u.id !== me?.id && (u.role !== 'admin' || canStaff) && <button className="vb-outline-button" onClick={() => update(u, { status: u.status === 'active' ? 'disabled' : 'active' })}>{u.status === 'active' ? 'Disable' : 'Enable'}</button>}</td>
       </tr>)}</tbody></table></div>{!list.length && <DashEmpty title="No users found" description="Try a different search." />}</DashCard>}</Async>
-    {change && <AdminUserChangeModal change={change} onClose={() => setChange(null)} onDone={() => { setChange(null); res.reload() }} />}
-    {adding && <AddStaffModal onClose={() => setAdding(false)} onDone={() => { setAdding(false); res.reload() }} />}
+    {change && <AdminUserChangeModal change={change} onClose={() => setChange(null)} onDone={(result) => { showToken(result, change.user.email); setChange(null); res.reload() }} />}
+    {adding && <AddStaffModal onClose={() => setAdding(false)} onDone={(result, email) => { showToken(result, email); setAdding(false); res.reload() }} />}
+    {enrollment && <EnrollmentTokenDialog enrollment={enrollment} onClose={() => setEnrollment(null)} />}
   </>
+}
+function EnrollmentTokenDialog({ enrollment, onClose }) {
+  const [copied, setCopied] = useState(null)
+  const copy = () => navigator.clipboard?.writeText(enrollment.token).then(() => setCopied(true), () => setCopied(false))
+  return <ConfirmModal title="Enrollment token" confirmLabel="Done" onConfirm={onClose} onClose={onClose}
+    detail={`Give this token to ${enrollment.email} so they can set up their authenticator. It is shown only once.`}>
+    <div className="vb-modal-field"><label htmlFor="enrollment-token">Token</label>
+      <div className="flex gap-2"><input id="enrollment-token" readOnly value={enrollment.token} onFocus={(e) => e.target.select()} autoComplete="off" spellCheck={false} className="min-w-0 flex-1 font-mono" />
+        <button type="button" className="vb-outline-button shrink-0" onClick={copy}>Copy</button></div></div>
+    <p className="vb-dash-body-copy" role="status">{copied === true ? 'Copied. ' : copied === false ? 'Copy failed: select the token and copy it manually. ' : ''}Valid 72 hours, single use. Hand it over privately.</p>
+  </ConfirmModal>
 }
 function AdminUserChangeModal({ change, onClose, onDone }) {
  const [reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(null),[attempted,setAttempted]=useState(false),locked=useRef(false)
- const local=validateAdminReason(reason),failure=error?adminUserChangeError(error):{},field=failure.reason||(attempted?local:null)
- const confirm=async()=>{setAttempted(true);if(locked.current||local)return;locked.current=true;setBusy(true);setError(null);try{await saveAdminUserChange(api.admin.updateUser,change.user.id,change.body,reason);onDone()}catch(e){setError(e)}finally{locked.current=false;setBusy(false)}}
+ const local=validateAdminReason(reason),failure=error?adminUserChangeError(error,change):{},field=failure.reason||(attempted?local:null)
+ const confirm=async()=>{setAttempted(true);if(locked.current||local)return;locked.current=true;setBusy(true);setError(null);try{onDone(await saveAdminUserChange(api.admin.updateUser,change.user.id,change.body,reason))}catch(e){setError(e)}finally{locked.current=false;setBusy(false)}}
  return <ConfirmModal title="Confirm user change" detail={`Update ${change.user.email}. This reason is recorded in the audit log.`} confirmLabel={busy?'Saving…':'Save change'} confirmDisabled={busy||!!local} cancelDisabled={busy} onConfirm={confirm} onClose={()=>{if(!locked.current)onClose()}}>
   <div className="vb-modal-field"><label htmlFor="admin-user-change-reason">Reason</label><textarea id="admin-user-change-reason" value={reason} onChange={e=>{setReason(e.target.value);setError(null)}} onBlur={()=>setAttempted(true)} minLength={5} maxLength={500} rows={3} required aria-invalid={!!field} aria-describedby={field?'admin-change-reason-error':undefined}/></div>
   {field&&<p id="admin-change-reason-error" className="vb-field-error" role="alert">{field}</p>}
@@ -57,17 +72,29 @@ function AdminUserChangeModal({ change, onClose, onDone }) {
  </ConfirmModal>
 }
 function AddStaffModal({ onClose, onDone }) {
-  const [f, setF] = useState({ email: '', fullName: '', staffRole: 'support', password: '' }), [error, setError] = useState(null)
-  const errs = fieldErrors(error)
-  const confirm = async () => { setError(null); try { await api.admin.addStaff(f); onDone() } catch (e) { setError(e) } }
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
-  return <ConfirmModal title="Add a staff member" detail="Use a work email. Existing buyer accounts are promoted; new accounts get the temporary password below." confirmLabel="Add staff" onConfirm={confirm} onClose={onClose}>
+  const [f, setF] = useState({ email: '', fullName: '', staffRole: 'support', password: '', reason: '' }), [error, setError] = useState(null), [attempted, setAttempted] = useState(false), [busy, setBusy] = useState(false)
+  const errs = fieldErrors(error), localReason = validateAdminReason(f.reason)
+  const reasonError = errs.reason || (attempted ? localReason : null)
+  // 409s carry clear, distinct API messages (seller account, last Super Admin, email taken); 401/403/503 use the staff copy.
+  const general = error && !Object.keys(errs).length ? (error.status === 409 ? { message: error.message } : [401, 403, 503].includes(error.status) ? adminUserChangeError(error) : null) : null
+  const confirm = async () => {
+    setAttempted(true); if (localReason || busy) return
+    setBusy(true); setError(null)
+    try { onDone(await api.admin.addStaff({ ...f, reason: f.reason.trim() }), f.email.trim().toLowerCase()) } catch (e) { setError(e) } finally { setBusy(false) }
+  }
+  const set = (k, v) => { setF((x) => ({ ...x, [k]: v })); setError(null) }
+  return <ConfirmModal title="Add a staff member" detail="Use a work email. Existing buyer accounts are promoted; new accounts get the temporary password below." confirmLabel={busy ? 'Saving…' : 'Add staff'} confirmDisabled={busy} cancelDisabled={busy} onConfirm={confirm} onClose={() => { if (!busy) onClose() }}>
     <label className="vb-modal-field">Email<input type="email" value={f.email} onChange={(e) => set('email', e.target.value)} /><FieldError message={errs.email} /></label>
     <label className="vb-modal-field">Full name<input value={f.fullName} onChange={(e) => set('fullName', e.target.value)} /><FieldError message={errs.fullName} /></label>
-    <label className="vb-modal-field">Role<select value={f.staffRole} onChange={(e) => set('staffRole', e.target.value)}>{Object.entries(STAFF_ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+    <label className="vb-modal-field">Role<select value={f.staffRole} onChange={(e) => set('staffRole', e.target.value)}>{Object.entries(STAFF_ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select><FieldError message={errs.staffRole} /></label>
     <label className="vb-modal-field">Temporary password<input type="text" value={f.password} onChange={(e) => set('password', e.target.value)} autoComplete="off" /><FieldError message={errs.password} /></label>
+    <div className="vb-modal-field"><label htmlFor="add-staff-reason">Reason</label><textarea id="add-staff-reason" value={f.reason} onChange={(e) => set('reason', e.target.value)} onBlur={() => setAttempted(true)} minLength={5} maxLength={500} rows={3} required
+      aria-invalid={!!reasonError} aria-describedby={reasonError ? 'add-staff-reason-error add-staff-reason-hint' : 'add-staff-reason-hint'} /></div>
+    {reasonError && <p id="add-staff-reason-error" className="vb-field-error" role="alert">{reasonError}</p>}
+    <p id="add-staff-reason-hint" className="vb-dash-body-copy">5–500 characters. Recorded in the audit log when an existing account is promoted. Do not include passwords or payment details.</p>
     <p className="vb-dash-body-copy">Support: orders, refunds, users. Moderator: sellers, listings, reports. Super Admin: everything, including staff, finance and settings.</p>
-    {error && !Object.keys(errs).length && <FormAlert error={error} />}
+    {general && <p className="vb-form-error" role="alert">{general.message} {general.signIn && <button type="button" onClick={() => navigate(adminUserChangeSignInPath)}>Sign in again</button>}</p>}
+    {error && !Object.keys(errs).length && !general && <FormAlert error={error} />}
   </ConfirmModal>
 }
 

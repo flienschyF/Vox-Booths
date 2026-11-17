@@ -128,7 +128,11 @@ describe('real backend: suspended sellers (scenario 3)', { skip }, () => {
       const admin = await signIn('superAdmin'), shopId = (await signIn(name)).user.shopId
       const suspended = await call('PATCH', `/api/admin/sellers/${shopId}`, { token: admin.token, body: { status: 'suspended', reason: 'Integration test: temporary suspension' } })
       assert.equal(suspended.status, 200)
-      reinstate = () => call('PATCH', `/api/admin/sellers/${shopId}`, { token: admin.token, body: { status: 'approved' } })
+      // Approval sends the digest of the verification the reviewer saw (review_shop refuses a stale one with 409).
+      reinstate = async () => {
+        const shop = (await call('GET', '/api/admin/sellers', { token: admin.token })).data?.find((s) => s.id === shopId)
+        return call('PATCH', `/api/admin/sellers/${shopId}`, { token: admin.token, body: { status: 'approved', verificationDigest: shop?.verificationDetail?.digest ?? null } })
+      }
     }
     try {
       const s = await signIn(name)
