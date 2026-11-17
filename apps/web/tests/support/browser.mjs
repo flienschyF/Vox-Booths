@@ -2,7 +2,10 @@
 // in-memory fixture API, so these tests check the frontend's behaviour, not the backend's. See tests/README.md.
 //
 // Requirements (otherwise every e2e suite is skipped with the reason):
-// - A production build of apps/web made with API_URL unset (the build bakes the /api rewrite to http://localhost:4000).
+// - The e2e production build of apps/web: `pnpm build:e2e` (scripts/build-e2e.mjs). It leaves API_URL unset, so the
+//   build bakes the /api rewrite to http://localhost:4000, and sets a fake Stripe publishable key so checkout takes its
+//   "payments configured" path (the suites stub window.Stripe). A plain `pnpm build` is refused with that reason,
+//   also in offline mode (VB_OFFLINE_BROWSER=1).
 // - Port 4000 free for the fixture API.
 // - playwright-core: installed in the repo, or its package folder given as VB_PLAYWRIGHT_PATH.
 // - Chrome: VB_CHROME_PATH, or the default Windows install path, or Playwright's "chrome" channel.
@@ -24,7 +27,8 @@ async function loadPlaywright() {
 }
 const reachable = async (url) => { try { await fetch(url, { signal: AbortSignal.timeout(1500) }); return true } catch { return false } }
 function buildProblem() {
-  if (!existsSync(join(WEB_ROOT, '.next', 'BUILD_ID'))) return 'no production build: run `pnpm build` in apps/web first'
+  if (!existsSync(join(WEB_ROOT, '.next', 'BUILD_ID'))) return 'no production build: run `pnpm build:e2e` in apps/web first'
+  if (!existsSync(join(WEB_ROOT, '.next', 'E2E_BUILD.json'))) return 'not an e2e build: run `pnpm build:e2e` in apps/web (a plain `pnpm build` has no Stripe placeholder key, so checkout cannot reach its payment step)'
   if (process.env.VB_OFFLINE_BROWSER === '1') return null // requests are bridged directly to the isolated fixture below
   try {
     const manifest = JSON.parse(readFileSync(join(WEB_ROOT, '.next', 'routes-manifest.json'), 'utf8'))
