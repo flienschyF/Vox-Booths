@@ -35,6 +35,7 @@ export async function handle(req: Request, server?: { requestIP(r: Request): { a
     const headers = new Headers(cors)
     for (const c of ctx.setCookie) headers.append('Set-Cookie', c)
     headers.set('Content-Type', 'application/json; charset=utf-8')
+    if (ctx.noStore) headers.set('Cache-Control', 'no-store')
     const payload = result?.__envelope ? { data: result.data, meta: result.meta } : { data: result }
     return new Response(JSON.stringify(payload), { status: req.method === 'POST' && !url.pathname.startsWith('/api/auth') && !url.pathname.startsWith('/api/checkout') ? 201 : 200, headers })
   } catch (e: any) {

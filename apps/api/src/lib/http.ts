@@ -17,6 +17,8 @@ export interface Ctx {
   ip: string
   cookies: Record<string, string>
   setCookie: string[]
+  /** Set when the response carries a one-time credential: answered with `Cache-Control: no-store`. */
+  noStore?: boolean
 }
 type Handler = (ctx: Ctx) => Promise<unknown> | unknown
 interface Route { method: string; parts: string[]; handler: Handler }

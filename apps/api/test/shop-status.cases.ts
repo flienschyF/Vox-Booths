@@ -41,7 +41,8 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
   else if (text.startsWith('select status from products where id =')) result = products.has(values[0]) ? [{ status: products.get(values[0]).status }] : []
   else if (text.startsWith('select 1 from shops where slug =')) result = []
   else if (text.startsWith('update shops set slug =')) result = [shops.get(values.at(-1))]
-  else if (text.startsWith('update shops set shipping =') || text.startsWith('update verifications set status =')) result = []
+  else if (text.startsWith('update shops set shipping =')) result = []
+  else if (text.startsWith('select verification_status from submit_verification(')) result = [{ verification_status: 'submitted' }]
   else if (text.startsWith('select * from verifications where shop_id =') || text.startsWith('select r.*, p.title as product_title from reviews')) result = []
   else if (text.startsWith('update reviews set reply =')) result = [{ id: values[1], product_id: 'product-a', shop_id: values[2], author_name: 'Buyer B.', rating: 5, body: 'Lovely', reply: values[0], created_at: '2026-11-02T00:00:00Z' }]
   else if (text.startsWith('select t.*, s.name as shop_name, ou.email as owner_email, s.status as shop_status from threads')) {
@@ -171,7 +172,7 @@ describe('payout onboarding configuration (D1)', () => {
 })
 
 describe('remaining shop-status restrictions (D5)', () => {
-  const writes = () => queries.filter(q => /^(update|insert|delete) /.test(q.text))
+  const writes = () => queries.filter(q => /^(update|insert|delete) |from submit_verification\(/.test(q.text))
   const actions: [string, string, string, unknown][] = [
     ['booth profile', 'PUT', '/api/seller/shop', { tagline: 'New tagline' }],
     ['shipping settings', 'PUT', '/api/seller/shipping', { flatRateCents: 500, freeOverCents: null, pickup: false, processingDays: [1, 3] }],

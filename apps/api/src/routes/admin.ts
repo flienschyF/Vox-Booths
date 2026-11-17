@@ -1,8 +1,9 @@
-import { databaseSqlState } from '../lib/database-errors'
+import { databaseSqlState, type ContractErrors } from '../lib/database-errors'
+import { callContract, STAFF_SESSION_ERRORS } from '../lib/database-contract'
 import { currentSessionId } from '../lib/auth'
 import { requireCookieOrigin } from '../lib/http'
 import { isEmail, isStrongPassword, slugify, formatCents, STAFF_ROLE_LABEL, can } from '@voxbazaar/shared'
-import { Router, fail, invalid, notFound } from '../lib/http'
+import { Router, fail, invalid, notFound, type Ctx } from '../lib/http'
 import { sql, uid, audit, getSettings, DEFAULT_SETTINGS } from '../lib/db'
 import { requirePermission, hashPassword, publicUser } from '../lib/auth'
 import { toShop, toProduct, shopSummary } from '../lib/catalog'
@@ -11,6 +12,36 @@ import { env } from '../lib/env'
 import { loadOrder } from './orders'
 import { refundVendorOrder } from './seller'
 import { toReview } from './catalog'
+
+const SHOP_STATUSES = ['approved', 'rejected', 'suspended', 'pending']
+const STAFF_ROLES = ['super_admin', 'support', 'moderator']
+const REVIEW_SHOP_ERRORS: ContractErrors = {
+  ...STAFF_SESSION_ERRORS,
+  '22023:VBX_INVALID': { status: 422, code: 'VALIDATION_ERROR', field: 'status', message: 'Choose a valid status.' },
+  '22023:VBX_REASON_REQUIRED': { status: 422, code: 'VALIDATION_ERROR', field: 'reason', message: 'Give a reason of 5–500 characters the seller will see.' },
+  'P0002:VBX_NOT_FOUND': { status: 404, code: 'NOT_FOUND', message: 'Shop not found' },
+  '55000:VBX_STALE': { status: 409, code: 'CONFLICT', message: 'The verification changed since it was shown. Reload and review it again.' },
+}
+const STAFF_ACCOUNT_ERRORS: ContractErrors = {
+  ...STAFF_SESSION_ERRORS,
+  '42501:VBX_SELF_CHANGE': { status: 403, code: 'FORBIDDEN', message: 'You cannot change your own staff role.' },
+  '23514:VBX_IS_SELLER': { status: 409, code: 'ACCOUNT_CONFLICT', message: 'Seller accounts cannot be staff. Use a separate staff email.' },
+  '23514:VBX_LAST_SUPER_ADMIN': { status: 409, code: 'ACCOUNT_CONFLICT', message: 'Keep at least one active Super Admin.' },
+  '22023:VBX_REASON_REQUIRED': { status: 422, code: 'VALIDATION_ERROR', field: 'reason', message: 'A valid reason (5–500 characters) is required.' },
+  '22023:VBX_INVALID': { status: 422, code: 'VALIDATION_ERROR', field: 'staffRole', message: 'Choose a role' },
+  'P0002:VBX_NOT_FOUND': { status: 404, code: 'NOT_FOUND', message: 'User not found' },
+  '23505:': { status: 409, code: 'EMAIL_TAKEN', message: 'An account with this email already exists.' },
+}
+
+/** The caller's staff token, which must be bound to the login session of this access token (as PATCH /api/admin/users). */
+async function boundStaffCredential(ctx: Ctx, me: { id: string }) {
+  const credential = ctx.req.headers.get('x-staff-token') || ctx.cookies.vb_staff
+  if (!ctx.req.headers.has('x-staff-token')) requireCookieOrigin(ctx)
+  const sid = await currentSessionId(ctx)
+  const [bound] = await sql`select staff_token_bound(${me.id},${sid},${credential || ''}) as valid`
+  if (!bound?.valid) fail(401, 'STAFF_REAUTH', 'Staff reauthentication is required.')
+  return credential as string
+}
 
 export function adminRoutes(r: Router) {
   r.get('/api/admin/stats', async (ctx) => {
@@ -28,28 +59,36 @@ export function adminRoutes(r: Router) {
 
   // ---------- Sellers & verification ----------
   r.get('/api/admin/sellers', async (ctx) => {
-    await requirePermission(ctx, 'sellers:read')
+    const me = await requirePermission(ctx, 'sellers:read')
     const status = ctx.query.get('status'), q = (ctx.query.get('q') || '').trim()
-    const rows = await sql`select s.*, v.status as verification_status, v.data as verification_data, pa.status as payout_status, u.email as owner_email, u.full_name as owner_name
+    // The approval digest is computed by the database exactly as verification_digest(data); only reviewers receive it.
+    const reviewer = can(me, 'sellers:review')
+    const rows = await sql`select s.*, v.status as verification_status, v.data as verification_data, pa.status as payout_status, u.email as owner_email, u.full_name as owner_name,
+      case when v.status = 'submitted' and v.data is not null then encode(sha256(convert_to(v.data::text, 'UTF8')), 'hex') end as verification_digest
       from shops s join users u on u.id = s.owner_id left join verifications v on v.shop_id = s.id left join payout_accounts pa on pa.shop_id = s.id
       where true ${status ? sql`and s.status = ${status}` : sql``} ${q ? sql`and (s.name ilike ${'%' + q + '%'} or u.email ilike ${'%' + q + '%'})` : sql``}
       order by s.created_at desc`
     return rows.map((s: any) => ({ ...toShop(s), owner: { email: s.owner_email, fullName: s.owner_name },
       verificationDetail: { status: s.verification_status, businessType: s.verification_data?.businessType, businessName: s.verification_data?.businessName, legalName: s.verification_data?.legalName,
-        phone: s.verification_data?.phone, city: s.verification_data?.city, state: s.verification_data?.state }, payoutStatus: s.payout_status }))
+        phone: s.verification_data?.phone, city: s.verification_data?.city, state: s.verification_data?.state,
+        ...(reviewer ? { digest: s.verification_digest ?? null } : {}) }, payoutStatus: s.payout_status }))
   })
   r.patch('/api/admin/sellers/:id', async (ctx) => {
     const me = await requirePermission(ctx, 'sellers:review')
-    const { status, reason = '', featured } = ctx.body || {}
+    const { status, reason = '', featured, verificationDigest } = ctx.body || {}
+    if (status && !SHOP_STATUSES.includes(status)) invalid([{ field: 'status', message: 'Invalid status' }])
+    if (['rejected', 'suspended'].includes(status) && !String(reason).trim()) invalid([{ field: 'reason', message: 'Give a reason the seller will see' }])
+    if (verificationDigest != null && !/^[0-9a-f]{64}$/.test(String(verificationDigest))) invalid([{ field: 'verificationDigest', message: 'Reload the seller and review the verification again' }])
+    const credential = await boundStaffCredential(ctx, me)
     const [s] = await sql`select s.*, u.email as owner_email from shops s join users u on u.id = s.owner_id where s.id = ${ctx.params.id}`
     if (!s) notFound('Shop')
-    if (featured !== undefined) { await sql`update shops set featured = ${!!featured} where id = ${s.id}`; await audit(me.email, `Shop ${s.name} featured=${!!featured}`) }
+    if (status || featured !== undefined) {
+      // One audited call; the database records the change under the staff session's account (review_shop, 0008).
+      await callContract('review_shop_error', REVIEW_SHOP_ERRORS, () => sql`select * from review_shop(${credential}::text, ${s.id}::text,
+        ${status || null}::text, ${String(reason).trim()}::text, ${featured === undefined ? null : !!featured}::boolean,
+        ${status === 'approved' ? verificationDigest ?? null : null}::text)`)
+    }
     if (status) {
-      if (!['approved', 'rejected', 'suspended', 'pending'].includes(status)) invalid([{ field: 'status', message: 'Invalid status' }])
-      if (['rejected', 'suspended'].includes(status) && !String(reason).trim()) invalid([{ field: 'reason', message: 'Give a reason the seller will see' }])
-      await sql`update shops set status = ${status}, status_reason = ${String(reason).trim()} where id = ${s.id}`
-      if (status === 'approved') await sql`update verifications set status = 'verified' where shop_id = ${s.id} and status = 'submitted'`
-      await audit(me.email, `Seller ${s.name} → ${status}${reason ? ` (${reason})` : ''}`)
       const msg = { approved: `Your booth is live at ${env.webUrl}/shop/${s.slug}.`, rejected: `Your application was not approved: ${reason}`, suspended: `Your shop has been suspended: ${reason}`, pending: 'Your shop is back under review.' }[status as string]
       sendMail(s.owner_email, `VoxBazaar: ${s.name} ${status}`, mailLayout(`Shop ${status}`, `<p>${msg}</p>`))
     }
@@ -170,23 +209,32 @@ export function adminRoutes(r: Router) {
   })
   r.post('/api/admin/staff', async (ctx) => {
     const me = await requirePermission(ctx, 'staff:manage')
-    const { email, fullName, staffRole, password } = ctx.body || {}
+    const { email, fullName, staffRole, password, reason } = ctx.body || {}
     const e = String(email || '').trim().toLowerCase(), details: any[] = []
     if (!isEmail(e)) details.push({ field: 'email', message: 'Enter a valid email' })
-    if (!['super_admin', 'support', 'moderator'].includes(staffRole)) details.push({ field: 'staffRole', message: 'Choose a role' })
-    const [existing] = await sql`select * from users where email = ${e}`
+    if (!STAFF_ROLES.includes(staffRole)) details.push({ field: 'staffRole', message: 'Choose a role' })
+    const credential = await boundStaffCredential(ctx, me)
+    const [existing] = await sql`select id, role from users where email = ${e}`
     if (existing?.role === 'seller') details.push({ field: 'email', message: 'This email belongs to a seller. Use a separate staff email.' })
-    if (!existing) {
+    if (existing) {
+      const why = String(reason || '').trim()
+      if (why.length < 5 || why.length > 500) details.push({ field: 'reason', message: 'A valid reason (5–500 characters) is required.' })
+    } else {
       if (!String(fullName || '').trim()) details.push({ field: 'fullName', message: 'Enter a name' })
       if (!isStrongPassword(password)) details.push({ field: 'password', message: 'Temporary password: 8+ characters with a letter and a number' })
     }
     if (details.length) invalid(details)
-    const [u] = existing
-      ? await sql`update users set role = 'admin', staff_role = ${staffRole}, status = 'active' where id = ${existing.id} returning *`
-      : await sql`insert into users (id, email, password_hash, full_name, role, staff_role) values (${uid('usr')}, ${e}, ${await hashPassword(password)}, ${String(fullName).trim()}, 'admin', ${staffRole}) returning *`
-    await audit(me.email, `Staff added: ${e} as ${STAFF_ROLE_LABEL[staffRole as 'support']}`)
+    // Both functions audit under the staff session's account. Neither re-enables a disabled account.
+    const [created] = await callContract('staff_account_error', STAFF_ACCOUNT_ERRORS, async () => existing
+      ? sql`select user_id, enrollment_token from set_staff_role(${credential}::text, ${existing.id}::text, ${staffRole}::text, ${String(reason).trim()}::text)`
+      : sql`select user_id, enrollment_token from create_staff_user(${credential}::text, ${uid('usr')}::text, ${e}::text,
+          ${await hashPassword(password)}::text, ${String(fullName).trim()}::text, ${staffRole}::text)`)
+    const [u] = await sql`select * from users where id = ${created.user_id}`
     sendMail(e, 'You were added to VoxBazaar Marketplace Admin', mailLayout('Welcome to the team', `<p>You now have ${STAFF_ROLE_LABEL[staffRole as 'support']} access. Sign in at <a href="${env.webUrl}/login">${env.webUrl}/login</a>${existing ? '' : ' with the temporary password you were given, then change it'}.</p>`))
-    return publicUser(u)
+    // A single-use, 72-hour credential: returned to the Super Admin in this response only, for out-of-band handover.
+    // No delivery contract exists (the mail outbox accepts only password_reset), so it is never mailed or logged.
+    if (created.enrollment_token) ctx.noStore = true
+    return { ...publicUser(u), ...(created.enrollment_token ? { enrollmentToken: created.enrollment_token as string } : {}) }
   })
 
   // ---------- Categories ----------

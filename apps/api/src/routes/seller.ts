@@ -12,6 +12,15 @@ import { toReview } from './catalog'
 import { SqlPaymentTransaction } from '../lib/payment-store'
 import { enqueueSellerTransfer, processSellerTransfer } from '../lib/transfers'
 import { assertFulfillablePayment, checkoutPaymentMode } from '../lib/payment-policy'
+import { callContract } from '../lib/database-contract'
+import type { ContractErrors } from '../lib/database-errors'
+
+const SUBMIT_VERIFICATION_ERRORS: ContractErrors = {
+  '42501:VBX_FORBIDDEN': { status: 403, code: 'FORBIDDEN', message: 'This shop cannot submit verification.' },
+  '22023:VBX_INVALID': { status: 422, code: 'VALIDATION_ERROR', field: 'data', message: 'Check your verification details.' },
+  'P0002:VBX_NOT_FOUND': { status: 404, code: 'NOT_FOUND', message: 'Verification not found' },
+  '55000:VBX_ALREADY_VERIFIED': { status: 409, code: 'CONFLICT', message: 'Your details are already verified. Contact support to change verified details.' },
+}
 import { refundVendorOrderService } from '../lib/refunds'
 
 // The updatedAt format this API returns (Date.toISOString), required on product updates.
@@ -302,9 +311,11 @@ export function sellerRoutes(r: Router) {
     if (details.length) invalid(details)
     const data = { businessType: b.businessType, legalName: String(b.legalName).trim(), businessName: String(b.businessName || '').trim(), phone: String(b.phone).trim(),
       addressLine1: String(b.addressLine1).trim(), city: String(b.city).trim(), state: b.state, zip: String(b.zip).trim(), homeBased: !!b.homeBased, agreementAcceptedAt: new Date().toISOString() }
-    await sql`update verifications set status = 'submitted', data = ${data}, submitted_at = now() where shop_id = ${shop.id}`
+    // submit_verification (0008) checks ownership again and refuses to replace verified data.
+    const [v] = await callContract('submit_verification_error', SUBMIT_VERIFICATION_ERRORS,
+      () => sql`select verification_status from submit_verification(${user.id}::text, ${shop.id}::text, ${JSON.stringify(data)}::jsonb)`)
     await audit(user.email, `Verification submitted: ${shop.name}`)
-    return { status: 'submitted', submittedAt: new Date().toISOString(), businessType: data.businessType, legalName: data.legalName, businessName: data.businessName, phone: data.phone, city: data.city, state: data.state, homeBased: data.homeBased }
+    return { status: v.verification_status, submittedAt: new Date().toISOString(), businessType: data.businessType, legalName: data.legalName, businessName: data.businessName, phone: data.phone, city: data.city, state: data.state, homeBased: data.homeBased }
   })
 
   r.get('/api/seller/reviews', async (ctx) => {
