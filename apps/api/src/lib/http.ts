@@ -1,10 +1,12 @@
 // Minimal web-standard router (Request → Response). No framework dependency.
 import { env } from './env'
 
+/** `reason` is an optional machine-readable cause for clients (additive to the `{ field, message }` contract). */
+export type ErrorDetail = { field: string; message: string; reason?: string }
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string, public details?: { field: string; message: string }[]) { super(message) }
+  constructor(public status: number, public code: string, message: string, public details?: ErrorDetail[]) { super(message) }
 }
-export const fail = (status: number, code: string, message: string, details?: { field: string; message: string }[]): never => { throw new ApiError(status, code, message, details) }
+export const fail = (status: number, code: string, message: string, details?: ErrorDetail[]): never => { throw new ApiError(status, code, message, details) }
 export const invalid = (details: { field: string; message: string }[]): never => fail(422, 'VALIDATION_ERROR', 'Please check the highlighted fields.', details)
 export const notFound = (what = 'Resource'): never => fail(404, 'NOT_FOUND', `${what} not found`)
 

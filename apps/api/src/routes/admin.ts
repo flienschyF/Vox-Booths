@@ -87,19 +87,22 @@ export function adminRoutes(r: Router) {
   r.patch('/api/admin/sellers/:id', async (ctx) => {
     const me = await requirePermission(ctx, 'sellers:review')
     const { status, reason = '', featured, verificationDigest } = ctx.body || {}
-    if (status && !SHOP_STATUSES.includes(status)) invalid([{ field: 'status', message: 'Invalid status' }])
+    // S3: strict inputs. Absent or null means "unchanged"; anything else must be a listed status or a real boolean.
+    const hasStatus = status !== undefined && status !== null, hasFeatured = featured !== undefined && featured !== null
+    if (hasStatus && !SHOP_STATUSES.includes(status)) invalid([{ field: 'status', message: 'Invalid status' }])
+    if (hasFeatured && typeof featured !== 'boolean') invalid([{ field: 'featured', message: 'Use true or false' }])
     if (['rejected', 'suspended'].includes(status) && !String(reason).trim()) invalid([{ field: 'reason', message: 'Give a reason the seller will see' }])
     if (verificationDigest != null && !/^[0-9a-f]{64}$/.test(String(verificationDigest))) invalid([{ field: 'verificationDigest', message: 'Reload the seller and review the verification again' }])
     const credential = await boundStaffCredential(ctx, me)
     const [s] = await sql`select s.*, u.email as owner_email from shops s join users u on u.id = s.owner_id where s.id = ${ctx.params.id}`
     if (!s) notFound('Shop')
-    if (status || featured !== undefined) {
+    if (hasStatus || hasFeatured) {
       // One audited call; the database records the change under the staff session's account (review_shop, 0008).
       await callContract('review_shop_error', REVIEW_SHOP_ERRORS, () => sql`select * from review_shop(${credential}::text, ${s.id}::text,
-        ${status || null}::text, ${String(reason).trim()}::text, ${featured === undefined ? null : !!featured}::boolean,
+        ${hasStatus ? status : null}::text, ${String(reason).trim()}::text, ${hasFeatured ? featured : null}::boolean,
         ${status === 'approved' ? verificationDigest ?? null : null}::text)`)
     }
-    if (status) {
+    if (hasStatus) {
       const msg = { approved: `Your booth is live at ${env.webUrl}/shop/${s.slug}.`, rejected: `Your application was not approved: ${reason}`, suspended: `Your shop has been suspended: ${reason}`, pending: 'Your shop is back under review.' }[status as string]
       sendMail(s.owner_email, `VoxBazaar: ${s.name} ${status}`, mailLayout(`Shop ${status}`, `<p>${msg}</p>`))
     }
@@ -228,7 +231,7 @@ export function adminRoutes(r: Router) {
     if (!isEmail(e)) details.push({ field: 'email', message: 'Enter a valid email' })
     if (!STAFF_ROLES.includes(staffRole)) details.push({ field: 'staffRole', message: 'Choose a role' })
     const credential = await boundStaffCredential(ctx, me)
-    const [existing] = await sql`select id, role from users where email = ${e}`
+    const [existing] = await sql`select id, role, status from users where email = ${e}`
     if (existing?.role === 'seller') details.push({ field: 'email', message: 'This email belongs to a seller. Use a separate staff email.' })
     if (existing) {
       const why = String(reason || '').trim()
@@ -238,13 +241,19 @@ export function adminRoutes(r: Router) {
       if (!isStrongPassword(password)) details.push({ field: 'password', message: 'Temporary password: 8+ characters with a letter and a number' })
     }
     if (details.length) invalid(details)
-    // Both functions audit under the staff session's account. Neither re-enables a disabled account.
+    // T2: set_staff_role never re-enables an account, so promoting a disabled one is refused here instead of half-applied.
+    if (existing && existing.status !== 'active') fail(409, 'ACCOUNT_CONFLICT', 'This account is disabled. Re-enable it in Users before giving it staff access.',
+      [{ field: 'email', message: 'This account is disabled.', reason: 'ACCOUNT_DISABLED' }])
+    // Both functions audit under the staff session's account.
     const [created] = await callContract('staff_account_error', STAFF_ACCOUNT_ERRORS, async () => existing
       ? sql`select user_id, enrollment_token from set_staff_role(${credential}::text, ${existing.id}::text, ${staffRole}::text, ${String(reason).trim()}::text)`
       : sql`select user_id, enrollment_token from create_staff_user(${credential}::text, ${uid('usr')}::text, ${e}::text,
           ${await hashPassword(password)}::text, ${String(fullName).trim()}::text, ${staffRole}::text)`)
     const [u] = await sql`select * from users where id = ${created.user_id}`
-    sendMail(e, 'You were added to VoxBazaar Marketplace Admin', mailLayout('Welcome to the team', `<p>You now have ${STAFF_ROLE_LABEL[staffRole as 'support']} access. Sign in at <a href="${env.webUrl}/login">${env.webUrl}/login</a>${existing ? '' : ' with the temporary password you were given, then change it'}.</p>`))
+    // T6: Marketplace Admin needs a second factor; the enrollment token is handed over privately, never by this mail.
+    sendMail(e, 'You were added to VoxBazaar Marketplace Admin', mailLayout('Welcome to the team', `<p>You now have ${STAFF_ROLE_LABEL[staffRole as 'support']} access to Marketplace Admin.</p>`
+      + `<p>Before you can use it, you must set up a second factor (an authenticator app). Your Super Admin will give you a one-time enrollment token in person or through another private channel. VoxBazaar never sends it by email.</p>`
+      + `<p>Then sign in at <a href="${env.webUrl}/login">${env.webUrl}/login</a>${existing ? '' : ' with the temporary password you were given'} and enter your authenticator code.</p>`))
     // A single-use, 72-hour credential: returned to the Super Admin in this response only, for out-of-band handover.
     // No delivery contract exists (the mail outbox accepts only password_reset), so it is never mailed or logged.
     if (created.enrollment_token) ctx.noStore = true

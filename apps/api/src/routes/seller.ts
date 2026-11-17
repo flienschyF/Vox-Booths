@@ -15,6 +15,12 @@ import { assertFulfillablePayment, checkoutPaymentMode } from '../lib/payment-po
 import { callContract } from '../lib/database-contract'
 import type { ContractErrors } from '../lib/database-errors'
 
+const SELLER_APPLICATION_ERRORS: ContractErrors = {
+  '23505:': { status: 409, code: 'ACCOUNT_CONFLICT', message: 'An account or shop with those details already exists.' },
+  '42501:VBX_LOCKED': { status: 429, code: 'RATE_LIMITED', message: 'Too many attempts. Please wait before trying again.' },
+  '42501:VBX_FORBIDDEN': { status: 403, code: 'FORBIDDEN', message: 'This account cannot open a shop.' },
+  '23514:VBX_NOT_ELIGIBLE': { status: 409, code: 'ACCOUNT_CONFLICT', message: 'This account already has a shop or staff role.' },
+}
 const SUBMIT_VERIFICATION_ERRORS: ContractErrors = {
   '42501:VBX_FORBIDDEN': { status: 403, code: 'FORBIDDEN', message: 'This shop cannot submit verification.' },
   '22023:VBX_INVALID': { status: 422, code: 'VALIDATION_ERROR', field: 'data', message: 'Check your verification details.' },
@@ -49,7 +55,8 @@ export function sellerRoutes(r: Router) {
     const settings = await getSettings()
     let newRefresh: string | undefined
     const existingSid = user ? await currentSessionId(ctx) : undefined
-    const out = await sql.begin(async (tx) => {
+    // Redacted (R2 A1): a failing-row DETAIL here would contain the new password hash, so the raw error is never logged.
+    const out = await callContract('seller_application_error', SELLER_APPLICATION_ERRORS, () => sql.begin(async (tx) => {
       let userId = user?.id
       if (!userId) { userId = uid('usr'); const passwordHash=await hashPassword(password); await tx`insert into users(id,email,password_hash,full_name) values(${userId},${e},${passwordHash},${String(fullName).trim()})`; const [created]=await tx`select * from issue_verified_login(${userId},${passwordHash})`; newRefresh=created.refresh_token }
       const [{ n }] = await tx`select count(*)::int as n from shops where founding`
@@ -61,7 +68,7 @@ export function sellerRoutes(r: Router) {
       const [u] = await tx`select * from users where id = ${userId}`
       await audit(u.email, `Seller application: ${name}`, tx)
       return u
-    })
+    }))
     sendMail(out.email, 'Your VoxBazaar shop is being set up', mailLayout('Welcome, maker!', `<p>${name} is under review. Meanwhile, verify your identity, connect payouts and add products in <a href="${env.webUrl}/studio">My Shop Dashboard</a>.</p>`))
     if (newRefresh) return sessionResponse(ctx, out, newRefresh)
     // An authenticated buyer keeps the same revocable session; native clients retain their stored refresh token.

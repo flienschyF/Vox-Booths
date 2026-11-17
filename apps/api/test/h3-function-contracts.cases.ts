@@ -8,6 +8,8 @@ const queries: { text: string; values: any[] }[] = []
 let nextFunctionError: Error | undefined
 
 const DIGEST = 'a'.repeat(64)
+// What 0010 revokes from vb_app: any UPDATE/DELETE of shops, verifications or users, and user INSERTs that set role/staff/status.
+const FORBIDDEN_WRITE = /^(update (shops|verifications|users)\b|delete from (shops|verifications|users)\b|insert into users\b[^)]*\b(role|staff_role|status)\b)/
 const dbError = (sqlState: string, message: string, extra: Record<string, unknown> = {}) => Object.assign(new Error(message), { errno: sqlState, ...extra })
 const takeError = () => { const e = nextFunctionError; nextFunctionError = undefined; if (e) throw e }
 
@@ -16,7 +18,10 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
   if (!text || text === "p.status = 'published' and s.status = 'approved'") return { fragment: text }
   queries.push({ text, values })
   let result: any[]
-  if (/^(update|insert into|delete from) (shops|verifications|users)\b/.test(text)) throw new Error(`Direct write is forbidden after 0010: ${text}`)
+  if (FORBIDDEN_WRITE.test(text)) throw new Error(`Direct write is forbidden after 0010: ${text}`)
+  else if (text.startsWith('select 1 from shops where slug =') || text.startsWith('select 1 from users where email =')) result = []
+  else if (text.startsWith('insert into users(id,email,password_hash,full_name)')) { users.set(values[0], { id: values[0], email: values[1], full_name: values[3], role: 'buyer', staff_role: null, shop_id: null, status: 'active' }); result = [] }
+  else if (text.startsWith('select * from issue_verified_login(')) { takeError(); result = [{ session_id: 'fixture-session', refresh_token: 'refresh-fixture' }] }
   else if (text.startsWith('select auth_session_active(')) result = [{ active: values[1] === 'fixture-session' && users.get(values[0])?.status === 'active' }]
   else if (/^select \* from users where id ?=/.test(text)) result = users.has(values[0]) ? [users.get(values[0])] : []
   else if (text.startsWith('select set_user_status(')) { takeError(); users.get(values[1]).status = values[2]; result = [{ set_user_status: null }] }
@@ -33,7 +38,7 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
     result = [{ shop_id: s.id, shop_status: s.status, shop_status_reason: s.status_reason, shop_featured: s.featured }]
   }
   else if (text.startsWith('select verification_status from submit_verification(')) { takeError(); result = [{ verification_status: 'submitted' }] }
-  else if (text.startsWith('select id, role from users where email =')) { const u = [...users.values()].find(x => x.email === values[0]); result = u ? [{ id: u.id, role: u.role }] : [] }
+  else if (text.startsWith('select id, role, status from users where email =')) { const u = [...users.values()].find(x => x.email === values[0]); result = u ? [{ id: u.id, role: u.role, status: u.status }] : [] }
   else if (text.startsWith('select user_id, enrollment_token from create_staff_user(')) {
     takeError()
     users.set(values[1], { id: values[1], email: values[2], full_name: values[4], role: 'admin', staff_role: values[5], shop_id: null, status: 'active' })
@@ -85,7 +90,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   console.error = originalError
-  expect(queries.filter(q => /^(update|insert into|delete from) (shops|verifications|users)\b/.test(q.text))).toEqual([])
+  expect(queries.filter(q => FORBIDDEN_WRITE.test(q.text))).toEqual([])
 })
 
 async function call(userId: string, method: string, path: string, body?: unknown, staff: 'header' | 'none' | 'origin-only' | 'cookie-no-origin' = 'header') {
@@ -333,5 +338,69 @@ describe('U1 PATCH /api/admin/users: enrollment token and contract error mapping
     const res = await call('admin-super', 'PATCH', '/api/admin/users/buyer-a', promote)
     expect(res.status).toBe(500)
     expect(logged.join('\n')).toContain('users_staff_role_matches_role'); expect(logged.join('\n')).not.toContain('secret-row-detail')
+  })
+})
+
+describe('S3 strict review inputs', () => {
+  test.each([
+    [{ featured: 'false' }, 'featured'], [{ featured: 1 }, 'featured'], [{ featured: 'true' }, 'featured'],
+    [{ status: 123 }, 'status'], [{ status: '' }, 'status'], [{ status: 'APPROVED' }, 'status'],
+  ] as const)('%p is refused with 422 on %s before any database function', async (body, field) => {
+    const res = await call('admin-mod', 'PATCH', '/api/admin/sellers/shop-a', body)
+    expect(res.status).toBe(422); expect(res.json.error.details[0].field).toBe(field); expect(calls('review_shop')).toEqual([])
+  })
+  test('featured false is passed as a real false', async () => {
+    const res = await call('admin-mod', 'PATCH', '/api/admin/sellers/shop-a', { featured: false })
+    expect(res.status).toBe(200); expect(calls('review_shop')[0].values[4]).toBe(false)
+  })
+  test('null status and featured mean unchanged: no database function is called', async () => {
+    const res = await call('admin-mod', 'PATCH', '/api/admin/sellers/shop-a', { status: null, featured: null })
+    expect(res.status).toBe(200); expect(calls('review_shop')).toEqual([])
+  })
+})
+
+describe('T2 promoting a disabled account', () => {
+  test('is refused with 409 and a machine-readable reason, without calling set_staff_role', async () => {
+    users.get('buyer-a').status = 'disabled'
+    const res = await call('admin-super', 'POST', '/api/admin/staff', { email: 'buyer@example.test', staffRole: 'moderator', reason: 'Joins the moderation team' })
+    expect(res.status).toBe(409); expect(res.json.error.code).toBe('ACCOUNT_CONFLICT')
+    expect(res.json.error.details).toEqual([{ field: 'email', message: 'This account is disabled.', reason: 'ACCOUNT_DISABLED' }])
+    expect(calls('set_staff_role')).toEqual([]); expect(calls('create_staff_user')).toEqual([])
+  })
+})
+
+describe('T6 staff welcome mail', () => {
+  test('says a second factor is required, that the token comes privately, and never contains the token', async () => {
+    await call('admin-super', 'POST', '/api/admin/staff', { email: 'ops@example.test', fullName: 'Ops Lead', staffRole: 'support', password: 'Opsteam2026' })
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    const body = String((sendMail.mock.calls[0] as any[])[2])
+    expect(body).toContain('second factor'); expect(body).toContain('never sends it by email'); expect(body).toContain('temporary password you were given')
+    expect(body).not.toContain('then change it'); expect(body).not.toContain('enroll-secret')
+  })
+})
+
+describe('R2 A1 redacted logging for POST /api/seller/applications', () => {
+  const apply = { shopName: 'Chesapeake Candle Co', category: 'Home & living', city: 'Annapolis', state: 'MD', fullName: 'Sam Rivera', email: 'sam@example.test', password: 'Candles2026' }
+  const post = async () => {
+    const res = await handle(new Request('http://api.test/api/seller/applications', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(apply) }))
+    return { status: res.status, json: await res.json() as any }
+  }
+  test('an unexpected failure is a generic 500; the log has no row detail, hash or parameters', async () => {
+    nextFunctionError = dbError('23514', 'new row for relation "users" violates check constraint "users_password_hash_format"',
+      { detail: 'Failing row contains (usr_fixture, sam@example.test, $argon2id$v=19$m=65536,t=2,p=1$c2FsdA$ZGlnZXN0, Sam Rivera)', constraint: 'users_password_hash_format', parameters: ['$argon2id$v=19$secret'] })
+    const res = await post()
+    expect(res.status).toBe(500); expect(JSON.stringify(res.json)).not.toContain('argon2id')
+    const log = logged.join('\n')
+    expect(log).toContain('seller_application_error'); expect(log).toContain('users_password_hash_format')
+    for (const leak of ['argon2id', 'Failing row', 'sam@example.test', 'parameters']) expect(log).not.toContain(leak)
+  })
+  test.each([
+    [409, 'ACCOUNT_CONFLICT', dbError('23505', 'duplicate key value violates unique constraint "users_email_key"', { detail: 'Key (email)=(sam@example.test) already exists.' })],
+    [429, 'RATE_LIMITED', dbError('42501', 'VBX_LOCKED: too many failed sign-ins; try again later')],
+    [503, 'AUTH_UNAVAILABLE', dbError('42501', 'permission denied for function issue_verified_login')],
+  ] as const)('maps to %d %s without logging the error', async (status, code, error) => {
+    nextFunctionError = error
+    const res = await post()
+    expect(res.status).toBe(status); expect(res.json.error.code).toBe(code); expect(logged.join('\n')).not.toContain('sam@example.test')
   })
 })
