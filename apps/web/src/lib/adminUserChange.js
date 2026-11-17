@@ -10,17 +10,14 @@ export async function saveAdminUserChange(update,id,patch,value) {
 export const adminUserChangeSignInPath='/login?next='+encodeURIComponent('/admin/users')
 export const SELLER_CANNOT_BE_STAFF='Seller accounts cannot be staff. Use a separate staff email.'
 export const KEEP_ONE_SUPER_ADMIN='Keep at least one active Super Admin with a confirmed second factor. Add or enable another Super Admin first.'
-// The API answers ACCOUNT_CONFLICT for both VBX_IS_SELLER and VBX_LAST_SUPER_ADMIN; the attempted change tells them apart.
-function conflictMessage(change) {
- const body=change?.body||{},user=change?.user||{}
- if(user.role==='seller'&&body.staffRole)return SELLER_CANNOT_BE_STAFF
- if(user.staffRole==='super_admin'&&(('staffRole' in body&&body.staffRole!=='super_admin')||body.status==='disabled'))return KEEP_ONE_SUPER_ADMIN
- return'This account change conflicts with the current account state. Review the account and try again.'
-}
-export function adminUserChangeError(error,change) {
+export const ACCOUNT_DISABLED_MESSAGE='This account is disabled. Re-enable it in Users before giving it staff access.'
+// ACCOUNT_CONFLICT covers several causes; the API names the cause in details[].reason.
+const CONFLICT_MESSAGES={IS_SELLER:SELLER_CANNOT_BE_STAFF,LAST_SUPER_ADMIN:KEEP_ONE_SUPER_ADMIN,ACCOUNT_DISABLED:ACCOUNT_DISABLED_MESSAGE}
+export function conflictReason(error){return error?.details?.find(d=>d?.reason)?.reason}
+export function adminUserChangeError(error) {
  if(error?.status===401)return{message:'Your staff session expired. Sign in again before saving.',signIn:true}
  if(error?.status===403)return{message:'You do not have permission to make this change.'}
- if(error?.status===409&&error?.code==='ACCOUNT_CONFLICT')return{message:conflictMessage(change)}
+ if(error?.status===409&&error?.code==='ACCOUNT_CONFLICT')return{message:CONFLICT_MESSAGES[conflictReason(error)]||'This account change conflicts with the current account state. Review the account and try again.'}
  if(error?.status===422&&error.details?.some(d=>d.field==='staffRole'))return{message:'Choose a valid staff role.'}
  if(error?.status===422)return{reason:error.details?.find(d=>d.field==='reason')?.message||'Check the reason and try again.'}
  if(error?.status===503)return{message:'Account changes are temporarily unavailable. Please try again later.'}

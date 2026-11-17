@@ -25,8 +25,8 @@ const REVIEW_SHOP_ERRORS: ContractErrors = {
 const STAFF_ACCOUNT_ERRORS: ContractErrors = {
   ...STAFF_SESSION_ERRORS,
   '42501:VBX_SELF_CHANGE': { status: 403, code: 'FORBIDDEN', message: 'You cannot change your own staff role.' },
-  '23514:VBX_IS_SELLER': { status: 409, code: 'ACCOUNT_CONFLICT', message: 'Seller accounts cannot be staff. Use a separate staff email.' },
-  '23514:VBX_LAST_SUPER_ADMIN': { status: 409, code: 'ACCOUNT_CONFLICT', message: 'Keep at least one active Super Admin.' },
+  '23514:VBX_IS_SELLER': { status: 409, code: 'ACCOUNT_CONFLICT', message: 'Seller accounts cannot be staff. Use a separate staff email.', reason: 'IS_SELLER', detailField: 'email' },
+  '23514:VBX_LAST_SUPER_ADMIN': { status: 409, code: 'ACCOUNT_CONFLICT', message: 'Keep at least one active Super Admin.', reason: 'LAST_SUPER_ADMIN', detailField: 'staffRole' },
   '22023:VBX_REASON_REQUIRED': { status: 422, code: 'VALIDATION_ERROR', field: 'reason', message: 'A valid reason (5–500 characters) is required.' },
   '22023:VBX_INVALID': { status: 422, code: 'VALIDATION_ERROR', field: 'staffRole', message: 'Choose a role' },
   'P0002:VBX_NOT_FOUND': { status: 404, code: 'NOT_FOUND', message: 'User not found' },
@@ -209,9 +209,13 @@ export function adminRoutes(r: Router) {
     if (staffRole !== undefined) await requirePermission(ctx, 'staff:manage')
     if (status !== undefined && !['active','disabled'].includes(status)) invalid([{field:'status',message:'Invalid status'}])
     if (staffRole !== undefined && staffRole !== null && !['super_admin','support','moderator'].includes(staffRole)) invalid([{field:'staffRole',message:'Invalid staff role'}])
+    const target = staffRole !== undefined ? 'staffRole' : 'status'
     const errors: ContractErrors = {
       ...USER_CHANGE_ERRORS,
-      '22023:VBX_INVALID': { status: 422, code: 'VALIDATION_ERROR', field: staffRole !== undefined ? 'staffRole' : 'status', message: staffRole !== undefined ? 'Invalid staff role' : 'Invalid status' },
+      '22023:VBX_INVALID': { status: 422, code: 'VALIDATION_ERROR', field: target, message: staffRole !== undefined ? 'Invalid staff role' : 'Invalid status' },
+      // Same code, status and message as before; details[].reason lets clients tell the two conflicts apart.
+      '23514:VBX_IS_SELLER': { ...USER_CHANGE_ERRORS['23514:VBX_IS_SELLER'], reason: 'IS_SELLER', detailField: target },
+      '23514:VBX_LAST_SUPER_ADMIN': { ...USER_CHANGE_ERRORS['23514:VBX_LAST_SUPER_ADMIN'], reason: 'LAST_SUPER_ADMIN', detailField: target },
     }
     const { user, enrollmentToken } = await callContract('user_change_error', errors, () => sql.begin(async tx => {
       if (status !== undefined) await tx`select set_user_status(${credential},${ctx.params.id},${status},${String(reason || '')})`

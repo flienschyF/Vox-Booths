@@ -12,6 +12,7 @@ export async function callContract<T>(event: string, errors: ContractErrors, run
     if (error instanceof ApiError) throw error
     const known = contractError(error, errors)
     if (known?.field) invalid([{ field: known.field, message: known.message }])
+    if (known?.reason) fail(known.status, known.code, known.message, [{ field: known.detailField ?? '', message: known.message, reason: known.reason }])
     if (known) fail(known.status, known.code, known.message)
     console.error(JSON.stringify({ event, ...redactedDatabaseError(error) }))
     return fail(500, 'INTERNAL', 'Something went wrong on our side. Please try again.')

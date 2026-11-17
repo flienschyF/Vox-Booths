@@ -62,7 +62,7 @@ function EnrollmentTokenDialog({ enrollment, onClose }) {
 }
 function AdminUserChangeModal({ change, onClose, onDone }) {
  const [reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(null),[attempted,setAttempted]=useState(false),locked=useRef(false)
- const local=validateAdminReason(reason),failure=error?adminUserChangeError(error,change):{},field=failure.reason||(attempted?local:null)
+ const local=validateAdminReason(reason),failure=error?adminUserChangeError(error):{},field=failure.reason||(attempted?local:null)
  const confirm=async()=>{setAttempted(true);if(locked.current||local)return;locked.current=true;setBusy(true);setError(null);try{onDone(await saveAdminUserChange(api.admin.updateUser,change.user.id,change.body,reason))}catch(e){setError(e)}finally{locked.current=false;setBusy(false)}}
  return <ConfirmModal title="Confirm user change" detail={`Update ${change.user.email}. This reason is recorded in the audit log.`} confirmLabel={busy?'Saving…':'Save change'} confirmDisabled={busy||!!local} cancelDisabled={busy} onConfirm={confirm} onClose={()=>{if(!locked.current)onClose()}}>
   <div className="vb-modal-field"><label htmlFor="admin-user-change-reason">Reason</label><textarea id="admin-user-change-reason" value={reason} onChange={e=>{setReason(e.target.value);setError(null)}} onBlur={()=>setAttempted(true)} minLength={5} maxLength={500} rows={3} required aria-invalid={!!field} aria-describedby={field?'admin-change-reason-error':undefined}/></div>
@@ -73,10 +73,11 @@ function AdminUserChangeModal({ change, onClose, onDone }) {
 }
 function AddStaffModal({ onClose, onDone }) {
   const [f, setF] = useState({ email: '', fullName: '', staffRole: 'support', password: '', reason: '' }), [error, setError] = useState(null), [attempted, setAttempted] = useState(false), [busy, setBusy] = useState(false)
-  const errs = fieldErrors(error), localReason = validateAdminReason(f.reason)
+  // Only 422 details are field errors; a 409's details name its cause (details[].reason), not a form field.
+  const errs = error?.status === 422 ? fieldErrors(error) : {}, localReason = validateAdminReason(f.reason)
   const reasonError = errs.reason || (attempted ? localReason : null)
-  // 409s carry clear, distinct API messages (seller account, last Super Admin, email taken); 401/403/503 use the staff copy.
-  const general = error && !Object.keys(errs).length ? (error.status === 409 ? { message: error.message } : [401, 403, 503].includes(error.status) ? adminUserChangeError(error) : null) : null
+  const general = error && !Object.keys(errs).length ? (error.status === 409 ? (error.code === 'ACCOUNT_CONFLICT' ? adminUserChangeError(error) : { message: error.message })
+    : [401, 403, 503].includes(error.status) ? adminUserChangeError(error) : null) : null
   const confirm = async () => {
     setAttempted(true); if (localReason || busy) return
     setBusy(true); setError(null)

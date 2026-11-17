@@ -404,3 +404,25 @@ describe('R2 A1 redacted logging for POST /api/seller/applications', () => {
     expect(res.status).toBe(status); expect(res.json.error.code).toBe(code); expect(logged.join('\n')).not.toContain('sam@example.test')
   })
 })
+
+describe('promotion conflicts carry a machine-readable reason (same code and status)', () => {
+  const isSeller = () => dbError('23514', 'VBX_IS_SELLER: seller accounts cannot be staff')
+  const lastSuper = () => dbError('23514', 'VBX_LAST_SUPER_ADMIN: keep at least one active Super Admin with a second factor')
+  test.each([['IS_SELLER', isSeller, 'email'], ['LAST_SUPER_ADMIN', lastSuper, 'staffRole']] as const)('POST /api/admin/staff: %s', async (reason, error, field) => {
+    nextFunctionError = error()
+    const res = await call('admin-super', 'POST', '/api/admin/staff', { email: 'buyer@example.test', staffRole: 'moderator', reason: 'Joins the moderation team' })
+    expect(res.status).toBe(409); expect(res.json.error.code).toBe('ACCOUNT_CONFLICT')
+    expect(res.json.error.details).toEqual([{ field, message: res.json.error.message, reason }])
+  })
+  test.each([['IS_SELLER', isSeller], ['LAST_SUPER_ADMIN', lastSuper]] as const)('PATCH /api/admin/users: %s, existing message kept', async (reason, error) => {
+    nextFunctionError = error()
+    const res = await call('admin-super', 'PATCH', '/api/admin/users/buyer-a', { staffRole: 'moderator', reason: 'Joins the moderation team' })
+    expect(res.status).toBe(409); expect(res.json.error.code).toBe('ACCOUNT_CONFLICT'); expect(res.json.error.message).toBe('This account change is not allowed.')
+    expect(res.json.error.details).toEqual([{ field: 'staffRole', message: 'This account change is not allowed.', reason }])
+  })
+  test('a status change hitting LAST_SUPER_ADMIN reports the status field', async () => {
+    nextFunctionError = lastSuper()
+    const res = await call('admin-super', 'PATCH', '/api/admin/users/admin-support', { status: 'disabled', reason: 'Leaves the company' })
+    expect(res.status).toBe(409); expect(res.json.error.details[0]).toMatchObject({ field: 'status', reason: 'LAST_SUPER_ADMIN' })
+  })
+})

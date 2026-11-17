@@ -9,7 +9,8 @@ export function databaseErrorCode(error:unknown):string|undefined {
  const message=(error as any)?.message
  return typeof message==='string'?/^VBX_[A-Z_]+/.exec(message)?.[0]:undefined
 }
-export interface ContractError{status:number;code:string;message:string;field?:string}
+/** `field` = a 422 field error. `reason` (+ `detailField`) = a machine-readable cause sent in `details` with any status. */
+export interface ContractError{status:number;code:string;message:string;field?:string;reason?:string;detailField?:string}
 export type ContractErrors=Record<string,ContractError>
 const MISSING_GRANT:ContractError={status:503,code:'AUTH_UNAVAILABLE',message:'This action is temporarily unavailable. Please try again.'}
 /**
