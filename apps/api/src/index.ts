@@ -6,6 +6,7 @@ import { orderRoutes } from './routes/orders'
 import { sellerRoutes } from './routes/seller'
 import { adminRoutes } from './routes/admin'
 import { miscRoutes } from './routes/misc'
+import { logUnhandledError } from './lib/error-log'
 
 export const router = new Router()
 for (const register of [authRoutes, catalogRoutes, orderRoutes, sellerRoutes, adminRoutes, miscRoutes]) register(router)
@@ -36,7 +37,7 @@ export async function handle(req: Request, server?: { requestIP(r: Request): { a
   } catch (e: any) {
     if (e instanceof SyntaxError) return json(400, { error: { code: 'BAD_JSON', message: 'Invalid JSON body' } }, cors)
     if (e instanceof ApiError) return json(e.status, { error: { code: e.code, message: e.message, ...(e.details ? { details: e.details } : {}) } }, cors)
-    console.error(`[error] ${req.method} ${url.pathname}`, e)
+    logUnhandledError(req.method, url.pathname, e)
     return json(500, { error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' } }, cors)
   }
 }
