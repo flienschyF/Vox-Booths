@@ -1,5 +1,6 @@
 import { loadDatabaseConfig } from './database-config'
 import { isObviousWeakSecret } from './credential-strength'
+import { parseTrustedProxyHops } from './client-ip'
 const list = (v?: string) => (v || '').split(',').map((s) => s.trim()).filter(Boolean)
 
 // Only an explicit NODE_ENV of development or test counts as local. Anything else, including an unset
@@ -35,6 +36,9 @@ export function loadEnv(e: Record<string, string | undefined> = process.env) {
     else if (!local && url.protocol !== 'https:') problems.push(`CORS_ORIGINS must use https outside local development${where}`)
   }
 
+  const trustedProxyHops = parseTrustedProxyHops(e.TRUSTED_PROXY_HOPS)
+  if (trustedProxyHops === null) problems.push('TRUSTED_PROXY_HOPS must be a whole number, 0 or greater')
+
   const secureRaw = e.COOKIE_SECURE?.trim().toLowerCase()
   if (secureRaw && !['true', 'false'].includes(secureRaw)) problems.push('COOKIE_SECURE must be true or false')
   const cookieSecure = secureRaw ? secureRaw === 'true' : !local
@@ -60,6 +64,7 @@ export function loadEnv(e: Record<string, string | undefined> = process.env) {
     refreshTtlSec: 30 * 24 * 3600,
     cookieSecure,
     cookieSameSite: cookieSameSite!,
+    trustedProxyHops: trustedProxyHops!,
     stripeSecretKey: e.STRIPE_SECRET_KEY || '',
     stripeWebhookSecret: e.STRIPE_WEBHOOK_SECRET || '',
     paymentSafetyEnabled: e.PAYMENT_SAFETY_ENABLED === 'true',
