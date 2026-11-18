@@ -108,7 +108,7 @@ All calls use bound parameters with explicit casts matching the function signatu
 | Enrollment token | • Returned once, to the Super Admin, in the `POST /api/admin/staff` response (and, since PR #72 `552ab35`, in the `PATCH /api/admin/users/:id` promotion response).<br>• Sent with `Cache-Control: no-store` (new opt-in `ctx.noStore`).<br>• Never mailed or logged (tested).<br>• The welcome mail contains no token. Since PR #72 `9c1ef5c` (T6) it says that a second factor is required and that the token is handed over privately |
 
 **Behaviour changes, each required by the contract or by security:**
-1. **A disabled account is not re-enabled by promotion.** The old route set `status='active'`; the owner policy in 0008 is "no automatic reactivation". Since PR #72 `9c1ef5c` (T2) the API refuses such a promotion with 409 `ACCOUNT_CONFLICT` (`details[].reason` `ACCOUNT_DISABLED`) and never calls `set_staff_role`. This follows the Database team's recommendation and **awaits owner confirmation (D4)**.
+1. **A disabled account is not re-enabled by promotion.** The old route set `status='active'`; the owner policy in 0008 is "no automatic reactivation". Since PR #72 `9c1ef5c` (T2) the API refuses such a promotion with 409 `ACCOUNT_CONFLICT` (`details[].reason` `ACCOUNT_DISABLED`) and never calls `set_staff_role`. **Owner decision D4/T2 (2026-11-17): confirmed.** See §9 for the one route still open.
 2. **Approving a shop whose verification is `submitted` now requires the digest** the reviewer saw. Without it the request returns 409.
 3. **A seller can no longer overwrite verified INFORM data.** The request now returns 409 instead of silently replacing the data.
 4. **Seller-review and staff audit rows come from the database functions** (actor = the staff session's email), not from `audit()` in the API, so there are no duplicates.
@@ -166,7 +166,7 @@ All calls use bound parameters with explicit casts matching the function signatu
 | Backend | **H2:** enrollment routes for `staff_mfa_begin` / `staff_mfa_confirm`, plus the page | Open. The enrollment token cannot be used yet, so new staff cannot sign in |
 | Backend | `PATCH /api/admin/users` discarded the `enrollment_token` that `set_staff_role` returns when it promotes a buyer | **Done in PR #72** (`552ab35`) |
 | Backend | Optional: add `has_function_privilege` for the four functions to `assertAuthSchema` (handoff §5) | Open. A missing grant is found at the first request (it answers 503), not at startup |
-| Owner (policy M8) | **Mailing enrollment tokens is an owner policy decision, not a database blocker.**<br>• The database outbox (`mail_outbox.template`) only allows `password_reset` mail.<br>• The API has its own mail path (Resend, `lib/services.ts` `sendMail`), so it could send a token without any database change.<br>• The current decision is **NO**: tokens are handed over privately, out of band (handoff §4).<br>• A database migration (a new outbox template) is needed only if token delivery must be audited through the outbox | Tokens are handed over privately until the owner decides otherwise |
+| Owner (decided, D5/M8) | **Decided 2026-11-17: enrollment tokens are never emailed.** This was an owner policy decision, not a database blocker.<br>• The database outbox (`mail_outbox.template`) only allows `password_reset` mail.<br>• The API has its own mail path (Resend, `lib/services.ts` `sendMail`), so it could send a token without any database change.<br>• The decision is **NO**: the Super Admin hands tokens over privately, out of band (handoff §4).<br>• A database migration (a new outbox template) is needed only if token delivery must be audited through the outbox | Closed: tokens are handed over privately |
 | Database / Backend | Re-pin `pr62-auth.json` to the reviewed candidates (M2), then a real-database H3 test on approved disposable PG17.11 | No behavioural database evidence |
 | Security / Owner | Authorize the disposable PG17.11 run | — |
 
@@ -176,7 +176,7 @@ All calls use bound parameters with explicit casts matching the function signatu
 | --- | --- |
 | H3a, shop review and featuring | **PARTIALLY CLOSED.** Backend and frontend (PR #72) done; tested offline and against the mock API. No PG17 evidence |
 | H3b, seller verification | **CLOSED at backend/offline level.** PG17 behavioural evidence is pending |
-| H3c, staff creation and promotion | **PARTIALLY CLOSED.** Backend and frontend done (PR #72). Waits for H2 enrollment routes. T2 waits for owner confirmation (D4). Token mailing is an owner policy decision (M8), currently NO |
+| H3c, staff creation and promotion | **PARTIALLY CLOSED.** Backend and frontend done (PR #72). Waits for H2 enrollment routes. T2 is confirmed (D4) but still open on `PATCH /api/admin/users/:id` (§9). Tokens are never emailed (D5/M8) |
 | H3d, tests | **PARTIALLY CLOSED.** Offline behavioural and mock-backed e2e coverage, with negative controls. The PostgreSQL integration test is blocked by the Revision 3 fixture |
 
 | Gate | Decision |
@@ -204,7 +204,7 @@ All calls use bound parameters with explicit casts matching the function signatu
 | --- | --- |
 | `552ab35` | `PATCH /api/admin/users/:id` returns the enrollment token once (`no-store`), and maps errors by contract: 401 `STAFF_REAUTH`, 503 for a missing grant, 403 `VBX_FORBIDDEN`. `VBX_INVALID` is reported on `staffRole` / `status` (DB notes U1, U2) |
 | `75dc54c` | Frontend: approval digest and stale-digest reload; required staff Reason field; one-time token dialog; already-verified message |
-| `9c1ef5c` | **S3:** strict review inputs.<br>**T2:** 409 for promoting a disabled account (awaits owner confirmation, D4).<br>**T6:** welcome-mail text.<br>**R2 A1:** redacted logging for `POST /api/seller/applications` |
+| `9c1ef5c` | **S3:** strict review inputs.<br>**T2:** 409 for promoting a disabled account (confirmed, D4).<br>**T6:** welcome-mail text.<br>**R2 A1:** redacted logging for `POST /api/seller/applications` |
 | `3ffa249` | Promotion 409s add `details[].reason` (`IS_SELLER`, `LAST_SUPER_ADMIN`). Same code and status as before |
 | `4327b1a` | Mock-backed e2e for the H3 admin flows. `.vb-dash-table-wrap` gets `position: relative`, because an absolutely positioned screen-reader table header widened phone layouts |
 | this commit | **S3 strict null rule (DB Addendum 1 §A4):** only an absent field means unchanged; `null` and every non-boolean `featured` / non-listed `status` → 422.<br>**Token dialog:** a single "I’ve saved it" button; Esc and a backdrop click close it the same way and discard the token.<br>**Report clean-up:** O1–O3 |
@@ -214,3 +214,11 @@ All calls use bound parameters with explicit casts matching the function signatu
 - `status` accepts one of `approved`, `rejected`, `suspended`, `pending`. `null` or anything else is a 422.
 - An absent field is unchanged.
 - Marketplace Admin never sends `null` for either field (`apps/web/src/admin/Sellers.tsx`, the only caller).
+
+## 9. Owner decisions of 2026-11-17
+
+| Decision | Meaning | State in PR #72 |
+| --- | --- | --- |
+| **D4 / T2: confirmed** | Promoting a disabled account answers 409 `ACCOUNT_CONFLICT` (`details[].reason` `ACCOUNT_DISABLED`), before `set_staff_role` and with no welcome mail | **Done** for `POST /api/admin/staff` (`9c1ef5c`). **Open** for `PATCH /api/admin/users/:id`: the owner decision sheet applies the same rule when that route sets a staff role on a disabled account, and the route does not check this yet |
+| **D5 / M8: NO** | Enrollment tokens are never emailed; the Super Admin hands them over privately | **Done.** Tokens are shown once, never mailed or logged |
+| **S4: confirmed as implemented** | A review request with neither `status` nor `featured` answers 200 without calling `review_shop` | **Done** |
