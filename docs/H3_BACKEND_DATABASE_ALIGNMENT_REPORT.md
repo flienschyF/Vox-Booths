@@ -108,7 +108,7 @@ All calls use bound parameters with explicit casts matching the function signatu
 | Enrollment token | • Returned once, to the Super Admin, in the `POST /api/admin/staff` response (and, since PR #72 `552ab35`, in the `PATCH /api/admin/users/:id` promotion response).<br>• Sent with `Cache-Control: no-store` (new opt-in `ctx.noStore`).<br>• Never mailed or logged (tested).<br>• The welcome mail contains no token. Since PR #72 `9c1ef5c` (T6) it says that a second factor is required and that the token is handed over privately |
 
 **Behaviour changes, each required by the contract or by security:**
-1. **A disabled account is not re-enabled by promotion.** The old route set `status='active'`; the owner policy in 0008 is "no automatic reactivation". Since PR #72 `9c1ef5c` (T2) the API refuses such a promotion with 409 `ACCOUNT_CONFLICT` (`details[].reason` `ACCOUNT_DISABLED`) and never calls `set_staff_role`. **Owner decision D4/T2 (2026-11-17): confirmed.** See §9 for the one route still open.
+1. **A disabled account is not re-enabled by promotion.** The old route set `status='active'`; the owner policy in 0008 is "no automatic reactivation". Since PR #72 `9c1ef5c` (T2) the API refuses such a promotion with 409 `ACCOUNT_CONFLICT` (`details[].reason` `ACCOUNT_DISABLED`) and never calls `set_staff_role`. **Owner decision D4/T2 (2026-11-17): confirmed**, and enforced on both routes (§9).
 2. **Approving a shop whose verification is `submitted` now requires the digest** the reviewer saw. Without it the request returns 409.
 3. **A seller can no longer overwrite verified INFORM data.** The request now returns 409 instead of silently replacing the data.
 4. **Seller-review and staff audit rows come from the database functions** (actor = the staff session's email), not from `audit()` in the API, so there are no duplicates.
@@ -176,7 +176,7 @@ All calls use bound parameters with explicit casts matching the function signatu
 | --- | --- |
 | H3a, shop review and featuring | **PARTIALLY CLOSED.** Backend and frontend (PR #72) done; tested offline and against the mock API. No PG17 evidence |
 | H3b, seller verification | **CLOSED at backend/offline level.** PG17 behavioural evidence is pending |
-| H3c, staff creation and promotion | **PARTIALLY CLOSED.** Backend and frontend done (PR #72). Waits for H2 enrollment routes. T2 is confirmed (D4) but still open on `PATCH /api/admin/users/:id` (§9). Tokens are never emailed (D5/M8) |
+| H3c, staff creation and promotion | **PARTIALLY CLOSED.** Backend and frontend done (PR #72). Waits for H2 enrollment routes. T2 is confirmed (D4) and enforced on both routes (§9). Tokens are never emailed (D5/M8) |
 | H3d, tests | **PARTIALLY CLOSED.** Offline behavioural and mock-backed e2e coverage, with negative controls. The PostgreSQL integration test is blocked by the Revision 3 fixture |
 
 | Gate | Decision |
@@ -219,6 +219,6 @@ All calls use bound parameters with explicit casts matching the function signatu
 
 | Decision | Meaning | State in PR #72 |
 | --- | --- | --- |
-| **D4 / T2: confirmed** | Promoting a disabled account answers 409 `ACCOUNT_CONFLICT` (`details[].reason` `ACCOUNT_DISABLED`), before `set_staff_role` and with no welcome mail | **Done** for `POST /api/admin/staff` (`9c1ef5c`). **Open** for `PATCH /api/admin/users/:id`: the owner decision sheet applies the same rule when that route sets a staff role on a disabled account, and the route does not check this yet |
+| **D4 / T2: confirmed** | Promoting a disabled account answers 409 `ACCOUNT_CONFLICT` (`details[].reason` `ACCOUNT_DISABLED`), before `set_staff_role` and with no welcome mail | **Done** on `POST /api/admin/staff` (`9c1ef5c`) and on `PATCH /api/admin/users/:id`, where setting a staff role on a disabled account is refused before any database function runs. Removing staff access from a disabled account stays allowed |
 | **D5 / M8: NO** | Enrollment tokens are never emailed; the Super Admin hands them over privately | **Done.** Tokens are shown once, never mailed or logged |
 | **S4: confirmed as implemented** | A review request with neither `status` nor `featured` answers 200 without calling `review_shop` | **Done** |

@@ -210,6 +210,12 @@ export function adminRoutes(r: Router) {
     if (staffRole !== undefined) await requirePermission(ctx, 'staff:manage')
     if (status !== undefined && !['active','disabled'].includes(status)) invalid([{field:'status',message:'Invalid status'}])
     if (staffRole !== undefined && staffRole !== null && !['super_admin','support','moderator'].includes(staffRole)) invalid([{field:'staffRole',message:'Invalid staff role'}])
+    // D4/T2: a staff role is never set on a disabled account, even in the same request that re-enables it. Removing staff access stays allowed.
+    if (staffRole) {
+      const [account] = await sql`select status from users where id = ${ctx.params.id}`
+      if (account && account.status !== 'active') fail(409, 'ACCOUNT_CONFLICT', 'This account is disabled. Re-enable it in Users before giving it staff access.',
+        [{ field: 'staffRole', message: 'This account is disabled.', reason: 'ACCOUNT_DISABLED' }])
+    }
     const target = staffRole !== undefined ? 'staffRole' : 'status'
     const errors: ContractErrors = {
       ...USER_CHANGE_ERRORS,

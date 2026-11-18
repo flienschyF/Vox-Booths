@@ -24,6 +24,7 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
   else if (text.startsWith('select * from issue_verified_login(')) { takeError(); result = [{ session_id: 'fixture-session', refresh_token: 'refresh-fixture' }] }
   else if (text.startsWith('select auth_session_active(')) result = [{ active: values[1] === 'fixture-session' && users.get(values[0])?.status === 'active' }]
   else if (/^select \* from users where id ?=/.test(text)) result = users.has(values[0]) ? [users.get(values[0])] : []
+  else if (text.startsWith('select status from users where id =')) result = users.has(values[0]) ? [{ status: users.get(values[0]).status }] : []
   else if (text.startsWith('select set_user_status(')) { takeError(); users.get(values[1]).status = values[2]; result = [{ set_user_status: null }] }
   else if (text.startsWith('select staff_token_bound(')) result = [{ valid: values[1] === 'fixture-session' && values[2] === `staff-token-${values[0]}` }]
   else if (text.startsWith('select s.*, v.status as verification_status')) result = [...shops.values()].map(s => ({ ...s,
@@ -427,5 +428,44 @@ describe('promotion conflicts carry a machine-readable reason (same code and sta
     nextFunctionError = lastSuper()
     const res = await call('admin-super', 'PATCH', '/api/admin/users/admin-support', { status: 'disabled', reason: 'Leaves the company' })
     expect(res.status).toBe(409); expect(res.json.error.details[0]).toMatchObject({ field: 'status', reason: 'LAST_SUPER_ADMIN' })
+  })
+})
+
+describe('D4/T2 PATCH /api/admin/users: a staff role is never set on a disabled account', () => {
+  const promote = { staffRole: 'moderator', reason: 'Joins the moderation team' }
+  const statusCalls = () => queries.filter(q => q.text.startsWith('select set_user_status('))
+  test('promoting a disabled account is a 409 with reason ACCOUNT_DISABLED; no function runs', async () => {
+    users.get('buyer-a').status = 'disabled'
+    const res = await call('admin-super', 'PATCH', '/api/admin/users/buyer-a', promote)
+    expect(res.status).toBe(409); expect(res.json.error.code).toBe('ACCOUNT_CONFLICT')
+    expect(res.json.error.details).toEqual([{ field: 'staffRole', message: 'This account is disabled.', reason: 'ACCOUNT_DISABLED' }])
+    expect(calls('set_staff_role')).toEqual([]); expect(statusCalls()).toEqual([]); expect(transactions).toBe(0)
+    expect('enrollmentToken' in (res.json.data || {})).toBe(false)
+  })
+  test('re-enabling and promoting in one request is refused too, and the account stays disabled', async () => {
+    users.get('buyer-a').status = 'disabled'
+    const res = await call('admin-super', 'PATCH', '/api/admin/users/buyer-a', { ...promote, status: 'active' })
+    expect(res.status).toBe(409); expect(res.json.error.details[0].reason).toBe('ACCOUNT_DISABLED')
+    expect(statusCalls()).toEqual([]); expect(users.get('buyer-a').status).toBe('disabled')
+  })
+  test('changing the role of a disabled staff member is refused', async () => {
+    users.get('admin-support').status = 'disabled'
+    const res = await call('admin-super', 'PATCH', '/api/admin/users/admin-support', promote)
+    expect(res.status).toBe(409); expect(calls('set_staff_role')).toEqual([])
+  })
+  test('removing staff access from a disabled account stays allowed', async () => {
+    users.get('admin-support').status = 'disabled'
+    const res = await call('admin-super', 'PATCH', '/api/admin/users/admin-support', { staffRole: null, reason: 'Left the company' })
+    expect(res.status).toBe(200); expect(calls('set_staff_role')).toHaveLength(1)
+  })
+  test('re-enabling a disabled account without a role change stays allowed', async () => {
+    users.get('buyer-a').status = 'disabled'
+    const res = await call('admin-super', 'PATCH', '/api/admin/users/buyer-a', { status: 'active', reason: 'Appeal accepted' })
+    expect(res.status).toBe(200); expect(statusCalls()).toHaveLength(1)
+  })
+  test('an unknown account still reaches the database contract', async () => {
+    nextFunctionError = dbError('P0002', 'VBX_NOT_FOUND: user nobody')
+    const res = await call('admin-super', 'PATCH', '/api/admin/users/nobody', promote)
+    expect(res.status).toBe(404)
   })
 })

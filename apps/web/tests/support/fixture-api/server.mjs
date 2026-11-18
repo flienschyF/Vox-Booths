@@ -319,6 +319,7 @@ export function startFixtureApi({ port = 4000 } = {}) {
       if (!reasonOk(body.reason)) return send(invalid([{ field: 'reason', message: 'A valid reason (5–500 characters) is required.' }]))
       const [email, a] = Object.entries(ACCOUNTS).find(([, x]) => x.id === um[1]) || []
       if (!a) return send(err(404, 'NOT_FOUND', 'User not found'))
+      if (body.staffRole && a.status !== 'active') return conflict('ACCOUNT_DISABLED', 'staffRole')
       const c = takeConflict(); if (c) return send(err(409, 'ACCOUNT_CONFLICT', 'This account change is not allowed.', [{ field: body.staffRole !== undefined ? 'staffRole' : 'status', message: 'This account change is not allowed.', reason: c }]))
       return send(ok({ ...userDto(email), ...(body.status ? { status: body.status } : {}), ...(body.staffRole !== undefined ? { staffRole: body.staffRole } : {}) }))
     }
