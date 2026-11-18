@@ -57,7 +57,7 @@ function EnrollmentTokenDialog({ enrollment, onClose }) {
   return <div className="vb-modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
     <section className="vb-modal" role="alertdialog" aria-modal="true" aria-labelledby="enrollment-token-title" aria-describedby="enrollment-token-once">
       <h2 id="enrollment-token-title">Enrollment token</h2>
-      <p>Give this token to {enrollment.email} so they can set up their authenticator.</p>
+      <p>Give this token to {enrollment.email}. They enter it at <b>/staff-setup</b> to set up their authenticator.</p>
       <p id="enrollment-token-once"><strong>This token is shown only once.</strong></p>
       <div className="vb-modal-field"><label htmlFor="enrollment-token">Token</label>
         <div className="flex gap-2"><input id="enrollment-token" readOnly value={enrollment.token} onFocus={(e) => e.target.select()} autoComplete="off" spellCheck={false} className="min-w-0 flex-1 font-mono" />

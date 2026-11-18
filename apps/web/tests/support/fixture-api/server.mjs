@@ -20,6 +20,8 @@ const PRODUCTS = SEED_PRODUCTS.map((p) => ({ videoUrl: '', dimensions: '', moder
 
 // ---- Synthetic accounts. The password is a fixture string accepted for every account below; it is not a credential. ----
 export const FIXTURE_PASSWORD = 'fixture-only-Passw0rd'
+// Synthetic staff MFA enrollment values (routes/mfa.ts); none of them is a real credential.
+export const ENROLLMENT_FIXTURE = { token: 'fixture-setup-token-not-a-secret', secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', code: '123456', email: 'new.staff@example.com' }
 const account = (id, fullName, role, extra = {}) => ({ id, fullName, role, staffRole: null, shopId: null, status: 'active', ...extra })
 const ACCOUNTS = {
   'buyer.a@example.com': account('usr_fx_buyer_a', 'Avery Buyer', 'buyer'),
@@ -123,11 +125,11 @@ export function startFixtureApi({ port = 4000 } = {}) {
   const stats = { refresh: 0, refreshReuse: 0, refreshRejected: 0, logins: 0, logouts: 0 }
   let seq = 0
   // H3 contracts (routes/admin.ts, routes/seller.ts on feature/h3-*): verification digests, staff enrollment tokens, conflicts.
-  let digestVersions, conflictNext, verificationStatus, verifiedOnSubmit, enrollSeq
+  let digestVersions, conflictNext, verificationStatus, verifiedOnSubmit, enrollSeq, mfaEnrollment
   const reset = (s = 'seed') => {
     scenario = s; sellerEdits = null; versions = {}; noVersion = false; lastProductBody = null; orderEdits = {}; shopEdit = null; shippingEdit = null
     payoutOverride = null; adminShopEdits = {}; adminProductEdits = {}; failNext = []; reset3b(s)
-    digestVersions = {}; conflictNext = null; verificationStatus = 'verified'; verifiedOnSubmit = false; enrollSeq = 0
+    digestVersions = {}; conflictNext = null; verificationStatus = 'verified'; verifiedOnSubmit = false; enrollSeq = 0; mfaEnrollment = { begun: false, confirmed: false, wrong: 0 }
   }
   // Synthetic stand-in for verification_digest(data): changes whenever the submission changes (changeVerification).
   const digestOf = (shopId) => createHash('sha256').update(`fixture-verification:${shopId}:${digestVersions[shopId] || 0}`).digest('hex')
@@ -246,7 +248,7 @@ export function startFixtureApi({ port = 4000 } = {}) {
     if (key === 'GET /api/auth/me') return user ? send(ok(user)) : unauthenticated()
     if (key === 'POST /api/auth/password-reset') return send(ok({ sent: true }))
     // Signed-in areas answer 401 without a valid access token, so the client's refresh-and-retry path runs.
-    if (!user && (/^\/api\/(seller|admin)\//.test(path) || key === 'GET /api/orders' || key === 'GET /api/messages/threads')) return unauthenticated()
+    if (!user && !path.startsWith('/api/admin/mfa/') && (/^\/api\/(seller|admin)\//.test(path) || key === 'GET /api/orders' || key === 'GET /api/messages/threads')) return unauthenticated()
 
     // ---- Buyer orders ----
     if (key === 'GET /api/orders') return send(ok(BUYER_ORDERS.filter((o) => o.buyerId === user.id).map(stripKey)))
@@ -293,6 +295,26 @@ export function startFixtureApi({ port = 4000 } = {}) {
       if (body.status === 'removed' && !String(body.reason || '').trim()) return send(invalid([{ field: 'reason', message: 'Give a reason the seller will see' }]))
       adminProductEdits[am[2]] = { status: body.status, moderationReason: String(body.reason || '') }
       return send(ok(adminProducts().find((p) => p.id === am[2]) || {}))
+    }
+
+    // ---- Staff MFA enrollment (rules mirror routes/mfa.ts: body-only token, no-store, 5 wrong codes per token) ----
+    if (path.startsWith('/api/admin/mfa/') && req.method === 'POST') {
+      const reply = (r) => send(r, { 'Cache-Control': 'no-store' }), E = ENROLLMENT_FIXTURE
+      const badToken = () => reply(err(400, 'INVALID_TOKEN', 'This enrollment token is invalid, expired or already used. Ask your Super Admin for a new one.'))
+      if (url.search) return reply(err(400, 'TOKEN_IN_URL', 'Send the enrollment token in the request body, never in the URL.'))
+      if (path === '/api/admin/mfa/begin') {
+        if (body.token !== E.token || mfaEnrollment.begun) return badToken()
+        mfaEnrollment.begun = true
+        return reply([201, { data: { secret: E.secret, otpauthUri: `otpauth://totp/VoxBazaar:${E.email}?secret=${E.secret}&issuer=VoxBazaar&algorithm=SHA1&digits=6&period=30` }, meta: {} }])
+      }
+      if (path === '/api/admin/mfa/confirm') {
+        if (!/^[0-9]{6}$/.test(String(body.code))) return reply(invalid([{ field: 'code', message: 'Enter the 6-digit code from your authenticator app' }]))
+        if (mfaEnrollment.wrong >= 5) return reply(err(429, 'RATE_LIMITED', 'Too many attempts. Please wait 15 minutes and try again.'))
+        if (body.token !== E.token || !mfaEnrollment.begun || mfaEnrollment.confirmed) return badToken()
+        if (body.code !== E.code) { mfaEnrollment.wrong++; return reply(invalid([{ field: 'code', message: 'That code is not valid. Check your authenticator app and try again.' }])) }
+        mfaEnrollment.confirmed = true
+        return reply([201, { data: { enrolled: true }, meta: {} }])
+      }
     }
 
     // ---- Staff accounts (rules mirror routes/admin.ts on feature/h3-*; enrollment tokens are synthetic) ----

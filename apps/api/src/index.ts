@@ -13,7 +13,8 @@ for (const register of [authRoutes, catalogRoutes, orderRoutes, sellerRoutes, ad
 
 export async function handle(req: Request, server?: { requestIP(r: Request): { address: string } | null }): Promise<Response> {
   const url = new URL(req.url)
-  const cors = corsHeaders(req.headers.get('origin'))
+  // Staff MFA enrollment carries credentials: no response on these paths may be cached, errors included.
+  const cors = { ...corsHeaders(req.headers.get('origin')), ...(url.pathname.startsWith('/api/admin/mfa/') ? { 'Cache-Control': 'no-store' } : {}) }
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
   try {
     const hit = router.match(req.method, url.pathname)

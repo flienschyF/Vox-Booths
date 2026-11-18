@@ -12,6 +12,7 @@ import { env } from '../lib/env'
 import { loadOrder } from './orders'
 import { refundVendorOrder } from './seller'
 import { toReview } from './catalog'
+import { mfaRoutes } from './mfa'
 
 const SHOP_STATUSES = ['approved', 'rejected', 'suspended', 'pending']
 const STAFF_ROLES = ['super_admin', 'support', 'moderator']
@@ -55,6 +56,7 @@ async function boundStaffCredential(ctx: Ctx, me: { id: string }) {
 }
 
 export function adminRoutes(r: Router) {
+  mfaRoutes(r)
   r.get('/api/admin/stats', async (ctx) => {
     const me = await requirePermission(ctx, 'stats:read')
     const [o] = await sql`select count(*)::int as orders, coalesce(sum(items_cents),0)::int as gmv from orders where payment->>'status' = 'paid'`

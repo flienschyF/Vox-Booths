@@ -13,7 +13,8 @@ import { FIXTURE_PASSWORD, startFixtureApi } from '../support/fixture-api/server
 const authSessions = JSON.parse(readFileSync(new URL('./auth-sessions.additive.json', import.meta.url), 'utf8'))
 const SRC = fileURLToPath(new URL('../../src/', import.meta.url))
 const source = (p) => readFileSync(join(SRC, p), 'utf8')
-const routeMatchers = [...backendRoutes.routes, ...checkoutSafety.routes].map((r) => { const [method, path] = r.split(' '); return { route: r, method, re: new RegExp('^' + path.replace(/:[^/]+/g, '[^/]+') + '$') } })
+const staffMfa = JSON.parse(readFileSync(new URL('./staff-mfa.additive.json', import.meta.url), 'utf8'))
+const routeMatchers = [...backendRoutes.routes, ...checkoutSafety.routes, ...staffMfa.routes].map((r) => { const [method, path] = r.split(' '); return { route: r, method, re: new RegExp('^' + path.replace(/:[^/]+/g, '[^/]+') + '$') } })
 const matchRoute = (method, path) => routeMatchers.find((r) => r.method === method && r.re.test(path))
 
 /** Every API call the web client makes: http.<verb>('path' + id) or `template/${id}`, plus the client's own refresh. */
