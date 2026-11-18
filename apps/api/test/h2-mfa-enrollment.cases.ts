@@ -52,7 +52,7 @@ mock.module('../src/lib/services', () => ({
 }))
 globalThis.fetch = forbiddenExternal as unknown as typeof fetch
 const { handle } = await import('../src/index')
-const { resetMfaEnrollmentState } = await import('../src/lib/mfa-enrollment-state')
+const { MAX_ENTRIES, releaseCodeAttempt, reserveCodeAttempt, resetMfaEnrollmentState, tokenKey } = await import('../src/lib/mfa-enrollment-state')
 
 const logged: string[] = []
 const original = { error: console.error, log: console.log, warn: console.warn }
@@ -214,4 +214,46 @@ describe('nothing secret reaches the logs', () => {
     expect(log).toContain('staff_mfa_secret_size')
     for (const secret of [TOKEN, SECRET, GOOD_CODE, WRONG_CODE, 'otpauth', 'Failing row']) expect(log).not.toContain(secret)
   })
+})
+
+describe('made-up tokens cannot reset a real token\'s wrong-code limit', () => {
+  const ipFor = (i: number) => `198.18.${(i >> 8) & 255}.${i & 255}`
+  const fake = (i: number) => `fake-token-${i}`
+  test('10,050 refused tokens leave the 5-attempt limit intact', async () => {
+    await begin()
+    for (let i = 0; i < 4; i++) expect((await confirm(WRONG_CODE)).status).toBe(422)
+    for (let i = 0; i < MAX_ENTRIES + 50; i++) {
+      const res = await confirm(GOOD_CODE, fake(i), ipFor(i))
+      if (res.status !== 400) throw new Error(`fake token ${i} returned ${res.status}`)
+    }
+    expect((await confirm(WRONG_CODE, TOKEN, '203.0.113.11')).status).toBe(422)
+    queries.length = 0
+    const blocked = await confirm(GOOD_CODE, TOKEN, '203.0.113.11')
+    expect(blocked.status).toBe(429); expect(blocked.json.error.code).toBe('RATE_LIMITED'); expect(calls('staff_mfa_confirm')).toEqual([])
+  }, 120_000)
+  test('a table full of live counters refuses new tokens with 429 and keeps every live counter', async () => {
+    await begin()
+    for (let i = 0; i < 4; i++) expect((await confirm(WRONG_CODE)).status).toBe(422)
+    for (let i = 0; i < MAX_ENTRIES - 1; i++) expect(reserveCodeAttempt(tokenKey(fake(i)))).toBe(true)
+    expect(reserveCodeAttempt(tokenKey('one-too-many'))).toBe(false)
+    queries.length = 0
+    const refused = await confirm(GOOD_CODE, 'one-too-many', '203.0.113.12')
+    expect(refused.status).toBe(429); expect(calls('staff_mfa_confirm')).toEqual([])
+    expect((await confirm(WRONG_CODE, TOKEN, '203.0.113.12')).status).toBe(422)
+    expect((await confirm(GOOD_CODE, TOKEN, '203.0.113.12')).status).toBe(429)
+  }, 60_000)
+  test('a released counter is removed, so its place can be used again', () => {
+    for (let i = 0; i < MAX_ENTRIES; i++) expect(reserveCodeAttempt(tokenKey(fake(i)))).toBe(true)
+    expect(reserveCodeAttempt(tokenKey('next'))).toBe(false)
+    releaseCodeAttempt(tokenKey(fake(0)))
+    expect(reserveCodeAttempt(tokenKey('next'))).toBe(true)
+  }, 60_000)
+  test('expired counters are reclaimed when the table is full', () => {
+    const start = Date.now()
+    setSystemTime(new Date(start))
+    for (let i = 0; i < MAX_ENTRIES; i++) expect(reserveCodeAttempt(tokenKey(fake(i)))).toBe(true)
+    expect(reserveCodeAttempt(tokenKey('next'))).toBe(false)
+    setSystemTime(new Date(start + 15 * 60 * 1000))
+    expect(reserveCodeAttempt(tokenKey('next'))).toBe(true)
+  }, 60_000)
 })
