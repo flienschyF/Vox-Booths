@@ -13,6 +13,7 @@ import { SqlPaymentTransaction } from '../lib/payment-store'
 import { enqueueSellerTransfer, processSellerTransfer } from '../lib/transfers'
 import { assertFulfillablePayment, checkoutPaymentMode } from '../lib/payment-policy'
 import { refundVendorOrderService } from '../lib/refunds'
+import { isAllowedMediaUrl } from '../lib/media-check'
 
 // The updatedAt format this API returns (Date.toISOString), required on product updates.
 const API_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
@@ -127,8 +128,13 @@ export function sellerRoutes(r: Router) {
     if (!(await sql`select 1 from categories where slug = ${String(b.category || '')} and active`).length) details.push({ field: 'category', message: 'Choose a category' })
     if (!Number.isInteger(b.priceCents) || b.priceCents < 100 || b.priceCents > 10_000_000) details.push({ field: 'priceCents', message: 'Price must be between $1.00 and $100,000' })
     if (b.salePriceCents != null && (!Number.isInteger(b.salePriceCents) || b.salePriceCents >= b.priceCents || b.salePriceCents < 100)) details.push({ field: 'salePriceCents', message: 'Sale price must be lower than the regular price' })
-    const images = (Array.isArray(b.images) ? b.images : []).filter((x: unknown) => typeof x === 'string' && /^https?:\/\//.test(x)).slice(0, 8)
+    // Listing media must be our own uploads or on the MEDIA_URL_ALLOWLIST. A URL already on this listing stays allowed.
+    const mediaRules = { publicUrl: env.publicUrl, s3PublicBaseUrl: env.s3?.publicBaseUrl, allowlist: env.mediaUrlAllowlist }
+    const allowedMedia = (x: unknown) => isAllowedMediaUrl(x, mediaRules) || (!!base && (base.images || []).includes(x)) || (!!base && !!x && x === base.video_url)
+    const images = (Array.isArray(b.images) ? b.images : []).filter((x: unknown) => typeof x === 'string' && x.trim()).slice(0, 8)
     if (!images.length) details.push({ field: 'images', message: 'Add at least one photo' })
+    else if (!images.every(allowedMedia)) details.push({ field: 'images', message: 'Upload your photos to VoxBazaar; links to other sites can’t be used' })
+    if (b.videoUrl && !allowedMedia(b.videoUrl)) details.push({ field: 'videoUrl', message: 'Upload your video to VoxBazaar; links to other sites can’t be used' })
     let variants: { name: string; options: { label: string; priceCents?: number; stock?: number }[] } | null = null
     if (b.variants?.options?.length) {
       const opts = b.variants.options.filter((o: any) => String(o.label || '').trim()).map((o: any) => ({
