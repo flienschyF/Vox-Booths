@@ -95,10 +95,12 @@ export function createStripeWebhookProcessor(store: PaymentStore = paymentStore,
           if (obj.metadata?.shop_id) fail(503, 'ACCOUNT_NOT_LINKED', 'Connected account is not linked yet; retry this event.')
           await tx.receiptOutcome(event.id, 'ignored'); return null
         }
+        if (obj.metadata?.shop_id != null && obj.metadata.shop_id !== account.shop_id) fail(409, 'STRIPE_ACCOUNT_MISMATCH', 'Account association requires review.')
         // A bounded read under the account row lock prevents stale/reordered snapshots
         // from re-enabling an account that Stripe has since disabled.
         const current = await request(`/accounts/${obj.id}`, {}, 'GET')
         if (current?.id !== obj.id || typeof current.payouts_enabled !== 'boolean') fail(502, 'INVALID_PROVIDER_RESPONSE', 'Account state could not be verified.')
+        if (current.metadata?.shop_id != null && current.metadata.shop_id !== account.shop_id) fail(409, 'STRIPE_ACCOUNT_MISMATCH', 'Account association requires review.')
         const status = current.payouts_enabled && current.capabilities?.transfers === 'active' && !current.requirements?.disabled_reason ? 'active' : 'onboarding'
         await tx.updateAccount(obj.id, status)
       } else await tx.receiptOutcome(event.id, 'ignored')

@@ -1,3 +1,4 @@
+import { startConnectOnboarding } from '../lib/connect-onboarding'
 import { US_STATES, slugify, isEmail, isStrongPassword, isZip, RESERVED_SLUGS, VENDOR_ORDER_FLOW, OPEN_VENDOR_STATUSES, formatCents } from '@voxbazaar/shared'
 import { Router, fail, invalid, notFound } from '../lib/http'
 import { sql, uid, audit, textArray, getSettings } from '../lib/db'
@@ -5,7 +6,7 @@ import { currentUser, requireSeller, hashPassword, publicUser, signAccess, issue
 import { toShop, toProduct } from '../lib/catalog'
 import { env } from '../lib/env'
 import { cookie } from '../lib/http'
-import { stripe, sendMail, mailLayout } from '../lib/services'
+import { sendMail, mailLayout } from '../lib/services'
 import { toVendorOrder } from './orders'
 import { toReview } from './catalog'
 import { SqlPaymentTransaction } from '../lib/payment-store'
@@ -278,15 +279,7 @@ export function sellerRoutes(r: Router) {
       await audit(user.email, 'Payout account marked active (local test mode, no Stripe)')
       return { url: null }
     }
-    const [p] = await sql`select * from payout_accounts where shop_id = ${shop.id}`
-    let account = p?.stripe_account_id
-    if (!account) {
-      const a = await stripe('/accounts', { type: 'express', country: 'US', email: user.email, business_profile: { name: shop.name, url: `${env.webUrl}/shop/${shop.slug}` }, capabilities: { transfers: { requested: true } }, metadata: { shop_id: shop.id } })
-      account = a.id
-      await sql`update payout_accounts set stripe_account_id = ${account}, status = 'onboarding' where shop_id = ${shop.id}`
-    }
-    const link = await stripe('/account_links', { account, type: 'account_onboarding', refresh_url: `${env.webUrl}/studio/payouts?refresh=1`, return_url: `${env.webUrl}/studio/payouts?return=1` })
-    return { url: link.url }
+    return startConnectOnboarding(shop.id,{id:user.id,email:user.email})
   })
 
   r.get('/api/seller/verification', async (ctx) => {

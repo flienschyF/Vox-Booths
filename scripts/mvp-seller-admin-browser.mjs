@@ -1,5 +1,6 @@
 // Mandatory Phase 3: UI writes go through Chrome -> actual API -> restricted PostgreSQL.
 import {join} from 'node:path'
+import {writeFileSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
 export const PHASE3_CHECKS=17
 export async function sellerAdminAcceptance({context,login,run:record,api,webOrigin,accounts,pageErrors,out,adminPage}){
@@ -45,9 +46,9 @@ export async function sellerAdminAcceptance({context,login,run:record,api,webOri
   assert.equal((await request(null,'/api/shops/'+shop.slug)).status,200);await s.goto(webOrigin+'/studio/verification');await s.getByText('Verified',{exact:true}).waitFor()
  })
  await run('P3 product validation rejects empty fields and real upload creates listing',async()=>{
-  await s.goto(webOrigin+'/studio/products/new');await click(s,'Publish product');await s.locator('.vb-form-error[role=alert]').first().waitFor();assert(await s.locator('[aria-invalid=true]').count()>0)
+  await s.goto(webOrigin+'/studio/products/new');await click(s,'Publish product');await s.locator('.vb-form-error[role=alert]').first().waitFor();assert(await s.locator('[aria-invalid=true]').count()>0);await s.waitForFunction(()=>document.activeElement?.matches('input[aria-invalid=true]'))
   await s.getByLabel('Title (required)',{exact:true}).fill('Browser Synthetic Bowl');await s.getByLabel('Category (required)',{exact:true}).selectOption('test-goods');await s.getByLabel('Price (required)',{exact:true}).fill('24.00');await s.getByLabel('Quantity in stock',{exact:true}).fill('10')
-  const upload=response(s,'/api/media','POST');await s.locator('input[type=file][accept="image/jpeg,image/png,image/webp"]').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=','base64')});const uploaded=await upload;assert(uploaded.ok());const media=(await uploaded.json()).data;assert.equal(new URL(media.url).origin,api);const image=await fetch(media.url,{redirect:'error'});assert.equal(image.status,200);assert.equal((await image.arrayBuffer()).byteLength,68);await s.getByAltText('Photo 1, main photo').waitFor()
+  assert.equal(await s.getByLabel('Title (required)',{exact:true}).inputValue(),'Browser Synthetic Bowl');assert.equal(await s.getByLabel('Price (required)',{exact:true}).inputValue(),'24.00');const upload=response(s,'/api/media','POST');await s.locator('input[type=file][accept="image/jpeg,image/png,image/webp"]').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=','base64')});const uploaded=await upload;assert(uploaded.ok());const media=(await uploaded.json()).data;assert.equal(new URL(media.url).origin,api);const image=await fetch(media.url,{redirect:'error'});assert.equal(image.status,200);assert.equal((await image.arrayBuffer()).byteLength,68);await s.getByAltText('Photo 1, main photo').waitFor()
   product=await save(s,'/api/seller/products','POST','Publish product');await s.waitForURL('**/studio/products/'+product.id+'?saved=1');assert.equal((await request(null,'/api/products/'+product.slug)).status,200)
  })
  await run('P3 product edit persists dollars/cents and archive hides from buyers',async()=>{
@@ -74,10 +75,47 @@ export async function sellerAdminAcceptance({context,login,run:record,api,webOri
   await a.goto(webOrigin+'/admin/products');await a.getByRole('button',{name:/^Removed/}).click();await a.getByRole('row').filter({hasText:'Browser Synthetic Bowl'}).getByRole('button',{name:/Restore/}).click();await save(a,'/api/admin/products/'+product.id,'PATCH','Restore listing');assert.equal((await request(null,'/api/products/'+product.slug)).status,200)
  })
  await run('P3 admin rejects second application only with persisted reason',async()=>{
-  const rc=await context(),rp=await rc.newPage();rp.setDefaultTimeout(12000)
-  try{await rp.goto(webOrigin+'/sell');await rp.getByLabel('Your name',{exact:true}).fill('Synthetic Rejected Maker');await rp.getByLabel('Email',{exact:true}).fill('rejected-'+email);await rp.getByLabel('Password',{exact:true}).fill(password);await rp.getByLabel('Shop name',{exact:true}).fill(name+' Rejected');await rp.getByLabel('What do you make?').selectOption({label:'Home & living'});await rp.getByLabel('City',{exact:true}).fill('Richmond');await rp.getByRole('combobox',{name:/^State/}).selectOption('VA');await rp.getByRole('checkbox').check();const applied=await save(rp,'/api/seller/applications','POST','Open Your Shop')
-   await a.goto(webOrigin+'/admin/sellers');await a.getByRole('row').filter({hasText:name+' Rejected'}).getByRole('button',{name:/Review/}).click();await a.getByRole('dialog').getByRole('button',{name:'Reject',exact:true}).click();await click(a,'Reject');await a.getByRole('alert').first().waitFor();await a.getByLabel('Reason (required)').fill('Synthetic review: incomplete maker details');await save(a,'/api/admin/sellers/'+applied.user.shopId,'PATCH','Reject');await rp.goto(webOrigin+'/studio/booth');await rp.getByText('Not approved',{exact:true}).first().waitFor();await rp.getByText(/Synthetic review: incomplete maker details/).waitFor()
-  }finally{await rc.close()}
+  // Every invalid response is awaited before filling/retrying. Scope Reject to the top dialog.
+  // Repeating the complete real write flow stresses the prior intermittent 422 without skipping it.
+  const trace=[]
+  for(let attempt=0;attempt<3;attempt++){
+   const rc=await context(),rp=await rc.newPage();rp.setDefaultTimeout(12000)
+   const rejectedName=name+' Rejected '+attempt,reason='Synthetic review: incomplete maker details '+attempt
+   try{
+    await rp.goto(webOrigin+'/sell')
+    await rp.getByLabel('Your name',{exact:true}).fill('Synthetic Rejected Maker')
+    await rp.getByLabel('Email',{exact:true}).fill('rejected-'+attempt+'-'+email)
+    await rp.getByLabel('Password',{exact:true}).fill(password)
+    await rp.getByLabel('Shop name',{exact:true}).fill(rejectedName)
+    await rp.getByLabel('What do you make?').selectOption({label:'Home & living'})
+    await rp.getByLabel('City',{exact:true}).fill('Richmond')
+    await rp.getByRole('combobox',{name:/^State/}).selectOption('VA')
+    await rp.getByRole('checkbox').check()
+    const applied=await save(rp,'/api/seller/applications','POST','Open Your Shop'),path='/api/admin/sellers/'+applied.user.shopId
+    await a.goto(webOrigin+'/admin/sellers')
+    await a.getByRole('row').filter({hasText:rejectedName}).getByRole('button',{name:/Review/}).click()
+    await a.getByRole('dialog').getByRole('button',{name:'Reject',exact:true}).click()
+    const modal=a.getByRole('alertdialog'),invalid=response(a,path,'PATCH')
+    await modal.getByRole('button',{name:'Reject',exact:true}).click()
+    const denied=await invalid,deniedBody=await denied.json()
+    assert.equal(denied.status(),422)
+    assert(deniedBody.error.details.some(d=>d.field==='reason'))
+    await modal.getByRole('alert').first().waitFor()
+    await modal.getByLabel('Reason (required)').fill(reason)
+    assert.equal(await modal.getByLabel('Reason (required)').inputValue(),reason)
+    const valid=response(a,path,'PATCH')
+    await modal.getByRole('button',{name:'Reject',exact:true}).click()
+    const written=await valid,submitted=written.request().postDataJSON()
+    trace.push({attempt,invalidStatus:denied.status(),validStatus:written.status(),submittedReason:submitted.reason,expectedReason:reason})
+    writeFileSync(join(out,'seller-rejection-http-trace.json'),JSON.stringify(trace,null,2))
+    assert.equal(submitted.status,'rejected');assert.equal(submitted.reason,reason);assert.equal(written.status(),200)
+    const persisted=await request(applied.accessToken,'/api/seller/shop')
+    assert.equal(persisted.status,200);assert.equal(persisted.data.status,'rejected');assert.equal(persisted.data.statusReason,reason)
+    await rp.goto(webOrigin+'/studio/booth')
+    await rp.getByText('Not approved',{exact:true}).first().waitFor()
+    await rp.getByText('Reason: '+reason,{exact:false}).waitFor()
+   }finally{await rc.close()}
+  }
  })
  // Synthetic order/message setup uses the actual API, never browser network fulfillment or fixture DDL.
  buyerToken ||= await auth(accounts.buyerA)

@@ -83,6 +83,9 @@ try{
  const security=JSON.parse(readFileSync(join(out,'security-result.json'),'utf8'));if(security.status!=='PASS'||security.passed!==28||security.failed!==0||security.skipped!==0||security.externalAttempts!==0)throw Error('SECURITY_COUNTS')
  logRun('stripe-safety-postgres',bun,['--no-env-file','apps/api/test/stripe-safety-postgres.ts',file],{NODE_ENV:'test'})
  const stripeSafety=JSON.parse(readFileSync(join(out,'stripe-safety-postgres-result.json'),'utf8'));if(stripeSafety.status!=='PASS'||stripeSafety.passed!==12||stripeSafety.originalPassed!==8||stripeSafety.p1Passed!==4||stripeSafety.failed!==0||stripeSafety.skipped!==0||stripeSafety.externalAttempts!==0||stripeSafety.realProviderCalls!==0)throw Error('STRIPE_SAFETY_POSTGRES_FAILED')
+ logRun('connect-safety-postgres',bun,['--no-env-file','apps/api/test/connect-safety-postgres.ts',file],{NODE_ENV:'test'})
+ const connectSafety=JSON.parse(readFileSync(join(out,'connect-safety-postgres-result.json'),'utf8'))
+ if(connectSafety.status!=='PASS'||connectSafety.passed!==58||connectSafety.failed!==0||connectSafety.skipped!==0||connectSafety.externalAttempts!==0||connectSafety.apiErrors!==0||connectSafety.realProviderCalls!==0)throw Error('CONNECT_SAFETY_POSTGRES_FAILED')
  // Prove required mode fails before any connection when configuration is absent.
  phase='negative-prerequisite';const negative=spawnSync(process.execPath,['--test','tests/integration/real-backend.test.mjs'],{cwd:join(root,'apps/web'),env:{...env,VB_MVP_ACCEPTANCE_REQUIRED:'1'},encoding:'utf8',timeout:10000})
  writeFileSync(join(out,'negative-prerequisite.log'),(negative.stdout||'')+(negative.stderr||''))

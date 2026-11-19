@@ -80,6 +80,7 @@ export function loadEnv(e: Record<string, string | undefined> = process.env) {
     stripeTestAccountId: e.STRIPE_TEST_ACCOUNT_ID || '',
     stripeTestCredentialDigest: e.STRIPE_TEST_CREDENTIAL_DIGEST || '',
     paymentSafetyEnabled: e.PAYMENT_SAFETY_ENABLED === 'true',
+    connectOnboardingSafetyEnabled: e.CONNECT_ONBOARDING_SAFETY_ENABLED === 'true',
     allowUnpaidTestOrders: local && e.ALLOW_UNPAID_TEST_ORDERS === 'true',
     checkoutReservationMinutes,
     checkoutRateLimitPerIp,
