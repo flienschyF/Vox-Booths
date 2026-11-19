@@ -420,17 +420,30 @@ $fn$;
 
 -- 8. Mail worker (vb_mailer only). Claims are leased for 5 minutes (a crashed worker's mail is re-offered); 5 attempts
 -- at most; links older than 1 hour are never sent; every final state clears the token from the payload.
--- Each claim returns a fresh claim token; complete_outbox and fail_outbox accept only the token of the CURRENT lease, so a
--- worker whose lease expired and was taken over cannot mark the mail (review finding F11). Delivery is at least once:
--- a worker slower than the 5-minute lease can still cause a second send, so workers must finish well inside the lease.
+-- Each claim returns a fresh claim token (a claim generation). complete_outbox and fail_outbox act only if, atomically,
+-- (1) the token is the CURRENT generation's and (2) its 5-minute lease has not expired (revision 9, owner decision
+-- 2026-11-14: hard expiry). A worker whose lease expired can therefore never mark the mail, whether or not another
+-- worker has taken it over (review finding F11; PR #67 MAILER_STALE_ACK_ACCEPTED; revision 8 test "mailer hard-expiry").
+-- Delivery is at least once: a send that finished after its lease expired is offered again. Recovery policy and the
+-- duplicate-delivery cases: MAILER_CONTRACT.md section 3a.
 CREATE FUNCTION voxbazaar.claim_outbox(p_limit integer)
   RETURNS TABLE (id bigint, to_email text, template text, payload jsonb, claim_token text) LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, voxbazaar, pg_temp
 AS $fn$
 DECLARE ct text := voxbazaar.new_token();
 BEGIN
-  UPDATE voxbazaar.mail_outbox m SET payload = '{}'::jsonb, dead_at = now(), last_error = coalesce(m.last_error, 'link expired before sending')
+  UPDATE voxbazaar.mail_outbox m SET payload = '{}'::jsonb, dead_at = now(), claim_hash = NULL,
+         last_error = coalesce(m.last_error, 'link expired before sending')
    WHERE m.sent_at IS NULL AND m.dead_at IS NULL AND m.template = 'password_reset' AND m.created_at < now() - interval '1 hour';
+  -- Revision 9: the last (5th) attempt whose lease expired without a valid acknowledgement is dead, not stuck: with hard
+  -- expiry its late ack or failure report is refused, and attempts < 5 keeps it from being offered again.
+  WITH d AS (
+    UPDATE voxbazaar.mail_outbox m SET payload = '{}'::jsonb, dead_at = now(), claim_hash = NULL,
+           last_error = coalesce(m.last_error, 'lease expired on the last attempt')
+     WHERE m.sent_at IS NULL AND m.dead_at IS NULL AND m.attempts >= 5 AND m.claimed_at < now() - interval '5 minutes'
+    RETURNING m.template, m.to_email)
+  INSERT INTO voxbazaar.audit_log (actor, action)
+  SELECT 'system', 'Mail gave up after 5 attempts (' || d.template || ') to ' || d.to_email FROM d;
   RETURN QUERY
   UPDATE voxbazaar.mail_outbox m SET claimed_at = now(), attempts = m.attempts + 1, claim_hash = voxbazaar.token_hash(ct || ':' || m.id)
    WHERE m.id IN (SELECT o.id FROM voxbazaar.mail_outbox o WHERE o.sent_at IS NULL AND o.dead_at IS NULL AND o.attempts < 5
@@ -445,12 +458,13 @@ CREATE FUNCTION voxbazaar.complete_outbox(p_id bigint, p_claim_token text) RETUR
 AS $fn$
 BEGIN
   UPDATE voxbazaar.mail_outbox o SET sent_at = now(), payload = '{}'::jsonb, claim_hash = NULL
-   WHERE o.id = p_id AND o.sent_at IS NULL AND o.dead_at IS NULL AND o.claim_hash = voxbazaar.token_hash(coalesce(p_claim_token, ''));
+   WHERE o.id = p_id AND o.sent_at IS NULL AND o.dead_at IS NULL AND o.claim_hash = voxbazaar.token_hash(coalesce(p_claim_token, ''))
+     AND o.claimed_at > clock_timestamp() - interval '5 minutes';      -- hard expiry (revision 9)
   RETURN FOUND;
 END
 $fn$;
 
--- A failed send: release the lease now; after the 5th attempt the mail is dead (token cleared, audit row).
+-- A failed send inside the lease: release it now; after the 5th attempt the mail is dead (token cleared, audit row).
 CREATE FUNCTION voxbazaar.fail_outbox(p_id bigint, p_claim_token text, p_error text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, voxbazaar, pg_temp
 AS $fn$
@@ -458,6 +472,7 @@ DECLARE m voxbazaar.mail_outbox;
 BEGIN
   UPDATE voxbazaar.mail_outbox o SET claimed_at = NULL, claim_hash = NULL, last_error = left(coalesce(p_error, 'unknown'), 500)
    WHERE o.id = p_id AND o.sent_at IS NULL AND o.dead_at IS NULL AND o.claim_hash = voxbazaar.token_hash(coalesce(p_claim_token, ''))
+     AND o.claimed_at > clock_timestamp() - interval '5 minutes'       -- hard expiry (revision 9)
   RETURNING * INTO m;
   IF m.id IS NOT NULL AND m.attempts >= 5 THEN
     UPDATE voxbazaar.mail_outbox SET dead_at = now(), payload = '{}'::jsonb WHERE id = m.id;

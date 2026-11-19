@@ -2,6 +2,14 @@
 
 This is the database team's recommendation, backed by the evidence below. Decisions remain the owner's. Nothing here authorizes a hosted migration, a manifest promotion, a merge, a deployment or Stripe activation.
 
+## 0. Revision 9 proposal (prepared, not pushed)
+
+- **What it does:** mailer hard lease expiry. `complete_outbox` / `fail_outbox` require both the current claim token and an unexpired lease. No signature or grant change.
+- **Status:** prepared locally after the owner's decision. It is pushed only once the revision 8 test window is formally closed.
+- **Tests:** `run-tests.sh` 339 PASS / 0 FAIL on PG16.
+- **Details:** [REVISION_9.md](REVISION_9.md).
+- **The sections below describe revision 8 (frozen).**
+
 ## 1. Evidence
 
 | Gate | Result | Where |

@@ -7,7 +7,7 @@ Status: proposal. It applies only once 0009 and the mail worker exist in an envi
 `request_password_reset(email)` creates the reset link **inside the database**. It stores only the link's SHA-256 in `password_resets` and puts the raw link into `mail_outbox`. The API (`vb_app`) receives nothing and cannot read either table (E01, E03, E04). The mail worker runs as its own process with its own credential, role `vb_mailer`. It can only:
 - **claim:** `claim_outbox(limit)` returns up to 50 mails with a `claim_token` each and leases them for 5 minutes;
 - **confirm:** `complete_outbox(id, claim_token)`;
-- **report a failure:** `fail_outbox(id, claim_token, error)` (revision 6: a stale claim token is ignored; see MAILER_CONTRACT.md §3).
+- **report a failure:** `fail_outbox(id, claim_token, error)`. Both calls are ignored for a stale claim token (revision 6) **or an expired lease** (revision 9); see MAILER_CONTRACT.md §3a for the timing rules: provider timeout ≤ 60 s, send ≤ 2 min, idempotency key = mail id, no send started with less than 2 min of lease left.
 
 It cannot read accounts, sessions or reset tables, and cannot create links (E15–E17). Every final state (sent, expired, dead) clears the token from the payload (E12–E14).
 

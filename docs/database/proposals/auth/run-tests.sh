@@ -207,17 +207,56 @@ m=$(queue aud-support@example.test); tA=$(claim $m); expire $m; tB=$(claim $m)
 ackB=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tB')"); ackA=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')"); r=$(row $m)
 [ "$ackB" = t ] && [ "$ackA" = f ] && [ "$r" = "1|2|-|1" ] &&
   pass "L25 lost acknowledgement: re-offered once after the lease (2 attempts, at-least-once), newest claim completes, the late retry of the old ack is refused" || failc "L25 ackB=$ackB ackA=$ackA row=$r"
-# L26: an expired claim that nobody took over is still the newest generation: its acknowledgement is accepted (the mail
-# was sent) and a fresh claim no longer sees the mail.
+# L26 (revision 9, hard expiry): an expired claim that nobody took over can no longer acknowledge. The mail (same link,
+# same id) is offered again: this is the documented duplicate-delivery case; the provider idempotency key is the mail id.
 m=$(queue aud-moderator@example.test); tA=$(claim $m); expire $m
-ackA=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')"); again=$(claim $m); r=$(row $m)
-[ "$ackA" = t ] && [ -z "$again" ] && [ "$r" = "1|1|-|1" ] &&
-  pass "L26 expired but not reclaimed: the newest claim may still acknowledge; the mail is not offered again" || failc "L26 ackA=$ackA again=$again row=$r"
+ackA=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')"); r1=$(row $m)
+link1=$(P supabase_admin -At -c "SELECT payload->>'token' FROM voxbazaar.mail_outbox WHERE id = $m")
+tB=$(claim $m); link2=$(P supabase_admin -At -c "SELECT payload->>'token' FROM voxbazaar.mail_outbox WHERE id = $m")
+ackB=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tB')"); r2=$(row $m)
+[ "$ackA" = f ] && [ "$r1" = "0|1|-|0" ] && [ -n "$tB" ] && [ -n "$link1" ] && [ "$link1" = "$link2" ] && [ "$ackB" = t ] && [ "$r2" = "1|2|-|1" ] &&
+  pass "L26 expired but not reclaimed: the late acknowledgement is refused; the same mail and link are offered again and the new claim completes (2 attempts)" || failc "L26 ackA=$ackA r1=$r1 ackB=$ackB r2=$r2"
 # L27: duplicate acknowledgements with the same token at the same moment: exactly one succeeds.
 m=$(queue aud-super-2@example.test); tA=$(claim $m)
 ( P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')" > /tmp/vbx_k1 ) & ( P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')" > /tmp/vbx_k2 ) & wait
 both=$(cat /tmp/vbx_k1 /tmp/vbx_k2 | sort | tr '\n' ' '); rm -f /tmp/vbx_k1 /tmp/vbx_k2
 [ "$both" = "f t " ] && pass "L27 two simultaneous acknowledgements with one claim token: exactly one succeeds" || failc "L27 $both"
+# L29: an expired, unreclaimed claim cannot report a failure either: no release, no error text, no dead letter.
+m=$(queue aud-seller-b@example.test); tA=$(claim $m); expire $m
+P vb_mailer -At -c "SELECT voxbazaar.fail_outbox($m, '$tA', 'late failure')" >/dev/null; r=$(row $m); again=$(claim $m)
+[ "$r" = "0|1|-|0" ] && [ -n "$again" ] &&
+  pass "L29 expired, unreclaimed failure report refused (no error recorded, nothing released); the mail is claimable again" || failc "L29 row=$r again=$again"
+# L30: the lease boundary: 4 min 50 s after the claim the acknowledgement counts; 5 min 10 s after, it does not.
+m=$(queue aud-applicant@example.test); tA=$(claim $m)
+P supabase_admin -At -c "UPDATE voxbazaar.mail_outbox SET claimed_at = now() - interval '5 minutes 10 seconds' WHERE id = $m" >/dev/null
+late=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')")
+tB=$(claim $m); P supabase_admin -At -c "UPDATE voxbazaar.mail_outbox SET claimed_at = now() - interval '4 minutes 50 seconds' WHERE id = $m" >/dev/null
+inside=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tB')")
+[ "$late" = f ] && [ "$inside" = t ] && pass "L30 lease boundary: acknowledged at 4:50 counts, at 5:10 refused" || failc "L30 late=$late inside=$inside"
+# L31: provider ambiguity (timeout, unknown outcome): the worker reports it with fail_outbox inside its lease; the mail is
+# offered again at once with the SAME id and link, so a provider idempotency key on the mail id suppresses a duplicate.
+m=$(queue aud-super-1@example.test); tA=$(claim $m); link1=$(P supabase_admin -At -c "SELECT payload->>'token' FROM voxbazaar.mail_outbox WHERE id = $m")
+P vb_mailer -At -c "SELECT voxbazaar.fail_outbox($m, '$tA', 'provider_ambiguous: timeout')" >/dev/null
+tB=$(claim $m); link2=$(P supabase_admin -At -c "SELECT payload->>'token' FROM voxbazaar.mail_outbox WHERE id = $m")
+ackB=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tB')"); r=$(row $m)
+[ -n "$tB" ] && [ "$link1" = "$link2" ] && [ "$ackB" = t ] && [ "$r" = "1|2|provider_ambiguous: timeout|1" ] &&
+  pass "L31 provider ambiguity: reported inside the lease, re-offered at once with the same id and link (idempotency key stable), then completed" || failc "L31 tB=$tB ackB=$ackB row=$r"
+# L32: reclaim race at expiry: the old worker's late acknowledgement and a new claim at the same moment: the ack is
+# refused whichever runs first; the new claim gets the mail exactly once.
+m=$(queue val-seller-b@example.test); tA=$(claim $m); expire $m
+( P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')" > /tmp/vbx_r1 ) & ( claim $m > /tmp/vbx_r2 ) & wait
+ackA=$(cat /tmp/vbx_r1); tB=$(cat /tmp/vbx_r2); rm -f /tmp/vbx_r1 /tmp/vbx_r2
+ackB=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tB')"); r=$(row $m)
+[ "$ackA" = f ] && [ -n "$tB" ] && [ "$ackB" = t ] && [ "$r" = "1|2|-|1" ] &&
+  pass "L32 reclaim race at expiry: the late acknowledgement is refused, the concurrent reclaim wins once and completes" || failc "L32 ackA=$ackA tB=$tB ackB=$ackB row=$r"
+# L33: hard expiry on the LAST attempt must not leave a mail stuck (attempts = 5, never offered, never dead): the next
+# claim run dead-letters it, clears the link and audits it.
+m=$(queue val-seller-a@example.test); tA=$(claim $m)
+P supabase_admin -At -c "UPDATE voxbazaar.mail_outbox SET attempts = 5, claimed_at = now() - interval '6 minutes' WHERE id = $m" >/dev/null
+ackA=$(P vb_mailer -At -c "SELECT voxbazaar.complete_outbox($m, '$tA')"); again=$(claim $m)
+d=$(P supabase_admin -At -c "SELECT (dead_at IS NOT NULL)::int || '|' || (payload = '{}'::jsonb)::int || '|' || last_error FROM voxbazaar.mail_outbox WHERE id = $m")
+[ "$ackA" = f ] && [ -z "$again" ] && [ "$d" = "1|1|lease expired on the last attempt" ] &&
+  pass "L33 last attempt expired: refused ack, then dead-lettered with the link cleared (no stuck mail)" || failc "L33 ackA=$ackA again=$again d=$d"
 # L28: a stale worker cannot fail a newer claim into the dead letter: five stale failure reports leave the newest lease intact.
 m=$(queue aud-buyer@example.test)
 tA=$(claim $m); expire $m; tB=$(claim $m)

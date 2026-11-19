@@ -49,8 +49,8 @@ All functions are `SECURITY DEFINER`, owned by `vb_owner`, with `search_path = p
 | Function | Returns | Rule |
 | --- | --- | --- |
 | **`claim_outbox(limit)`** | `id, to_email, template, payload, claim_token` | 5-minute lease; at most 5 attempts; links older than 1 h are never handed out |
-| **`complete_outbox(id, claim_token)`** | boolean | only the current lease's token; clears the reset token |
-| **`fail_outbox(id, claim_token, error)`** | void | as above; after the 5th failure the mail is dead and audited |
+| **`complete_outbox(id, claim_token)`** | boolean | only the current generation's token **and** an unexpired lease (revision 9 hard expiry); clears the reset token |
+| **`fail_outbox(id, claim_token, error)`** | void | as above (token **and** unexpired lease); after the 5th failure the mail is dead and audited. A 5th attempt whose lease expired is dead-lettered by the next claim run |
 
 Delivery is **at least once**: a worker slower than the lease can cause a second send, so a send must finish well inside 5 minutes.
 

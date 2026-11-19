@@ -1,12 +1,12 @@
 # Auth candidate migrations (0008–0011): test results
 
-Run: 2026-11-14, `run-tests.sh` (revision 8), on a new local PostgreSQL 16 cluster (pgcrypto in schema `extensions`, as on Supabase; `TEMPORARY` revoked from `PUBLIC` for the executor's strict local policy). No hosted database was contacted.
+Run: 2026-11-14, `run-tests.sh` (revision 9 proposal), on a new local PostgreSQL 16 cluster (pgcrypto in schema `extensions`, as on Supabase; `TEMPORARY` revoked from `PUBLIC` for the executor's strict local policy). No hosted database was contacted. The revision 8 results stay in the history of this file at the frozen tree `4dcbb88ee3c0ccde5fc9e53a69a33f81e7d50549`.
 
 - **Forward steps** are applied by the repository's own executor (`executor/apply-candidates.ts`), which requires the disposable enrollment marker.
 - **Reverse steps** are the operator scripts.
 - Each case line shows `id/stage`: A = after 0008 + 0009, B = after 0010, C = after 0011. Error cases show the database's message.
 
-**Result: 334 PASS, 0 FAIL** (exit code 0).
+**Result: 339 PASS, 0 FAIL** (exit code 0).
 
 ```
 == Baseline 0001-0007 with existing accounts and sessions; operator creates vb_mailer
@@ -486,13 +486,18 @@ PASS L22 two tabs refresh the same token at once: one rotation, the other gets n
 PASS L23 two mail workers claim at the same time: disjoint mails (2 + 2), none sent twice
 PASS L24 reclaimed mail: the expired worker's acknowledgement (sent while the reclaim held the row) and its failure report are refused; the new claim completes once
 PASS L25 lost acknowledgement: re-offered once after the lease (2 attempts, at-least-once), newest claim completes, the late retry of the old ack is refused
-PASS L26 expired but not reclaimed: the newest claim may still acknowledge; the mail is not offered again
+PASS L26 expired but not reclaimed: the late acknowledgement is refused; the same mail and link are offered again and the new claim completes (2 attempts)
 PASS L27 two simultaneous acknowledgements with one claim token: exactly one succeeds
+PASS L29 expired, unreclaimed failure report refused (no error recorded, nothing released); the mail is claimable again
+PASS L30 lease boundary: acknowledged at 4:50 counts, at 5:10 refused
+PASS L31 provider ambiguity: reported inside the lease, re-offered at once with the same id and link (idempotency key stable), then completed
+PASS L32 reclaim race at expiry: the late acknowledgement is refused, the concurrent reclaim wins once and completes
+PASS L33 last attempt expired: refused ack, then dead-lettered with the link cleared (no stuck mail)
 PASS L28 five stale failure reports cannot release, dead-letter or annotate a newer claim; the newer worker still completes
 PASS L02 ten unstaggered rounds of two Super Admins demoting each other: no deadlock (fixed lock order)
 PASS L01 two Super Admins demote each other at once: one commits, the other gets VBX_FORBIDDEN, one Super Admin remains
 == Cost of the per-request access-token check (auth_session_active), informational
-INFO PERF auth_session_active: 0.024 ms per call inside the database (2000 calls, local PostgreSQL 16; network round trip not included)
+INFO PERF auth_session_active: 0.015 ms per call inside the database (2000 calls, local PostgreSQL 16; network round trip not included)
 == Earlier evidence re-checked after 0010
 PASS V01 PR #61 probes: S14 (vb_app changes users.role) now denied; the other 31 unchanged
 PASS V02 RT01 (refresh-token review) now refused

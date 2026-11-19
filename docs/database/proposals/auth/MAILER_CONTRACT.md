@@ -39,7 +39,7 @@ The privilege facts are pinned in `privileges/baseline-0009.txt` to `baseline-00
 - **One lease at a time.**
   - Two workers never hold a lease on the same mail at once: `FOR UPDATE SKIP LOCKED` (L23).
   - A claim is a **5-minute lease**. A crashed worker's mail is offered again after it expires (E10).
-  - Delivery is therefore **at least once**: a worker still sending after its lease expired can cause a second send (L25). A send must therefore finish well inside 5 minutes, and the provider call should carry an idempotency key, for example the mail id, where the provider supports one.
+  - Delivery is therefore **at least once** (L25, and since revision 9 also L26). A send must finish well inside 5 minutes, and the provider call must carry the mail id as its idempotency key where the provider supports one (§3a).
 - **Bounded retries.** At most 5 attempts. After the 5th failure the mail is dead, its token is cleared and an audit row is written (E12).
 - **Expiry.** A link older than 1 hour is never sent; it is cleared at the next claim (E13). Reset tokens expire after 1 hour and work once (E06, E07).
 - **Final states clear the token.** Sent, dead and expired all set `payload = {}` (E12–E14). A second `complete_outbox` changes nothing (E14).
@@ -50,6 +50,44 @@ The privilege facts are pinned in `privileges/baseline-0009.txt` to `baseline-00
   - clears the sign-in throttle.
 
   The `sid` check then fails at once for every access token (E05, K20).
+
+## 3a. Hard lease expiry and duplicate delivery (revision 9, owner decision 2026-11-14)
+
+**Rule.** `complete_outbox` and `fail_outbox` act only if, in one statement, both of these hold:
+1. the claim token is the current generation's;
+2. that generation's lease (5 minutes from the claim) has not expired. The check uses the database clock at the moment of the call, so an acknowledgement that waited on a lock past expiry is refused too.
+
+Otherwise they change nothing: `complete_outbox` returns false. The claim-generation fencing, the 5-attempt bound, the 1-hour link expiry and the redaction rules are unchanged.
+
+**Tests** (separate worker connections, PostgreSQL 16):
+
+| Test | Situation | Result |
+| --- | --- | --- |
+| L26 | expired, unreclaimed acknowledgement | refused, then re-offered with the same id and link |
+| L29 | expired, unreclaimed failure report | refused; nothing released or recorded |
+| L30 | lease boundary | 4:50 accepted, 5:10 refused |
+| L31 | provider ambiguity | reported inside the lease, re-offered at once with the same id and link |
+| L32 | reclaim race at expiry | the late ack is refused; the reclaim wins once |
+| L33 | expired last attempt | dead-lettered, not stuck |
+| L24, L25, L27, L28, E21 | revision 7 fencing cases | unchanged and passing |
+
+**Does hard expiry create new duplicate deliveries?** Yes, exactly one new case, D1 below. The others existed before and are listed so the worker handles them all.
+
+| Case | What happens | Duplicate? | Required worker behaviour |
+| --- | --- | --- | --- |
+| **D1, new with hard expiry:** the send finished after the lease expired, nobody had reclaimed | ack refused; the mail is offered again with the same id and link (L26) | **yes**, up to the 5-attempt bound | finish well inside the lease: provider timeout ≤ 60 s, whole send ≤ 2 min. Do not *start* a send with less than 2 min of lease left; let that claim lapse instead. Send with the **provider idempotency key = mail id** (the id and link do not change between attempts) |
+| D2: worker crashed after the provider accepted, before the ack | offered again after the lease | yes | the same idempotency key suppresses it where the provider supports it |
+| D3: provider response ambiguous (timeout, 5xx after accept) | the worker reports `fail_outbox(…, 'provider_ambiguous: …')` inside the lease; offered again at once (L31) | possible | the same idempotency key. Never put the link in the error text |
+| D4: the ack itself was lost (network) | the worker may retry the ack with the same token **while the lease lasts**; after expiry it is refused (L25, L30) | yes if the lease ran out | retry only within the lease; on `false`, log "late or stale acknowledgement" (no payload) and stop |
+| D5: two workers | never two leases on the same mail at once (L23, L32) | no | — |
+
+**What a duplicate means for the user.** The repeated mail carries the **same single-use link**: the first use works, later uses are refused. The number of copies is bounded by the 5 attempts and by the link's 1-hour lifetime.
+
+**Recovery policy**
+1. **Late or stale acknowledgements:** the worker logs the mail id and claim generation (never the token or payload), counts them as `late_ack`, and stops. No manual resend: the database re-offers the mail on its own.
+2. **Last attempt expired:** the next claim run dead-letters the mail, clears the link and writes an audit row (L33). The user can ask for a new link (3 per hour). Operators never re-queue a dead mail: its link is gone by design.
+3. **Monitoring (MAIL_WORKER_RUNBOOK.md):** alert on any `late_ack`, any dead letter in 24 h, and pending mail older than 10 minutes. Repeated D1 cases mean the provider timeout or the batch size must shrink.
+4. **Rollback of this rule:** it is a change to two function bodies inside candidate 0009; signatures, grants and data are unchanged. Not promoted, so "rollback" means using the revision 8 candidate. Once promoted, a forward fix replaces the bodies; the 0009 reverse script is unchanged.
 
 ## 4. Worker obligations
 
