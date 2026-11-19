@@ -180,11 +180,21 @@ export function sellerRoutes(r: Router) {
   r.put('/api/seller/products/:id', (ctx) => saveProduct(ctx, ctx.params.id))
   r.delete('/api/seller/products/:id', async (ctx) => {
     const { shop, user } = await requireSeller(ctx, 'listings')
-    const [hasOrders] = await sql`select 1 from vendor_orders where shop_id = ${shop.id} and items @> ${[{ productId: ctx.params.id }]}::jsonb limit 1`
-    if (hasOrders) { await sql`update products set status = 'draft' where id = ${ctx.params.id} and shop_id = ${shop.id}`; return { deleted: false, archived: true } }
-    await sql`delete from products where id = ${ctx.params.id} and shop_id = ${shop.id}`
-    await audit(user.email, `Product deleted: ${ctx.params.id}`)
-    return { deleted: true }
+    return sql.begin(async (tx) => {
+      // Serialize with staff moderation and checkout; the check and mutation share one row lock.
+      const [product] = await tx`select id, status from products where id = ${ctx.params.id} and shop_id = ${shop.id} for update`
+      if (!product) notFound('Product')
+      if (product.status === 'removed') fail(409, 'REMOVED', 'This listing was removed by VoxBazaar. Contact support to appeal.')
+      const [hasOrders] = await tx`select 1 from vendor_orders where shop_id = ${shop.id} and items @> ${[{ productId: ctx.params.id }]}::jsonb limit 1`
+      if (hasOrders) {
+        await tx`update products set status = 'draft', updated_at = now() where id = ${product.id} and shop_id = ${shop.id}`
+        await audit(user.email, `Product archived: ${product.id}`, tx)
+        return { deleted: false, archived: true }
+      }
+      await tx`delete from products where id = ${product.id} and shop_id = ${shop.id}`
+      await audit(user.email, `Product deleted: ${product.id}`, tx)
+      return { deleted: true }
+    })
   })
 
   r.get('/api/seller/orders', async (ctx) => {

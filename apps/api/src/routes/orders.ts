@@ -137,6 +137,9 @@ export function orderRoutes(r: Router) {
       await tx`insert into orders (id, buyer_id, email, access_key, contact, address, items_cents, shipping_cents, tax_cents, total_cents, payment)
         values (${id}, ${user?.id || null}, ${email}, ${crypto.randomUUID()}, ${{ fullName: String(contact.fullName).trim(), phone: String(contact.phone || '').trim() }},
           ${addr}, ${quote.itemsCents}, ${quote.shippingCents}, ${quote.taxCents}, ${quote.totalCents}, ${payment})`
+      // Lock/update every product in global ID order before vendor insertion triggers acquire
+      // product FK KEY SHARE locks. Taking FOR UPDATE after those locks deadlocks competing carts.
+      await adjustStock(tx, quote.shops.flatMap((g) => g.items), -1)
       let n = 0
       for (const g of quote.shops) {
         const fee = Math.round(g.subtotalCents * settings.platformFeeRate)
@@ -144,7 +147,6 @@ export function orderRoutes(r: Router) {
         await tx`insert into vendor_orders (id, order_id, shop_id, items, delivery, processing_days, subtotal_cents, shipping_cents, tax_cents, platform_fee_cents, payout_cents, status, history)
           values (${`${id}-${++n}`}, ${id}, ${g.shopId}, ${g.items}, ${g.delivery}, ${g.processingDays}, ${g.subtotalCents}, ${g.shippingCents}, ${g.taxCents},
             ${fee}, ${g.subtotalCents + g.shippingCents - fee}, ${status}, ${[{ status, at: new Date().toISOString() }]})`
-        await adjustStock(tx, g.items, -1)
       }
       await audit(email, `Order ${id} placed (${quote.shops.length} shops, ${formatCents(quote.totalCents)})`, tx)
       return { id, total: quote.totalCents, paid, replay: false }
@@ -245,6 +247,7 @@ export function orderRoutes(r: Router) {
     if (isSeller) assertShopAccess(t.shop_status, 'communication')
     const text = String(ctx.body?.body || '').trim()
     if (!text) invalid([{ field: 'body', message: 'Write a message' }])
+    if (text.length > 2000) invalid([{ field: 'body', message: 'Keep messages under 2,000 characters' }])
     const [row] = await sql`update threads set messages = messages || ${[{ from: isSeller ? 'seller' : 'buyer', body: text, at: new Date().toISOString() }]}::jsonb, updated_at = now() where id = ${t.id} returning *`
     sendMail(isSeller ? t.buyer_email : t.owner_email, isSeller ? `${t.shop_name} replied` : 'New buyer message', mailLayout(isSeller ? `${t.shop_name} replied` : 'A buyer replied', `<p>${text.slice(0, 400)}</p>`))
     return toThread(row, t.shop_name)

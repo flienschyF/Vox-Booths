@@ -27,11 +27,15 @@ function configProblem() {
 }
 // node:test requires false (not null) to enable a configured suite.
 const skip = configProblem() || false
+const required = process.env.VB_MVP_ACCEPTANCE_REQUIRED === '1'
+if (required && skip) throw new Error('MVP_REQUIRED_PREREQUISITE: real loopback API and synthetic account file are required')
 const loopback = ['localhost', '127.0.0.1', '::1'].includes(apiHost)
 const WRITES = process.env.VB_INTEGRATION_ALLOW_WRITES === '1' && loopback
 /** Skip reason for data-changing checks, or false when they may run. */
 const writeSkip = WRITES ? false : process.env.VB_INTEGRATION_ALLOW_WRITES === '1'
   ? 'writes run only against a loopback API backed by a disposable database' : 'needs VB_INTEGRATION_ALLOW_WRITES=1'
+if (required && (writeSkip || !loopback)) throw new Error('MVP_REQUIRED_PREREQUISITE: explicit disposable loopback writes required')
+const unavailable = (t,reason) => { if(required) throw new Error('MVP_REQUIRED_PREREQUISITE: '+reason);return t.skip(reason) }
 
 /** Accepts the API seed's credentials array as written, or an object keyed by role name. */
 function loadAccounts(path) {
@@ -44,8 +48,8 @@ function loadAccounts(path) {
 }
 const accounts = skip ? {} : loadAccounts(process.env.VB_INTEGRATION_ACCOUNTS)
 
-async function call(method, path, { token, body } = {}) {
-  const res = await fetch(API + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) })
+async function call(method, path, { token, body, headers = {} } = {}) {
+  const res = await fetch(API + path, { method, headers: { 'Content-Type': 'application/json', ...headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15000), redirect:'error' })
   const json = await res.json().catch(() => null)
   return { status: res.status, data: json?.data, error: json?.error }
 }
@@ -84,11 +88,11 @@ describe('real backend: buyer privacy (scenario 1)', { skip }, () => {
     let [order] = (await call('GET', '/api/orders', { token: b.token })).data
     if (!order && WRITES) {
       // The seed creates no orders: Buyer B places one (unpaid; no payment is confirmed).
-      const placed = await call('POST', '/api/orders', { token: b.token, body: orderBody(await simpleListings(1), b.user.email, b.user.fullName) })
-      if (placed.status === 503) return t.skip(`payments are switched off on this API (${placed.error.code}); no order to check`)
+      const placed = await call('POST', '/api/orders', { token: b.token, headers: { 'Idempotency-Key': crypto.randomUUID() }, body: orderBody(await simpleListings(1), b.user.email, b.user.fullName) })
+      if (placed.status === 503) return unavailable(t,`payments are switched off on this API (${placed.error.code}); no order to check`)
       assert.equal(placed.status, 201); order = placed.data.order
     }
-    if (!order) return t.skip(writeSkip ? `Buyer B has no order and creating one ${writeSkip}` : 'Buyer B has no order')
+    if (!order) return unavailable(t,writeSkip ? `Buyer B has no order and creating one ${writeSkip}` : 'Buyer B has no order')
     assert.deepEqual(missingFields('order', order), [])
     assert.equal((await call('GET', `/api/orders/${order.id}`, { token: a.token })).status, 403)
     assert.equal((await call('GET', `/api/orders/${order.id}`)).status, 403, 'anonymous without the access key')
@@ -119,7 +123,7 @@ describe('real backend: suspended sellers (scenario 3)', { skip }, () => {
     // Use an already-suspended account if given; otherwise (writes only) suspend a spare seller's shop and reinstate it after.
     let name = 'sellerSuspended', reinstate = null
     if (!accounts.sellerSuspended) {
-      if (writeSkip || !accounts.sellerSpare) return t.skip(accounts.sellerSpare ? `no suspended seller, and suspending one ${writeSkip}` : 'the accounts file has no suspended or spare seller')
+      if (writeSkip || !accounts.sellerSpare) return unavailable(t,accounts.sellerSpare ? `no suspended seller, and suspending one ${writeSkip}` : 'the accounts file has no suspended or spare seller')
       name = 'sellerSpare'
       const admin = await signIn('superAdmin'), shopId = (await signIn(name)).user.shopId
       const suspended = await call('PATCH', `/api/admin/sellers/${shopId}`, { token: admin.token, body: { status: 'suspended', reason: 'Integration test: temporary suspension' } })
@@ -187,8 +191,9 @@ describe('real backend: three-maker checkout (scenario 6)', { skip }, () => {
     assert.equal(quote.totalCents, quote.itemsCents + quote.shippingCents + quote.taxCents)
   })
   test('an order for three makers creates one shop order per maker (payment not confirmed)', { skip: writeSkip }, async (t) => {
-    const res = await call('POST', '/api/orders', { body: orderBody(await simpleListings(3), 'integration.guest@example.com', 'Integration Guest') })
-    if (res.status === 503) return t.skip(`payments are switched off on this API (${res.error.code}); order structure not verifiable`)
+    const key=crypto.randomUUID(),body=orderBody(await simpleListings(3), 'integration.guest@example.com', 'Integration Guest')
+    const res = await call('POST', '/api/orders', { body,headers:{'Idempotency-Key':key} })
+    if (res.status === 503) return unavailable(t,`payments are switched off on this API (${res.error.code}); order structure not verifiable`)
     assert.equal(res.status, 201)
     const { order, payment } = res.data
     assert.deepEqual(missingFields('order', order), [])
@@ -196,5 +201,7 @@ describe('real backend: three-maker checkout (scenario 6)', { skip }, () => {
     assert.equal(order.itemsCents, order.vendorOrders.reduce((a, v) => a + v.subtotalCents, 0))
     for (const v of order.vendorOrders) assert.equal(v.payoutCents, v.subtotalCents + v.shippingCents - v.platformFeeCents)
     assert.ok(payment.mode === 'stripe' ? order.payment.status === 'requires_payment' : order.payment.provider === 'none', 'never reported as paid by Stripe here')
+    const replay=await call('POST','/api/orders?recover=1',{body,headers:{'Idempotency-Key':key}})
+    assert.equal(replay.status,201);assert.equal(replay.data.order.id,order.id)
   })
 })
