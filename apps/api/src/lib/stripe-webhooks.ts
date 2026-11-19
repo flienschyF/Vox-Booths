@@ -77,6 +77,11 @@ export function createStripeWebhookProcessor(store: PaymentStore = paymentStore,
         if (payment.status === 'paid' || payment.status === 'failed' || payment.stockReleasedAt) {
           await tx.receiptOutcome(event.id, 'ignored'); return null
         }
+        if (payment.reconciliationRequired || payment.refundReconciliationRequired) {
+          // Monitoring/manual review is a durable financial hold. A delayed cancellation cannot release it.
+          await tx.audit('stripe', 'Cancellation received while payment reconciliation is required; reservation preserved')
+          return null
+        }
         await releaseReservation(tx, order, new Date(now()).toISOString(), 'stripe', {
           released: `Order ${order.id} canceled; inventory released`,
           unsafe: `Cancellation ${order.id}: fulfillment reconciliation required`,

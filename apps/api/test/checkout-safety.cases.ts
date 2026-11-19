@@ -468,10 +468,11 @@ describe('Phase 1.6 existing-order recovery and reconciliation', () => {
   })
   test('internal scheduling and claim metadata never enters public order DTOs', async () => {
     const first = (await checkout()).payload.data
-    Object.assign(onlyOrder().payment, { expiryLastAttemptAtMs: 1, expiryNextAttemptAtMs: 2, expiryClaimToken: 'private-claim', expiryAttemptCount: 3 })
+    Object.assign(onlyOrder().payment, { expiryLastAttemptAtMs: 1, expiryNextAttemptAtMs: 2, expiryClaimToken: 'private-claim', expiryAttemptCount: 3,
+      paymentMonitor: { claimToken: 'private-monitor-claim', reason: 'PAYMENT_OUTCOME_UNRESOLVED', runId: 'private-monitor-run' } })
     const r = await handle(new Request(`http://test/api/orders/${first.order.id}?key=${first.accessKey}`))
     const payload = JSON.stringify(await r.json())
-    for (const value of ['expiryLastAttemptAtMs', 'expiryNextAttemptAtMs', 'expiryClaimToken', 'expiryAttemptCount', 'private-claim']) expect(payload).not.toContain(value)
+    for (const value of ['expiryLastAttemptAtMs', 'expiryNextAttemptAtMs', 'expiryClaimToken', 'expiryAttemptCount', 'private-claim', 'paymentMonitor', 'private-monitor-claim', 'private-monitor-run']) expect(payload).not.toContain(value)
   })
 })
 
