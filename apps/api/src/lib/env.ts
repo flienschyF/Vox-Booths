@@ -35,6 +35,14 @@ export function loadEnv(e: Record<string, string | undefined> = process.env) {
     else if (!local && url.protocol !== 'https:') problems.push(`CORS_ORIGINS must use https outside local development${where}`)
   }
 
+  // Extra https origins that listing photos and videos may link to, besides this API's own uploads (comma-separated).
+  const mediaUrlAllowlist = list(e.MEDIA_URL_ALLOWLIST)
+  for (const origin of mediaUrlAllowlist) {
+    let url: URL | null = null
+    try { url = new URL(origin) } catch { /* reported below */ }
+    if (!url || url.protocol !== 'https:' || url.origin !== origin) problems.push('MEDIA_URL_ALLOWLIST entries must be exact https origins like https://images.example.com')
+  }
+
   const secureRaw = e.COOKIE_SECURE?.trim().toLowerCase()
   if (secureRaw && !['true', 'false'].includes(secureRaw)) problems.push('COOKIE_SECURE must be true or false')
   const cookieSecure = secureRaw ? secureRaw === 'true' : !local
@@ -74,6 +82,7 @@ export function loadEnv(e: Record<string, string | undefined> = process.env) {
     refreshTtlSec: 30 * 24 * 3600,
     cookieSecure,
     cookieSameSite: cookieSameSite!,
+    mediaUrlAllowlist,
     stripeSecretKey: e.STRIPE_SECRET_KEY || '',
     stripeWebhookSecret: e.STRIPE_WEBHOOK_SECRET || '',
     stripeTestPublishableKey: e.STRIPE_TEST_PUBLISHABLE_KEY || '',

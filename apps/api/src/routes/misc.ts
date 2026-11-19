@@ -5,8 +5,7 @@ import { currentUser, requireUser } from '../lib/auth'
 import { storeFile, UPLOAD_DIR } from '../lib/services'
 import { isSafeMediaName, resolveUploadFile } from '../lib/media-path'
 import { processStripeWebhook } from '../lib/stripe-webhooks'
-
-const IMAGE = /^image\/(jpeg|png|webp)$/, VIDEO = /^video\/(mp4|webm)$/
+import { MEDIA_TYPES, detectMediaType } from '../lib/media-check'
 
 export function miscRoutes(r: Router) {
   r.get('/api/health', async () => { await sql`select 1`; return { ok: true } })
@@ -30,10 +29,12 @@ export function miscRoutes(r: Router) {
     const file = ctx.body instanceof FormData ? (ctx.body.get('file') as File | null) : null
     if (!file || typeof file === 'string') invalid([{ field: 'file', message: 'Choose a file' }])
     const f = file as File
-    if (IMAGE.test(f.type) ? f.size > 10 * 1024 * 1024 : VIDEO.test(f.type) ? f.size > 100 * 1024 * 1024 : true)
+    // The type comes from the file's first bytes. The declared type and file name are never trusted.
+    const type = detectMediaType(new Uint8Array(await f.slice(0, 64).arrayBuffer()))
+    if (!type || f.size > MEDIA_TYPES[type].maxBytes)
       invalid([{ field: 'file', message: 'Use a JPG, PNG or WebP image under 10 MB, or an MP4/WebM video under 100 MB' }])
-    const ext = f.type.split('/')[1].replace('jpeg', 'jpg')
-    const url = await storeFile(f, `${u.shopId || 'staff'}/${uid('m')}.${ext}`)
+    const { ext } = MEDIA_TYPES[type!]
+    const url = await storeFile(new File([f], `upload.${ext}`, { type: type! }), `${u.shopId || 'staff'}/${uid('m')}.${ext}`)
     return { url }
   })
 
@@ -42,7 +43,7 @@ export function miscRoutes(r: Router) {
     if (!isSafeMediaName(name)) notFound('File')
     const file = Bun.file(resolveUploadFile(UPLOAD_DIR, name))
     if (!(await file.exists())) notFound('File')
-    return new Response(file, { headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } })
+    return new Response(file, { headers: { 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' } })
   })
 
   r.post('/api/webhooks/stripe', async ctx => processStripeWebhook(ctx.body as string, ctx.req.headers.get('stripe-signature')))
