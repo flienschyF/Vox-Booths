@@ -100,11 +100,16 @@ export async function verifyStripeSignature(payload: string, header: string | nu
 // ---------------- Email (Resend) ----------------
 export async function sendMail(to: string, subject: string, html: string) {
   if (!env.resendApiKey) { console.log(`[mail:dev] to=${to} subject="${subject}"`); return }
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST', headers: { Authorization: `Bearer ${env.resendApiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.mailFrom, to, subject, html }),
-  })
-  if (!res.ok) console.error('[mail] failed', res.status, await res.text())
+  // A mail failure never fails the request that sent it. The log holds the event and provider status only: no
+  // recipient, subject, body or provider response text.
+  let res: Response
+  try {
+    res = await fetch('https://api.resend.com/emails', {
+      method: 'POST', headers: { Authorization: `Bearer ${env.resendApiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: env.mailFrom, to, subject, html }),
+    })
+  } catch { console.error(JSON.stringify({ event: 'mail_send_failed', status: null })); return }
+  if (!res.ok) console.error(JSON.stringify({ event: 'mail_send_failed', status: res.status }))
 }
 export const mailLayout = (title: string, body: string) =>
   `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;color:#142033"><h2 style="font-family:Georgia,serif">${title}</h2>${body}<p style="color:#4E5F78;font-size:12px;margin-top:32px">VoxBazaar · Your Business. Your Booth. Your Marketplace.</p></div>`
