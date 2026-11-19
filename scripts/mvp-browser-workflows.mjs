@@ -6,11 +6,12 @@ import {createServer as createHttpServer} from 'node:http'
 import {createRequire} from 'node:module'
 import {pathToFileURL} from 'node:url'
 import {strict as assert} from 'node:assert'
+import {sellerAdminAcceptance,PHASE3_CHECKS} from './mvp-seller-admin-browser.mjs'
 import {assertLocalApi} from './mvp-gate-policy.mjs'
 const root=resolve(import.meta.dirname,'..'),web=join(root,'apps/web'),c=JSON.parse(readFileSync(process.argv[2],'utf8'))
 const ready=JSON.parse(readFileSync(c.readyFile,'utf8')),api=assertLocalApi(ready.url),accounts=JSON.parse(readFileSync(c.accountsFile,'utf8'))
 if(ready.run!==c.run||!c.phase2)throw Error('BROWSER_GATE_IDENTITY')
-const out=resolve(c.browserResult,'..'),checks=[],failures=[],pageErrors=[],providerAttempts=[]
+const out=resolve(c.browserResult,'..'),checks=[],failures=[],pageErrors=[],providerAttempts=[],httpEvidence=[]
 let nextServer,browser,webPort,webOrigin
 const nap=ms=>new Promise(r=>setTimeout(r,ms))
 async function main(){
@@ -28,13 +29,14 @@ async function main(){
  assert(existsSync(chrome),'INSTALLED_CHROME_REQUIRED')
  browser=await chromium.launch({executablePath:chrome,headless:true,args:['--disable-background-networking','--disable-component-update','--no-first-run','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost']})
  const context=async()=>{const ctx=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:'block'})
+  ctx.on('response',r=>{const u=new URL(r.url());if([webOrigin,api].includes(u.origin)&&u.pathname.startsWith('/api/'))httpEvidence.push({method:r.request().method(),path:u.pathname,status:r.status()})})
   await ctx.route('**/*',route=>{const u=new URL(route.request().url());if([webOrigin,api].includes(u.origin))return route.continue()
     if(/stripe|shippo|supabase/i.test(u.hostname))providerAttempts.push(u.hostname)
     return route.abort('blockedbyclient')})
   return ctx}
  const buyer=await context(),page=await buyer.newPage();page.on('pageerror',()=>pageErrors.push('BUYER_PAGE_ERROR'))
  const login=async(p,account)=>{await p.goto(webOrigin+'/login');await p.getByLabel('Email address').fill(account.email);await p.getByLabel('Password',{exact:true}).fill(account.password);await p.getByRole('button',{name:'Sign in',exact:true}).click();await p.waitForURL(url=>!url.pathname.includes('/login'),{timeout:15000})}
- const run=async(name,fn)=>{try{await fn();checks.push(name);console.log('PASS '+name)}catch(e){failures.push(name);console.log('FAIL '+name+': '+String(e.message).split('\n')[0]);await page.screenshot({path:join(out,'browser-failure-'+failures.length+'.png'),fullPage:true}).catch(()=>{})}}
+ const run=async(name,fn)=>{try{await fn();checks.push(name);console.log('PASS '+name);writeFileSync(join(out,'browser-progress.json'),JSON.stringify({checks,failures}))}catch(e){failures.push(name);console.log('FAIL '+name+': '+String(e.message).split('\n')[0]);writeFileSync(join(out,'browser-progress.json'),JSON.stringify({checks,failures,lastError:String(e.message).slice(0,1500)}));await page.screenshot({path:join(out,'browser-failure-'+failures.length+'.png'),fullPage:true}).catch(()=>{})}}
  await run('browser login cookie restore and actual buyer order history',async()=>{await login(page,accounts.buyerA);await page.goto(webOrigin+'/account');await page.getByRole('heading',{name:'Hi, Synthetic'}).waitFor();await page.locator('a[href^="/orders/"]').first().waitFor();assert(await page.locator('a[href^="/orders/"]').count()>0)})
  await run('inbox network failure is explicit and retry loads real messages',async()=>{
   let fail=true;const pattern='**/api/messages/threads'
@@ -93,12 +95,15 @@ async function main(){
    assert.equal((await buyer.cookies()).filter(c=>c.name==='vb_refresh').length,0)
   }finally{await page.unroute(origin+'/**');attacker.closeAllConnections();await new Promise(r=>attacker.close(r))}
  })
+ await sellerAdminAcceptance({context,login,run,api,webOrigin,accounts,pageErrors,out,adminPage:ap})
+ assert.equal(checks.length,9+PHASE3_CHECKS,'MANDATORY_BROWSER_COUNT')
  assert.equal(pageErrors.length,0,'UNCAUGHT_BROWSER_ERRORS');assert.equal(providerAttempts.length,0,'PROVIDER_REQUEST_ATTEMPT')
 }
 try{await main()}catch(e){console.log('BROWSER_FAILURE: '+String(e.message).split('\n')[0]);failures.push('BROWSER_SETUP_OR_RUNTIME_FAILED')}
 finally{
  if(browser)await browser.close().catch(()=>failures.push('CHROME_CLEANUP'))
  if(nextServer&&nextServer.exitCode===null&&nextServer.signalCode===null){nextServer.kill();await Promise.race([new Promise(r=>nextServer.once('exit',r)),nap(5000)]);if(nextServer.exitCode===null&&nextServer.signalCode===null)failures.push('WEB_CLEANUP')}
- const result={status:failures.length?'FAIL':'PASS',checks,failures,passed:checks.length,failed:failures.length,skipped:0,pageErrors:pageErrors.length,providerAttempts:providerAttempts.length,realApi:true,mockResponses:0,faultInjection:'abort selected requests only',webStopped:!nextServer||nextServer.exitCode!==null||nextServer.signalCode!==null}
+ writeFileSync(join(out,'browser-http-evidence.json'),JSON.stringify({api,webOrigin,responses:httpEvidence,browser:'installed Google Chrome',mockResponses:0},null,2))
+ const result={expected:9+PHASE3_CHECKS,status:failures.length?'FAIL':'PASS',checks,failures,passed:checks.length,failed:failures.length,skipped:0,pageErrors:pageErrors.length,providerAttempts:providerAttempts.length,realApi:true,mockResponses:0,faultInjection:'abort selected requests only',webStopped:!nextServer||nextServer.exitCode!==null||nextServer.signalCode!==null}
  writeFileSync(c.browserResult,JSON.stringify(result,null,2));console.log(JSON.stringify(result));process.exitCode=failures.length?1:0
 }
