@@ -4,7 +4,7 @@
 // { vendorOrderId, amountCents, reason } (orders:refund). Totals, fees, payouts and refund limits come from the API.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AlertTriangle, ChevronRight, ExternalLink, Store, Truck } from 'lucide-react'
-import { can, COMPLETED_VENDOR_STATUSES, OPEN_VENDOR_STATUSES } from '@voxbazaar/shared'
+import { can, checkoutState, COMPLETED_VENDOR_STATUSES, OPEN_VENDOR_STATUSES } from '@voxbazaar/shared'
 import { api } from '../api'
 import { useResource, fieldErrors } from '../lib/useResource'
 import { Async, FormAlert, statusLabel } from '../components/ui'
@@ -33,6 +33,9 @@ const needsReconciliation = (p: any) => !!(p?.reconciliationRequired || p?.refun
 
 /** Payment wording never presents a no-charge test order as a real card payment. */
 function PaymentPill({ payment }: { payment: any }) {
+  const state = checkoutState(payment)
+  if (state === 'review') return <StatusPill status="review" label="Needs payment review" />
+  if (state === 'expired') return <StatusPill status="expired" label="Checkout expired" />
   if (payment?.status === 'paid' && payment.provider !== 'stripe') return <StatusPill status="test" label="Test order · no charge" />
   const s = payment?.status || 'requires_payment'
   return <StatusPill status={s} label={PAYMENT_LABEL[s] || statusLabel(s)} />

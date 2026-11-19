@@ -1,0 +1,592 @@
+{
+  "date": "2026-11-10",
+  "timezone": "Asia/Irkutsk",
+  "baseline": "31b316d526f01654b16798fdeff7137b5082e87b",
+  "branch": "feature/mvp-integration-readiness",
+  "stack": {
+    "order": [
+      54,
+      55,
+      "MVP"
+    ],
+    "base": "feature/m3-payment-monitoring",
+    "head": "feature/mvp-integration-readiness",
+    "verifiedPR54Head": "3d58a2ec1973e21980158bd4f0e3e59c1287db65",
+    "verifiedPR55Head": "31b316d526f01654b16798fdeff7137b5082e87b"
+  },
+  "reviewedFingerprint": "d79097f800b08f2bf6649eea2326553c7e91d2c87e4e8228ef0011d5b962eaac",
+  "validationSource": {
+    "digest": "31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd",
+    "manifest": "docs/evidence/MVP_FINAL_SOURCE.json",
+    "inputCount": 412,
+    "preExecutionCapture": true,
+    "afterExecutionIntegrity": true,
+    "metadataGeneratedAfterTests": [
+      "docs/MVP_FINAL_READINESS.md",
+      "docs/MVP_FINAL_READINESS_EVIDENCE.json",
+      "docs/MVP_INTEGRATION_PR_DRAFT.md",
+      "docs/evidence/MVP_FINAL_SOURCE.json"
+    ]
+  },
+  "R1": {
+    "closed": true,
+    "exactMediaType": true,
+    "nativeBodyTokenNeverSetsCookie": true,
+    "browserOriginChecked": true,
+    "variants": [
+      "text/plain;application/json",
+      "text/plain; application/json",
+      "application/x-www-form-urlencoded; application/json",
+      "multipart/form-data; application/json",
+      "application/jsonx",
+      "application/json, text/plain",
+      "untrusted JSON Origin",
+      "opaque Origin",
+      "native token plus unrelated browser cookie"
+    ],
+    "realBrowserAttack": {
+      "cookieActuallySent": true,
+      "responseStatus": 415,
+      "cookieUnchanged": true,
+      "authenticatedRefreshSucceeded": true,
+      "legitimateCookieLogoutSucceeded": true
+    }
+  },
+  "results": {
+    "apiAdapter": {
+      "passed": 34,
+      "failed": 0,
+      "skipped": 0
+    },
+    "security": {
+      "status": "PASS",
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0,
+      "externalAttempts": 0,
+      "checks": [
+        {
+          "name": "production migration receipts, runtime role and exact ACL boundaries",
+          "status": "PASS",
+          "observation": {
+            "line_write": false,
+            "audit_write": false,
+            "retenant": false,
+            "temp": false,
+            "owner": false
+          }
+        },
+        {
+          "name": "restricted SQL rejects negative stock, tenant-column changes and audit rewrites",
+          "status": "PASS"
+        },
+        {
+          "name": "anonymous and buyer cannot access admin orders",
+          "status": "PASS"
+        },
+        {
+          "name": "support cannot approve seller or moderate products",
+          "status": "PASS"
+        },
+        {
+          "name": "different buyer cannot read order, recovery metadata or history",
+          "status": "PASS"
+        },
+        {
+          "name": "cross-shop product read and mutation are rejected",
+          "status": "PASS"
+        },
+        {
+          "name": "cross-shop order mutation is rejected without tracking change",
+          "status": "PASS"
+        },
+        {
+          "name": "unrelated buyer cannot create purchase review",
+          "status": "PASS"
+        },
+        {
+          "name": "invalid review ratings fail validation before writes",
+          "status": "PASS"
+        },
+        {
+          "name": "concurrent verified reviews create one record",
+          "status": "PASS",
+          "observation": {
+            "created": 1,
+            "conflicts": 7
+          }
+        },
+        {
+          "name": "other buyer and seller cannot read or reply to private thread",
+          "status": "PASS"
+        },
+        {
+          "name": "guest email spoof cannot join account-bound conversation",
+          "status": "PASS"
+        },
+        {
+          "name": "message product must belong to addressed shop",
+          "status": "PASS"
+        },
+        {
+          "name": "concurrent conversation replies append without loss",
+          "status": "PASS"
+        },
+        {
+          "name": "16 different buyers and keys compete for final unit safely",
+          "status": "PASS",
+          "observation": {
+            "contenders": 16,
+            "orders": 1,
+            "conflicts": 15,
+            "products": 1,
+            "negativeStock": false,
+            "privateDataLeaks": false,
+            "synchronized": true
+          }
+        },
+        {
+          "name": "opposite-order multi-product carts serialize all product locks",
+          "status": "PASS",
+          "observation": {
+            "contenders": 16,
+            "orders": 1,
+            "conflicts": 15,
+            "products": 2,
+            "negativeStock": false,
+            "privateDataLeaks": false,
+            "synchronized": true
+          }
+        },
+        {
+          "name": "normalized line items and append-only status history match fulfilled workflow",
+          "status": "PASS"
+        },
+        {
+          "name": "seller cannot bypass admin removal through ordered-product delete/archive",
+          "status": "PASS"
+        },
+        {
+          "name": "concurrent staff removal and seller archive preserve removal",
+          "status": "PASS"
+        },
+        {
+          "name": "staff restore, seller archive/republication and unsold delete remain valid",
+          "status": "PASS"
+        },
+        {
+          "name": "conversation replies enforce the initial message length limit",
+          "status": "PASS"
+        },
+        {
+          "name": "invalid JSON returns standard error without sensitive data",
+          "status": "PASS"
+        },
+        {
+          "name": "unknown-origin CORS response does not grant credentials",
+          "status": "PASS"
+        },
+        {
+          "name": "cookie refresh/logout reject untrusted origins without consuming the session",
+          "status": "PASS"
+        },
+        {
+          "name": "missing/null cookie origins fail while explicit native refresh remains supported",
+          "status": "PASS"
+        },
+        {
+          "name": "malformed cookie returns controlled client error envelope",
+          "status": "PASS"
+        },
+        {
+          "name": "R1 rejects cross-origin body-token media-type variants without session or cookie mutation",
+          "status": "PASS"
+        },
+        {
+          "name": "malformed route encoding returns controlled client error envelope",
+          "status": "PASS"
+        }
+      ],
+      "syntheticJwt": "reviewer-signed fixture users; real API validates JWT and reloads user roles",
+      "realMigrations": true
+    },
+    "browser": {
+      "status": "PASS",
+      "checks": [
+        "browser login cookie restore and actual buyer order history",
+        "inbox network failure is explicit and retry loads real messages",
+        "makers network failure is explicit and retry loads real shops",
+        "local shops and products failures have independent retry states",
+        "saved product failure remains visible and can retry",
+        "admin review label takes precedence over failed payment status",
+        "admin order request failure exposes retry and recovers real rows",
+        "genuine empty maker results remain an empty state, not an error",
+        "R1 real cross-origin browser logout cannot clear a valid session cookie"
+      ],
+      "failures": [],
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "pageErrors": 0,
+      "providerAttempts": 0,
+      "realApi": true,
+      "mockResponses": 0,
+      "faultInjection": "abort selected requests only",
+      "webStopped": true
+    },
+    "backendOffline": {
+      "passed": 641,
+      "failed": 0,
+      "files": 21
+    },
+    "frontendUnitContract": {
+      "passed": 74,
+      "failed": 0,
+      "skipped": 0
+    },
+    "typescript": [
+      "api",
+      "web",
+      "shared"
+    ],
+    "productionBuild": "PASS",
+    "missingPrerequisite": "EXPECTED FAILURE VERIFIED",
+    "apiErrors": 0,
+    "providerAttempts": 0,
+    "deadlocks": 0,
+    "cleanup": "PG/API/web stopped; synthetic account file removed; API port unbound"
+  },
+  "dependencies": {
+    "pnpm": "10.12.1",
+    "node": "v24.21.0",
+    "lockSha256": "e65207dca24ae0df8b5f9fd2ebbf7ec201c673b6da587e0b88fd823ecc359d5a",
+    "store": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/clean-store",
+    "log": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/clean-install-1794289043311.log",
+    "args": [
+      "install",
+      "--frozen-lockfile",
+      "--ignore-scripts",
+      "--store-dir",
+      "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-snapshots\\31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd\\clean-store",
+      "--package-import-method=copy",
+      "--reporter=append-only",
+      "--filter",
+      "voxbazaar",
+      "--filter",
+      "@voxbazaar/api",
+      "--filter",
+      "@voxbazaar/web",
+      "--filter",
+      "@voxbazaar/shared"
+    ],
+    "isolatedStore": true,
+    "lifecycleScripts": false,
+    "resolution": {
+      "clean": true,
+      "modulesAreDirectory": true,
+      "resolved": {
+        "next": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/node_modules/next/dist/server/next.js",
+        "react": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/node_modules/react/index.js",
+        "playwright-core": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/node_modules/playwright-core/index.js",
+        "typescript": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/node_modules/typescript/lib/typescript.js"
+      },
+      "lockSha256": "e65207dca24ae0df8b5f9fd2ebbf7ec201c673b6da587e0b88fd823ecc359d5a"
+    }
+  },
+  "changedFiles": [
+    "apps/api/package.json",
+    "apps/api/src/index.ts",
+    "apps/api/src/lib/http.ts",
+    "apps/api/src/routes/auth.ts",
+    "apps/api/src/routes/orders.ts",
+    "apps/api/src/routes/seller.ts",
+    "apps/api/test/helpers/mvp-schema.sql",
+    "apps/api/test/mvp-acceptance.ts",
+    "apps/api/test/mvp-fixture.ts",
+    "apps/api/test/mvp-gate-policy.test.ts",
+    "apps/api/test/mvp-security-acceptance.ts",
+    "apps/api/test/mvp-server.ts",
+    "apps/api/test/mvp-snapshot.test.ts",
+    "apps/api/test/mvp-workflows.ts",
+    "apps/web/src/admin/Orders.tsx",
+    "apps/web/src/views/Account.jsx",
+    "apps/web/src/views/Shop.tsx",
+    "apps/web/tests/integration/real-backend.test.mjs",
+    "docs/MVP_FINAL_READINESS.md",
+    "docs/MVP_FINAL_READINESS_EVIDENCE.json",
+    "docs/MVP_INTEGRATION_PR_DRAFT.md",
+    "docs/MVP_P1_REMEDIATION.md",
+    "docs/MVP_P1_REMEDIATION_EVIDENCE.json",
+    "docs/MVP_PHASE1_REAL_BACKEND_EVIDENCE.json",
+    "docs/MVP_PHASE1_REAL_BACKEND_GATE.md",
+    "docs/MVP_PHASE2_WORKFLOWS.md",
+    "docs/MVP_PHASE2_WORKFLOW_EVIDENCE.json",
+    "docs/evidence/MVP_FINAL_SOURCE.json",
+    "scripts/mvp-browser-workflows.mjs",
+    "scripts/mvp-gate-policy.mjs",
+    "scripts/mvp-node-network-guard.mjs",
+    "scripts/mvp-real-backend-runner.mjs",
+    "scripts/mvp-snapshot.mjs",
+    "scripts/validate-mvp-real-backend.mjs",
+    "scripts/validate-mvp-workflows.mjs"
+  ],
+  "changedFileHashes": [
+    {
+      "file": "apps/api/package.json",
+      "sha256": "7e559ccfde6b3702acdc8d1b00f252d6cc9b0b24703a7bbcc87f7a7216f5bf6c"
+    },
+    {
+      "file": "apps/api/src/index.ts",
+      "sha256": "bf7bf7b4a507e6c9567e35f21fd1e692d8aa4d6bde46e24374f3504f66a58bbd"
+    },
+    {
+      "file": "apps/api/src/lib/http.ts",
+      "sha256": "8c486fe0858910a5cc5ccb95db93bb030115b0a1ee6ffb71c90576079f07525f"
+    },
+    {
+      "file": "apps/api/src/routes/auth.ts",
+      "sha256": "3ef76df795d3e5f495a32b9d3119dd707846dec9f8775b06a859b82489a25c28"
+    },
+    {
+      "file": "apps/api/src/routes/orders.ts",
+      "sha256": "e913405a9fe00b21d95ab552ab14f1a6ac3fe6c10c45a7012b5cbff6e8c445e0"
+    },
+    {
+      "file": "apps/api/src/routes/seller.ts",
+      "sha256": "5c67c7f7429f0a9e0a1529c618428c1581e2d8321d74380177838fb8ce783d90"
+    },
+    {
+      "file": "apps/api/test/helpers/mvp-schema.sql",
+      "sha256": "054d49fa8afeb66a115eaf3ada27206f7e68b6124d049d557853df7d67c5956b"
+    },
+    {
+      "file": "apps/api/test/mvp-acceptance.ts",
+      "sha256": "f68b26c111a166560b657b54509c1582382c0beca022005a644a245dcbcdb330"
+    },
+    {
+      "file": "apps/api/test/mvp-fixture.ts",
+      "sha256": "3147c678eea70410d4112db45b29e8ad4cd82f80ed9077f43fae532a640f5c6c"
+    },
+    {
+      "file": "apps/api/test/mvp-gate-policy.test.ts",
+      "sha256": "fcef9c55758493084224bca6763bc0ff7da4dbbf4941affaee949c3c45a6c1f4"
+    },
+    {
+      "file": "apps/api/test/mvp-security-acceptance.ts",
+      "sha256": "b44265f4c9c93027b90ebb6a64555df3f9e75090001c864ea74935b18d96ac16"
+    },
+    {
+      "file": "apps/api/test/mvp-server.ts",
+      "sha256": "a386580f087a6a319f6c48a10fe953e9995fba0318e0cd6c174e275000384ab7"
+    },
+    {
+      "file": "apps/api/test/mvp-snapshot.test.ts",
+      "sha256": "5129f96b4cea6f931390e23581c5a8ae3d159a66841a3c9b04a4524b3eed8bfb"
+    },
+    {
+      "file": "apps/api/test/mvp-workflows.ts",
+      "sha256": "ee36952cfb69f26ebb1dd61f470f1b5f666f1054d3ae224afa95ca47742e6ab8"
+    },
+    {
+      "file": "apps/web/src/admin/Orders.tsx",
+      "sha256": "b1c0e727ce734c6542648742d65ddcc37c6cd725098e45faceb2be1d655c5384"
+    },
+    {
+      "file": "apps/web/src/views/Account.jsx",
+      "sha256": "1fd187975d48322e2b55cfed21860a8af559bef2ea667b5342e7e2955fad9a4c"
+    },
+    {
+      "file": "apps/web/src/views/Shop.tsx",
+      "sha256": "e948e8dd3732748cb8d7604c424a456da20b23806bfb4247ef27ea6fad790df9"
+    },
+    {
+      "file": "apps/web/tests/integration/real-backend.test.mjs",
+      "sha256": "db984def2fe5c2a8e3f2a1bdb62b61d75d9dd02367d3ef3986280598e7808403"
+    },
+    {
+      "file": "docs/MVP_FINAL_READINESS.md",
+      "sha256": "67519d2b1b433eee1c2ea00fcd7a8215215d70b6a765b2a954e4b477b4ba03a6"
+    },
+    {
+      "file": "docs/MVP_INTEGRATION_PR_DRAFT.md",
+      "sha256": "e7545a609877b3239cede0b3167a1fa92354a4d0b6adb544fe76f0d49f43883a"
+    },
+    {
+      "file": "docs/MVP_P1_REMEDIATION.md",
+      "sha256": "db6497409c7ed14f4584f897f821e1f59aef0dba20a44974293bb2f6522c5dab"
+    },
+    {
+      "file": "docs/MVP_P1_REMEDIATION_EVIDENCE.json",
+      "sha256": "e86d074034ba675510239fc71ffd1cbafcc193b70386ace77644a5e107c7125a"
+    },
+    {
+      "file": "docs/MVP_PHASE1_REAL_BACKEND_EVIDENCE.json",
+      "sha256": "776c684a13aadcf64b19a9190a266222ede644031752cf47952c91c1adddd091"
+    },
+    {
+      "file": "docs/MVP_PHASE1_REAL_BACKEND_GATE.md",
+      "sha256": "fe11143900e77585e77030aeafece04dabeba58c2c2ed3ba0cabed8692881909"
+    },
+    {
+      "file": "docs/MVP_PHASE2_WORKFLOWS.md",
+      "sha256": "d3bf030cf5e3ee206417587603e9924389f348c60531f9392f691145b79134de"
+    },
+    {
+      "file": "docs/MVP_PHASE2_WORKFLOW_EVIDENCE.json",
+      "sha256": "6f71c961407442a1e25d5c1977888afecf3af21834e3011e90d086bce3c9bd4a"
+    },
+    {
+      "file": "docs/evidence/MVP_FINAL_SOURCE.json",
+      "sha256": "c2d361b88bb333b15de871c90f100d0dda63e90217acd2bdc418f77f9abe47b3"
+    },
+    {
+      "file": "scripts/mvp-browser-workflows.mjs",
+      "sha256": "832afbdb9ab55102730c15bc7c098e24ac429d61cf55d5f9a133455be2f25430"
+    },
+    {
+      "file": "scripts/mvp-gate-policy.mjs",
+      "sha256": "6e61d2cc26d4dc941605642c3dcf925878f3a27051524da79b2e137641fa0804"
+    },
+    {
+      "file": "scripts/mvp-node-network-guard.mjs",
+      "sha256": "8c9aa0a63d3361bdba1c2bcfda5fe6f0eff4db83c519643f259b341c2ef1027f"
+    },
+    {
+      "file": "scripts/mvp-real-backend-runner.mjs",
+      "sha256": "15f734c919f915c431a8001acd10b94e2752adc7bbfbaf38d79eeed528cf0fa7"
+    },
+    {
+      "file": "scripts/mvp-snapshot.mjs",
+      "sha256": "fce2eb8294802acca26050ee7fe971d2ec4ddb9236876d2d61d600ba8901ebb2"
+    },
+    {
+      "file": "scripts/validate-mvp-real-backend.mjs",
+      "sha256": "991cdc1517a8b958e89926de9b716e8ea43ab9420dbf51ec1a6e48b73591d314"
+    },
+    {
+      "file": "scripts/validate-mvp-workflows.mjs",
+      "sha256": "616b1cb991884606376a88a35cab3a52640a7715ec252a3bcdbbeefe7bc0ba61"
+    }
+  ],
+  "selfExcluded": "docs/MVP_FINAL_READINESS_EVIDENCE.json",
+  "logs": [
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/tmp/mvp-native-a1f44c84-8a3c-4cf4-b9fd-4eea066d8318/results.json",
+      "sha256": "4684877ccd96bd4e98d9d876558f4dcf5730736fce4df6d54e9f9294a6a86e70"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/tmp/mvp-native-a1f44c84-8a3c-4cf4-b9fd-4eea066d8318/acceptance-result.json",
+      "sha256": "e95fedb5a29d344a6378441c67908e9c66df2e2197a87461145f1bad05d91c77"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/tmp/mvp-native-a1f44c84-8a3c-4cf4-b9fd-4eea066d8318/workflow-result.json",
+      "sha256": "93c13f6140a1d6d1b91e05610ae13ebdf5a61e1d27aafc451166c6c0329702cd"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/tmp/mvp-native-a1f44c84-8a3c-4cf4-b9fd-4eea066d8318/security-result.json",
+      "sha256": "e190b63bdea282fa544dc6399c3769178011def90a02edf799a386e755bdf298"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/tmp/mvp-native-a1f44c84-8a3c-4cf4-b9fd-4eea066d8318/browser-result.json",
+      "sha256": "703a60e23d7135b526f422e2985b8279ab208e1a852b7e4a68a0824efac1c85d"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/tmp/mvp-native-a1f44c84-8a3c-4cf4-b9fd-4eea066d8318/api-result.json",
+      "sha256": "4df160ace6b89d7445c3e3d8212a009d22b129e355d7e2d7f0ea0567cdffac03"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/tmp/mvp-native-a1f44c84-8a3c-4cf4-b9fd-4eea066d8318/postgres.log",
+      "sha256": "cca3d99e73a8d8fc11b1563dd05024221d2bcb0742f37461cc8c1d4ba79265c6"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/tmp/mvp-native-a1f44c84-8a3c-4cf4-b9fd-4eea066d8318/web-build.log",
+      "sha256": "709b530c6c323878c248b7d089a730d2f246b72906dceae8948db8ebc700e727"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/tmp/mvp-native-a1f44c84-8a3c-4cf4-b9fd-4eea066d8318/real-browser-workflows.log",
+      "sha256": "5b3de2dffec6f1ca351c9747b7e781c70335271905ba6e063ece0a3e51c2b7c4"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/tmp/mvp-native-a1f44c84-8a3c-4cf4-b9fd-4eea066d8318/security-acceptance.log",
+      "sha256": "f332b78eec7343c50253e0b06ec34bfdab6d5ff26bd4c700ea763f16f53f2be4"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/tmp/mvp-native-a1f44c84-8a3c-4cf4-b9fd-4eea066d8318/negative-prerequisite.log",
+      "sha256": "d55a0a808e8e98e527f9d15ce463ab4346eda929f4cfe4a9cab99dc1678eb0f6"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/tmp/mvp-native-a1f44c84-8a3c-4cf4-b9fd-4eea066d8318/stop.log",
+      "sha256": "3589d2bd01f8295cc7c9ec3f5e07625fcd347ccb6f33f2d80edafe5f5217c1fb"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/tmp/validation-1794289163376/backend-offline.log",
+      "sha256": "dcfff8764ff46381c5e3acd35b861c023a0db95d845e03d6633c1fdea4868f6e"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/tmp/validation-1794289163376/api-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/tmp/validation-1794289163376/web-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/tmp/validation-1794289163376/shared-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/source/tmp/validation-1794289163376/web-unit-contract.log",
+      "sha256": "5a97de184723afbd33d0062e67a8b71916740de6ac39be7af5ada495ea64bd22"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/clean-install-1794289043311.log",
+      "sha256": "24312467e12f711d1941be746a6efb6872d520b75637f2e0b29fbd65847c9857"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/clean-dependencies.json",
+      "sha256": "7e7ed47e64f251bea9cf7feca640fa9d647c8be65c57c732a0d6fa18b3aa41d7"
+    },
+    {
+      "path": "tmp/mvp-snapshots/31d53c33d27a7801bd0f34fb6cf8db97c7369fe6dd351094b5bdf40531a0a4fd/dependency-resolution.json",
+      "sha256": "45b15e43e543226f951001508614f0d1aa8c609a45c4cb9473d27da2c68cf720"
+    }
+  ],
+  "externalHistoricalArtifacts": [
+    {
+      "path": "C:/PROJECT VBAZAAR/voxbazaar/tmp/mvp-independent-review-20261110/INDEPENDENT_REVIEW.md",
+      "purpose": "prior independent findings"
+    },
+    {
+      "path": "C:/PROJECT VBAZAAR/voxbazaar/tmp/mvp-independent-review-20261110/review-evidence.json",
+      "purpose": "prior independent evidence"
+    },
+    {
+      "path": "C:/PROJECT VBAZAAR/voxbazaar/tmp/nc/result.json",
+      "purpose": "prior old-code negative control"
+    },
+    {
+      "path": "C:/Users/PONGOA~1/AppData/Local/Temp/claude/28fe0ad6c72d5da9/d77d9966-c4a4-4c7c-a646-acdff2dc8333/scratchpad/mvp-iso",
+      "purpose": "historical Claude reviewer helpers"
+    }
+  ],
+  "conditions": {
+    "O1": "local commit will be verified against complete staged/tested input manifest; receipt tmp/mvp-local-commit.json",
+    "O2": "PASS: isolated frozen-lockfile install and in-snapshot module resolution",
+    "O3": "new evidence inside this worktree; historical external artifacts explicit",
+    "O4": "OPEN: seller/admin browser write forms remain incomplete"
+  },
+  "boundaries": {
+    "providerCalls": 0,
+    "hostedConnections": false,
+    "localDisposableMigrationsOnly": true,
+    "push": false,
+    "PRCreatedOrModified": false,
+    "merge": false,
+    "deploy": false
+  },
+  "decision": {
+    "localCommitAndPRPreparation": "GO",
+    "pushOrPRCreation": "STOP pending owner approval",
+    "hostedOrProviderActivation": "BLOCKED pending separate approval"
+  }
+}

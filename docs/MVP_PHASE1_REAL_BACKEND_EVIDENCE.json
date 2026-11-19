@@ -1,0 +1,284 @@
+{
+  "date": "2026-11-10",
+  "timezone": "Asia/Irkutsk",
+  "phase": "MVP Phase 1",
+  "branch": "feature/mvp-integration-readiness",
+  "worktree": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration",
+  "reviewedCommit": "31b316d526f01654b16798fdeff7137b5082e87b",
+  "head": "31b316d526f01654b16798fdeff7137b5082e87b",
+  "files": [
+    {
+      "file": "apps/api/package.json",
+      "sha256": "d3c78ea8d749f328d0e2afcb89233a06bb950cdc1f4b50ce5c1c3a92bb56a066"
+    },
+    {
+      "file": "apps/api/test/helpers/mvp-schema.sql",
+      "sha256": "2ca56f840d88c0d547075e53e9969ce7c49fd278db4977c9b7f0985dc7e3e7e6"
+    },
+    {
+      "file": "apps/api/test/mvp-acceptance.ts",
+      "sha256": "f68b26c111a166560b657b54509c1582382c0beca022005a644a245dcbcdb330"
+    },
+    {
+      "file": "apps/api/test/mvp-fixture.ts",
+      "sha256": "e3327df3537a251b9e43c7d37a822f98eb193e2e3a2e780d958434101781149c"
+    },
+    {
+      "file": "apps/api/test/mvp-gate-policy.test.ts",
+      "sha256": "fcef9c55758493084224bca6763bc0ff7da4dbbf4941affaee949c3c45a6c1f4"
+    },
+    {
+      "file": "apps/api/test/mvp-server.ts",
+      "sha256": "a386580f087a6a319f6c48a10fe953e9995fba0318e0cd6c174e275000384ab7"
+    },
+    {
+      "file": "apps/web/tests/integration/real-backend.test.mjs",
+      "sha256": "db984def2fe5c2a8e3f2a1bdb62b61d75d9dd02367d3ef3986280598e7808403"
+    },
+    {
+      "file": "docs/MVP_PHASE1_REAL_BACKEND_GATE.md",
+      "sha256": "fe11143900e77585e77030aeafece04dabeba58c2c2ed3ba0cabed8692881909"
+    },
+    {
+      "file": "scripts/mvp-gate-policy.mjs",
+      "sha256": "6e61d2cc26d4dc941605642c3dcf925878f3a27051524da79b2e137641fa0804"
+    },
+    {
+      "file": "scripts/validate-mvp-real-backend.mjs",
+      "sha256": "1b0b213849f875bb552bad3f088b6653faaed02316fd13f7663cf5fc1bd38cf0"
+    }
+  ],
+  "selfExcluded": "docs/MVP_PHASE1_REAL_BACKEND_EVIDENCE.json",
+  "preservation": [
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar",
+      "checked": 284,
+      "mismatches": []
+    },
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar\\tmp\\phase16-checkout-reliability",
+      "checked": 367,
+      "mismatches": []
+    },
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar-p0-checkout-safety",
+      "checked": 351,
+      "mismatches": []
+    },
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar\\tmp\\payment-monitoring-m3",
+      "checked": 20,
+      "mismatches": []
+    },
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar\\tmp\\shipping-preparation",
+      "checked": 26,
+      "mismatches": []
+    },
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar-m3-integration",
+      "head": "31b316d526f01654b16798fdeff7137b5082e87b",
+      "gitStatus": "clean",
+      "checked": 0,
+      "mismatches": []
+    },
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar-unified-checkout",
+      "head": "3d58a2ec1973e21980158bd4f0e3e59c1287db65",
+      "gitStatus": "clean",
+      "checked": 0,
+      "mismatches": []
+    }
+  ],
+  "results": {
+    "acceptance": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0,
+      "actualFrontendAdapter": true,
+      "realApiServer": true,
+      "realPostgres": true
+    },
+    "existingRealBackend": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "missingPrerequisiteProbe": "EXPECTED FAILURE VERIFIED",
+    "backendOffline": {
+      "passed": 637,
+      "failed": 0,
+      "files": 20
+    },
+    "frontendUnitContract": {
+      "passed": 74,
+      "failed": 0,
+      "skipped": 0
+    },
+    "typescript": [
+      "api",
+      "web",
+      "shared"
+    ],
+    "externalAttempts": 0,
+    "apiErrors": 0,
+    "cleanup": "API stopped; PG stopped; synthetic account file removed"
+  },
+  "environment": {
+    "node": "v24.21.0",
+    "bun": "1.4.4",
+    "postgres": "17.11",
+    "postgresBinaryHashesVerified": true,
+    "apiRole": "vb_app",
+    "observerRole": "mvp_observer",
+    "fixtureSha256": "2ca56f840d88c0d547075e53e9969ce7c49fd278db4977c9b7f0985dc7e3e7e6",
+    "noChargeMode": true
+  },
+  "logs": [
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-dbf08411-537e-4706-af83-2b8544595656\\results.json",
+      "sha256": "09d14f483556d93985d6c018fb74ecc035893d8e37fdf744312b776536f6e352"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-dbf08411-537e-4706-af83-2b8544595656\\source.json",
+      "sha256": "f307cc5840d70ad27f8a6459ff7de5b052748b80569f17f57f308d9c07313faf"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-dbf08411-537e-4706-af83-2b8544595656\\acceptance-result.json",
+      "sha256": "e95fedb5a29d344a6378441c67908e9c66df2e2197a87461145f1bad05d91c77"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-dbf08411-537e-4706-af83-2b8544595656\\api-result.json",
+      "sha256": "1c388cdc67c769a04aac502c826ca8f4eb00571c7dd67b0ecda9eea8a568a9db"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-dbf08411-537e-4706-af83-2b8544595656\\acceptance.log",
+      "sha256": "6b288894404e851f424fa8519768909d2fb6398018c421a3ac291d201356f0e9"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-dbf08411-537e-4706-af83-2b8544595656\\existing-real-backend.log",
+      "sha256": "9db186ec61c8248795d7aefc710d2247a1d690ca5918314d18f7cbe7a4b0f011"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-dbf08411-537e-4706-af83-2b8544595656\\negative-prerequisite.log",
+      "sha256": "12eda245c1c5c6edfc6acf11d32f37f8e26fd590968a869451b29e9f377f809f"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-dbf08411-537e-4706-af83-2b8544595656\\fixture.log",
+      "sha256": "ec16d95fd34554d99568a25bcb957b88e1d741785fbb5988a515f81432ef385c"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-dbf08411-537e-4706-af83-2b8544595656\\start.log",
+      "sha256": "46038efb813fbca18a92272496901190638dea3f97b51f7af0daa1ca2eb13818"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-dbf08411-537e-4706-af83-2b8544595656\\stop.log",
+      "sha256": "3589d2bd01f8295cc7c9ec3f5e07625fcd347ccb6f33f2d80edafe5f5217c1fb"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\validation-1794279564882\\backend-offline.log",
+      "sha256": "d53b3d0b521492f291507ea9020fb7dbf0f121d6a0d2c84acc3c313184e26b85"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\validation-1794279564882\\api-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\validation-1794279564882\\web-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\validation-1794279564882\\shared-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\validation-1794279564882\\web-unit-contract.log",
+      "sha256": "df6ab547ec1ac1f6fbbc2226b4b2e2819eb64b2c1c0f9b0f0a81b88e1583f1ce"
+    }
+  ],
+  "gate": {
+    "status": "PASS",
+    "reviewedCommit": "31b316d526f01654b16798fdeff7137b5082e87b",
+    "run": "dbf08411-537e-4706-af83-2b8544595656",
+    "steps": [
+      {
+        "name": "init",
+        "exitCode": 0,
+        "log": "init.log"
+      },
+      {
+        "name": "start",
+        "exitCode": 0
+      },
+      {
+        "name": "fixture",
+        "exitCode": 0,
+        "log": "fixture.log"
+      },
+      {
+        "name": "acceptance",
+        "exitCode": 0,
+        "log": "acceptance.log"
+      },
+      {
+        "name": "existing-real-backend",
+        "exitCode": 0,
+        "log": "existing-real-backend.log"
+      },
+      {
+        "name": "missing-prerequisite-must-fail",
+        "exitCode": 0,
+        "expectedChildFailure": true
+      },
+      {
+        "name": "real-api-shutdown",
+        "exitCode": 0,
+        "externalAttempts": 0,
+        "apiErrors": 0
+      },
+      {
+        "name": "stop",
+        "exitCode": 0,
+        "log": "stop.log"
+      }
+    ],
+    "failure": null,
+    "hostedConnections": false,
+    "providerCalls": 0,
+    "migrationsExecuted": false,
+    "clusterStopped": true,
+    "evidence": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-integration\\tmp\\mvp-native-dbf08411-537e-4706-af83-2b8544595656"
+  },
+  "patch": {
+    "path": "tmp/mvp-phase1-review.patch",
+    "sha256": "95ce572b16a103ddf425ef4472554d6e38d3aded6c7335059c973a4a17879b79",
+    "base": "31b316d526f01654b16798fdeff7137b5082e87b",
+    "excludes": [
+      "docs/MVP_PHASE1_REAL_BACKEND_EVIDENCE.json"
+    ],
+    "reverseCheck": "PASS"
+  },
+  "boundaries": {
+    "supabaseConnections": false,
+    "providerCalls": 0,
+    "migrationsExecuted": false,
+    "productionSourceModified": false,
+    "PR54Modified": false,
+    "PR55Modified": false,
+    "otherWorktreesModified": false,
+    "commits": false,
+    "pushes": false,
+    "merges": false,
+    "deployments": false
+  },
+  "limitations": [
+    "test-owned schema fixture, not full migrations 0001-0007 compatibility",
+    "local no-charge inventory allocation, no actual Stripe payment reservation/charge",
+    "actual frontend HTTP adapter but no browser/Next rendering/cookie/proxy proof",
+    "lost response modeled by discarding committed result, not TCP fault injection"
+  ],
+  "decision": {
+    "independentReview": "GO",
+    "hostedOrPaymentActivation": "BLOCKED; separate approvals and verification required"
+  }
+}
