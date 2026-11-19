@@ -5,6 +5,7 @@ import {sql,uid} from '../lib/db'
 import {env} from '../lib/env'
 import {signAccess,rotateRefresh,revokeRefresh,hashPassword,checkPassword,publicUser,requireUser,sessionIdentity} from '../lib/auth'
 import {sendMail,mailLayout} from '../lib/services'
+import {mail} from '../lib/mail-templates'
 const REFRESH='vb_refresh'
 let unknownHash:Promise<string>|undefined
 const dummyHash=()=>unknownHash??=hashPassword(crypto.randomUUID())
@@ -33,7 +34,7 @@ export function authRoutes(router:Router){
   if((await sql`select 1 from users where email=${e}`).length)invalid([{field:'email',message:'An account with this email already exists. Sign in instead.'}])
   const passwordHash=await hashPassword(password)
   const created=await sql.begin(async tx=>{const[u]=await tx`insert into users(id,email,password_hash,full_name) values(${uid('usr')},${e},${passwordHash},${String(fullName).trim()}) returning *`;const[session]=await tx`select * from issue_verified_login(${u.id},${passwordHash})`;return{user:u,token:session.refresh_token}})
-  sendMail(e,'Welcome to VoxBazaar',mailLayout('Welcome to VoxBazaar',`<p>Hi ${created.user.full_name}, your account is ready.</p>`));return sessionResponse(ctx,created.user,created.token)
+  sendMail(e,...mail.welcome(created.user.full_name));return sessionResponse(ctx,created.user,created.token)
  })
  r.post('/api/auth/login',async ctx=>{
   limit(ctx,'login',20);const e=String(ctx.body?.email||'').trim().toLowerCase()

@@ -14,6 +14,7 @@ import { enqueueSellerTransfer, processSellerTransfer } from '../lib/transfers'
 import { assertFulfillablePayment, checkoutPaymentMode } from '../lib/payment-policy'
 import { callContract } from '../lib/database-contract'
 import type { ContractErrors } from '../lib/database-errors'
+import { mail } from '../lib/mail-templates'
 
 const SELLER_APPLICATION_ERRORS: ContractErrors = {
   '23505:': { status: 409, code: 'ACCOUNT_CONFLICT', message: 'An account or shop with those details already exists.' },
@@ -69,7 +70,7 @@ export function sellerRoutes(r: Router) {
       await audit(u.email, `Seller application: ${name}`, tx)
       return u
     }))
-    sendMail(out.email, 'Your VoxBazaar shop is being set up', mailLayout('Welcome, maker!', `<p>${name} is under review. Meanwhile, verify your identity, connect payouts and add products in <a href="${env.webUrl}/studio">My Shop Dashboard</a>.</p>`))
+    sendMail(out.email, ...mail.sellerWelcome(name))
     if (newRefresh) return sessionResponse(ctx, out, newRefresh)
     // An authenticated buyer keeps the same revocable session; native clients retain their stored refresh token.
     return { user: publicUser(out), accessToken: await signAccess(out.id, existingSid!) }
@@ -232,7 +233,7 @@ export function sellerRoutes(r: Router) {
       if (!ref) notFound('Order')
       // The shop order is cancelled and its stock restored only once the buyer's refund is confirmed (lib/refunds.ts).
       const done = await refundVendorOrderService({ orderId: ref.order_id, vendorOrderId: ctx.params.id, shopId: shop.id, kind: 'seller_cancel', reason: 'Cancelled by seller', actor: user.email })
-      if (done.outcome === 'refunded' && done.buyerEmail) sendMail(done.buyerEmail, `Part of your order was cancelled`, mailLayout('Order cancelled', `<p>${shop.name} cancelled order ${done.vendorOrder.id}. We refunded ${formatCents(done.amountCents)} to your original payment method.</p>`))
+      if (done.outcome === 'refunded' && done.buyerEmail) sendMail(done.buyerEmail, ...mail.orderCancelled(shop.name, done.vendorOrder.id, done.amountCents))
       return toVendorOrder(done.vendorOrder)
     }
     const out = await sql.begin(async (tx) => {
@@ -257,8 +258,8 @@ export function sellerRoutes(r: Router) {
       return { row, before: vo, statusChanged: next !== vo.status }
     })
     const vo = out.row
-    if (out.statusChanged && status === 'shipped') sendMail(out.before.email, `Your order from ${shop.name} has shipped`, mailLayout('On its way!', `<p>${vo.carrier} tracking: <b>${vo.tracking}</b></p>`))
-    if (out.statusChanged && status === 'ready_for_pickup') sendMail(out.before.email, `Ready for pickup at ${shop.name}`, mailLayout('Ready for pickup', `<p>${shop.name} will message you a pickup time and place.</p>`))
+    if (out.statusChanged && status === 'shipped') sendMail(out.before.email, ...mail.shipped(shop.name, vo.carrier, vo.tracking))
+    if (out.statusChanged && status === 'ready_for_pickup') sendMail(out.before.email, ...mail.readyForPickup(shop.name))
     if (['delivered','picked_up'].includes(vo.status) && out.before.payment.provider === 'stripe') await processSellerTransfer(vo.id)
     return toVendorOrder(vo)
   })

@@ -7,6 +7,7 @@ import { sql } from '../lib/db'
 import { Router, fail, invalid, type Ctx } from '../lib/http'
 import { allowBeginFromIp, allowConfirmFromIp, finishEnrollment, rememberEnrollment, releaseCodeAttempt, reserveCodeAttempt, tokenKey } from '../lib/mfa-enrollment-state'
 import { mailLayout, sendMail } from '../lib/services'
+import { mail } from '../lib/mail-templates'
 
 const MFA_ERRORS: ContractErrors = {
   '42501:VBX_INVALID_TOKEN': { status: 400, code: 'INVALID_TOKEN', message: 'This enrollment token is invalid, expired or already used. Ask your Super Admin for a new one.' },
@@ -29,8 +30,7 @@ async function notifyEnrolled(userId: string | undefined) {
   try {
     const [user] = await sql`select email from users where id = ${userId}`
     if (!user) return
-    const body = `<p>A new authenticator was set up at ${new Date().toUTCString()}.</p><p>If this wasn't you, contact your Super Admin right away.</p>`
-    sendMail(user.email, 'A new authenticator was set up on your VoxBazaar staff account', mailLayout('New authenticator', body))
+    sendMail(user.email, ...mail.mfaEnrolled(new Date()))
       .catch(() => console.error(JSON.stringify({ event: 'mfa_notification_error' })))
   } catch (error) {
     console.error(JSON.stringify({ event: 'mfa_notification_error', ...redactedDatabaseError(error) }))

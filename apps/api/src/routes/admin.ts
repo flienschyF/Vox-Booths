@@ -10,6 +10,7 @@ import { toShop, toProduct, shopSummary } from '../lib/catalog'
 import { sendMail, mailLayout } from '../lib/services'
 import { env } from '../lib/env'
 import { loadOrder } from './orders'
+import { mail } from '../lib/mail-templates'
 import { refundVendorOrder } from './seller'
 import { toReview } from './catalog'
 import { mfaRoutes } from './mfa'
@@ -106,8 +107,7 @@ export function adminRoutes(r: Router) {
         ${status === 'approved' ? verificationDigest ?? null : null}::text)`)
     }
     if (hasStatus) {
-      const msg = { approved: `Your booth is live at ${env.webUrl}/shop/${s.slug}.`, rejected: `Your application was not approved: ${reason}`, suspended: `Your shop has been suspended: ${reason}`, pending: 'Your shop is back under review.' }[status as string]
-      sendMail(s.owner_email, `VoxBazaar: ${s.name} ${status}`, mailLayout(`Shop ${status}`, `<p>${msg}</p>`))
+      sendMail(s.owner_email, ...mail.shopStatus(s, status, reason))
     }
     const [row] = await sql`select * from shops where id = ${s.id}`
     return toShop(row)
@@ -132,7 +132,7 @@ export function adminRoutes(r: Router) {
       if (!['published', 'removed'].includes(status)) invalid([{ field: 'status', message: 'Invalid status' }])
       if (status === 'removed' && !String(reason).trim()) invalid([{ field: 'reason', message: 'Give a reason the seller will see' }])
       await sql`update products set status = ${status}, moderation_reason = ${String(reason)} where id = ${p.id}`
-      if (status === 'removed') sendMail(p.owner_email, `Listing removed: ${p.title}`, mailLayout('A listing was removed', `<p>“${p.title}” was removed: ${reason}. Reply to this email to appeal.</p>`))
+      if (status === 'removed') sendMail(p.owner_email, ...mail.listingRemoved(p.title, reason))
     }
     await audit(me.email, `Product ${p.title} → ${status || 'updated'}${reason ? ` (${reason})` : ''}`)
     const [row] = await sql`select * from products where id = ${p.id}`
@@ -159,7 +159,7 @@ export function adminRoutes(r: Router) {
     // records the refund together with the refunded / partially refunded status.
     await refundVendorOrder(vo, amountCents, String(reason).trim(), me.email)
     const order = await loadOrder(ctx.params.id)
-    sendMail(order!.email, `Refund issued for ${vo.id}`, mailLayout('Refund issued', `<p>We refunded ${formatCents(amountCents)} to your original payment method. It can take 5–10 business days to appear.</p>`))
+    sendMail(order!.email, ...mail.refundIssued(vo.id, amountCents))
     const { _accessKey, ...rest } = order!
     return rest
   })
@@ -264,9 +264,7 @@ export function adminRoutes(r: Router) {
           ${await hashPassword(password)}::text, ${String(fullName).trim()}::text, ${staffRole}::text)`)
     const [u] = await sql`select * from users where id = ${created.user_id}`
     // T6: Marketplace Admin needs a second factor; the enrollment token is handed over privately, never by this mail.
-    sendMail(e, 'You were added to VoxBazaar Marketplace Admin', mailLayout('Welcome to the team', `<p>You now have ${STAFF_ROLE_LABEL[staffRole as 'support']} access to Marketplace Admin.</p>`
-      + `<p>Before you can use it, you must set up a second factor (an authenticator app). Your Super Admin will give you a one-time enrollment token in person or through another private channel. VoxBazaar never sends it by email.</p>`
-      + `<p>Then sign in at <a href="${env.webUrl}/login">${env.webUrl}/login</a>${existing ? '' : ' with the temporary password you were given'} and enter your authenticator code.</p>`))
+    sendMail(e, ...mail.staffWelcome(staffRole, !!existing))
     // A single-use, 72-hour credential: returned to the Super Admin in this response only, for out-of-band handover.
     // No delivery contract exists (the mail outbox accepts only password_reset), so it is never mailed or logged.
     if (created.enrollment_token) ctx.noStore = true
