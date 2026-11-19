@@ -1,0 +1,20 @@
+open_staff_session wrong code | rows=0 | (no error)
+open_staff_session other user's login session | rows=0 | (no error)
+open_staff_session two-argument form | 42501 | no VBX prefix: permission denied for function open_staff_session
+submit_verification not owner | 42501 | VBX_FORBIDDEN
+submit_verification not an object | 22023 | VBX_INVALID
+submit_verification no verification row | P0002 | VBX_NOT_FOUND
+submit_verification ok | digest equals admin SQL expression: t | -
+review_shop no staff session | 42501 | VBX_STAFF_SESSION_INVALID
+review_shop as Support | 42501 | VBX_FORBIDDEN
+review_shop nothing to change | 22023 | VBX_INVALID
+review_shop reason too short | 22023 | VBX_REASON_REQUIRED
+review_shop unknown shop | P0002 | VBX_NOT_FOUND
+review_shop stale digest | 55000 | VBX_STALE
+review_shop approve with digest | ok: approved | verification verified
+submit_verification after verified | 55000 | VBX_ALREADY_VERIFIED
+create_staff_user as Moderator | 42501 | VBX_FORBIDDEN
+create_staff_user bad role | 22023 | VBX_INVALID
+create_staff_user email taken | 23505 | users_email_key
+create_staff_user email not normalised | 23514 | users_email_normalized
+create_staff_user ok | enrollment token length 64 | -
