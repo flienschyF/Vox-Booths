@@ -3,6 +3,8 @@ import { checkoutState } from '@voxbazaar/shared'
 import { invalid, fail, notFound } from './http'
 import { env } from './env'
 import { stripe } from './services'
+import { paymentProfile, paymentIntentKey, paymentIntentParams, cardIntentMatches, LEGACY_PAYMENT_PROFILE } from './stripe-payment-profile'
+export { paymentIntentKey, paymentIntentParams } from './stripe-payment-profile'
 import { expectedStripeLivemode, requirePaymentSafety } from './payment-policy'
 import { paymentStore, type PaymentStore, type PaymentTransaction } from './payment-store'
 
@@ -15,7 +17,7 @@ export const DEFAULT_RESERVATION_MINUTES = 60
 export const reservationMinutes = () => env.checkoutReservationMinutes ?? DEFAULT_RESERVATION_MINUTES
 /** Keys of `orders.payment` that are server-only and never returned to clients. */
 export const INTERNAL_PAYMENT_KEYS = ['pendingRefund', 'checkoutKeyHash', 'checkoutFingerprint', 'reservationExpiresAt', 'releaseReason',
-  'expiryNextAttemptAtMs', 'expiryLastAttemptAtMs', 'expiryAttemptCount', 'expiryClaimToken', 'paymentMonitor'] as const
+  'paymentRequestProfile', 'expiryNextAttemptAtMs', 'expiryLastAttemptAtMs', 'expiryAttemptCount', 'expiryClaimToken', 'paymentMonitor'] as const
 
 // Conservatively anchor to order creation, before the first provider POST. Never extend this window on retry.
 export const PAYMENT_RECOVERY_WINDOW_MS = 23 * 60 * 60_000
@@ -32,13 +34,7 @@ const requireResumable = (p: any) => {
 const EXPIRY_LEASE_MS = 120_000
 const retryDelay = (attempt: number) => [60_000, 120_000, 300_000, 900_000][Math.min(Math.max(attempt - 1, 0), 3)]
 
-export const paymentIntentKey = (orderId: string) => `vb-order-${orderId}-payment-v1`
 const expiryCancelKey = (orderId: string, intentId: string) => `vb-order-${orderId}-expire-${intentId}-v1`
-/** The exact PaymentIntent request checkout sends. An idempotent replay must repeat it unchanged. */
-export const paymentIntentParams = (order: { id: string; email: string; total_cents: number }) => ({
-  amount: order.total_cents, currency: 'usd', receipt_email: order.email, transfer_group: order.id,
-  automatic_payment_methods: { enabled: true }, metadata: { order_id: order.id },
-})
 
 // ---------------- Checkout idempotency (optional Idempotency-Key request header) ----------------
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
@@ -108,7 +104,7 @@ export function createReservationService(store: PaymentStore = paymentStore, req
     return !!p && p.provider === 'stripe' && p.status === 'requires_payment' && !p.stockReleasedAt && !p.reconciliationRequired && expiresAt(order) <= now()
   }
   const intentMatches = (pi: any, order: any, id?: string) => typeof pi?.id === 'string' && pi.id.startsWith('pi_') && (!id || pi.id === id) &&
-    pi.metadata?.order_id === order.id && pi.amount === order.total_cents && pi.currency === 'usd' && pi.livemode === expectedStripeLivemode()
+    pi.metadata?.order_id === order.id && pi.amount === order.total_cents && pi.currency === 'usd' && pi.livemode === expectedStripeLivemode() && cardIntentMatches(pi, order)
 
   /** Links the checkout's PaymentIntent under the order lock. A different intent that is already linked is never replaced. */
   function linkIntent(orderId: string, intentId: string) {
@@ -173,7 +169,7 @@ export function createReservationService(store: PaymentStore = paymentStore, req
           await flag(orderId, 'PAYMENT_RECOVERY_WINDOW_ENDED')
           return fail(409, 'PAYMENT_RECONCILIATION_REQUIRED', 'This payment requires review.')
         }
-        try { pi = await request('/payment_intents', paymentIntentParams(snapshot), 'POST', { idempotencyKey: paymentIntentKey(orderId) }) }
+        try { pi = await request('/payment_intents', paymentIntentParams(snapshot), 'POST', { idempotencyKey: paymentIntentKey(orderId, paymentProfile(snapshot)), ...(paymentProfile(snapshot) === LEGACY_PAYMENT_PROFILE ? { legacyPaymentIntent: true as const } : {}) }) }
         catch (error: any) {
           if (error?.uncertain === false) {
             try { await setupRejected(orderId, safeCode(error)) } catch { /* durable reservation remains eligible for recovery */ }
@@ -236,7 +232,7 @@ export function createReservationService(store: PaymentStore = paymentStore, req
       // Checkout may have created the intent without linking it (timeout or crash). Replaying the same idempotent
       // request returns that intent, or creates one that is cancelled below; it never leaves a second payable intent.
       let created: any
-      try { created = await request('/payment_intents', paymentIntentParams(snapshot), 'POST', { idempotencyKey: paymentIntentKey(orderId) }) } catch (e: any) {
+      try { created = await request('/payment_intents', paymentIntentParams(snapshot), 'POST', { idempotencyKey: paymentIntentKey(orderId, paymentProfile(snapshot)), ...(paymentProfile(snapshot) === LEGACY_PAYMENT_PROFILE ? { legacyPaymentIntent: true as const } : {}) }) } catch (e: any) {
         if (e?.uncertain === false) return (await setupRejected(orderId, safeCode(e))) === 'released' ? 'released' : 'needs_reconciliation'
         return 'retry'
       }

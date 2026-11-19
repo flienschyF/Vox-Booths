@@ -1,4 +1,5 @@
 import { env } from './env'
+import { assertStripeTestKey, assertStripeTestConfig } from './stripe-test-config'
 import { fail } from './http'
 
 /** Decide before any checkout side effects. Missing configuration never implies payment. */
@@ -15,10 +16,11 @@ export function requirePaymentSafety() {
   if (env.paymentSafetyEnabled !== true) fail(503, 'PAYMENT_SAFETY_DISABLED', 'Payment safety is not activated.')
   if (!env.stripeSecretKey?.trim() || !env.stripeWebhookSecret?.trim()) fail(503, 'PAYMENTS_NOT_CONFIGURED', 'Payments are not configured.')
   expectedStripeLivemode()
+  // Local configuration failure is known before money/stock mutation; never create an uncertain operation for it.
+  try { assertStripeTestConfig(env) } catch { fail(503, 'STRIPE_TEST_CONFIGURATION_REQUIRED', 'Stripe Test Mode configuration is not verified.') }
 }
 export function expectedStripeLivemode() {
-  if (/^(sk|rk)_test_/.test(env.stripeSecretKey || '')) return false
-  if (/^(sk|rk)_live_/.test(env.stripeSecretKey || '')) return true
+  try { assertStripeTestKey(env.stripeSecretKey); return false } catch { /* This isolated rollout is test-only. */ }
   return fail(503, 'PAYMENTS_NOT_CONFIGURED', 'Stripe key environment is not recognized.')
 }
 

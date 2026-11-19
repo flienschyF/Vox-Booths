@@ -1,4 +1,5 @@
 import { fail } from './http'
+import { cardIntentMatches } from './stripe-payment-profile'
 import { stripe, verifyStripeSignature } from './services'
 import { expectedStripeLivemode, requirePaymentSafety } from './payment-policy'
 import { paymentStore, type PaymentStore, type WebhookReceipt } from './payment-store'
@@ -34,6 +35,7 @@ export function createStripeWebhookProcessor(store: PaymentStore = paymentStore,
         if (typeof orderId !== 'string' || !obj.id.startsWith('pi_')) fail(400, 'INVALID_STRIPE_EVENT', 'Payment identity is missing.')
         const order = await tx.lockOrder(orderId)
         if (!order) fail(503, 'PAYMENT_NOT_LINKED', 'Payment is not linked yet; retry this event.')
+        if (!cardIntentMatches(obj, order)) fail(409, 'PAYMENT_EVENT_MISMATCH', 'Payment methods do not match the order policy.')
         if (!order.payment?.intentId) {
           // Checkout commits the order before it creates the PaymentIntent, then links it. If that link was lost (timeout
           // or crash), this signed, mode-checked event identifies the intent: link it only when it carries this order's

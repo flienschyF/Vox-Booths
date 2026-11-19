@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import { stripeTestCredentialDigest } from '../src/lib/stripe-test-config'
 import { MemoryPaymentStore } from './helpers/payment-memory-store'
 import type { PaymentTransaction } from '../src/lib/payment-store'
 
 const store=new MemoryPaymentStore()
-const config={ nodeEnv:'test',paymentSafetyEnabled:true,stripeSecretKey:'sk_test_unit_fixture',stripeWebhookSecret:'whsec_unit_fixture',
+const config:any={ nodeEnv:'test',paymentSafetyEnabled:true,stripeSecretKey:'sk_test_unit_fixture',stripeWebhookSecret:'whsec_unit_fixture',
   jwtSecret:'unit-only',accessTtlSec:900,corsOrigins:['http://test'],webUrl:'http://test',s3:{bucket:''},resendApiKey:'' }
+Object.assign(config,{stripeTestPublishableKey:'pk_test_unit_fixture',stripeTestAccountId:'acct_fixture'});config.stripeTestCredentialDigest=stripeTestCredentialDigest(config)
 mock.module('../src/lib/env',()=>({env:config}))
 let rawTx:PaymentTransaction|null=null
 const rawCalls:string[]=[]
@@ -103,7 +105,7 @@ async function deliver(e:any,processor=webhook){const raw=JSON.stringify(e);retu
 async function queue(){await store.transaction(async tx=>{const o=await tx.lockOrder('order-fixture');const vo=await tx.lockVendorOrder('vo-fixture');await transfers.enqueue(tx,vo,o.payment)})}
 const postCount=()=>requests.filter(r=>r.method==='POST'&&r.url.pathname==='/v1/transfers').length
 beforeEach(()=>{
-  store.reset();fixtures();config.paymentSafetyEnabled=true;config.stripeSecretKey='sk_test_unit_fixture';config.stripeWebhookSecret='whsec_unit_fixture'
+  store.reset();fixtures();config.paymentSafetyEnabled=true;config.stripeSecretKey='sk_test_unit_fixture';config.stripeWebhookSecret='whsec_unit_fixture';config.stripeTestCredentialDigest=stripeTestCredentialDigest(config)
   rawCalls.length=0;providerTransfers.length=0;providerRefunds.length=0;requests.length=0;fakeFetch.mockClear();notify.mockClear();transport=defaultTransport
   accountState={id:'acct_fixture',payouts_enabled:true,capabilities:{transfers:'active'},requirements:{}}
   transfers=createSellerTransferService(store,stripe,()=>store.clock)
@@ -396,8 +398,8 @@ describe('persistent seller transfer operations',()=>{
   })
   test('a Stripe mode change cannot send a test operation using another environment',async()=>{
     fixtures('paid');await queue();config.stripeSecretKey='sk_live_deliberately_not_a_real_key'
-    await transfers.process('vo-fixture');expect(requests).toEqual([])
-    expect(store.data.operations.get('vo-fixture')!.last_error_code).toBe('STRIPE_MODE_CHANGED')
+    await expect(transfers.process('vo-fixture')).rejects.toMatchObject({status:503});expect(requests).toEqual([])
+    expect(store.data.operations.get('vo-fixture')!.state).toBe('pending')
   })
   test('reversed, mismatched, or duplicate reconciliation records never confirm a payout',async()=>{
     fixtures('paid');await queue();transport=async()=>{throw new Error('Fixture timeout')}

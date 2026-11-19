@@ -3,6 +3,8 @@
 import { S3Client } from 'bun'
 import { uploadDirectoryFromUrl, localMediaName, writeLocalMedia } from './media-path'
 import { env } from './env'
+import { STRIPE_API_VERSION, assertStripeTestConfig } from './stripe-test-config'
+import { validIntentCreation } from './stripe-payment-profile'
 import { fail, ApiError } from './http'
 
 // ---------------- Stripe (REST, no SDK) ----------------
@@ -16,7 +18,7 @@ const form = (obj: Record<string, any>, prefix = ''): string[] =>
 
 export const stripeEnabled = () => !!env.stripeSecretKey
 
-export interface StripeRequestOptions { idempotencyKey?: string; timeoutMs?: number }
+export interface StripeRequestOptions { idempotencyKey?: string; timeoutMs?: number; legacyPaymentIntent?: true }
 export class StripeRequestError extends ApiError {
   constructor(public uncertain: boolean, public safeCode: string) {
     super(502, 'PAYMENT_PROVIDER_ERROR', 'The payment provider request could not be confirmed.')
@@ -24,12 +26,19 @@ export class StripeRequestError extends ApiError {
 }
 export async function stripe(path: string, params: Record<string, any> = {}, method = 'POST', options: StripeRequestOptions = {}) {
   if (!stripeEnabled()) fail(503, 'PAYMENTS_NOT_CONFIGURED', 'Payments are not configured.')
+  if (env.paymentSafetyEnabled !== true) fail(503, 'PAYMENT_SAFETY_DISABLED', 'Payment safety is not activated.')
+  try { assertStripeTestConfig(env) } catch { fail(503, 'STRIPE_TEST_CONFIGURATION_REQUIRED', 'Stripe Test Mode configuration is not verified.') }
+  const creation = path === '/payment_intents' && method === 'POST'
+  if ((options.legacyPaymentIntent && !creation) || (creation && !validIntentCreation(params, options.idempotencyKey, options.legacyPaymentIntent === true)))
+    fail(409, 'PAYMENT_RECONCILIATION_REQUIRED', 'This payment request requires review.')
   if (options.idempotencyKey && (options.idempotencyKey.length > 255 || /[\r\n]/.test(options.idempotencyKey)))
     throw new StripeRequestError(false, 'INVALID_IDEMPOTENCY_KEY')
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), Math.max(1, Math.min(30_000, options.timeoutMs ?? 8000)))
   try {
     const headers: Record<string,string> = { Authorization: `Bearer ${env.stripeSecretKey}`, 'Content-Type': 'application/x-www-form-urlencoded' }
+    // Unversioned legacy creation preserves the original account-default header behavior. All new work is pinned.
+    if (!options.legacyPaymentIntent) headers['Stripe-Version'] = STRIPE_API_VERSION
     if (method === 'POST' && options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
     const encoded = form(params).join('&')
     const url = 'https://api.stripe.com/v1' + path + (method === 'GET' && encoded ? '?' + encoded : '')

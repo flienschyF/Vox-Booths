@@ -523,6 +523,8 @@ async function main() {
     assert.equal((await app`select stock from products where id=${id('inventory')}`)[0].stock,1)
   })
   env.paymentSafetyEnabled=true;env.stripeSecretKey='sk_test_database_fixture';env.stripeWebhookSecret='whsec_database_fixture'
+  env.stripeTestPublishableKey='pk_test_database_fixture';env.stripeTestAccountId='acct_databasefixture'
+  const {stripeTestCredentialDigest}=await import('../src/lib/stripe-test-config');env.stripeTestCredentialDigest=stripeTestCredentialDigest(env)
   async function financialFixture(label:string,status='requires_payment',vendorStatus='awaiting_shipment') {
     const orderId=id('order_'+label),vendorId=id('vo_'+label),intent='pi_'+label+'_'+suffix
     await app.begin(async tx=>{

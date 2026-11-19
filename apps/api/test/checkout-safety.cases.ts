@@ -1,3 +1,4 @@
+import { stripeTestCredentialDigest } from '../src/lib/stripe-test-config'
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { MemoryPaymentStore } from './helpers/payment-memory-store'
@@ -8,6 +9,8 @@ const config: any = {
   allowUnpaidTestOrders: false, jwtSecret: 'checkout-safety-unit-only', accessTtlSec: 900, corsOrigins: ['http://test'], webUrl: 'http://test',
   s3: { bucket: '' }, resendApiKey: '', checkoutReservationMinutes: 60, checkoutRateLimitPerIp: 0, checkoutRateLimitPerIdentity: 0,
 }
+Object.assign(config,{stripeTestPublishableKey:'pk_test_fixture',stripeTestAccountId:'acct_fixture'})
+Object.defineProperty(config,'stripeTestCredentialDigest',{get:()=>stripeTestCredentialDigest({stripeSecretKey:config.stripeSecretKey,stripeWebhookSecret:config.stripeWebhookSecret,stripeTestPublishableKey:'pk_test_fixture',stripeTestAccountId:'acct_fixture'})})
 mock.module('../src/lib/env', () => ({ env: config }))
 
 // ---------------- Route-level database model (text-matched SQL, serialized transactions with rollback) ----------------
@@ -88,7 +91,7 @@ async function stripe(path: string, params: any = {}, method = 'POST', options: 
     const existing = options.idempotencyKey && byKey.get(options.idempotencyKey)
     if (existing) return structuredClone(intents.get(existing))
     const pi = { id: 'pi_fixture_' + (intents.size + 1), object: 'payment_intent', amount: params.amount, currency: params.currency, livemode: false,
-      status: 'requires_payment_method', client_secret: 'secret_fixture_' + (intents.size + 1), metadata: structuredClone(params.metadata) }
+      status: 'requires_payment_method', client_secret: 'secret_fixture_' + (intents.size + 1), metadata: structuredClone(params.metadata), payment_method_types: params.allowed_payment_method_types || ['card'] }
     intents.set(pi.id, pi); if (options.idempotencyKey) byKey.set(options.idempotencyKey, pi.id)
     return structuredClone(pi)
   }
@@ -132,6 +135,12 @@ beforeEach(() => {
 })
 
 describe('checkout idempotency (optional Idempotency-Key header)', () => {
+  test('buyer-supplied legacy profile or payment methods cannot override server card policy', async () => {
+    const result = await checkout({ ...bag, paymentRequestProfile: 'legacy-v1', payment: { paymentRequestProfile: 'legacy-v1' }, allowed_payment_method_types: ['us_bank_account'] }, { 'Idempotency-Key': KEY })
+    expect(result.status).toBe(201); expect(onlyOrder().payment.paymentRequestProfile).toBe('card-v2')
+    expect(createCalls()[0].params.allowed_payment_method_types).toEqual(['card']); expect(createCalls()[0].params.automatic_payment_methods).toBeUndefined()
+    expect(JSON.stringify(result.payload)).not.toContain('paymentRequestProfile')
+  })
   test('without a key, behavior is unchanged: each request is a new order', async () => {
     for (let i = 0; i < 2; i++) { const r = await checkout(); expect(r.status, JSON.stringify(r.payload)).toBe(201) }
     expect(db.orders.size).toBe(2); expect(locks).toHaveLength(0); expect(db.stock.get('product-a')).toBe(3)
@@ -170,7 +179,7 @@ describe('checkout idempotency (optional Idempotency-Key header)', () => {
     expect(new Set(results.map(r => r.payload.data.order.id)).size).toBe(1)
     expect(db.orders.size).toBe(1); expect(db.stock.get('product-a')).toBe(4); expect(db.stock.get('product-b')).toBe(8)
     // A replay that arrives before the first request linked its intent replays the same idempotent request: one intent.
-    expect(new Set(createCalls().map(c => c.key))).toEqual(new Set([paymentIntentKey(onlyOrder().id)])); expect(intents.size).toBe(1)
+    expect(new Set(createCalls().map(c => c.key))).toEqual(new Set([paymentIntentKey(onlyOrder().id, 'card-v2')])); expect(intents.size).toBe(1)
     expect(new Set(results.map(r => r.payload.data.payment.clientSecret)).size).toBe(1)
     expect(new Set(locks).size).toBe(1) // every request took the same transaction-scoped lock
   })
@@ -222,7 +231,7 @@ describe('PaymentIntent creation failures never strand stock', () => {
     const retry = await checkout(bag, { 'Idempotency-Key': KEY })
     expect(retry.status).toBe(201); expect(retry.payload.data.payment.clientSecret).toBe('secret_fixture_1')
     const [a, b] = createCalls()
-    expect(b.key).toBe(a.key); expect(b.params).toEqual(a.params); expect(a.key).toBe(paymentIntentKey(onlyOrder().id))
+    expect(b.key).toBe(a.key); expect(b.params).toEqual(a.params); expect(a.key).toBe(paymentIntentKey(onlyOrder().id, 'card-v2'))
     expect(intents.size).toBe(1); expect(onlyOrder().payment.intentId).toBe('pi_fixture_1'); expect(db.stock.get('product-a')).toBe(4)
   })
   test('a webhook that marks the order paid before checkout links the intent is never overwritten', async () => {
@@ -240,7 +249,7 @@ describe('PaymentIntent creation failures never strand stock', () => {
 /** Models Stripe creating the intent although its answer never reaches the API. */
 function stripeCreateWithoutAnswer(params: any, key?: string) {
   const pi = { id: 'pi_fixture_' + (intents.size + 1), object: 'payment_intent', amount: params.amount, currency: params.currency, livemode: false,
-    status: 'requires_payment_method', client_secret: 'secret_fixture_' + (intents.size + 1), metadata: structuredClone(params.metadata) }
+    status: 'requires_payment_method', client_secret: 'secret_fixture_' + (intents.size + 1), metadata: structuredClone(params.metadata), payment_method_types: params.allowed_payment_method_types || ['card'] }
   intents.set(pi.id, pi); if (key) byKey.set(key, pi.id)
   return structuredClone(pi)
 }
