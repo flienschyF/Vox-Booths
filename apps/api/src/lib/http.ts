@@ -58,7 +58,7 @@ export const cookie = (name: string, value: string, maxAgeSec: number) =>
 export function corsHeaders(origin: string | null): Record<string, string> {
   const allowed = origin && env.corsOrigins.includes(origin)
   return allowed
-    ? { 'Access-Control-Allow-Origin': origin!, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', Vary: 'Origin' }
+    ? { 'Access-Control-Allow-Origin': origin!, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, Idempotency-Key', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', Vary: 'Origin' }
     : {}
 }
 

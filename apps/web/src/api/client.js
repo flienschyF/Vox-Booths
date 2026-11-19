@@ -38,10 +38,10 @@ export async function refreshSession() {
   return refreshing
 }
 
-export async function request(method, path, { body, query, auth = true, retry = true, signal } = {}) {
+export async function request(method, path, { body, query, auth = true, retry = true, signal, headers: extraHeaders } = {}) {
   const url = new URL(config.apiUrl + path, typeof window === "undefined" ? "http://localhost" : window.location.origin)
   if (query) Object.entries(query).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, Array.isArray(v) ? v.join(',') : v) })
-  const headers = { Accept: 'application/json' }
+  const headers = { Accept: 'application/json', ...extraHeaders }
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   if (auth && accessToken) headers.Authorization = 'Bearer ' + accessToken
@@ -55,7 +55,7 @@ export async function request(method, path, { body, query, auth = true, retry = 
   }
 
   if (res.status === 401 && auth && retry && path !== '/api/auth/refresh') {
-    if (await refreshSession()) return request(method, path, { body, query, auth, retry: false, signal })
+    if (await refreshSession()) return request(method, path, { body, query, auth, retry: false, signal, headers: extraHeaders })
   }
   const text = await res.text()
   const json = text ? safeJson(text) : null

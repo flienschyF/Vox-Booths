@@ -1,5 +1,17 @@
 # VoxBazaar Frontend ↔ API Contract
 
+## Unified checkout recovery addition
+
+`POST /api/orders?recover=1` accepts the unchanged checkout body and `Idempotency-Key` header. It uses the same buyer/email scope, request fingerprint and advisory transaction lock as normal order creation. A matching existing order is replayed before a fresh quote is evaluated; **no matching order means no new order, payment attempt or stock reservation**. Successful responses keep `{ order, accessKey, payment }` and the existing status behavior.
+
+Recovery without a key returns `400 CHECKOUT_RECOVERY_KEY_REQUIRED`. An unknown key or buyer scope returns `409 CHECKOUT_RECOVERY_NOT_FOUND`; a matching scoped key with different content returns `409 IDEMPOTENCY_KEY_REUSED`. Existing expiry, reconciliation, rate-limit and payment-configuration errors still apply. A missing key is never treated as permission to create an order in recovery mode.
+
+The web exposes recovery when the fresh bag quote reports unavailable items. Buyers re-enter the original contact/address details; pickup-only buyers select that original address mode. Prices from an incomplete quote are hidden. No contact/address information or payment client secret is newly persisted. Recovery uses the same stored key and does not rotate it. Ordinary checkout continues to validate inventory before creating a new order.
+
+`SECURE_CONTEXT_REQUIRED` is client-only: checkout submission, existing-order payment resume, Stripe.js loading and payment confirmation require HTTPS/localhost plus Web Crypto. This check precedes sensitive requests. Non-sensitive bag lifecycle identifiers use `localId`, including its HTTP LAN fallback; payment idempotency keys use `secureRandomUUID` only. Shared storage/Web Locks and the prior generation/retry guarantees remain required.
+
+Expiry selection excludes both `reconciliationRequired` and `refundReconciliationRequired` rows. Database-team index proposals must account for both flags and the existing durable retry ordering; no migration or index is added by this change. See `CHECKOUT_UNIFIED_IMPLEMENTATION.md` for current evidence; earlier phase reports are historical.
+
 The frontend never calls `fetch` or `localStorage` from UI components. Every screen calls `api.*` from `src/api/index.js`:
 
 - `VITE_API_URL` set → `src/api/http.js` (real backend over HTTPS)
@@ -133,6 +145,22 @@ Paths, request fields, response DTOs, and success/error envelopes remain unchang
 `POST /api/orders` returns the existing `503 PAYMENTS_NOT_CONFIGURED` error envelope before any checkout side effects when Stripe configuration is missing or incomplete. Both the server secret and webhook signing secret are required. Quote endpoints remain available. A configured checkout keeps the existing `{ order, accessKey, payment: { mode: 'stripe', clientSecret } }` DTO and remains `requires_payment` until webhook confirmation.
 
 The existing no-charge `payment: { mode: 'none' }` DTO is available only when the server explicitly enables `ALLOW_UNPAID_TEST_ORDERS=true`, `NODE_ENV` is `development` or `test`, and both Stripe values are empty. Requests cannot enable this mode. It is unavailable in staging/production.
+
+## Checkout safety (additive)
+
+- **Optional `Idempotency-Key` request header** on `POST /api/orders`: 32–128 letters, digits, `-` or `_` (send a new random UUID per checkout attempt and reuse it only for retries of that attempt). A retry with the same key and the same request content returns the original `{ order, accessKey, payment }` instead of a second order and stock hold. The key is scoped to the signed-in buyer, or to the guest email. Errors: `422` (invalid key, `details[0].field = "Idempotency-Key"`), `409 IDEMPOTENCY_KEY_REUSED` (same key, different content), `409 CHECKOUT_EXPIRED` (the reservation for that key has ended; start a new checkout with a new key). Requests without the header behave as before.
+- **Rate limit:** `POST /api/orders` returns `429 RATE_LIMITED` in the standard error envelope when a client address or buyer exceeds the configured limit (defaults: 30 and 10 per 10 minutes).
+- **Reservation expiry:** an unpaid Stripe checkout holds stock for `CHECKOUT_RESERVATION_MINUTES` (default 60). An operator job then cancels the PaymentIntent at Stripe and releases the stock; the order's `payment.status` becomes `failed` and its shop orders `cancelled`, the same as a Stripe cancellation. A payment that succeeded or is still processing is never released. If Stripe definitively rejects the PaymentIntent request, checkout returns `502 PAYMENT_PROVIDER_ERROR` and releases the stock at once.
+- **DTO:** unchanged. Server-only checkout fields (key hash, request fingerprint, reservation expiry, release reason) are never returned.
+
+### Checkout reliability (Phase 1.6, additive)
+
+- `POST /api/orders/:id/payment` resumes an **existing** order. JSON body: `{ "key": "<existing order access key>" }`; a signed-in buyer who owns the order may omit `key`. Other users, including staff without the order key, receive `403 FORBIDDEN`. The normal payment-safety configuration gate and checkout rate limits apply. Success is `200` with the same `{ data: { order, accessKey, payment } }` envelope as order creation; no order or stock hold is created.
+- Original `POST /api/orders` request fields and its `201` response remain unchanged. Replays and resume share one payment recovery implementation. Open verified intents return the existing `{ mode: 'stripe', clientSecret }`. A provider intent in `processing`, `succeeded`, or `requires_capture` returns `{ mode: 'stripe', status: 'processing' }` without a confirmation secret while awaiting its signed webhook. An already paid Stripe order returns `{ mode: 'stripe' }` without a secret. The public order's payment status remains webhook-authoritative; a Stripe response alone does not mark an order paid.
+- Unlinked-intent creation/replay is allowed only less than 23 hours after the order's original `created_at` (with at most one minute of future clock skew tolerated). Invalid, substantially future or older creation times require reconciliation. Checkout retries, resume, and expiry all apply this bound and never reset it. A linked intent can still be retrieved by its verified ID after that window.
+- `409 PAYMENT_RECONCILIATION_REQUIRED` takes priority over paid/failed/expiry presentation. `409 CHECKOUT_EXPIRED` is reserved for a definitively ended checkout with confirmed inventory release. Provider identity/amount/currency/mode mismatches also require reconciliation; they do not permit another payment confirmation.
+- Expiry workers persist a two-minute claim and retry scheduling in the existing `orders.payment` JSON. Retry backoff is 1/2/5/15 minutes; payments still processing are deferred 15 minutes. Candidates are ordered by last evaluation time (original creation time for unattempted rows), with stable creation/ID ties. Malformed reservation timestamps are quarantined for review instead of breaking the candidate query. Internal claim/scheduling fields are removed from public DTOs.
+- Browser recovery uses the existing order ID/access-key URL and this resume endpoint. Payment client secrets are kept in memory. New checkout keys and explicit expiry restarts require writable shared localStorage and Web Locks. Session storage may recover an existing shared key when localStorage is unavailable, but may not originate a new key. `CHECKOUT_STORAGE_UNAVAILABLE` and `CHECKOUT_BROWSER_UNSUPPORTED` are client-only errors; no order POST is sent for those failures.
 
 Seller order mutations return `409 PAYMENT_NOT_CONFIRMED` until the parent order has `payment.status: 'paid'`. This applies to fulfillment, tracking edits, cancellation, and repeated/no-op updates. The parent and vendor order are locked together before checking payment or changing state. Authorized paid-order responses and tracking/transition validation retain their existing contract.
 

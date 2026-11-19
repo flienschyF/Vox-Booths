@@ -1,0 +1,467 @@
+{
+  "base": "de52f03605f92d9d5edd7b09cb2e4ab2e2af1ab4",
+  "originalWorktrees": {
+    "frontend": {
+      "root": "C:\\PROJECT VBAZAAR\\voxbazaar",
+      "filesChecked": 86,
+      "unchangedHashes": 84,
+      "changed": [
+        "apps/web/src/lib/checkoutSubmission.ts",
+        "apps/web/src/state/cart.tsx"
+      ],
+      "unexpected": [
+        "apps/web/src/lib/secureRandom.ts",
+        "apps/web/tests/unit/secure-random.test.mjs"
+      ],
+      "observedConcurrentSha256": {
+        "apps/web/src/lib/checkoutSubmission.ts": "fc3b320c6c3d191f3bcb50e2dad95bf37982cf60d5a28bd0e89b2d13cb728c4b",
+        "apps/web/src/state/cart.tsx": "a08b7a17ac7194fb3575a6fe14e457a71df932e59f19e023c9ec6c44ec395db1",
+        "apps/web/src/lib/secureRandom.ts": "07cfb5539138df1f3b79ea2e3b5ffe0526da442d531a6120c222b8fa82f267cb",
+        "apps/web/tests/unit/secure-random.test.mjs": "8573b7593b09c3af3ee6182965391752de259b2a68c230ed850596a820dde7ee"
+      },
+      "head": "33ace43bf957d9eb081e60037fbdc34e2cddd744",
+      "branch": "feature/ui-ux-redesign"
+    },
+    "phase1": {
+      "root": "C:\\PROJECT VBAZAAR\\voxbazaar-p0-checkout-safety",
+      "filesChecked": 15,
+      "unchangedHashes": 15,
+      "changed": [],
+      "unexpected": [],
+      "observedConcurrentSha256": {},
+      "head": "de52f03605f92d9d5edd7b09cb2e4ab2e2af1ab4",
+      "branch": "feature/p0-checkout-safety"
+    }
+  },
+  "originalUncommittedSha256": {
+    "frontend": {
+      "root": "C:\\PROJECT VBAZAAR\\voxbazaar",
+      "files": {
+        ".github/ISSUE_TEMPLATE/bug_report.yml": "87d109bf923d6e1e29873198947a3e745dd64e1f32305d0e5a55fe0ffceba5c4",
+        ".github/ISSUE_TEMPLATE/config.yml": "13064e7bea658e01e718b414fbb7b3b244f36411fe25ee2055c151f7b534547a",
+        ".github/ISSUE_TEMPLATE/enhancement.yml": "c31ae1f3b61d26b8095af638c1cdf0ceac2552403a4abf42b0277ffc3a227f71",
+        ".github/ISSUE_TEMPLATE/task.yml": "cd2db414d29658667d5b14fe9ae0631b511fe9986fca3388b55a39280f829734",
+        ".github/PULL_REQUEST_TEMPLATE.md": "581b02e5ef3407eb29a7880a8da888e08696ce96387f2ed564b3b071ea028ee4",
+        "CONTRIBUTING.md": "a8287f6acd9619443c545655e14b2631317ff240e19233171a0ed5e473e36dbe",
+        "SECURITY.md": "2f85930b395c1c5cf1ae17fa854058e43b19bd4e7310c0228853d7a124811929",
+        "apps/api/db/local-write-safety.ts": "63fc43bcb6ee5ef26826b9ad6a3795651f71de5cccb3a617b77b7fab479b7b81",
+        "apps/api/scripts/verify-database.ts": "f9887be6b104d78ce09230d3830e1669292b7e63f9c05cc247d100ebb4c3ab3c",
+        "apps/api/src/lib/database-tls.ts": "ed163d67743681d04db5364ff46f34ba96f596c0fc2b9b7803e45a9ae8a59180",
+        "apps/api/src/lib/security-config.ts": "50b7fca19d6a6c98735d9cfd8025b7af0ed4e7c3c69c0100869db2e2a07a45c3",
+        "apps/api/test/checkout-cors.test.ts": "53670631ac98c86722a5b1441cdccb6833da55600419d6b3f024e1f787fc0074",
+        "apps/api/test/database-tls.test.ts": "efb49ee9c7075f9ff21be355efbbaac9877416df4656b2578ea35f1e3474ffaa",
+        "apps/api/test/local-write-safety.test.ts": "0cbc7577bcfef34d1e3e632ab59d71c4dcf1a444b7cb614133576b99c62b57db",
+        "apps/api/test/production-security.test.ts": "2474771f8bd02ae281cbeeeeefa3f1be377a79867715344d5795ab4737657670",
+        "apps/api/test/run-isolated-api.ts": "98215e768ae70aa9b5582203beecd0cd6376ef04d3891e1a32faf149a2b5ca1f",
+        "apps/web/public/images/visitor-hero-artisan.webp": "2f78ca2bbb6029d61f5e38a1dfdbd38de57f710e53e196b17b5f5ec384fc97b3",
+        "apps/web/src/lib/checkoutSubmission.ts": "c5e02ff40a1cf27622870c2b48539be81147f3cfe22c0bb35c5f81e4a38881a0",
+        "apps/web/tests/contract/checkout-safety.additive.json": "f5a1e884e58ac5c3a0c0e75c2a2d92a91fc17e4c301f36da62853e7e2c9d9d01",
+        "apps/web/tests/e2e/checkout-safety.test.mjs": "6dacb5a44f59dcaff9920580c719f056db468f489834319ec72759671185c31d",
+        "apps/web/tests/unit/checkout-submission.test.mjs": "bf115e2d6890778173c8e930522c8e1c3588697d0df7627ee8ad2246f7effe15",
+        "docs/PHASE_1_5_CHECKOUT.md": "e69e4a3a433a6b4e94ff5f0b21b6c1465febff75dead90e2abe45027d9cdbc13",
+        "docs/PHASE_1_5_CHECKOUT_EVIDENCE.json": "8237cc03d85ef24256d8b6bb20ce2ba19a94a2af54524f685b7f05389b6ce563",
+        "docs/collaboration/contribution-baseline.json": "c54b02c3b0fcfc7aa97f113a2261f186e5f8bab1cffc5487d7308d852dbcb28f",
+        "docs/collaboration/credential-rotation-checklist.md": "c6ae51dedd94fd8bd5eae85f54080b9413065075101f49f2cfdbd6c695c95d57",
+        "docs/collaboration/development-workflow.md": "7adb075431cd3d0c3e44b0ec140324d9b44a5e6c24613ed8a88beaa9bca6ac87",
+        "docs/collaboration/evidence/credential-review.json": "7af433a47ba31f8db9d250a32fcb28044a5b5c1f9db4c50c959b45a61ad9bc9f",
+        "docs/collaboration/evidence/first-push-decision.json": "bc74867a6bc3b272b716602a0c3be1c6f5152172d5162649e7379cb5aa3d3e3b",
+        "docs/collaboration/evidence/local-environment-verification.json": "1635d12a9c3b3b21028b249337120629c7efe4f387b8b36fac2371ae8bdb0768",
+        "docs/collaboration/evidence/owner-credential-clarification.json": "e880f9354841b9564cf131cda2442e18e8a72be5296fa4dacd4a32da22e44f84",
+        "docs/collaboration/evidence/pdf-review.json": "b01c625da32052e71215e45918cac3234fbaa63e01103a04fb2b7758d1fd28ff",
+        "docs/collaboration/evidence/preparation-checks.json": "1b6285d8c2365f2cabffcd7c21a6a03facb59c0131c52a5b0a2018ea937dcd44",
+        "docs/collaboration/evidence/preservation-check.json": "2fb8b730a2e84d25a98637c4fe8fc5bb80d529692d382bc721a20f12c4174034",
+        "docs/collaboration/evidence/production-credential-guards.json": "ffa087c8797124e49e8510e4670c7d9971f231b9fd65e43a356bbd93f0ea4152",
+        "docs/collaboration/evidence/production-hardening.json": "8f83f040f6e942298e7e55bcf8e8f77ea3e13ad0290a45e128fffcf9c90eaa96",
+        "docs/collaboration/evidence/r2-final-review.json": "4d444c1fc6b673ef64c2e7139f5ff3d5c938cceed22b0abcf8e5205b155bc5b6",
+        "docs/collaboration/evidence/r2-independent-tests.json": "e421d4584709dc46847db9fae373d493b79eb89b2442619d5fd18be492d83647",
+        "docs/collaboration/evidence/secret-scan-summary.json": "0619b368b3e030ab4b7a7a33fb95193b6cba8ecd0ef67f508230ed78bb1cc493",
+        "docs/collaboration/evidence/tools.json": "6b62771ff409115ac7292f4af80b426f3aa75ccb47d294df366022a7ba07d894",
+        "docs/collaboration/first-push-commit-manifest.json": "94e32e8ead3ebcc999bc7c7deff3dd79e8e0a714dcf07b15e3b10b6fe36dfd57",
+        "docs/collaboration/first-push-execution-plan.md": "a5062ddb4ab3e651b2beca82d448a2b7dcb22365d985591da6eff72038e53b0f",
+        "docs/collaboration/first-push-readiness-report.md": "c05cd9cbf3c0cab6f18d02df02db698914893988ae3e8a0d956769877d97c6d5",
+        "docs/collaboration/github-readiness-report.md": "da3389fd2463831bda7ce62eb3bbb798aa911e09f60facecd6d8aa3a521af586",
+        "docs/collaboration/gitignore-additions.proposed.txt": "fe5d7401b4ab4c8e4a008f5d65e0a1c437123affe6a845ff6bac97067be1b2c1",
+        "docs/collaboration/issue-drafts.md": "05581eae9f26569e8ab343be7bc2c15b8d1928e2cf82893852aed5d8f0e8bf28",
+        "docs/collaboration/labels.proposed.json": "6bb38e1d999c72d685d19f226afc8664e850c3a1440dd468900ee814b18e4d6a",
+        "docs/collaboration/main-protection.proposed.json": "74eee20892e04454a2d76c30bea8591394c729105aac5fc85b27c153eec6fb90",
+        "docs/collaboration/repository-settings.proposed.json": "042a0b6257ea56bf3bc0c8f9d4bbe4dcfda15277b82feea8b65a8eceacf65f62",
+        "docs/database/proposals/README.md": "a77afe968aad51636008477fdef16abb505b91ee107d3ded70cade34f7e96ecd",
+        "docs/database/proposals/archive-manifest.json": "bb76d354c52633d982f54c7d691b374cc7f9071590bba8c0c1b59b981737d7fd",
+        "docs/database/proposals/r2/0001_init.sql.draft.txt": "3530eeee74997072c66038b629c4f55351e29ae2e5b5851403f14199128eef70",
+        "docs/database/proposals/r2/0001_init.sql.proposal.txt": "5b005aa7fb19d3d2798a1b26aa9f587bdf6e0d8e9644a5f6018c84f74830f280",
+        "docs/database/proposals/r2/0002_security.sql.draft.txt": "b3fe737c5a0343d97b81c571197e32aa57e8b501e24571acf036e4f99bb9ba54",
+        "docs/database/proposals/r2/0002_security.sql.proposal.txt": "5bd65d0201f276c21f29c14b063a421f835882628db5bd7333603474e043701f",
+        "docs/database/proposals/r2/PLAN.md": "9224fb9702eab743555f2fd072583bac82547e71ced2512b8f4058ae4d8eb2e6",
+        "docs/database/proposals/r2/rollback.sql.draft.txt": "3e8ccb1379935c684c051254073d356bf5e31fdb22b419d7ebc95d1bdf0f688f",
+        "docs/database/proposals/r2/rollback.sql.proposal.txt": "145bc79f2f5da6e12e5c4eb51f7a2a1356655671bca45a970339c17192641abc",
+        "docs/database/proposals/r2/tests/verify-r2.ts.draft.txt": "79667f25055171393ac4cf8d5446dfe413f05761db3d05f933c0c79c4d472145",
+        "docs/database/proposals/r2/tools/reset-local-test-db.ts.draft.txt": "150b341f66c4105370e6427fca9350ee9f3f5398d24148a91011f3b661c6d99e",
+        "docs/database/proposals/voxbazaar-database-r1.sql.proposal.txt": "b22dce673baba67f79a143c909fd3498b8a0aaa242e8094711c063c7610e8f80",
+        "scripts/security/check-sql-proposals.mjs": "a497beb014ea6a41109ba58b46e83fa7782c6a351f91b4cbd4b3c42cfbe82270",
+        "scripts/security/scan-secrets.mjs": "89572a4c4da7d62304154e64cd2830bf5518a18a5982bd691ac8616e01f42a81",
+        ".github/workflows/ci.yml": "87111294485ce362bcd220d4d4816b145ddcd05fbb75a69646f8a1a53b564fd1",
+        ".gitignore": "6754b84115b07b617fdda51a20cf5c7c65304898b52aca3c5f18e5335d864433",
+        "apps/api/.env.example": "05e485ff394ba4b279ad0e18e9ff21f94e0c9bdb1e158b4007722b23236e95c3",
+        "apps/api/README.md": "84e761f329a683a13251abf7c2f297dffdb351bde04d522180b598dd34e1da28",
+        "apps/api/db/migrate.ts": "60acb4eaea10a8643b81eebada007de8a4366ad75a412eae93ae14e30886397e",
+        "apps/api/db/seed.ts": "2af19f86bd577fcad32ad74edc04d6f34630af120bfbd7bb6bb223880504a2ae",
+        "apps/api/package.json": "00045459db0055d783a441aa493577e9c277007f19d33e6ccd902bd6ab6b2f5e",
+        "apps/api/src/lib/db.ts": "4610bd62395893eadae1f6da5b1d9e4af5dc8712a285e29a00f7c227a6cffd96",
+        "apps/api/src/lib/env.ts": "e50d912888f54c691dc09585e7e144c332133ae17b5ab0cc705e4457d1e9bc1c",
+        "apps/api/src/lib/http.ts": "3b646b8a6379d1d49ce7f1a676bd3ec342504f54bf3448682d15d12ea43c3523",
+        "apps/api/src/lib/services.ts": "28d7029cdb1cc777883cf460cda5dc170542e0acb7ce875ebf3a08cccb4a2353",
+        "apps/api/src/routes/auth.ts": "00bb9fc234f1c2c3e0729ff809d50a1d118fc9235fa99ed269e6a322014ff342",
+        "apps/api/src/routes/seller.ts": "da5e6219689ff20f1436a222fce44d06fd8c94c38d28d13658f156f9fa94e5b2",
+        "apps/api/test/api.test.ts": "c2bfa9cbfb92d0a87e945327d3897a9ff636895aef576447551da8ac0848a4ef",
+        "apps/web/src/api/client.js": "38ea3f3e2da215ae8d7af95e5279e1092ab21aeb63abd036762d613e119b26b7",
+        "apps/web/src/api/http.js": "cf64a62b0e60c9929fd1f49214a1a5ac006d67694312d51a660fc7d2da5e66f9",
+        "apps/web/src/lib/apiErrors.ts": "ee7cfcfc08b8af6dd2107997f723d81f682f941c16da02d4c4671db7aca7c39c",
+        "apps/web/src/state/cart.tsx": "cd92e8b7adaa662013697ecb569f86bd3f3f2602d709f29dd73362f215708fcf",
+        "apps/web/src/views/Checkout.tsx": "ddfc51f8b0cd66209a7835bf09640185d4c9b5379e7cb3371fa698a5f8fb2117",
+        "apps/web/src/views/Home.tsx": "762573c795bc63642561974fed7ab17c35e935607789e391d437f9074f6f9bb1",
+        "apps/web/tests/contract/contract.test.mjs": "62540e0474492151e8077ae985e515c68e9dcf3457c7e3d151594d031dc4c620",
+        "apps/web/tests/support/browser.mjs": "b5742f287b979806685a68f8586f39577a31f0c9e3fc1bc36e34cd9dd994fec3",
+        "apps/web/tests/unit/api-client.test.mjs": "5c7d3842a64daf5a7f10717fdc45e387b9f5373aa54f194244863b15f75452a8",
+        "turbo.json": "229af1a64610959829abec36a49c4d8d77b0edd640326b4711808b0d1a77b9d3"
+      }
+    },
+    "phase1": {
+      "root": "C:\\PROJECT VBAZAAR\\voxbazaar-p0-checkout-safety",
+      "files": {
+        "apps/api/src/jobs/expire-checkout-reservations.ts": "3ea275a14bf93cb713e62c05f77ef183cf76fad548f2e1c99dd671f6a4b28ba0",
+        "apps/api/src/lib/checkout-safety.ts": "84ac692f2a8cbcaa8eb8b1ff7baf6b8e1d15f7af257f7875ac18943cefc2905a",
+        "apps/api/src/lib/rate-limit.ts": "5f619e9583c43978dbce1be311c5df85de54c69c3c2381a30ebc47542c9f57ff",
+        "apps/api/test/checkout-config.test.ts": "ef765b7115dc0bfe254e1f4a807949fa1d814a875957d33b2fe47bf18ff8fe57",
+        "apps/api/test/checkout-safety.cases.ts": "cf19b03e933c09f618931c6275b216ee3ef370aa141b1cfc7a40349f732e7909",
+        "apps/api/test/checkout-safety.test.ts": "3ea7aade2b17e5567be674fcfd8786cc9162ef5e690573cc38d7383c893dc60a",
+        "apps/api/.env.example": "a8c50193199e41fe0b4bfbac859fa39cd9afb5cb820e6c5acfdcddba39822cbd",
+        "apps/api/package.json": "60271fb7d93179e429add74d58cd146368f326f43f1617dcceb44b124a5884c3",
+        "apps/api/src/lib/env.ts": "d7bc7ad1e8edd133652db84b1d01654fff7d96f5fe902d3109403a82b9a71a22",
+        "apps/api/src/lib/payment-store.ts": "65c6064aa3975565c5eb9805307b878b5879346e8e9a0141aea5b9b0e642cedb",
+        "apps/api/src/lib/stripe-webhooks.ts": "7ec9f8a649751d4b243a86c7d89ae469f6014c1d600abc37f8bfc797b03024f1",
+        "apps/api/src/routes/orders.ts": "ba9d50137738dc84289a452333bf0049a209b53458cf02e83b2f44bc61fb7796",
+        "apps/api/test/durable-payments.cases.ts": "435a106106028e9a4cd626cfc8433b00ef711965c6b226f0263e02aa34de8053",
+        "apps/api/test/helpers/payment-memory-store.ts": "b02cfe7d99bf2d2dca0409a6bac577ccb284d6be7b98fd6027f1def4754fcca3",
+        "docs/API_CONTRACT.md": "2d62fd45a2784f91b2567fb8214c118b1045a2e0cc6c52ef7bfb56a7c2dae30b"
+      }
+    }
+  },
+  "files": [
+    {
+      "file": "apps/api/.env.example",
+      "source": "Phase 1",
+      "reviewedInputSha256": "a8c50193199e41fe0b4bfbac859fa39cd9afb5cb820e6c5acfdcddba39822cbd",
+      "finalSha256": "a8c50193199e41fe0b4bfbac859fa39cd9afb5cb820e6c5acfdcddba39822cbd",
+      "unchangedFromReviewedOverlay": true
+    },
+    {
+      "file": "apps/api/package.json",
+      "source": "Phase 1",
+      "reviewedInputSha256": "60271fb7d93179e429add74d58cd146368f326f43f1617dcceb44b124a5884c3",
+      "finalSha256": "b065f3e6c5db3de253c52a21290e04726c9a39406a25cee4327427d66964121d",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/api/src/jobs/expire-checkout-reservations.ts",
+      "source": "Phase 1",
+      "reviewedInputSha256": "3ea275a14bf93cb713e62c05f77ef183cf76fad548f2e1c99dd671f6a4b28ba0",
+      "finalSha256": "8f2604cfde57f06fb4ecdcdf7b5958b3fdacb32883e18471f02f2f4c0a7919f5",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/api/src/lib/checkout-expiry-report.ts",
+      "source": "Reviewed base or new Phase 1.6 file",
+      "reviewedInputSha256": null,
+      "finalSha256": "4140fe875534f20738b2ec50663591f2148edd09dd9372ac476e5337ba24124d",
+      "unchangedFromReviewedOverlay": null
+    },
+    {
+      "file": "apps/api/src/lib/checkout-safety.ts",
+      "source": "Phase 1",
+      "reviewedInputSha256": "84ac692f2a8cbcaa8eb8b1ff7baf6b8e1d15f7af257f7875ac18943cefc2905a",
+      "finalSha256": "85ea253840d81cb4e6ebf25edb3b6edb8ee61e85cbc9b5501349368b7e6a5865",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/api/src/lib/env.ts",
+      "source": "Phase 1",
+      "reviewedInputSha256": "d7bc7ad1e8edd133652db84b1d01654fff7d96f5fe902d3109403a82b9a71a22",
+      "finalSha256": "bfc1ddaa2ef451d255412293df8ccdb9c1cc53903690a0444bc2a27e015333c1",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/api/src/lib/http.ts",
+      "source": "Phase 1.5",
+      "reviewedInputSha256": "3b646b8a6379d1d49ce7f1a676bd3ec342504f54bf3448682d15d12ea43c3523",
+      "finalSha256": "de7c3837ecc29d1718c7d43417f6e3be0808b8a6fdbb3d3a340a475ec04d6dd5",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/api/src/lib/payment-store.ts",
+      "source": "Phase 1",
+      "reviewedInputSha256": "65c6064aa3975565c5eb9805307b878b5879346e8e9a0141aea5b9b0e642cedb",
+      "finalSha256": "e07a42a0c4936d2693e10d9c124eb39d7b62fdf93f2102863af3b05e668f51eb",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/api/src/lib/rate-limit.ts",
+      "source": "Phase 1",
+      "reviewedInputSha256": "5f619e9583c43978dbce1be311c5df85de54c69c3c2381a30ebc47542c9f57ff",
+      "finalSha256": "5f619e9583c43978dbce1be311c5df85de54c69c3c2381a30ebc47542c9f57ff",
+      "unchangedFromReviewedOverlay": true
+    },
+    {
+      "file": "apps/api/src/lib/stripe-webhooks.ts",
+      "source": "Phase 1",
+      "reviewedInputSha256": "7ec9f8a649751d4b243a86c7d89ae469f6014c1d600abc37f8bfc797b03024f1",
+      "finalSha256": "7ec9f8a649751d4b243a86c7d89ae469f6014c1d600abc37f8bfc797b03024f1",
+      "unchangedFromReviewedOverlay": true
+    },
+    {
+      "file": "apps/api/src/routes/orders.ts",
+      "source": "Phase 1",
+      "reviewedInputSha256": "ba9d50137738dc84289a452333bf0049a209b53458cf02e83b2f44bc61fb7796",
+      "finalSha256": "c9a8a88122de34f368755fc606b3ecd29a03db04aa1f9524934d46d383dc182f",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/api/test/checkout-config.test.ts",
+      "source": "Phase 1",
+      "reviewedInputSha256": "ef765b7115dc0bfe254e1f4a807949fa1d814a875957d33b2fe47bf18ff8fe57",
+      "finalSha256": "ef765b7115dc0bfe254e1f4a807949fa1d814a875957d33b2fe47bf18ff8fe57",
+      "unchangedFromReviewedOverlay": true
+    },
+    {
+      "file": "apps/api/test/checkout-cors.test.ts",
+      "source": "Phase 1.5",
+      "reviewedInputSha256": "53670631ac98c86722a5b1441cdccb6833da55600419d6b3f024e1f787fc0074",
+      "finalSha256": "b8c326e920c2ffae6b83197ff8131647f555a3fcaeda638476c3ea0c25282097",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/api/test/checkout-expiry-report.test.ts",
+      "source": "Reviewed base or new Phase 1.6 file",
+      "reviewedInputSha256": null,
+      "finalSha256": "e17542379e6735dad3cafde87409460d4d4cda0264656fb74a0cb56536a286c0",
+      "unchangedFromReviewedOverlay": null
+    },
+    {
+      "file": "apps/api/test/checkout-safety.cases.ts",
+      "source": "Phase 1",
+      "reviewedInputSha256": "cf19b03e933c09f618931c6275b216ee3ef370aa141b1cfc7a40349f732e7909",
+      "finalSha256": "12333d46a4896a8a5cc3f835e28ada57eee4e18f2f756a81bc2d6454f303ec13",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/api/test/checkout-safety.test.ts",
+      "source": "Phase 1",
+      "reviewedInputSha256": "3ea7aade2b17e5567be674fcfd8786cc9162ef5e690573cc38d7383c893dc60a",
+      "finalSha256": "3ea7aade2b17e5567be674fcfd8786cc9162ef5e690573cc38d7383c893dc60a",
+      "unchangedFromReviewedOverlay": true
+    },
+    {
+      "file": "apps/api/test/durable-payments.cases.ts",
+      "source": "Phase 1",
+      "reviewedInputSha256": "435a106106028e9a4cd626cfc8433b00ef711965c6b226f0263e02aa34de8053",
+      "finalSha256": "435a106106028e9a4cd626cfc8433b00ef711965c6b226f0263e02aa34de8053",
+      "unchangedFromReviewedOverlay": true
+    },
+    {
+      "file": "apps/api/test/helpers/payment-memory-store.ts",
+      "source": "Phase 1",
+      "reviewedInputSha256": "b02cfe7d99bf2d2dca0409a6bac577ccb284d6be7b98fd6027f1def4754fcca3",
+      "finalSha256": "01f28a6c5e83dfb136d0d3e983aed6a95b206a5200660e10f3ae77da4896c7d7",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/api/test/payment-safety.cases.ts",
+      "source": "Reviewed base or new Phase 1.6 file",
+      "reviewedInputSha256": null,
+      "finalSha256": "44d0afffb5b2f6305f383fed1e6aee13a551d6f6157a6839c5832f0a8e45e349",
+      "unchangedFromReviewedOverlay": null
+    },
+    {
+      "file": "apps/web/src/api/client.js",
+      "source": "Phase 1.5",
+      "reviewedInputSha256": "38ea3f3e2da215ae8d7af95e5279e1092ab21aeb63abd036762d613e119b26b7",
+      "finalSha256": "38ea3f3e2da215ae8d7af95e5279e1092ab21aeb63abd036762d613e119b26b7",
+      "unchangedFromReviewedOverlay": true
+    },
+    {
+      "file": "apps/web/src/api/http.js",
+      "source": "Phase 1.5",
+      "reviewedInputSha256": "cf64a62b0e60c9929fd1f49214a1a5ac006d67694312d51a660fc7d2da5e66f9",
+      "finalSha256": "aa002b84e23185658b7635602b4c61ccc3f17f1d34396ea65f5fbe845e97d6ea",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/web/src/lib/apiErrors.ts",
+      "source": "Phase 1.5",
+      "reviewedInputSha256": "ee7cfcfc08b8af6dd2107997f723d81f682f941c16da02d4c4671db7aca7c39c",
+      "finalSha256": "5d73b30497609286f1f7ae4bc940f9e13d9f89c42b6aeb411aa64e101599e01d",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/web/src/lib/checkoutStorage.ts",
+      "source": "Reviewed base or new Phase 1.6 file",
+      "reviewedInputSha256": null,
+      "finalSha256": "96d3ea8b9ed3b0b8fbf3fdaf1dd955831253d429c149a9e9f832c50ca5b7f544",
+      "unchangedFromReviewedOverlay": null
+    },
+    {
+      "file": "apps/web/src/lib/checkoutSubmission.ts",
+      "source": "Phase 1.5",
+      "reviewedInputSha256": "c5e02ff40a1cf27622870c2b48539be81147f3cfe22c0bb35c5f81e4a38881a0",
+      "finalSha256": "95a5c93718e9e5b1acf2e6f6efbe3693db565454c62c15b760f84801489bd158",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/web/src/lib/stripe.js",
+      "source": "Reviewed base or new Phase 1.6 file",
+      "reviewedInputSha256": null,
+      "finalSha256": "5ddcf6b78908eadd2138523549dc53166ed2229ce6abb34b1e283311014d417f",
+      "unchangedFromReviewedOverlay": null
+    },
+    {
+      "file": "apps/web/src/state/cart.tsx",
+      "source": "Phase 1.5",
+      "reviewedInputSha256": "cd92e8b7adaa662013697ecb569f86bd3f3f2602d709f29dd73362f215708fcf",
+      "finalSha256": "fc680658d2201597adc8c002cb6156927746b44ff0fa06d784e44092e8027d3c",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/web/src/views/Checkout.tsx",
+      "source": "Phase 1.5",
+      "reviewedInputSha256": "ddfc51f8b0cd66209a7835bf09640185d4c9b5379e7cb3371fa698a5f8fb2117",
+      "finalSha256": "1a291d038709025e5130bbb427d51cb7bdcaacef9fc3ae8f32df5bdf5a5e79a1",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/web/tests/contract/checkout-safety.additive.json",
+      "source": "Phase 1.5",
+      "reviewedInputSha256": "f5a1e884e58ac5c3a0c0e75c2a2d92a91fc17e4c301f36da62853e7e2c9d9d01",
+      "finalSha256": "1fea917d5ab777207280407324bcd2329960ffa39877212537780066132ccd0d",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/web/tests/contract/contract.test.mjs",
+      "source": "Phase 1.5",
+      "reviewedInputSha256": "62540e0474492151e8077ae985e515c68e9dcf3457c7e3d151594d031dc4c620",
+      "finalSha256": "385c45c09f3d628c5c7a49b192458a6ac6d72bf4eb834da6ce0cf3650253c984",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/web/tests/e2e/buyer.test.mjs",
+      "source": "Reviewed base or new Phase 1.6 file",
+      "reviewedInputSha256": null,
+      "finalSha256": "759079c81b3cd1a3bcf48f935c86f8630bf6ee2617cd15145fbd3008ea113a0b",
+      "unchangedFromReviewedOverlay": null
+    },
+    {
+      "file": "apps/web/tests/e2e/checkout-safety.test.mjs",
+      "source": "Phase 1.5",
+      "reviewedInputSha256": "6dacb5a44f59dcaff9920580c719f056db468f489834319ec72759671185c31d",
+      "finalSha256": "cb4ba84a41def7992538adcfd6c2fadd42ee50e5b268324f45c41d8f25145bc4",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/web/tests/support/browser.mjs",
+      "source": "Phase 1.5",
+      "reviewedInputSha256": "b5742f287b979806685a68f8586f39577a31f0c9e3fc1bc36e34cd9dd994fec3",
+      "finalSha256": "5a9fd606db5ccfa27a5345d8c115526b15253632ae286cbfc2f256bce46de3ba",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/web/tests/support/fixture-api/server.mjs",
+      "source": "Reviewed base or new Phase 1.6 file",
+      "reviewedInputSha256": null,
+      "finalSha256": "c472348d3d996c6048ca513296d726c9d3151254bb442816e8bdc4e0e89eb110",
+      "unchangedFromReviewedOverlay": null
+    },
+    {
+      "file": "apps/web/tests/unit/api-client.test.mjs",
+      "source": "Phase 1.5",
+      "reviewedInputSha256": "5c7d3842a64daf5a7f10717fdc45e387b9f5373aa54f194244863b15f75452a8",
+      "finalSha256": "5c7d3842a64daf5a7f10717fdc45e387b9f5373aa54f194244863b15f75452a8",
+      "unchangedFromReviewedOverlay": true
+    },
+    {
+      "file": "apps/web/tests/unit/checkout-submission.test.mjs",
+      "source": "Phase 1.5",
+      "reviewedInputSha256": "bf115e2d6890778173c8e930522c8e1c3588697d0df7627ee8ad2246f7effe15",
+      "finalSha256": "cbfac593615a32ecae63821a55b87fb10456bed229e125dcaf87ddd7367db2a8",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "apps/web/tests/unit/guards.test.mjs",
+      "source": "Reviewed base or new Phase 1.6 file",
+      "reviewedInputSha256": null,
+      "finalSha256": "0386fb76dee8f32f72da51dc92f803964ef3600bd45fe8caa00074e4119570a4",
+      "unchangedFromReviewedOverlay": null
+    },
+    {
+      "file": "docs/API_CONTRACT.md",
+      "source": "Phase 1",
+      "reviewedInputSha256": "2d62fd45a2784f91b2567fb8214c118b1045a2e0cc6c52ef7bfb56a7c2dae30b",
+      "finalSha256": "449dd41175bd8e331e02f8c79539acf25dbbb861e73926cb35c0e5cfc30f170d",
+      "unchangedFromReviewedOverlay": false
+    },
+    {
+      "file": "docs/PHASE_1_5_CHECKOUT.md",
+      "source": "Phase 1.5 report",
+      "reviewedInputSha256": null,
+      "finalSha256": "e69e4a3a433a6b4e94ff5f0b21b6c1465febff75dead90e2abe45027d9cdbc13",
+      "unchangedFromReviewedOverlay": null
+    },
+    {
+      "file": "docs/PHASE_1_5_CHECKOUT_EVIDENCE.json",
+      "source": "Phase 1.5 report",
+      "reviewedInputSha256": null,
+      "finalSha256": "8237cc03d85ef24256d8b6bb20ce2ba19a94a2af54524f685b7f05389b6ce563",
+      "unchangedFromReviewedOverlay": null
+    },
+    {
+      "file": "docs/PHASE_1_6_CHECKOUT.md",
+      "source": "Reviewed base or new Phase 1.6 file",
+      "reviewedInputSha256": null,
+      "finalSha256": "6735a78355511a797d875ad077b9c0b802032c5f0525175f16305aee525a328e",
+      "unchangedFromReviewedOverlay": null
+    },
+    {
+      "file": "docs/PHASE_1_6_CHECKOUT_EVIDENCE.json",
+      "generatedEvidence": true
+    },
+    {
+      "file": "docs/PHASE_1_6_CHECKOUT_PROVENANCE.json",
+      "generatedEvidence": true
+    },
+    {
+      "file": "packages/shared/src/checkout.ts",
+      "source": "Reviewed base or new Phase 1.6 file",
+      "reviewedInputSha256": null,
+      "finalSha256": "2ac95aae4af53513511bbe89fa9ec00b97dd09631cfa23f427aa2f1894d65bf4",
+      "unchangedFromReviewedOverlay": null
+    },
+    {
+      "file": "packages/shared/src/index.ts",
+      "source": "Reviewed base or new Phase 1.6 file",
+      "reviewedInputSha256": null,
+      "finalSha256": "82ea2b55f7e83dc06aa9655c69ae929e3386dd0669229b5e8a1750a64a2c72fa",
+      "unchangedFromReviewedOverlay": null
+    },
+    {
+      "file": "scripts/record-checkout-evidence.mjs",
+      "source": "Reviewed base or new Phase 1.6 file",
+      "reviewedInputSha256": null,
+      "finalSha256": "a3f41874b93b3d041d7db0aa03d029a0f9615e649d2309d93a5194fd5b8f1af9",
+      "unchangedFromReviewedOverlay": null
+    },
+    {
+      "file": "scripts/validate-checkout-offline.mjs",
+      "source": "Reviewed base or new Phase 1.6 file",
+      "reviewedInputSha256": null,
+      "finalSha256": "35386787ff60e5c41de90df1a2b1092d641ba5ec637d65824bba784dcdac0c97",
+      "unchangedFromReviewedOverlay": null
+    }
+  ]
+}

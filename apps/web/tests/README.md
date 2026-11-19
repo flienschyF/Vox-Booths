@@ -19,8 +19,8 @@ From `apps/web`:
 
 ```
 pnpm test               # unit + contract (no browser, no network)
-pnpm build              # once, with API_URL unset: the build proxies /api to the fixture on localhost:4000
-pnpm test:e2e           # mock-backed browser tests
+pnpm build:e2e          # e2e-only build: API_URL unset (proxies /api to the fixture on localhost:4000) and a fake Stripe key
+pnpm test:e2e           # mock-backed browser tests (refuses a plain `pnpm build`)
 pnpm test:integration   # skipped unless configured, see below
 ```
 
@@ -56,7 +56,8 @@ pnpm --filter @voxbazaar/web start                                      # http:/
 ```
 
 - **Proxy:** the browser calls `/api/*` on the web's own origin, and Next.js forwards it to `API_URL`, so the session cookie is first-party.
-- **Other variables:** leave `NEXT_PUBLIC_API_URL` empty. Leave `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` empty while the API has no Stripe keys; when it does, the two must be the same mode (`pk_test` with `sk_test`).
+- **Other variables:** leave `NEXT_PUBLIC_API_URL` empty. For this real-API build, leave `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` empty while the API has no Stripe keys; when it does, the two must be the same mode (`pk_test` with `sk_test`).
+- **Not for the mock-backed e2e build.** `pnpm build:e2e` (`scripts/build-e2e.mjs`) sets the obviously fake key `pk_test_e2e_placeholder_not_a_real_key`, through that one build's environment only. The checkout suites can then reach the payment step, where they stub `window.Stripe` offline. The key is in no `.env` file, and Stripe would reject it. Never deploy an e2e build; `pnpm build` and `pnpm dev` stay unchanged (with no key, checkout reports that secure payment is unavailable).
 - **Port clash:** the mock-backed `test:e2e` needs port 4000 free, so don't run it while the API is listening there.
 
 **3. Real-API checks.**

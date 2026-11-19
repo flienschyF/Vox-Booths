@@ -10,7 +10,26 @@ export function explainError(error: any, messages: Messages) {
 
 const paymentsOff = (text: string): Messages => ({ PAYMENTS_NOT_CONFIGURED: text, PAYMENT_SAFETY_DISABLED: text })
 
-export const CHECKOUT_ERRORS: Messages = paymentsOff('Checkout isn’t available right now. No order was placed, you weren’t charged, and your bag is saved. Please try again later.')
+export const CHECKOUT_ERRORS: Messages = {
+  SECURE_CONTEXT_REQUIRED: 'Checkout requires HTTPS or http://localhost. Nothing was submitted.',
+  CHECKOUT_RECOVERY_KEY_REQUIRED: 'The original checkout retry key is required. Use the same browser and checkout details.',
+  CHECKOUT_RECOVERY_NOT_FOUND: 'No matching checkout was found. Enter the original details or review your bag. No new order was created by this recovery attempt.',
+  ...paymentsOff('Checkout isn’t available right now. Your bag is saved. Retry this checkout later to check the existing attempt.'),
+  NETWORK_ERROR: 'We could not confirm the checkout response. Check your connection, then retry with the same details to recover your order.',
+  PAYMENT_PROVIDER_ERROR: 'Payment setup could not be confirmed. Retry with the same details to check the existing checkout.',
+  CHECKOUT_EXPIRED: 'This checkout reservation has ended. Start a new checkout to reserve your items again.',
+  IDEMPOTENCY_KEY_REUSED: 'These details do not match the saved checkout. Review your bag and contact details before trying again.',
+  RATE_LIMITED: 'Too many checkout attempts. Wait a few minutes, then retry with the same details.',
+  PAYMENT_RECONCILIATION_REQUIRED: 'This checkout needs a payment review. Please contact VoxBazaar support before starting another order.',
+  CHECKOUT_STORAGE_UNAVAILABLE: 'Your browser could not save checkout retry information. Enable site storage and try again.',
+  CHECKOUT_BROWSER_UNSUPPORTED: 'Update your browser to use secure checkout, then try again.',
+}
+
+// Resume operates on an existing order: payment configuration errors cannot imply that no order exists.
+export const CHECKOUT_RESUME_ERRORS: Messages = {
+  ...CHECKOUT_ERRORS,
+  ...paymentsOff('Payment is temporarily unavailable. Your existing order is saved. Try resuming it later.'),
+}
 
 export const PAYOUT_SETUP_ERRORS: Messages = paymentsOff('Payout setup isn’t available yet because payments aren’t switched on for VoxBazaar. Nothing was changed. Please try again later.')
 

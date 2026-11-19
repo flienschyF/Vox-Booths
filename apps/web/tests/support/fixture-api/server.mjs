@@ -371,16 +371,17 @@ export function startFixtureApi({ port = 4000 } = {}) {
   }
 
   const servers = []
-  const listening = Promise.all(['127.0.0.1', '::1'].map((host) => new Promise((resolve, reject) => {
+  let listeningPort = port
+  const listening = Promise.all((port === 0 ? ['127.0.0.1'] : ['127.0.0.1', '::1']).map((host) => new Promise((resolve, reject) => {
     const s = http.createServer(handler)
     s.once('error', (e) => (host === '::1' && e.code === 'EADDRNOTAVAIL' ? resolve() : reject(e)))
-    s.listen(port, host, () => { servers.push(s); resolve() })
+    s.listen(port, host, () => { listeningPort = s.address().port; servers.push(s); resolve() })
   })))
 
   // In-process controls for the tests (nothing here is reachable over HTTP).
   return {
     ready: listening,
-    url: `http://localhost:${port}`,
+    get url() { return port === 0 ? `http://127.0.0.1:${listeningPort}` : `http://localhost:${port}` },
     close: () => Promise.all(servers.map((s) => new Promise((r) => { s.closeAllConnections?.(); s.close(r) }))),
     reset: (s) => { reset(s); role = null; access.clear(); refresh.clear(); requests.length = 0; for (const k in stats) stats[k] = 0 },
     setRole: (r) => { role = r || null },

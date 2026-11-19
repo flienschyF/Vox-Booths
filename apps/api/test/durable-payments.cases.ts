@@ -182,11 +182,34 @@ describe('durable webhook receipts and business transitions',()=>{
     await expect(deliver(e)).rejects.toBeDefined()
     expect(store.data.receipts.size).toBe(0);expect(store.data.orders.get('order-fixture').payment.status).toBe('requires_payment');expect(store.data.stock.get('product-fixture')).toBe(4)
   })
-  test('a not-yet-linked intent is retriable, never permanently acknowledged',async()=>{
+  test('an unlinked intent that does not match the order exactly stays retriable, never acknowledged',async()=>{
     delete store.data.orders.get('order-fixture').payment.intentId
-    await expect(deliver(event())).rejects.toMatchObject({status:503,code:'PAYMENT_NOT_LINKED'})
-    expect(store.data.receipts.size).toBe(0)
-    store.data.orders.get('order-fixture').payment.intentId='pi_fixture';await deliver(event());expect(store.data.receipts.size).toBe(1)
+    const wrongAmount=event();wrongAmount.data.object.amount=999;wrongAmount.data.object.amount_received=999
+    await expect(deliver(wrongAmount)).rejects.toMatchObject({status:503,code:'PAYMENT_NOT_LINKED'})
+    const wrongCurrency=event('payment_intent.succeeded','evt_currency');wrongCurrency.data.object.currency='eur'
+    await expect(deliver(wrongCurrency)).rejects.toMatchObject({status:503,code:'PAYMENT_NOT_LINKED'})
+    const unknownOrder=event('payment_intent.succeeded','evt_unknown');unknownOrder.data.object.metadata.order_id='order-missing'
+    await expect(deliver(unknownOrder)).rejects.toMatchObject({status:503,code:'PAYMENT_NOT_LINKED'})
+    expect(store.data.receipts.size).toBe(0);expect(store.data.orders.get('order-fixture').payment.intentId).toBeUndefined()
+  })
+  test('a lost checkout link is restored from the exact signed event and paid once',async()=>{
+    delete store.data.orders.get('order-fixture').payment.intentId
+    await Promise.all([deliver(event()),deliver(event())])
+    const p=store.data.orders.get('order-fixture').payment
+    expect(p.intentId).toBe('pi_fixture');expect(p.status).toBe('paid');expect(store.data.receipts.size).toBe(1);expect(notify).toHaveBeenCalledTimes(1)
+    expect(store.data.audits.filter(a=>a.includes('payment intent linked from a signed event'))).toHaveLength(1)
+  })
+  test('a lost link with an already-released reservation is linked and quarantined, never fulfilled',async()=>{
+    const p=store.data.orders.get('order-fixture').payment;delete p.intentId;p.status='failed';p.stockReleasedAt='2026-11-01T00:00:00.000Z'
+    await deliver(event())
+    const after=store.data.orders.get('order-fixture').payment
+    expect(after.intentId).toBe('pi_fixture');expect(after.reconciliationRequired).toBe(true);expect(after.status).toBe('failed');expect(notify).not.toHaveBeenCalled()
+  })
+  test('a lost link with a terminal cancellation links and releases stock once',async()=>{
+    delete store.data.orders.get('order-fixture').payment.intentId
+    await deliver(event('payment_intent.canceled','evt_cancel_unlinked'));await deliver(event('payment_intent.canceled','evt_cancel_unlinked_2'))
+    expect(store.data.orders.get('order-fixture').payment).toMatchObject({intentId:'pi_fixture',status:'failed'})
+    expect(store.data.stock.get('product-fixture')).toBe(5);expect(store.data.vendors.get('vo-fixture').status).toBe('cancelled')
   })
   test('failed attempts do not release inventory before later success',async()=>{
     await deliver(event('payment_intent.payment_failed','evt_failed'));expect(store.data.stock.get('product-fixture')).toBe(4)

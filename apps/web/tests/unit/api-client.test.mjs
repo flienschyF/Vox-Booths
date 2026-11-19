@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 
 const { request, refreshSession, tokenStore, ApiError } = await import('../../src/api/client.js')
 const { httpApi } = await import('../../src/api/http.js')
+const { createCheckoutSubmission } = await import('../../src/lib/checkoutSubmission.ts')
 
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -82,6 +83,50 @@ describe('session refresh (unit)', () => {
 })
 
 describe('error envelope (unit)', () => {
+  test('recovery mode survives authentication refresh with the original key and body', async () => {
+    const posts=[], body={items:[{productId:'p1',quantity:1}]}, key=crypto.randomUUID()
+    globalThis.fetch=async(url,init)=>{
+      const u=new URL(url,'http://localhost')
+      if(u.pathname==='/api/auth/refresh')return json(200,{data:{accessToken:'fixture-token'}})
+      posts.push({url:u,init})
+      return posts.length===1?json(401,{error:{code:'UNAUTHENTICATED'}}):json(201,{data:{order:{id:'existing'}}})
+    }
+    await httpApi.orders.create(body,key,true)
+    assert.equal(posts.length,2)
+    for(const {url,init} of posts){assert.equal(url.searchParams.get('recover'),'1');assert.equal(init.headers['Idempotency-Key'],key);assert.equal(init.body,JSON.stringify(body))}
+  })
+  test('a lost POST response retries the same wire key and recovers one simulated order', async () => {
+    tokenStore.set(null)
+    const keys = [], orders = new Map(), entries = new Map()
+    let loseResponse = true
+    globalThis.fetch = async (url, init) => {
+      assert.equal(new URL(url).pathname, '/api/orders')
+      const key = init.headers['Idempotency-Key']; keys.push(key)
+      if (!orders.has(key)) orders.set(key, { order: { id: 'VB-TEST', payment: { status: 'paid' } }, accessKey: 'fixture-access', payment: { mode: 'none' } })
+      if (loseResponse) { loseResponse = false; throw new TypeError('response lost after commit') }
+      return json(201, { data: orders.get(key) })
+    }
+    const controller = createCheckoutSubmission({ create: httpApi.orders.create, storage: () => ({ getItem: k => entries.get(k), setItem: (k,v) => entries.set(k,v), removeItem: k => entries.delete(k) }) })
+    const body = { items: [{ productId: 'p1', quantity: 1 }] }
+    await assert.rejects(controller.submit(body, 'fixture'), e => e.code === 'NETWORK_ERROR')
+    const replayed = await Promise.all(Array.from({ length: 10 }, () => controller.submit(body, 'fixture')))
+    assert.equal(keys.length, 2); assert.equal(keys[0], keys[1]); assert.equal(orders.size, 1)
+    assert.ok(replayed.every(r => r.order.id === 'VB-TEST'))
+  })
+  test('order creation preserves Idempotency-Key, body and response through a 401 refresh', async () => {
+    const posts = [], data = { order: { id: 'VB-TEST' }, accessKey: 'fixture-access', payment: { mode: 'none' } }
+    const key = crypto.randomUUID(), body = { items: [{ productId: 'p1', quantity: 1 }] }
+    globalThis.fetch = async (url, init) => {
+      if (new URL(url, 'http://localhost').pathname === '/api/auth/refresh') return json(200, { data: { accessToken: 'new-token' } })
+      posts.push(init)
+      return posts.length === 1 ? json(401, { error: { code: 'UNAUTHENTICATED' } }) : json(201, { data })
+    }
+    assert.deepEqual(await httpApi.orders.create(body, key), data)
+    assert.equal(posts.length, 2)
+    for (const post of posts) { assert.equal(post.headers['Idempotency-Key'], key); assert.equal(post.body, JSON.stringify(body)) }
+    assert.equal(posts[1].headers.Authorization, 'Bearer new-token')
+    assert.equal(posts[0].signal, posts[1].signal)
+  })
   test('API errors keep their status, code, message and field details', async () => {
     tokenStore.set(null)
     globalThis.fetch = async () => json(422, { error: { code: 'VALIDATION_ERROR', message: 'Please check the highlighted fields.', details: [{ field: 'updatedAt', message: 'Reload the listing, then save again.' }] } })

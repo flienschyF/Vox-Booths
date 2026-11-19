@@ -1,12 +1,12 @@
 'use client'
 import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes } from 'react'
 import { ArrowLeft, CheckCircle2, CreditCard, Lock, MapPin, ShieldCheck, Star, Truck } from 'lucide-react'
-import { US_STATES } from '@voxbazaar/shared'
+import { US_STATES, checkoutState } from '@voxbazaar/shared'
 import { api } from '../api'
 import { config } from '../config'
 import { PageIntro } from '../components/Layout'
 import { EmptyState, ErrorState, FieldError, FormAlert, LoadingBlock, statusLabel } from '../components/ui'
-import { CHECKOUT_ERRORS, explainError } from '../lib/apiErrors'
+import { CHECKOUT_ERRORS, CHECKOUT_RESUME_ERRORS, explainError } from '../lib/apiErrors'
 import { StarInput } from '../components/Reviews'
 import { useCart } from '../state/cart'
 import { useSession } from '../state/session'
@@ -15,6 +15,11 @@ import { useResource, fieldErrors } from '../lib/useResource'
 import { formatCents, formatDate, processingLabel } from '../lib/format'
 import { loadStripe } from '../lib/stripe'
 import { href, navigate } from '../lib/router'
+import { createCheckoutSubmission } from '../lib/checkoutSubmission'
+import { hasSecurePaymentCrypto, SecureContextRequiredError } from '../lib/secureRandom'
+
+// Shared across page remounts; the server serializes any remaining cross-tab retries by key.
+const checkoutSubmission = createCheckoutSubmission({ create: (body, key, recoveryOnly) => api.orders.create(body, key, recoveryOnly) })
 
 const LAST_ORDER = 'voxbazaar-last-order'
 const rememberOrder = (id: string, key: string) => { try { sessionStorage.setItem(LAST_ORDER, JSON.stringify({ id, key })) } catch {} }
@@ -23,34 +28,52 @@ const recallKey = (id: string): string | null => { try { const o = JSON.parse(se
 type Form = { email: string; fullName: string; phone: string; line1: string; line2: string; city: string; state: string; zip: string }
 
 /** Stripe Payment Element: cards, Apple Pay, Google Pay and Link in one form. */
-function PaymentStep({ order, clientSecret, accessKey, contact }: { order: any; clientSecret: string; accessKey: string; contact: { email: string; fullName: string } }) {
+function PaymentStep({ order, clientSecret, accessKey, contact, onComplete }: { order: any; clientSecret: string; accessKey: string; contact: { email: string; fullName: string }; onComplete: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const stripeRef = useRef<{ stripe: any; elements: any } | null>(null)
+  const paying = useRef(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [state, setState] = useState({ ready: false, busy: false, error: '' })
   useEffect(() => {
+    let alive = true
     let el: any
+    stripeRef.current = null
+    setState({ ready: false, busy: false, error: '' })
     loadStripe().then((stripe) => {
+      if (!alive) return
       const elements = stripe.elements({ clientSecret, appearance: { theme: 'stripe', variables: { colorPrimary: '#1B63E0', fontFamily: 'Inter, system-ui, sans-serif', borderRadius: '10px' } } })
       el = elements.create('payment', { layout: 'tabs', defaultValues: { billingDetails: { name: contact.fullName, email: contact.email } } })
       el.mount(ref.current)
-      el.on('ready', () => setState((s) => ({ ...s, ready: true })))
+      el.on('ready', () => alive && setState((s) => ({ ...s, ready: true })))
+      el.on('loaderror', () => alive && setState((s) => ({ ...s, ready: false, error: 'Could not load the secure payment form. Retry loading payment.' })))
       stripeRef.current = { stripe, elements }
-    }).catch((e: Error) => setState((s) => ({ ...s, error: e.message })))
-    return () => el?.destroy()
-  }, [clientSecret])
+    }).catch((e: Error) => alive && setState((s) => ({ ...s, error: e.message })))
+    return () => { alive = false; stripeRef.current = null; el?.destroy() }
+  }, [clientSecret, loadAttempt])
   const pay = async () => {
+    if (paying.current || !state.ready || !stripeRef.current) return
+    paying.current = true
     setState((s) => ({ ...s, busy: true, error: '' }))
-    const { stripe, elements } = stripeRef.current!
-    const returnUrl = `${window.location.origin}/orders/${encodeURIComponent(order.id)}?placed=1&key=${encodeURIComponent(accessKey)}`
-    const result = await stripe.confirmPayment({ elements, confirmParams: { return_url: returnUrl }, redirect: 'if_required' })
-    if (result.error) return setState((s) => ({ ...s, busy: false, error: result.error.message }))
-    navigate(`/orders/${encodeURIComponent(order.id)}?placed=1&key=${encodeURIComponent(accessKey)}`)
+    try {
+      if (!hasSecurePaymentCrypto()) throw new SecureContextRequiredError()
+      const { stripe, elements } = stripeRef.current!
+      const returnUrl = `${window.location.origin}/orders/${encodeURIComponent(order.id)}?placed=1&key=${encodeURIComponent(accessKey)}`
+      const result = await stripe.confirmPayment({ elements, confirmParams: { return_url: returnUrl }, redirect: 'if_required' })
+      if (result.error) throw new Error(result.error.message || 'Payment could not be confirmed. Please try again.')
+      onComplete()
+      navigate(`/orders/${encodeURIComponent(order.id)}?placed=1&key=${encodeURIComponent(accessKey)}`)
+    } catch (error: any) {
+      paying.current = false
+      setState((s) => ({ ...s, busy: false, error: error?.message || 'Payment could not be confirmed. Please try again.' }))
+    }
   }
-  return <section className="vb-commerce-card vb-commerce-form">
+  return <section className="vb-commerce-card vb-commerce-form" aria-busy={state.busy}>
     <h2><CreditCard size={21} /> Payment</h2>
     <p className="vb-commerce-muted">Order <b>{order.id}</b> is reserved. Complete payment to send it to the makers.</p>
     <div ref={ref} className="vb-payment-element" />
+    {!state.ready && !state.error && <p role="status">Loading secure payment options…</p>}
     {state.error && <FormAlert error={{ message: state.error }} />}
+    {state.error && !state.ready && <button type="button" className="vb-outline-button" onClick={() => setLoadAttempt(a => a + 1)}>Retry loading payment</button>}
     <button type="button" className="vb-button vb-commerce-full" onClick={pay} disabled={!state.ready || state.busy}><Lock size={16} /> {state.busy ? 'Processing…' : `Pay ${formatCents(order.totalCents)}`}</button>
     <p className="vb-secure-note"><Lock size={14} /> Payments are processed securely by Stripe. VoxBazaar never sees or stores your card number.</p>
   </section>
@@ -58,55 +81,68 @@ function PaymentStep({ order, clientSecret, accessKey, contact }: { order: any; 
 
 export function CheckoutPage() {
   const cart = useCart()
-  const { user } = useSession()
+  const { user, ready: sessionReady } = useSession()
+  const submitting = useRef(false)
+  const finished = useRef(false)
   const [form, setForm] = useState<Form>({ email: '', fullName: '', phone: '', line1: '', line2: '', city: '', state: '', zip: '' })
   const [status, setStatus] = useState<{ busy: boolean; error: any }>({ busy: false, error: null })
-  const [pending, setPending] = useState<{ order: any; clientSecret: string; accessKey: string } | null>(null)
+  const [recoveryPickup, setRecoveryPickup] = useState(false)
   const { quote, error, loading } = useQuote({ state: form.state, zip: form.zip })
   const set = (k: keyof Form, v: string) => setForm((f) => ({ ...f, [k]: v }))
   const errs = fieldErrors(status.error)
   useEffect(() => { if (user) setForm((f) => ({ ...f, email: f.email || user.email, fullName: f.fullName || user.fullName })) }, [user])
 
-  if (pending) return <div className="vb-container vb-page vb-commerce-page vb-checkout-pay">
-    <PageIntro title="Payment" description={`${pending.order.vendorOrders.length} ${pending.order.vendorOrders.length === 1 ? 'maker' : 'makers'} · ${formatCents(pending.order.totalCents)}`} />
-    <PaymentStep {...pending} contact={{ email: form.email, fullName: form.fullName }} />
-  </div>
-  if (!cart.ready) return <div className="vb-container vb-page"><LoadingBlock label="Preparing checkout…" /></div>
+  if (!cart.ready || !sessionReady) return <div className="vb-container vb-page"><LoadingBlock label="Preparing checkout…" /></div>
   if (!cart.items.length) return <div className="vb-container vb-page"><EmptyState title="Your bag is empty" body="Add something you love, then come back to check out." action={<a className="vb-button" href={href('/products')}>Shop All</a>} /></div>
   if (loading && !quote) return <div className="vb-container vb-page"><LoadingBlock label="Preparing checkout…" /></div>
   if (error) return <div className="vb-container vb-page"><ErrorState error={error} /></div>
-  if (quote.errors.length) return <div className="vb-container vb-page"><EmptyState title="Some items need attention" body={quote.errors[0].message} action={<a className="vb-button" href={href('/cart')}>Review your bag</a>} /></div>
-
-  const needsAddress = quote.shops.some((s: any) => s.delivery === 'ship')
+  const recoveryOnly = quote.errors.length > 0
+  // A reservation may have consumed the final item before its response was lost. Keep the form accessible;
+  // the server only replays a matching existing intent in this mode. Never trust this quote to create an order.
+  const needsAddress = recoveryOnly ? !recoveryPickup : quote.shops.some((s: any) => s.delivery === 'ship')
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    if (submitting.current || finished.current || loading || !sessionReady) return
+    if (status.error?.code === 'CHECKOUT_EXPIRED') return
+    submitting.current = true
     setStatus({ busy: true, error: null })
     try {
-      const { order, accessKey, payment } = await api.orders.create({
+      const { order, accessKey, payment } = await checkoutSubmission.submit({
         items: cart.payload, delivery: cart.delivery,
         contact: { email: form.email, fullName: form.fullName, phone: form.phone },
         address: needsAddress ? { line1: form.line1, line2: form.line2, city: form.city, state: form.state, zip: form.zip } : { state: form.state, zip: form.zip },
-      })
+      }, JSON.stringify([config.apiUrl, user?.id || 'guest', cart.checkoutIntentId]), recoveryOnly)
+      finished.current = true
       rememberOrder(order.id, accessKey)
-      cart.clear()
-      if (payment?.clientSecret) { setPending({ order, clientSecret: payment.clientSecret, accessKey }); setStatus({ busy: false, error: null }); window.scrollTo({ top: 0 }); return }
-      navigate(`/orders/${encodeURIComponent(order.id)}?placed=1&key=${encodeURIComponent(accessKey)}`)
+      // The URL preserves the existing order reference across refresh, even with sessionStorage blocked.
+      // Keep the bag until that reference has loaded; a refresh during navigation can safely retry the original key.
+      navigate(`/orders/${encodeURIComponent(order.id)}?placed=1&bag=${encodeURIComponent(cart.checkoutIntentId)}&key=${encodeURIComponent(accessKey)}${payment?.clientSecret ? '&pay=1' : ''}`)
     } catch (err) {
       setStatus({ busy: false, error: explainError(err, CHECKOUT_ERRORS) })
       setTimeout(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 50)
-    }
+    } finally { submitting.current = false }
+  }
+  const restart = async () => {
+    if (submitting.current) return
+    submitting.current = true
+    try { if (await checkoutSubmission.restartExpired()) setStatus({ busy: false, error: null }) }
+    catch (error) { setStatus({ busy: false, error: explainError(error, CHECKOUT_ERRORS) }) }
+    finally { submitting.current = false }
   }
   const input = (k: keyof Form, label: string, props: InputHTMLAttributes<HTMLInputElement> & { wide?: boolean } = {}) => {
     const { wide, ...rest } = props
-    return <label className={wide ? 'wide' : ''}>{label}<input value={form[k]} onChange={(e) => set(k, e.target.value)} aria-invalid={!!errs[k]} {...rest} /><FieldError message={errs[k]} /></label>
+    return <label className={wide ? 'wide' : ''}>{label}<input value={form[k]} onChange={(e) => set(k, e.target.value)} disabled={status.busy} aria-invalid={!!errs[k]} {...rest} /><FieldError message={errs[k]} /></label>
   }
 
   return <div className="vb-container vb-page vb-commerce-page">
     <a className="vb-commerce-back vb-back-top" href={href('/cart')}><ArrowLeft size={15} /> Back to bag</a>
     <PageIntro title="Checkout" description="One payment. Each maker receives their own order and ships it separately." />
+    {recoveryOnly && <><FormAlert error={{ message: `${quote.errors[0].message} If you already submitted checkout, enter the same details to recover it. This will not create a new order.` }} />
+      <label><input type="checkbox" checked={recoveryPickup} disabled={status.busy} onChange={e => setRecoveryPickup(e.target.checked)} /> My original checkout was pickup only</label>
+      <a className="vb-outline-button" href={href('/cart')}>Review your bag</a></>}
     {status.error && !Object.keys(errs).length && <FormAlert error={status.error} />}
     {Object.keys(errs).length > 0 && <FormAlert error={{ message: 'Please check the highlighted fields.' }} />}
-    <form className="vb-commerce-columns" onSubmit={submit} noValidate>
+    <form className="vb-commerce-columns" onSubmit={submit} aria-busy={status.busy} noValidate>
       <div className="vb-checkout-main">
         <section className="vb-commerce-card vb-commerce-form">
           <h2>Contact</h2>
@@ -125,7 +161,7 @@ export function CheckoutPage() {
             {needsAddress && input('line1', 'Street address', { autoComplete: 'address-line1', required: true, wide: true })}
             {needsAddress && input('line2', 'Apartment, suite (optional)', { autoComplete: 'address-line2', wide: true })}
             {needsAddress && input('city', 'City', { autoComplete: 'address-level2', required: true })}
-            <label>State<select value={form.state} onChange={(e) => set('state', e.target.value)} autoComplete="address-level1" aria-invalid={!!errs.state}><option value="">Select a state</option>{Object.entries(US_STATES as Record<string, string>).map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select><FieldError message={errs.state} /></label>
+            <label>State<select value={form.state} onChange={(e) => set('state', e.target.value)} disabled={status.busy} autoComplete="address-level1" aria-invalid={!!errs.state}><option value="">Select a state</option>{Object.entries(US_STATES as Record<string, string>).map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select><FieldError message={errs.state} /></label>
             {input('zip', 'ZIP code', { inputMode: 'numeric', autoComplete: 'postal-code', maxLength: 10, required: true })}
           </div>
           <p className="vb-commerce-muted">VoxBazaar currently delivers within the United States.</p>
@@ -148,15 +184,20 @@ export function CheckoutPage() {
 
       <aside>
         <div className="vb-commerce-summary">
-          <h3>Order summary</h3>
-          {quote.shops.map((g: any) => <div className="vb-commerce-summary-line" key={g.shopId}><span>{g.shop.name}</span><b>{formatCents(g.subtotalCents + g.shippingCents)}</b></div>)}
+          <h3>{recoveryOnly ? 'Existing checkout recovery' : 'Order summary'}</h3>
+          {!recoveryOnly && <>{quote.shops.map((g: any) => <div className="vb-commerce-summary-line" key={g.shopId}><span>{g.shop.name}</span><b>{formatCents(g.subtotalCents + g.shippingCents)}</b></div>)}
           <div className="vb-commerce-summary-line vb-line-top"><span>Items</span><b>{formatCents(quote.itemsCents)}</b></div>
           <div className="vb-commerce-summary-line"><span>Shipping</span><b>{quote.shippingCents ? formatCents(quote.shippingCents) : 'Free'}</b></div>
           <div className="vb-commerce-summary-line"><span>Sales tax{quote.taxRegion ? ` (${quote.taxRegion})` : ''}</span><b>{quote.taxEstimated ? 'Enter your state' : formatCents(quote.taxCents)}</b></div>
           <div className="vb-commerce-total"><span>Total</span><strong>{formatCents(quote.totalCents)}</strong></div>
-          <small>Sales tax is collected by VoxBazaar as the marketplace facilitator where required.</small>
+          <small>Sales tax is collected by VoxBazaar as the marketplace facilitator where required.</small></>}
+          {recoveryOnly && <p>Recover the existing order to see its reserved items and total.</p>}
         </div>
-        <button className="vb-button vb-commerce-full" type="submit" disabled={status.busy || loading}><Lock size={16} /> {status.busy ? 'Placing order…' : config.stripePublishableKey ? `Continue to payment · ${formatCents(quote.totalCents)}` : `Place order · ${formatCents(quote.totalCents)}`}</button>
+        {status.busy && <p role="status">Reserving your order. Please wait…</p>}
+        {status.error && status.error.code !== 'CHECKOUT_EXPIRED' && <p className="vb-commerce-muted">Your bag is saved. Retrying unchanged details recovers the same checkout.</p>}
+        {status.error?.code === 'CHECKOUT_EXPIRED'
+          ? <button className="vb-button vb-commerce-full" type="button" onClick={restart}>Start a new checkout</button>
+          : <button className="vb-button vb-commerce-full" type="submit" disabled={status.busy || loading}><Lock size={16} /> {status.busy ? 'Placing order…' : status.error ? 'Retry checkout' : recoveryOnly ? 'Recover existing checkout' : config.stripePublishableKey ? `Continue to payment · ${formatCents(quote.totalCents)}` : `Place order · ${formatCents(quote.totalCents)}`}</button>}
         <p className="vb-secure-note"><ShieldCheck size={14} /> Covered by the <a href={href('/help/buyer-promise')}>VoxBazaar Buyer Promise</a>.</p>
       </aside>
     </form>
@@ -181,21 +222,61 @@ function ReviewForm({ vo, item, accessKey, onDone }: { order: any; vo: any; item
 }
 
 export function OrderPage({ id, params }: { id: string; params: URLSearchParams }) {
+  const cart = useCart()
   const key = params.get('key') || recallKey(id)
   const res = useResource<any>(() => api.orders.get(id, key || undefined), [id, key])
+  const [resume, setResume] = useState<{ id: string; busy: boolean; error: any; data: any }>({ id: '', busy: false, error: null, data: null })
+  const resuming = useRef(false), automatic = useRef('')
+  const payRequested = params.get('pay') === '1', bagReference = params.get('bag')
+  const resumePayment = async () => {
+    if (resuming.current) return
+    resuming.current = true
+    setResume({ id, busy: true, error: null, data: null })
+    try {
+      if (!hasSecurePaymentCrypto()) throw new SecureContextRequiredError()
+      const data = await api.orders.resume(id, key || undefined)
+      if (data?.order?.id !== id || !data.accessKey || !data.payment?.mode) throw new Error('Payment recovery could not be confirmed. Try resuming this order again.')
+      rememberOrder(id, data.accessKey)
+      res.setData(data.order)
+      setResume({ id, busy: false, error: null, data })
+    } catch (error) {
+      setResume({ id, busy: false, error: explainError(error, CHECKOUT_RESUME_ERRORS), data: null })
+      res.reload()
+    } finally { resuming.current = false }
+  }
+  useEffect(() => {
+    // Clear only the bag that created this URL, after the recoverable order reference has loaded.
+    if (res.data?.id === id && bagReference && cart.checkoutIntentId === bagReference) cart.clear()
+  }, [id, res.data?.id, bagReference, cart.checkoutIntentId, cart.clear])
+  useEffect(() => {
+    if (payRequested && res.data?.id === id && checkoutState(res.data.payment) === 'active' && automatic.current !== id) {
+      automatic.current = id
+      void resumePayment()
+    }
+  }, [id, key, payRequested, res.data?.id, res.data?.payment?.status, res.data?.payment?.reconciliationRequired])
   const placed = params.get('placed') === '1'
   if (res.loading && !res.data) return <div className="vb-container vb-page"><LoadingBlock label="Loading your order…" /></div>
   if (res.error) return <div className="vb-container vb-page"><ErrorState error={res.error} title={res.error.status === 403 ? 'Sign in to see this order' : undefined} /></div>
   const o = res.data
-  const awaitingPayment = o.payment?.status === 'requires_payment'
+  const state = checkoutState(o.payment)
+  const awaitingPayment = state === 'active', paid = state === 'paid', review = state === 'review'
+  const recovery = resume.id === id ? resume : null
   return <div className="vb-container vb-page vb-commerce-page vb-order-page">
-    {placed && !awaitingPayment && <div className="vb-commerce-confirm vb-order-confirm"><CheckCircle2 size={44} /><h1>Thank you, your order is in.</h1><p>A confirmation has been sent to <b>{o.email}</b>. Your order went to {o.vendorOrders.length} {o.vendorOrders.length === 1 ? 'maker' : 'makers'}; each will send their own tracking number.</p></div>}
-    {awaitingPayment && <FormAlert error={{ message: 'We are waiting for payment confirmation from Stripe. This page updates once it arrives; refresh in a moment.' }} />}
+    {review && <FormAlert error={{ message: CHECKOUT_ERRORS.PAYMENT_RECONCILIATION_REQUIRED }} />}
+    {placed && paid && <div className="vb-commerce-confirm vb-order-confirm"><CheckCircle2 size={44} /><h1>Thank you, your order is in.</h1><p>A confirmation has been sent to <b>{o.email}</b>. Your order went to {o.vendorOrders.length} {o.vendorOrders.length === 1 ? 'maker' : 'makers'}; each will send their own tracking number.</p></div>}
+    {awaitingPayment && <><p role="status">We are waiting for payment confirmation from Stripe.</p><button className="vb-outline-button" type="button" onClick={res.reload} disabled={res.loading}>Check payment status</button></>}
+    {state === 'expired' && <FormAlert error={{ message: 'This checkout is no longer active. Check your order before starting another checkout.' }} />}
+    {recovery?.error && <FormAlert error={recovery.error} />}
+    {awaitingPayment && recovery?.busy && <p role="status">Restoring your existing payment…</p>}
+    {awaitingPayment && recovery?.data?.payment?.clientSecret && <PaymentStep order={o} clientSecret={recovery.data.payment.clientSecret} accessKey={recovery.data.accessKey}
+      contact={{ email: o.email, fullName: o.contact?.fullName || '' }} onComplete={() => { setResume({ id, busy: false, error: null, data: { payment: { status: 'processing' } } }); res.reload() }} />}
+    {awaitingPayment && !recovery?.busy && !recovery?.data?.payment?.clientSecret && recovery?.data?.payment?.status !== 'processing' &&
+      <button className="vb-button" type="button" onClick={resumePayment}>Resume payment</button>}
     {!placed && <PageIntro eyebrow="Order" title={`Order ${o.id}`} description={`Placed ${formatDate(o.createdAt)} · ${o.email}`} />}
     <div className="vb-commerce-confirm-number">Order number <strong>{o.id}</strong> · placed {formatDate(o.createdAt)}</div>
     <div className="vb-commerce-order-list">
       {o.vendorOrders.map((v: any) => <article className="vb-commerce-card" key={v.id}>
-        <div className="vb-commerce-row between"><div><span className="vb-eyebrow">{v.id}</span><h2><a href={href('/shop/' + v.shop.slug)}>{v.shop.name}</a></h2></div><span className="vb-commerce-status">{statusLabel(v.status)}</span></div>
+        <div className="vb-commerce-row between"><div><span className="vb-eyebrow">{v.id}</span><h2><a href={href('/shop/' + v.shop.slug)}>{v.shop.name}</a></h2></div><span className="vb-commerce-status">{review ? 'Payment review' : statusLabel(v.status)}</span></div>
         {v.items.map((l: any) => <div key={l.productId + (l.variant || '') + (l.personalization || '')}>
           <div className="vb-commerce-cart-row"><img src={l.image} alt="" /><div><strong>{l.title}</strong><p>{[l.variant, l.personalization && `“${l.personalization}”`, `Qty ${l.quantity}`].filter(Boolean).join(' · ')}</p></div><b>{formatCents(l.lineCents)}</b></div>
           {['delivered', 'picked_up'].includes(v.status) && (v.reviewedProductIds?.includes(l.productId)
@@ -210,7 +291,7 @@ export function OrderPage({ id, params }: { id: string; params: URLSearchParams 
       <div className="vb-commerce-summary-line"><span>Shipping</span><b>{formatCents(o.shippingCents)}</b></div>
       <div className="vb-commerce-summary-line"><span>Sales tax</span><b>{formatCents(o.taxCents)}</b></div>
       {o.refunds?.length > 0 && <div className="vb-commerce-summary-line"><span>Refunded</span><b>−{formatCents(o.refunds.reduce((a: number, r: any) => a + r.amountCents, 0))}</b></div>}
-      <div className="vb-commerce-total"><span>Total paid</span><strong>{formatCents(o.totalCents)}</strong></div>
+      <div className="vb-commerce-total"><span>{paid ? 'Total paid' : 'Order total'}</span><strong>{formatCents(o.totalCents)}</strong></div>
     </div>
     <div className="vb-commerce-actions"><a className="vb-button" href={href('/products')}>Continue shopping</a><a className="vb-outline-button" href={href('/account')}>My Orders</a></div>
   </div>
