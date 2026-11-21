@@ -189,6 +189,22 @@ rm -f /tmp/vbx_c1 /tmp/vbx_c2
 q=$(P supabase_admin -At -c "SELECT count(*) FROM voxbazaar.mail_outbox WHERE sent_at IS NULL AND dead_at IS NULL AND claimed_at IS NULL")
 lim=$(P vb_mailer -At -c "BEGIN; SELECT count(*) FROM voxbazaar.claim_outbox(1); ROLLBACK;" | grep -E '^[0-9]+$')
 [ "$q" -ge 2 ] && [ "$lim" = 1 ] && pass "L23b claim_outbox(1) with $q mails queued claims exactly 1" || failc "L23b queued=$q claimed=$lim for a limit of 1"
+# Revision 11 (owner 2026-11-21): regression test that FORCES the plan which re-executes the subquery (nested loop semi
+# join with the LIMIT ... SKIP LOCKED subquery on the inner side), as PG17.11 picked in run 1. Both cases run in one
+# rolled-back transaction in which the queued mails are set aside and 4 synthetic mails are queued (in id order, as in
+# run 1: how many the old form over-claims depends on the physical row order), so the later cases see nothing. Control: the old 0009 statement
+# claims more than its limit under these settings. Fixed: claim_outbox(2) still claims exactly 2.
+FORCE="SET LOCAL enable_hashagg = off; SET LOCAL enable_hashjoin = off; SET LOCAL enable_mergejoin = off; SET LOCAL enable_material = off; SET LOCAL enable_sort = off;"
+SYN="UPDATE voxbazaar.mail_outbox SET dead_at = now() WHERE sent_at IS NULL AND dead_at IS NULL; INSERT INTO voxbazaar.mail_outbox (to_email, template) SELECT 'l23c-' || g || '@example.test', 'password_reset' FROM generate_series(1, 4) g; ANALYZE voxbazaar.mail_outbox;"
+old=$(P supabase_admin -At -c "BEGIN; $SYN $FORCE
+  WITH c AS (UPDATE voxbazaar.mail_outbox m SET claimed_at = now(), attempts = m.attempts + 1
+    WHERE m.id IN (SELECT o.id FROM voxbazaar.mail_outbox o WHERE o.sent_at IS NULL AND o.dead_at IS NULL AND o.attempts < 5
+                    AND (o.claimed_at IS NULL OR o.claimed_at < now() - interval '5 minutes') ORDER BY o.id LIMIT 2 FOR UPDATE SKIP LOCKED)
+    RETURNING 1) SELECT count(*) FROM c; ROLLBACK;" 2>&1 | grep -E '^[0-9]+$')
+new=$(P supabase_admin -At -c "BEGIN; $SYN $FORCE SELECT count(*) FROM voxbazaar.claim_outbox(2); ROLLBACK;" 2>&1 | grep -E '^[0-9]+$')
+[ "${old:-0}" -gt 2 ] && [ "$new" = 2 ] && pass "L23c forced re-executing plan: the old IN (SELECT ... LIMIT 2 SKIP LOCKED) form claims $old, the fixed claim_outbox(2) claims exactly 2" \
+  || { failc "L23c old=$old new=$new (expected old > 2, new = 2)"; P supabase_admin -c "BEGIN; $SYN $FORCE EXPLAIN (COSTS OFF) UPDATE voxbazaar.mail_outbox m SET claimed_at = now()
+         WHERE m.id IN (SELECT o.id FROM voxbazaar.mail_outbox o WHERE o.sent_at IS NULL AND o.dead_at IS NULL ORDER BY o.id LIMIT 2 FOR UPDATE SKIP LOCKED); ROLLBACK;" 2>&1 | sed 's/^/      | /'; }
 # Mailer fencing under concurrency (owner request 2026-11-14 after PR #67: MAILER_STALE_ACK_ACCEPTED). Separate worker
 # connections as vb_mailer; the operator (vb_owner) queues mails and simulates an expired lease. Every claim returns a
 # new claim token (a claim generation); only the newest generation may complete or fail the mail.

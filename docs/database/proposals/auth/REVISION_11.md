@@ -34,3 +34,25 @@ Acceptance is the same PG17.11 procedure as scope 1, extended to `run-tests-r11.
 3. **3-second limits.** Equal `statement_timeout` and `lock_timeout` mean a lock wait ends as "statement timeout" (T02). A lower `lock_timeout` (for example 2 s) would report lock waits separately. Any vb_app job longer than 3 s must use `SET LOCAL`. The payment monitor already does; the backend should confirm that nothing else does. Whether Supavisor passes role settings is shown only on Supabase.
 4. **Backend changes before 0013 goes live:** call `staff_mfa_confirm_v2` in autocommit; map `VBX_INVALID` (22023) to 422; map the timeouts (57014 / 55P03) to 503.
 5. **PR #60 real-database test** needs loopback TCP. Owner decision requested (Unix socket only so far).
+
+## 4. Addendum (owner 2026-11-21): L23 regression test with a forced plan
+
+**PG17.11 runs (operator Maxwel, WSL2, Unix socket only, disposable clusters):**
+- Run 1 (2026-11-19), tree `589e5d43…`: 338 PASS, 1 FAIL (L23 `dup=0 n1=6 n2=0`).
+- Run 2 (2026-11-20):
+  - corrected Revision 10 (`6b77653c…`): 340 PASS, 0 FAIL;
+  - Revision 11 (`ed40e420…`): 340 PASS, plus R11 50 PASS.
+- Diagnosis: the run 1 failure did **not** reproduce in 11 attempts on the old version. Its plan put the subquery under a HashAggregate on the outer side, executed once.
+
+**New case L23c** (`run-tests.sh`) forces the plan that re-executes the subquery: `enable_hashagg`, `enable_hashjoin`, `enable_mergejoin`, `enable_material` and `enable_sort` off. This yields a Nested Loop Semi Join with the `LIMIT … SKIP LOCKED` subquery on the inner side.
+
+The case runs in one rolled-back transaction:
+1. The queued mails are set aside, and 4 synthetic mails are queued.
+2. The old 0009 statement claims **4** for a limit of 2. Each rescan skips the rows the statement has already updated and locks the next ones.
+3. The fixed `claim_outbox(2)` claims exactly **2**, because `ARRAY(SELECT …)` is an InitPlan, executed once.
+
+This reproduces the run 1 symptom on PostgreSQL 16.15 as well. So the failure is a question of plan choice, not of version.
+
+How many extra mails the old form claims depends on the physical row order. In run 1 (fresh rows, in id order) it took all 6, which matches `n1=6`.
+
+**Local result (PG16.15):** scope 1 **341 PASS**, 0 FAIL (340 + L23c). Acceptance: PG17.11 scope 1 on the new tree.
