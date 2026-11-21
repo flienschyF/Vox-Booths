@@ -446,9 +446,12 @@ BEGIN
   SELECT 'system', 'Mail gave up after 5 attempts (' || d.template || ') to ' || d.to_email FROM d;
   RETURN QUERY
   UPDATE voxbazaar.mail_outbox m SET claimed_at = now(), attempts = m.attempts + 1, claim_hash = voxbazaar.token_hash(ct || ':' || m.id)
-   WHERE m.id IN (SELECT o.id FROM voxbazaar.mail_outbox o WHERE o.sent_at IS NULL AND o.dead_at IS NULL AND o.attempts < 5
+   -- Revision 10 correction (PG17.11 scope 1, L23): the ids are collected ONCE (ARRAY(...) is an InitPlan), so the
+   -- LIMIT holds whatever join plan the planner picks. With "id IN (SELECT ... LIMIT ... SKIP LOCKED)" a plan that
+   -- re-runs the subquery can claim more mails than asked (PG17.11: 6 for a limit of 2).
+   WHERE m.id = ANY (ARRAY(SELECT o.id FROM voxbazaar.mail_outbox o WHERE o.sent_at IS NULL AND o.dead_at IS NULL AND o.attempts < 5
                     AND (o.claimed_at IS NULL OR o.claimed_at < now() - interval '5 minutes')
-                  ORDER BY o.id LIMIT least(greatest(coalesce(p_limit, 10), 1), 50) FOR UPDATE SKIP LOCKED)
+                  ORDER BY o.id LIMIT least(greatest(coalesce(p_limit, 10), 1), 50) FOR UPDATE SKIP LOCKED))
   RETURNING m.id, m.to_email, m.template, m.payload, ct || ':' || m.id;
 END
 $fn$;

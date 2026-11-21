@@ -83,7 +83,7 @@ SHA-256 of the drafts (revision 9 proposal; forward ones are also pinned in `exe
 | File | SHA-256 |
 | --- | --- |
 | 0008 | `633ff2090e1b3d77f14731cf2d837682937af1203d0afaf77ceb012678a87159` |
-| 0009 | `a17e402fd77512c41e33f6683a399d5faace6c965a9543fdf906bebecd000493` |
+| 0009 | `c749423a7962ccc1e628c01cd0d95952c389d7031bcd32e508e1fddcbb47dc00` |
 | 0010 | `da5ce8feecbd138ccc9713580df6455b78f03dba44602123f1bc962eace53b16` |
 | 0011 | `4f28e22683c154ea537055b1fcda6d6da2a0d4d95edde921d69e3a70fbd5e4c9` |
 | 0008 reverse | `ac35d552850cf192e3cf29b0576c819adc6ce537c9531656719cc53b5125908c` |

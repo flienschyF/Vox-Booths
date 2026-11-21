@@ -112,7 +112,7 @@ function-meta voxbazaar.base32(bytea) | invoker | search_path=pg_catalog, voxbaz
 function-meta voxbazaar.become_seller(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=8bad0d8baa7073001d08112493819bb6
 function-meta voxbazaar.become_seller(text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=d8192d21d09c66df1ad182129b7d831d
 function-meta voxbazaar.bootstrap_super_admin(text,text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=c22ceeeb4e0847b256a98771cba67b90
-function-meta voxbazaar.claim_outbox(integer) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=ba2fb71b655b1831879fe073765c8e15
+function-meta voxbazaar.claim_outbox(integer) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=77b20d1b974f0102496e640b531864e8
 function-meta voxbazaar.close_staff_session(text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=2042b03a2e14c8a1a8d7eb63328d06d9
 function-meta voxbazaar.complete_outbox(bigint,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=0896a18b2a3453277d2531c25a1919b4
 function-meta voxbazaar.complete_password_reset(text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=d27f1d82378cf0b68a0e5d1f70fb4703

@@ -182,8 +182,13 @@ P vb_app -c "SELECT voxbazaar.request_password_reset('aud-applicant@example.test
 ( o=$(P vb_mailer -At -f - <<<"BEGIN; SELECT id FROM voxbazaar.claim_outbox(2); SELECT pg_sleep(1); COMMIT;"); grep -E '^[0-9]+$' <<<"$o" > /tmp/vbx_c1 ) & sleep 0.3
 ( o=$(P vb_mailer -At -f - <<<"BEGIN; SELECT id FROM voxbazaar.claim_outbox(2); COMMIT;"); grep -E '^[0-9]+$' <<<"$o" > /tmp/vbx_c2 ) & wait
 both=$(cat /tmp/vbx_c1 /tmp/vbx_c2 | sort | uniq -d | wc -l); n1=$(wc -l < /tmp/vbx_c1); n2=$(wc -l < /tmp/vbx_c2)
-[ "$both" = 0 ] && [ "$n1" -ge 1 ] && [ "$n2" -ge 1 ] && pass "L23 two mail workers claim at the same time: disjoint mails ($n1 + $n2), none sent twice" || failc "L23 dup=$both n1=$n1 n2=$n2"
+[ "$both" = 0 ] && [ "$n1" -ge 1 ] && [ "$n1" -le 2 ] && [ "$n2" -ge 1 ] && [ "$n2" -le 2 ] && pass "L23 two mail workers claim at the same time: disjoint mails ($n1 + $n2), none sent twice" || failc "L23 dup=$both n1=$n1 n2=$n2"
 rm -f /tmp/vbx_c1 /tmp/vbx_c2
+# Revision 10 correction: one worker, more mails queued than asked. The batch limit must hold (L23 found 6 for 2 on PG17.11).
+# Read-only for the later cases: the claim is rolled back. The two mails L23 left unclaimed are still queued.
+q=$(P supabase_admin -At -c "SELECT count(*) FROM voxbazaar.mail_outbox WHERE sent_at IS NULL AND dead_at IS NULL AND claimed_at IS NULL")
+lim=$(P vb_mailer -At -c "BEGIN; SELECT count(*) FROM voxbazaar.claim_outbox(1); ROLLBACK;" | grep -E '^[0-9]+$')
+[ "$q" -ge 2 ] && [ "$lim" = 1 ] && pass "L23b claim_outbox(1) with $q mails queued claims exactly 1" || failc "L23b queued=$q claimed=$lim for a limit of 1"
 # Mailer fencing under concurrency (owner request 2026-11-14 after PR #67: MAILER_STALE_ACK_ACCEPTED). Separate worker
 # connections as vb_mailer; the operator (vb_owner) queues mails and simulates an expired lease. Every claim returns a
 # new claim token (a claim generation); only the newest generation may complete or fail the mail.
