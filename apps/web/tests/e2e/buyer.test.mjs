@@ -76,7 +76,7 @@ describe('buyer marketplace (mock-backed)', { skip: suite.skip }, () => {
     await page.locator('form.vb-commerce-columns select').first().selectOption('VA')
     await page.waitForTimeout(400)
     await page.locator('form.vb-commerce-columns button[type=submit]').first().click(); await page.waitForTimeout(800)
-    assert.match(await text(page.locator('.vb-form-error')), /No order was placed, you weren’t charged, and your bag is saved/)
+    assert.match(await text(page.locator('.vb-form-error')), /Your bag is saved/)
     assert.equal(new URL(page.url()).pathname, '/checkout')
     assert.equal(await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}').items?.length, BAG_KEY), 3)
     assert.equal(api.requests((r) => r.method === 'POST' && r.path === '/api/orders').length, 1)

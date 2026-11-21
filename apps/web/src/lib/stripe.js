@@ -2,10 +2,12 @@
 // Loads Stripe.js from Stripe's CDN (required by Stripe for PCI compliance; it must not be
 // bundled). Card data is entered into Stripe's iframe and never touches VoxBazaar code.
 import { config } from '../config'
+import { hasSecurePaymentCrypto, SecureContextRequiredError } from './secureRandom'
 
 let promise = null
 export function loadStripe() {
-  if (!config.stripePublishableKey) return Promise.reject(new Error('Payments are not configured. Set VITE_STRIPE_PUBLISHABLE_KEY.'))
+  if (!hasSecurePaymentCrypto()) return Promise.reject(new SecureContextRequiredError())
+  if (!config.stripePublishableKey) return Promise.reject(new Error('Secure payment is temporarily unavailable. Try resuming this order later.'))
   promise ||= new Promise((resolve, reject) => {
     if (window.Stripe) return resolve(window.Stripe(config.stripePublishableKey))
     const s = document.createElement('script')

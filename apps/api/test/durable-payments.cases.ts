@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import { stripeTestCredentialDigest } from '../src/lib/stripe-test-config'
 import { MemoryPaymentStore } from './helpers/payment-memory-store'
 import type { PaymentTransaction } from '../src/lib/payment-store'
 
 const store=new MemoryPaymentStore()
-const config={ nodeEnv:'test',paymentSafetyEnabled:true,stripeSecretKey:'sk_test_unit_fixture',stripeWebhookSecret:'whsec_unit_fixture',
+const config:any={ nodeEnv:'test',paymentSafetyEnabled:true,stripeSecretKey:'sk_test_unit_fixture',stripeWebhookSecret:'whsec_unit_fixture',
   jwtSecret:'unit-only',accessTtlSec:900,corsOrigins:['http://test'],webUrl:'http://test',s3:{bucket:''},resendApiKey:'' }
+Object.assign(config,{stripeTestPublishableKey:'pk_test_unit_fixture',stripeTestAccountId:'acct_fixture'});config.stripeTestCredentialDigest=stripeTestCredentialDigest(config)
 mock.module('../src/lib/env',()=>({env:config}))
 let rawTx:PaymentTransaction|null=null
 const rawCalls:string[]=[]
@@ -103,7 +105,7 @@ async function deliver(e:any,processor=webhook){const raw=JSON.stringify(e);retu
 async function queue(){await store.transaction(async tx=>{const o=await tx.lockOrder('order-fixture');const vo=await tx.lockVendorOrder('vo-fixture');await transfers.enqueue(tx,vo,o.payment)})}
 const postCount=()=>requests.filter(r=>r.method==='POST'&&r.url.pathname==='/v1/transfers').length
 beforeEach(()=>{
-  store.reset();fixtures();config.paymentSafetyEnabled=true;config.stripeSecretKey='sk_test_unit_fixture';config.stripeWebhookSecret='whsec_unit_fixture'
+  store.reset();fixtures();config.paymentSafetyEnabled=true;config.stripeSecretKey='sk_test_unit_fixture';config.stripeWebhookSecret='whsec_unit_fixture';config.stripeTestCredentialDigest=stripeTestCredentialDigest(config)
   rawCalls.length=0;providerTransfers.length=0;providerRefunds.length=0;requests.length=0;fakeFetch.mockClear();notify.mockClear();transport=defaultTransport
   accountState={id:'acct_fixture',payouts_enabled:true,capabilities:{transfers:'active'},requirements:{}}
   transfers=createSellerTransferService(store,stripe,()=>store.clock)
@@ -182,11 +184,34 @@ describe('durable webhook receipts and business transitions',()=>{
     await expect(deliver(e)).rejects.toBeDefined()
     expect(store.data.receipts.size).toBe(0);expect(store.data.orders.get('order-fixture').payment.status).toBe('requires_payment');expect(store.data.stock.get('product-fixture')).toBe(4)
   })
-  test('a not-yet-linked intent is retriable, never permanently acknowledged',async()=>{
+  test('an unlinked intent that does not match the order exactly stays retriable, never acknowledged',async()=>{
     delete store.data.orders.get('order-fixture').payment.intentId
-    await expect(deliver(event())).rejects.toMatchObject({status:503,code:'PAYMENT_NOT_LINKED'})
-    expect(store.data.receipts.size).toBe(0)
-    store.data.orders.get('order-fixture').payment.intentId='pi_fixture';await deliver(event());expect(store.data.receipts.size).toBe(1)
+    const wrongAmount=event();wrongAmount.data.object.amount=999;wrongAmount.data.object.amount_received=999
+    await expect(deliver(wrongAmount)).rejects.toMatchObject({status:503,code:'PAYMENT_NOT_LINKED'})
+    const wrongCurrency=event('payment_intent.succeeded','evt_currency');wrongCurrency.data.object.currency='eur'
+    await expect(deliver(wrongCurrency)).rejects.toMatchObject({status:503,code:'PAYMENT_NOT_LINKED'})
+    const unknownOrder=event('payment_intent.succeeded','evt_unknown');unknownOrder.data.object.metadata.order_id='order-missing'
+    await expect(deliver(unknownOrder)).rejects.toMatchObject({status:503,code:'PAYMENT_NOT_LINKED'})
+    expect(store.data.receipts.size).toBe(0);expect(store.data.orders.get('order-fixture').payment.intentId).toBeUndefined()
+  })
+  test('a lost checkout link is restored from the exact signed event and paid once',async()=>{
+    delete store.data.orders.get('order-fixture').payment.intentId
+    await Promise.all([deliver(event()),deliver(event())])
+    const p=store.data.orders.get('order-fixture').payment
+    expect(p.intentId).toBe('pi_fixture');expect(p.status).toBe('paid');expect(store.data.receipts.size).toBe(1);expect(notify).toHaveBeenCalledTimes(1)
+    expect(store.data.audits.filter(a=>a.includes('payment intent linked from a signed event'))).toHaveLength(1)
+  })
+  test('a lost link with an already-released reservation is linked and quarantined, never fulfilled',async()=>{
+    const p=store.data.orders.get('order-fixture').payment;delete p.intentId;p.status='failed';p.stockReleasedAt='2026-11-01T00:00:00.000Z'
+    await deliver(event())
+    const after=store.data.orders.get('order-fixture').payment
+    expect(after.intentId).toBe('pi_fixture');expect(after.reconciliationRequired).toBe(true);expect(after.status).toBe('failed');expect(notify).not.toHaveBeenCalled()
+  })
+  test('a lost link with a terminal cancellation links and releases stock once',async()=>{
+    delete store.data.orders.get('order-fixture').payment.intentId
+    await deliver(event('payment_intent.canceled','evt_cancel_unlinked'));await deliver(event('payment_intent.canceled','evt_cancel_unlinked_2'))
+    expect(store.data.orders.get('order-fixture').payment).toMatchObject({intentId:'pi_fixture',status:'failed'})
+    expect(store.data.stock.get('product-fixture')).toBe(5);expect(store.data.vendors.get('vo-fixture').status).toBe('cancelled')
   })
   test('failed attempts do not release inventory before later success',async()=>{
     await deliver(event('payment_intent.payment_failed','evt_failed'));expect(store.data.stock.get('product-fixture')).toBe(4)
@@ -373,8 +398,8 @@ describe('persistent seller transfer operations',()=>{
   })
   test('a Stripe mode change cannot send a test operation using another environment',async()=>{
     fixtures('paid');await queue();config.stripeSecretKey='sk_live_deliberately_not_a_real_key'
-    await transfers.process('vo-fixture');expect(requests).toEqual([])
-    expect(store.data.operations.get('vo-fixture')!.last_error_code).toBe('STRIPE_MODE_CHANGED')
+    await expect(transfers.process('vo-fixture')).rejects.toMatchObject({status:503});expect(requests).toEqual([])
+    expect(store.data.operations.get('vo-fixture')!.state).toBe('pending')
   })
   test('reversed, mismatched, or duplicate reconciliation records never confirm a payout',async()=>{
     fixtures('paid');await queue();transport=async()=>{throw new Error('Fixture timeout')}

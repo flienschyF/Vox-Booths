@@ -54,11 +54,20 @@ export const parseCookies = (h: string | null) =>
 export const cookie = (name: string, value: string, maxAgeSec: number) =>
   `${name}=${encodeURIComponent(value)}; Path=/api/auth; HttpOnly; SameSite=${env.cookieSameSite}; Max-Age=${maxAgeSec}${env.cookieSecure ? '; Secure' : ''}`
 
+/** Cookie sessions need a trusted browser origin; CORS alone cannot prevent a simple POST mutation. */
+export function requireCookieOrigin(ctx: Ctx) {
+  const origin = ctx.req.headers.get('origin')
+  let webOrigin: string | undefined
+  try { webOrigin = new URL(env.webUrl).origin } catch { /* Invalid configuration cannot grant trust. */ }
+  if (!origin || origin === 'null' || ![ctx.url.origin, webOrigin, ...env.corsOrigins].includes(origin))
+    fail(403, 'CSRF_ORIGIN_REJECTED', 'This session request must come from a trusted VoxBazaar site.')
+}
+
 // Credentials are always allowed, so only exact configured origins are reflected (env.ts rejects '*').
 export function corsHeaders(origin: string | null): Record<string, string> {
   const allowed = origin && env.corsOrigins.includes(origin)
   return allowed
-    ? { 'Access-Control-Allow-Origin': origin!, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', Vary: 'Origin' }
+    ? { 'Access-Control-Allow-Origin': origin!, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, Idempotency-Key', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', Vary: 'Origin' }
     : {}
 }
 

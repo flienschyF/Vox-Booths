@@ -1,0 +1,590 @@
+{
+  "date": "2026-11-09",
+  "timezone": "Asia/Irkutsk",
+  "base": "de52f03605f92d9d5edd7b09cb2e4ab2e2af1ab4",
+  "worktree": "C:\\PROJECT VBAZAAR\\voxbazaar\\tmp\\checkout-unified",
+  "sourceOverlay": [
+    {
+      "file": "apps/api/.env.example",
+      "sha256": "a8c50193199e41fe0b4bfbac859fa39cd9afb5cb820e6c5acfdcddba39822cbd"
+    },
+    {
+      "file": "apps/api/package.json",
+      "sha256": "b065f3e6c5db3de253c52a21290e04726c9a39406a25cee4327427d66964121d"
+    },
+    {
+      "file": "apps/api/src/lib/env.ts",
+      "sha256": "bfc1ddaa2ef451d255412293df8ccdb9c1cc53903690a0444bc2a27e015333c1"
+    },
+    {
+      "file": "apps/api/src/lib/http.ts",
+      "sha256": "de7c3837ecc29d1718c7d43417f6e3be0808b8a6fdbb3d3a340a475ec04d6dd5"
+    },
+    {
+      "file": "apps/api/src/lib/payment-store.ts",
+      "sha256": "e07a42a0c4936d2693e10d9c124eb39d7b62fdf93f2102863af3b05e668f51eb"
+    },
+    {
+      "file": "apps/api/src/lib/stripe-webhooks.ts",
+      "sha256": "7ec9f8a649751d4b243a86c7d89ae469f6014c1d600abc37f8bfc797b03024f1"
+    },
+    {
+      "file": "apps/api/src/routes/orders.ts",
+      "sha256": "c9a8a88122de34f368755fc606b3ecd29a03db04aa1f9524934d46d383dc182f"
+    },
+    {
+      "file": "apps/api/test/durable-payments.cases.ts",
+      "sha256": "435a106106028e9a4cd626cfc8433b00ef711965c6b226f0263e02aa34de8053"
+    },
+    {
+      "file": "apps/api/test/helpers/payment-memory-store.ts",
+      "sha256": "01f28a6c5e83dfb136d0d3e983aed6a95b206a5200660e10f3ae77da4896c7d7"
+    },
+    {
+      "file": "apps/api/test/payment-safety.cases.ts",
+      "sha256": "44d0afffb5b2f6305f383fed1e6aee13a551d6f6157a6839c5832f0a8e45e349"
+    },
+    {
+      "file": "apps/web/src/api/client.js",
+      "sha256": "38ea3f3e2da215ae8d7af95e5279e1092ab21aeb63abd036762d613e119b26b7"
+    },
+    {
+      "file": "apps/web/src/api/http.js",
+      "sha256": "aa002b84e23185658b7635602b4c61ccc3f17f1d34396ea65f5fbe845e97d6ea"
+    },
+    {
+      "file": "apps/web/src/lib/apiErrors.ts",
+      "sha256": "5d73b30497609286f1f7ae4bc940f9e13d9f89c42b6aeb411aa64e101599e01d"
+    },
+    {
+      "file": "apps/web/src/lib/stripe.js",
+      "sha256": "5ddcf6b78908eadd2138523549dc53166ed2229ce6abb34b1e283311014d417f"
+    },
+    {
+      "file": "apps/web/src/state/cart.tsx",
+      "sha256": "fc680658d2201597adc8c002cb6156927746b44ff0fa06d784e44092e8027d3c"
+    },
+    {
+      "file": "apps/web/src/views/Checkout.tsx",
+      "sha256": "1a291d038709025e5130bbb427d51cb7bdcaacef9fc3ae8f32df5bdf5a5e79a1"
+    },
+    {
+      "file": "apps/web/tests/contract/contract.test.mjs",
+      "sha256": "385c45c09f3d628c5c7a49b192458a6ac6d72bf4eb834da6ce0cf3650253c984"
+    },
+    {
+      "file": "apps/web/tests/e2e/buyer.test.mjs",
+      "sha256": "759079c81b3cd1a3bcf48f935c86f8630bf6ee2617cd15145fbd3008ea113a0b"
+    },
+    {
+      "file": "apps/web/tests/support/browser.mjs",
+      "sha256": "5a9fd606db5ccfa27a5345d8c115526b15253632ae286cbfc2f256bce46de3ba"
+    },
+    {
+      "file": "apps/web/tests/support/fixture-api/server.mjs",
+      "sha256": "c472348d3d996c6048ca513296d726c9d3151254bb442816e8bdc4e0e89eb110"
+    },
+    {
+      "file": "apps/web/tests/unit/api-client.test.mjs",
+      "sha256": "5c7d3842a64daf5a7f10717fdc45e387b9f5373aa54f194244863b15f75452a8"
+    },
+    {
+      "file": "apps/web/tests/unit/guards.test.mjs",
+      "sha256": "0386fb76dee8f32f72da51dc92f803964ef3600bd45fe8caa00074e4119570a4"
+    },
+    {
+      "file": "docs/API_CONTRACT.md",
+      "sha256": "449dd41175bd8e331e02f8c79539acf25dbbb861e73926cb35c0e5cfc30f170d"
+    },
+    {
+      "file": "packages/shared/src/index.ts",
+      "sha256": "82ea2b55f7e83dc06aa9655c69ae929e3386dd0669229b5e8a1750a64a2c72fa"
+    },
+    {
+      "file": "apps/api/src/jobs/expire-checkout-reservations.ts",
+      "sha256": "8f2604cfde57f06fb4ecdcdf7b5958b3fdacb32883e18471f02f2f4c0a7919f5"
+    },
+    {
+      "file": "apps/api/src/lib/checkout-expiry-report.ts",
+      "sha256": "4140fe875534f20738b2ec50663591f2148edd09dd9372ac476e5337ba24124d"
+    },
+    {
+      "file": "apps/api/src/lib/checkout-safety.ts",
+      "sha256": "85ea253840d81cb4e6ebf25edb3b6edb8ee61e85cbc9b5501349368b7e6a5865"
+    },
+    {
+      "file": "apps/api/src/lib/rate-limit.ts",
+      "sha256": "5f619e9583c43978dbce1be311c5df85de54c69c3c2381a30ebc47542c9f57ff"
+    },
+    {
+      "file": "apps/api/test/checkout-config.test.ts",
+      "sha256": "ef765b7115dc0bfe254e1f4a807949fa1d814a875957d33b2fe47bf18ff8fe57"
+    },
+    {
+      "file": "apps/api/test/checkout-cors.test.ts",
+      "sha256": "b8c326e920c2ffae6b83197ff8131647f555a3fcaeda638476c3ea0c25282097"
+    },
+    {
+      "file": "apps/api/test/checkout-expiry-report.test.ts",
+      "sha256": "e17542379e6735dad3cafde87409460d4d4cda0264656fb74a0cb56536a286c0"
+    },
+    {
+      "file": "apps/api/test/checkout-safety.cases.ts",
+      "sha256": "12333d46a4896a8a5cc3f835e28ada57eee4e18f2f756a81bc2d6454f303ec13"
+    },
+    {
+      "file": "apps/api/test/checkout-safety.test.ts",
+      "sha256": "3ea7aade2b17e5567be674fcfd8786cc9162ef5e690573cc38d7383c893dc60a"
+    },
+    {
+      "file": "apps/web/src/lib/checkoutStorage.ts",
+      "sha256": "96d3ea8b9ed3b0b8fbf3fdaf1dd955831253d429c149a9e9f832c50ca5b7f544"
+    },
+    {
+      "file": "apps/web/src/lib/checkoutSubmission.ts",
+      "sha256": "95a5c93718e9e5b1acf2e6f6efbe3693db565454c62c15b760f84801489bd158"
+    },
+    {
+      "file": "apps/web/tests/contract/checkout-safety.additive.json",
+      "sha256": "1fea917d5ab777207280407324bcd2329960ffa39877212537780066132ccd0d"
+    },
+    {
+      "file": "apps/web/tests/e2e/checkout-safety.test.mjs",
+      "sha256": "cb4ba84a41def7992538adcfd6c2fadd42ee50e5b268324f45c41d8f25145bc4"
+    },
+    {
+      "file": "apps/web/tests/unit/checkout-submission.test.mjs",
+      "sha256": "cbfac593615a32ecae63821a55b87fb10456bed229e125dcaf87ddd7367db2a8"
+    },
+    {
+      "file": "docs/PHASE_1_5_CHECKOUT.md",
+      "sha256": "e69e4a3a433a6b4e94ff5f0b21b6c1465febff75dead90e2abe45027d9cdbc13"
+    },
+    {
+      "file": "docs/PHASE_1_5_CHECKOUT_EVIDENCE.json",
+      "sha256": "8237cc03d85ef24256d8b6bb20ce2ba19a94a2af54524f685b7f05389b6ce563"
+    },
+    {
+      "file": "docs/PHASE_1_6_CHECKOUT.md",
+      "sha256": "6735a78355511a797d875ad077b9c0b802032c5f0525175f16305aee525a328e"
+    },
+    {
+      "file": "docs/PHASE_1_6_CHECKOUT_EVIDENCE.json",
+      "sha256": "6a72b1f21ca2013a5599dc6ec1879c152087caa9f4b2a7c666949bd7155bef7f"
+    },
+    {
+      "file": "docs/PHASE_1_6_CHECKOUT_PROVENANCE.json",
+      "sha256": "0ccc383dbb77c7982f5f0c411a395640f3822a0bdd91d70eadecbdc8c3acfc0c"
+    },
+    {
+      "file": "packages/shared/src/checkout.ts",
+      "sha256": "2ac95aae4af53513511bbe89fa9ec00b97dd09631cfa23f427aa2f1894d65bf4"
+    },
+    {
+      "file": "scripts/record-checkout-evidence.mjs",
+      "sha256": "a3f41874b93b3d041d7db0aa03d029a0f9615e649d2309d93a5194fd5b8f1af9"
+    },
+    {
+      "file": "scripts/validate-checkout-offline.mjs",
+      "sha256": "35386787ff60e5c41de90df1a2b1092d641ba5ec637d65824bba784dcdac0c97"
+    }
+  ],
+  "preserved": [
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar",
+      "head": "33ace43bf957d9eb081e60037fbdc34e2cddd744",
+      "filesVerified": 284,
+      "changed": []
+    },
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar\\tmp\\phase16-checkout-reliability",
+      "head": "de52f03605f92d9d5edd7b09cb2e4ab2e2af1ab4",
+      "filesVerified": 367,
+      "changed": []
+    },
+    {
+      "tree": "C:\\PROJECT VBAZAAR\\voxbazaar-p0-checkout-safety",
+      "head": "de52f03605f92d9d5edd7b09cb2e4ab2e2af1ab4",
+      "filesVerified": 351,
+      "changed": []
+    }
+  ],
+  "protectedProof": [
+    {
+      "file": "apps/api/src/lib/services.ts",
+      "sha256": "047bb53c223c9520e66738b413a68deff04e5c104065a9a175fdebba0a4194ed",
+      "matchesBase": true
+    },
+    {
+      "file": "apps/api/src/lib/refunds.ts",
+      "sha256": "27309b1bb9f73add8219b22401963a9fda60c108328072732def273fb90c176d",
+      "matchesBase": true
+    },
+    {
+      "file": "apps/api/src/lib/transfers.ts",
+      "sha256": "b47cef8e23fda9bd6cd2cac6d947a13afdb66f23ff91837803daa5f8bf2d492b",
+      "matchesBase": true
+    },
+    {
+      "file": "apps/api/src/lib/database-client.ts",
+      "sha256": "e2856d5c43ba7545533f3e13d57db741a36c11870b9829d954f0067107440ac0",
+      "matchesBase": true
+    },
+    {
+      "file": "apps/api/src/lib/database-config.ts",
+      "sha256": "8db17dfbacc0f80d74944e3466a28124f3712e68f153a7c11ef97ed11b3b106e",
+      "matchesBase": true
+    },
+    {
+      "file": "apps/api/db/migrate.ts",
+      "sha256": "daaf63c7d7a0a7838daf20addf1a064595b96eded452756f7a6993fb1401732f",
+      "matchesBase": true
+    },
+    {
+      "file": "apps/web/src/views/Home.tsx",
+      "sha256": "762573c795bc63642561974fed7ab17c35e935607789e391d437f9074f6f9bb1",
+      "matchesBase": true
+    },
+    {
+      "file": "apps/web/public/images/visitor-hero-artisan.webp",
+      "sha256": "2f78ca2bbb6029d61f5e38a1dfdbd38de57f710e53e196b17b5f5ec384fc97b3",
+      "matchesBase": true
+    }
+  ],
+  "files": [
+    {
+      "file": "apps/api/.env.example",
+      "sha256": "a8c50193199e41fe0b4bfbac859fa39cd9afb5cb820e6c5acfdcddba39822cbd",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/api/package.json",
+      "sha256": "b065f3e6c5db3de253c52a21290e04726c9a39406a25cee4327427d66964121d",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/api/src/jobs/expire-checkout-reservations.ts",
+      "sha256": "8f2604cfde57f06fb4ecdcdf7b5958b3fdacb32883e18471f02f2f4c0a7919f5",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/api/src/lib/checkout-expiry-report.ts",
+      "sha256": "4140fe875534f20738b2ec50663591f2148edd09dd9372ac476e5337ba24124d",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/api/src/lib/checkout-safety.ts",
+      "sha256": "85ea253840d81cb4e6ebf25edb3b6edb8ee61e85cbc9b5501349368b7e6a5865",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/api/src/lib/env.ts",
+      "sha256": "bfc1ddaa2ef451d255412293df8ccdb9c1cc53903690a0444bc2a27e015333c1",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/api/src/lib/http.ts",
+      "sha256": "de7c3837ecc29d1718c7d43417f6e3be0808b8a6fdbb3d3a340a475ec04d6dd5",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/api/src/lib/payment-store.ts",
+      "sha256": "21fecc9feeff7014526ddb9ec90ab3cf7348e486b3e19f2818b4e9038bc91ffe",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "apps/api/src/lib/rate-limit.ts",
+      "sha256": "5f619e9583c43978dbce1be311c5df85de54c69c3c2381a30ebc47542c9f57ff",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/api/src/lib/stripe-webhooks.ts",
+      "sha256": "7ec9f8a649751d4b243a86c7d89ae469f6014c1d600abc37f8bfc797b03024f1",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/api/src/routes/orders.ts",
+      "sha256": "2efdfb525860cfdbbda5a9b93305e1e60a92f62fd29d7c9fb1b55f012e81cef5",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "apps/api/test/checkout-config.test.ts",
+      "sha256": "ef765b7115dc0bfe254e1f4a807949fa1d814a875957d33b2fe47bf18ff8fe57",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/api/test/checkout-cors.test.ts",
+      "sha256": "b8c326e920c2ffae6b83197ff8131647f555a3fcaeda638476c3ea0c25282097",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/api/test/checkout-expiry-report.test.ts",
+      "sha256": "e17542379e6735dad3cafde87409460d4d4cda0264656fb74a0cb56536a286c0",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/api/test/checkout-postgres.integration.ts",
+      "sha256": "a459d5c785c2ad2f5d0172396359710859322e6b81c25c8117e2a1eb974b759a",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "apps/api/test/checkout-safety.cases.ts",
+      "sha256": "16b1c980c119fefb6532b8d447a9954c171519197d33677ffda2403ee15b6579",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "apps/api/test/checkout-safety.test.ts",
+      "sha256": "3ea7aade2b17e5567be674fcfd8786cc9162ef5e690573cc38d7383c893dc60a",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/api/test/durable-payments.cases.ts",
+      "sha256": "435a106106028e9a4cd626cfc8433b00ef711965c6b226f0263e02aa34de8053",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/api/test/helpers/payment-memory-store.ts",
+      "sha256": "09414366481a8561f797972b6803b46356c225a7b67310bd99eb9c68acc081e1",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "apps/api/test/payment-safety.cases.ts",
+      "sha256": "44d0afffb5b2f6305f383fed1e6aee13a551d6f6157a6839c5832f0a8e45e349",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/web/src/api/client.js",
+      "sha256": "38ea3f3e2da215ae8d7af95e5279e1092ab21aeb63abd036762d613e119b26b7",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/web/src/api/http.js",
+      "sha256": "3638e9bc867882f12eb5637b1faced04a63191fed551f41e7397ef555bb5ef28",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "apps/web/src/lib/apiErrors.ts",
+      "sha256": "c058669f9ba1d5d692c703a94d8a182ca6c823ee541f94bed3736c1d4addd251",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "apps/web/src/lib/checkoutStorage.ts",
+      "sha256": "96d3ea8b9ed3b0b8fbf3fdaf1dd955831253d429c149a9e9f832c50ca5b7f544",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/web/src/lib/checkoutSubmission.ts",
+      "sha256": "248ba64a133e3b47017cb79ba65d7938160de468025b2230bc2fc3ca8397894c",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "apps/web/src/lib/secureRandom.ts",
+      "sha256": "07cfb5539138df1f3b79ea2e3b5ffe0526da442d531a6120c222b8fa82f267cb",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "apps/web/src/lib/stripe.js",
+      "sha256": "d59aa7fafa16db148e793022dae5eb268e9ec8278ef2964755545c97ffaafc36",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "apps/web/src/state/cart.tsx",
+      "sha256": "c2d1af9a3c2a2ff142b67d5e7754f77b291b4e2b95bdadf5e36ea9eb07ffd5c6",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "apps/web/src/views/Checkout.tsx",
+      "sha256": "c1b575a6bb30ecd7b41ebcba2953d3a3ff89dc4f4ca9fbc126acf9f0e4f418ae",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "apps/web/tests/contract/checkout-safety.additive.json",
+      "sha256": "f719b253e6d4431f2421e62c3b44455930fe23794260043c72c119a7d5909a0f",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "apps/web/tests/contract/contract.test.mjs",
+      "sha256": "385c45c09f3d628c5c7a49b192458a6ac6d72bf4eb834da6ce0cf3650253c984",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/web/tests/e2e/buyer.test.mjs",
+      "sha256": "759079c81b3cd1a3bcf48f935c86f8630bf6ee2617cd15145fbd3008ea113a0b",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/web/tests/e2e/checkout-safety.test.mjs",
+      "sha256": "9720c97bcedf988819706cb61c5f13c6ed94c28cb00d19382d70e6d4fbfbdbbe",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "apps/web/tests/support/browser.mjs",
+      "sha256": "5a9fd606db5ccfa27a5345d8c115526b15253632ae286cbfc2f256bce46de3ba",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/web/tests/support/fixture-api/server.mjs",
+      "sha256": "c472348d3d996c6048ca513296d726c9d3151254bb442816e8bdc4e0e89eb110",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/web/tests/unit/api-client.test.mjs",
+      "sha256": "09a2b8d6920185d716351657fa2e2c977dceaa3d537669792abe1066b12b7075",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "apps/web/tests/unit/checkout-submission.test.mjs",
+      "sha256": "bf3f25734ab1931f6b850cd3807a0cc65201ad23d22ed4c479bf2b38f22a9a8e",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "apps/web/tests/unit/guards.test.mjs",
+      "sha256": "0386fb76dee8f32f72da51dc92f803964ef3600bd45fe8caa00074e4119570a4",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "apps/web/tests/unit/secure-random.test.mjs",
+      "sha256": "8573b7593b09c3af3ee6182965391752de259b2a68c230ed850596a820dde7ee",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "docs/API_CONTRACT.md",
+      "sha256": "1c65214a0b2fc3717295febfa190e8bb27166216adc20bfe16b069282b9bd8e6",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "docs/CHECKOUT_UNIFIED_IMPLEMENTATION.md",
+      "sha256": "592ddb5f4dfa8e5ff2ddd65ffa771c2b2d584f3cd5632603b82a40a2f4b8909e",
+      "origin": "fix/reconciliation"
+    },
+    {
+      "file": "docs/PHASE_1_5_CHECKOUT.md",
+      "sha256": "e69e4a3a433a6b4e94ff5f0b21b6c1465febff75dead90e2abe45027d9cdbc13",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "docs/PHASE_1_5_CHECKOUT_EVIDENCE.json",
+      "sha256": "8237cc03d85ef24256d8b6bb20ce2ba19a94a2af54524f685b7f05389b6ce563",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "docs/PHASE_1_6_CHECKOUT.md",
+      "sha256": "6735a78355511a797d875ad077b9c0b802032c5f0525175f16305aee525a328e",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "docs/PHASE_1_6_CHECKOUT_EVIDENCE.json",
+      "sha256": "6a72b1f21ca2013a5599dc6ec1879c152087caa9f4b2a7c666949bd7155bef7f",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "docs/PHASE_1_6_CHECKOUT_PROVENANCE.json",
+      "sha256": "0ccc383dbb77c7982f5f0c411a395640f3822a0bdd91d70eadecbdc8c3acfc0c",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "packages/shared/src/checkout.ts",
+      "sha256": "2ac95aae4af53513511bbe89fa9ec00b97dd09631cfa23f427aa2f1894d65bf4",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "packages/shared/src/index.ts",
+      "sha256": "82ea2b55f7e83dc06aa9655c69ae929e3386dd0669229b5e8a1750a64a2c72fa",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "scripts/record-checkout-evidence.mjs",
+      "sha256": "a3f41874b93b3d041d7db0aa03d029a0f9615e649d2309d93a5194fd5b8f1af9",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "scripts/validate-checkout-offline.mjs",
+      "sha256": "35386787ff60e5c41de90df1a2b1092d641ba5ec637d65824bba784dcdac0c97",
+      "origin": "Phase1.6 overlay"
+    },
+    {
+      "file": "scripts/validate-checkout-postgres.mjs",
+      "sha256": "233735bfc41f811d980f00777c91131cdc38e9adbec1ac6fdc65105c782b83d5",
+      "origin": "fix/reconciliation"
+    }
+  ],
+  "logs": [
+    {
+      "path": "tmp/validation-1794231399363/backend-offline.log",
+      "sha256": "f8f76566bdad59310cc1f984a2ac0696ec80b97a12bb62d9ab6a47b50064c4dc"
+    },
+    {
+      "path": "tmp/validation-1794231399363/api-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tmp/validation-1794231399363/web-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tmp/validation-1794231399363/shared-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tmp/validation-1794231399363/web-unit-contract.log",
+      "sha256": "8ac8cc6f6aec72675adc14f2e2dc4937cc8ba5df34d40132002760ff5b0a0589"
+    },
+    {
+      "path": "tmp/validation-1794231219416/web-build.log",
+      "sha256": "3af3175f705d80b58a032cc670fdbcb96ee813e8ccaa5d8687ed604da6c5083b"
+    },
+    {
+      "path": "tmp/validation-1794231398770/checkout-browser.log",
+      "sha256": "40d5c105daf9129a57614a61fdda42928b167c02f4d8a259dd72539e0af99d74"
+    },
+    {
+      "path": "tmp/postgres-checkout-1794231187124/checkout-integration.log",
+      "sha256": "c5f1d82593992c90d95e6dd610ac3efe206a202d4e58530c09e09d4463c194a2"
+    },
+    {
+      "path": "tmp/postgres-checkout-1794231187124/results.json",
+      "sha256": "0a5138aed44b1a1f7f48857d072243250e1b4ecae5538105cd31206d7d05f044"
+    }
+  ],
+  "results": {
+    "backendOuter": 624,
+    "backendChildren": [
+      42,
+      47,
+      88,
+      66,
+      46
+    ],
+    "frontend": 74,
+    "browser": 15,
+    "failures": 0,
+    "skipped": 0,
+    "typescript": [
+      "api",
+      "web",
+      "shared"
+    ],
+    "productionBuild": "PASS",
+    "postgres": {
+      "version": "16.15",
+      "checks": 3,
+      "privateCluster": true,
+      "stopped": true,
+      "provider": "mock",
+      "fullSchemaValidated": false
+    }
+  },
+  "boundaries": {
+    "stripeDisabled": true,
+    "realStripeCalls": false,
+    "supabaseConnections": false,
+    "hostedModifications": false,
+    "migrations": false,
+    "merges": false,
+    "commits": false,
+    "pushes": false,
+    "deployment": false
+  },
+  "recommendation": "Code blockers closed; BLOCKED for Stripe test-mode execution until review/database/secure test environment prerequisites",
+  "patch": "tmp/checkout-unified-combined.patch"
+}

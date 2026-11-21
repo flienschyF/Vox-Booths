@@ -35,6 +35,14 @@ export function loadEnv(e: Record<string, string | undefined> = process.env) {
     else if (!local && url.protocol !== 'https:') problems.push(`CORS_ORIGINS must use https outside local development${where}`)
   }
 
+  // Extra https origins that listing photos and videos may link to, besides this API's own uploads (comma-separated).
+  const mediaUrlAllowlist = list(e.MEDIA_URL_ALLOWLIST)
+  for (const origin of mediaUrlAllowlist) {
+    let url: URL | null = null
+    try { url = new URL(origin) } catch { /* reported below */ }
+    if (!url || url.protocol !== 'https:' || url.origin !== origin) problems.push('MEDIA_URL_ALLOWLIST entries must be exact https origins like https://images.example.com')
+  }
+
   const secureRaw = e.COOKIE_SECURE?.trim().toLowerCase()
   if (secureRaw && !['true', 'false'].includes(secureRaw)) problems.push('COOKIE_SECURE must be true or false')
   const cookieSecure = secureRaw ? secureRaw === 'true' : !local
@@ -43,6 +51,20 @@ export function loadEnv(e: Record<string, string | undefined> = process.env) {
   const cookieSameSite = sameSiteRaw ? SAME_SITE[sameSiteRaw.toLowerCase()] : local ? 'Lax' : 'None'
   if (!cookieSameSite) problems.push('COOKIE_SAMESITE must be Lax, Strict or None')
   else if (cookieSameSite === 'None' && !cookieSecure) problems.push('COOKIE_SAMESITE=None requires COOKIE_SECURE=true')
+
+  const whole = (name: string, fallback: number, min: number, max: number) => {
+    const raw = e[name]?.trim()
+    if (!raw) return fallback
+    if (!/^\d{1,6}$/.test(raw) || Number(raw) < min || Number(raw) > max) { problems.push(`${name} must be a whole number from ${min} to ${max}`); return fallback }
+    return Number(raw)
+  }
+  // Reservation duration does not extend provider idempotency retention. Checkout/expiry independently enforce a
+  // 23-hour unlinked-recovery cutoff; old ambiguous attempts require reconciliation after outages or long holds.
+  const checkoutReservationMinutes = whole('CHECKOUT_RESERVATION_MINUTES', 60, 15, 1380)
+  // Requests per 10 minutes for POST /api/orders; 0 disables a check. Behind a proxy, set the per-IP limit with care:
+  // every buyer may appear to come from the proxy address.
+  const checkoutRateLimitPerIp = whole('CHECKOUT_RATE_LIMIT_PER_IP', 30, 0, 100000)
+  const checkoutRateLimitPerIdentity = whole('CHECKOUT_RATE_LIMIT_PER_IDENTITY', 10, 0, 100000)
 
   if (problems.length) throw new Error('Unsafe API configuration:\n- ' + [...new Set(problems)].join('\n- '))
 
@@ -60,10 +82,18 @@ export function loadEnv(e: Record<string, string | undefined> = process.env) {
     refreshTtlSec: 30 * 24 * 3600,
     cookieSecure,
     cookieSameSite: cookieSameSite!,
+    mediaUrlAllowlist,
     stripeSecretKey: e.STRIPE_SECRET_KEY || '',
     stripeWebhookSecret: e.STRIPE_WEBHOOK_SECRET || '',
+    stripeTestPublishableKey: e.STRIPE_TEST_PUBLISHABLE_KEY || '',
+    stripeTestAccountId: e.STRIPE_TEST_ACCOUNT_ID || '',
+    stripeTestCredentialDigest: e.STRIPE_TEST_CREDENTIAL_DIGEST || '',
     paymentSafetyEnabled: e.PAYMENT_SAFETY_ENABLED === 'true',
+    connectOnboardingSafetyEnabled: e.CONNECT_ONBOARDING_SAFETY_ENABLED === 'true',
     allowUnpaidTestOrders: local && e.ALLOW_UNPAID_TEST_ORDERS === 'true',
+    checkoutReservationMinutes,
+    checkoutRateLimitPerIp,
+    checkoutRateLimitPerIdentity,
     resendApiKey: e.RESEND_API_KEY || '',
     mailFrom: e.MAIL_FROM || 'VoxBazaar <orders@voxbazaar.com>',
     s3: { bucket: e.S3_BUCKET || '', endpoint: e.S3_ENDPOINT || '', accessKeyId: e.S3_ACCESS_KEY_ID || '', secretAccessKey: e.S3_SECRET_ACCESS_KEY || '', publicBaseUrl: (e.S3_PUBLIC_BASE_URL || '').replace(/\/$/, '') },

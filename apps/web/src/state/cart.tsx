@@ -7,12 +7,15 @@
 // server HTML and the first client render match (no hydration error). `ready` turns true
 // once the stored bag has been read; screens that depend on the contents wait for it.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { checkoutStorage } from '../lib/checkoutStorage'
+import { localId } from '../lib/secureRandom'
 
 export interface BagLine { productId: string; slug: string; variant: string | null; personalization: string | null; quantity: number; key: string }
 type Delivery = Record<string, 'ship' | 'pickup'>
-interface Bag { items: BagLine[]; delivery: Delivery }
+interface Bag { items: BagLine[]; delivery: Delivery; intentId?: string }
 interface CartValue {
   ready: boolean
+  checkoutIntentId: string
   items: BagLine[]
   delivery: Delivery
   count: number
@@ -31,28 +34,32 @@ const CartContext = createContext<CartValue | null>(null)
 const lineKey = (l: Pick<BagLine, 'productId' | 'variant' | 'personalization'>) => [l.productId, l.variant || '', (l.personalization || '').trim()].join('|')
 
 const read = (): Bag => {
-  try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && Array.isArray(v.items)) return v } catch {}
-  return EMPTY
+  try { const v = JSON.parse(checkoutStorage.getItem(KEY) || 'null'); if (v && Array.isArray(v.items)) return { ...v, intentId: typeof v.intentId === 'string' && v.intentId ? v.intentId : 'legacy-v1' } } catch {}
+  return { ...EMPTY, intentId: localId() }
 }
+
+// A new bag lifecycle allows another intentional purchase of the same products after success.
+const changedBag = (before: Bag, after: Bag): Bag => JSON.stringify([before.items, before.delivery]) === JSON.stringify([after.items, after.delivery])
+  ? before : { ...after, intentId: localId() }
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [bag, setBag] = useState<Bag>(EMPTY)
   const [ready, setReady] = useState(false)
   useEffect(() => { setBag(read()); setReady(true) }, [])
-  useEffect(() => { if (ready) try { localStorage.setItem(KEY, JSON.stringify(bag)) } catch {} }, [bag, ready])
+  useEffect(() => { if (ready) try { checkoutStorage.setItem(KEY, JSON.stringify(bag)) } catch {} }, [bag, ready])
 
   const add = useCallback((line: Omit<BagLine, 'key'>) => setBag((b) => {
     const k = lineKey(line), found = b.items.find((x) => lineKey(x) === k)
     const items = found ? b.items.map((x) => (lineKey(x) === k ? { ...x, quantity: Math.min(99, x.quantity + line.quantity) } : x)) : [...b.items, { ...line, key: k }]
-    return { ...b, items }
+    return changedBag(b, { ...b, items })
   }), [])
-  const setQuantity = useCallback((key: string, quantity: number) => setBag((b) => ({ ...b, items: quantity <= 0 ? b.items.filter((x) => x.key !== key) : b.items.map((x) => (x.key === key ? { ...x, quantity: Math.min(99, quantity) } : x)) })), [])
-  const remove = useCallback((key: string) => setBag((b) => ({ ...b, items: b.items.filter((x) => x.key !== key) })), [])
-  const setDelivery = useCallback((shopId: string, method: 'ship' | 'pickup') => setBag((b) => ({ ...b, delivery: { ...b.delivery, [shopId]: method } })), [])
-  const clear = useCallback(() => setBag(EMPTY), [])
+  const setQuantity = useCallback((key: string, quantity: number) => setBag((b) => changedBag(b, { ...b, items: quantity <= 0 ? b.items.filter((x) => x.key !== key) : b.items.map((x) => (x.key === key ? { ...x, quantity: Math.min(99, quantity) } : x)) })), [])
+  const remove = useCallback((key: string) => setBag((b) => changedBag(b, { ...b, items: b.items.filter((x) => x.key !== key) })), [])
+  const setDelivery = useCallback((shopId: string, method: 'ship' | 'pickup') => setBag((b) => changedBag(b, { ...b, delivery: { ...b.delivery, [shopId]: method } })), [])
+  const clear = useCallback(() => setBag({ ...EMPTY, intentId: localId() }), [])
 
   const value = useMemo<CartValue>(() => ({
-    ready, items: bag.items, delivery: bag.delivery, count: bag.items.reduce((a, x) => a + x.quantity, 0),
+    ready, checkoutIntentId: bag.intentId || '', items: bag.items, delivery: bag.delivery, count: bag.items.reduce((a, x) => a + x.quantity, 0),
     add, setQuantity, remove, setDelivery, clear,
     payload: bag.items.map(({ productId, variant, personalization, quantity }) => ({ productId, variant: variant || null, personalization: personalization || null, quantity })),
   }), [bag, ready, add, setQuantity, remove, setDelivery, clear])

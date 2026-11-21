@@ -1,7 +1,9 @@
 import { fail } from './http'
+import { cardIntentMatches } from './stripe-payment-profile'
 import { stripe, verifyStripeSignature } from './services'
 import { expectedStripeLivemode, requirePaymentSafety } from './payment-policy'
 import { paymentStore, type PaymentStore, type WebhookReceipt } from './payment-store'
+import { releaseReservation } from './checkout-safety'
 import { notifyPaid } from '../routes/orders'
 
 const canonical = (v: any): any => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object'
@@ -32,7 +34,18 @@ export function createStripeWebhookProcessor(store: PaymentStore = paymentStore,
         const orderId = obj.metadata?.order_id
         if (typeof orderId !== 'string' || !obj.id.startsWith('pi_')) fail(400, 'INVALID_STRIPE_EVENT', 'Payment identity is missing.')
         const order = await tx.lockOrder(orderId)
-        if (!order || !order.payment?.intentId) fail(503, 'PAYMENT_NOT_LINKED', 'Payment is not linked yet; retry this event.')
+        if (!order) fail(503, 'PAYMENT_NOT_LINKED', 'Payment is not linked yet; retry this event.')
+        if (!cardIntentMatches(obj, order)) fail(409, 'PAYMENT_EVENT_MISMATCH', 'Payment methods do not match the order policy.')
+        if (!order.payment?.intentId) {
+          // Checkout commits the order before it creates the PaymentIntent, then links it. If that link was lost (timeout
+          // or crash), this signed, mode-checked event identifies the intent: link it only when it carries this order's
+          // exact amount and currency. Everything below then applies as for a linked intent (including late-payment review).
+          if (order.payment?.provider !== 'stripe' || !Number.isSafeInteger(obj.amount) || obj.amount !== order.total_cents || obj.currency !== 'usd')
+            fail(503, 'PAYMENT_NOT_LINKED', 'Payment is not linked yet; retry this event.')
+          order.payment = { ...order.payment, intentId: obj.id }
+          await tx.payment(order.id, order.payment)
+          await tx.audit('stripe', `Order ${order.id}: payment intent linked from a signed event`)
+        }
         if (order.payment.provider !== 'stripe' || order.payment.intentId !== obj.id || obj.amount !== order.total_cents ||
             !Number.isSafeInteger(obj.amount) || obj.currency !== 'usd') fail(409, 'PAYMENT_EVENT_MISMATCH', 'Payment details do not match the order.')
         const payment = order.payment
@@ -66,18 +79,15 @@ export function createStripeWebhookProcessor(store: PaymentStore = paymentStore,
         if (payment.status === 'paid' || payment.status === 'failed' || payment.stockReleasedAt) {
           await tx.receiptOutcome(event.id, 'ignored'); return null
         }
-        const vos = await tx.vendorOrders(order.id)
-        const unsafe = vos.some(v => !['awaiting_shipment','preparing_pickup','cancelled'].includes(v.status))
-        if (unsafe) {
-          await tx.payment(order.id, { ...payment, status: 'failed', reconciliationRequired: true })
-          await tx.audit('stripe', `Cancellation ${order.id}: fulfillment reconciliation required`); return null
+        if (payment.reconciliationRequired || payment.refundReconciliationRequired) {
+          // Monitoring/manual review is a durable financial hold. A delayed cancellation cannot release it.
+          await tx.audit('stripe', 'Cancellation received while payment reconciliation is required; reservation preserved')
+          return null
         }
-        const active = vos.filter(v => v.status !== 'cancelled')
-        await tx.restoreStock(active.flatMap(v => v.items))
-        const at = new Date(now()).toISOString()
-        for (const vo of active) await tx.cancelVendorOrder(vo.id, [...vo.history, { status: 'cancelled', at }])
-        await tx.payment(order.id, { ...payment, status: 'failed', stockReleasedAt: at })
-        await tx.audit('stripe', `Order ${order.id} canceled; inventory released`)
+        await releaseReservation(tx, order, new Date(now()).toISOString(), 'stripe', {
+          released: `Order ${order.id} canceled; inventory released`,
+          unsafe: `Cancellation ${order.id}: fulfillment reconciliation required`,
+        })
       } else if (event.type === 'account.updated') {
         if (!obj.id.startsWith('acct_')) fail(400, 'INVALID_STRIPE_EVENT', 'Invalid connected account')
         const account = await tx.accountByStripe(obj.id)
@@ -85,10 +95,12 @@ export function createStripeWebhookProcessor(store: PaymentStore = paymentStore,
           if (obj.metadata?.shop_id) fail(503, 'ACCOUNT_NOT_LINKED', 'Connected account is not linked yet; retry this event.')
           await tx.receiptOutcome(event.id, 'ignored'); return null
         }
+        if (obj.metadata?.shop_id != null && obj.metadata.shop_id !== account.shop_id) fail(409, 'STRIPE_ACCOUNT_MISMATCH', 'Account association requires review.')
         // A bounded read under the account row lock prevents stale/reordered snapshots
         // from re-enabling an account that Stripe has since disabled.
         const current = await request(`/accounts/${obj.id}`, {}, 'GET')
         if (current?.id !== obj.id || typeof current.payouts_enabled !== 'boolean') fail(502, 'INVALID_PROVIDER_RESPONSE', 'Account state could not be verified.')
+        if (current.metadata?.shop_id != null && current.metadata.shop_id !== account.shop_id) fail(409, 'STRIPE_ACCOUNT_MISMATCH', 'Account association requires review.')
         const status = current.payouts_enabled && current.capabilities?.transfers === 'active' && !current.requirements?.disabled_reason ? 'active' : 'onboarding'
         await tx.updateAccount(obj.id, status)
       } else await tx.receiptOutcome(event.id, 'ignored')

@@ -1,3 +1,4 @@
+import { startConnectOnboarding } from '../lib/connect-onboarding'
 import { US_STATES, slugify, isEmail, isStrongPassword, isZip, RESERVED_SLUGS, VENDOR_ORDER_FLOW, OPEN_VENDOR_STATUSES, formatCents } from '@voxbazaar/shared'
 import { Router, fail, invalid, notFound } from '../lib/http'
 import { sql, uid, audit, textArray, getSettings } from '../lib/db'
@@ -5,13 +6,14 @@ import { currentUser, requireSeller, hashPassword, publicUser, signAccess, issue
 import { toShop, toProduct } from '../lib/catalog'
 import { env } from '../lib/env'
 import { cookie } from '../lib/http'
-import { stripe, sendMail, mailLayout } from '../lib/services'
+import { sendMail, mailLayout } from '../lib/services'
 import { toVendorOrder } from './orders'
 import { toReview } from './catalog'
 import { SqlPaymentTransaction } from '../lib/payment-store'
 import { enqueueSellerTransfer, processSellerTransfer } from '../lib/transfers'
 import { assertFulfillablePayment, checkoutPaymentMode } from '../lib/payment-policy'
 import { refundVendorOrderService } from '../lib/refunds'
+import { isAllowedMediaUrl } from '../lib/media-check'
 
 // The updatedAt format this API returns (Date.toISOString), required on product updates.
 const API_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
@@ -126,8 +128,13 @@ export function sellerRoutes(r: Router) {
     if (!(await sql`select 1 from categories where slug = ${String(b.category || '')} and active`).length) details.push({ field: 'category', message: 'Choose a category' })
     if (!Number.isInteger(b.priceCents) || b.priceCents < 100 || b.priceCents > 10_000_000) details.push({ field: 'priceCents', message: 'Price must be between $1.00 and $100,000' })
     if (b.salePriceCents != null && (!Number.isInteger(b.salePriceCents) || b.salePriceCents >= b.priceCents || b.salePriceCents < 100)) details.push({ field: 'salePriceCents', message: 'Sale price must be lower than the regular price' })
-    const images = (Array.isArray(b.images) ? b.images : []).filter((x: unknown) => typeof x === 'string' && /^https?:\/\//.test(x)).slice(0, 8)
+    // Listing media must be our own uploads or on the MEDIA_URL_ALLOWLIST. A URL already on this listing stays allowed.
+    const mediaRules = { publicUrl: env.publicUrl, s3PublicBaseUrl: env.s3?.publicBaseUrl, allowlist: env.mediaUrlAllowlist }
+    const allowedMedia = (x: unknown) => isAllowedMediaUrl(x, mediaRules) || (!!base && (base.images || []).includes(x)) || (!!base && !!x && x === base.video_url)
+    const images = (Array.isArray(b.images) ? b.images : []).filter((x: unknown) => typeof x === 'string' && x.trim()).slice(0, 8)
     if (!images.length) details.push({ field: 'images', message: 'Add at least one photo' })
+    else if (!images.every(allowedMedia)) details.push({ field: 'images', message: 'Upload your photos to VoxBazaar; links to other sites can’t be used' })
+    if (b.videoUrl && !allowedMedia(b.videoUrl)) details.push({ field: 'videoUrl', message: 'Upload your video to VoxBazaar; links to other sites can’t be used' })
     let variants: { name: string; options: { label: string; priceCents?: number; stock?: number }[] } | null = null
     if (b.variants?.options?.length) {
       const opts = b.variants.options.filter((o: any) => String(o.label || '').trim()).map((o: any) => ({
@@ -180,11 +187,21 @@ export function sellerRoutes(r: Router) {
   r.put('/api/seller/products/:id', (ctx) => saveProduct(ctx, ctx.params.id))
   r.delete('/api/seller/products/:id', async (ctx) => {
     const { shop, user } = await requireSeller(ctx, 'listings')
-    const [hasOrders] = await sql`select 1 from vendor_orders where shop_id = ${shop.id} and items @> ${[{ productId: ctx.params.id }]}::jsonb limit 1`
-    if (hasOrders) { await sql`update products set status = 'draft' where id = ${ctx.params.id} and shop_id = ${shop.id}`; return { deleted: false, archived: true } }
-    await sql`delete from products where id = ${ctx.params.id} and shop_id = ${shop.id}`
-    await audit(user.email, `Product deleted: ${ctx.params.id}`)
-    return { deleted: true }
+    return sql.begin(async (tx) => {
+      // Serialize with staff moderation and checkout; the check and mutation share one row lock.
+      const [product] = await tx`select id, status from products where id = ${ctx.params.id} and shop_id = ${shop.id} for update`
+      if (!product) notFound('Product')
+      if (product.status === 'removed') fail(409, 'REMOVED', 'This listing was removed by VoxBazaar. Contact support to appeal.')
+      const [hasOrders] = await tx`select 1 from vendor_orders where shop_id = ${shop.id} and items @> ${[{ productId: ctx.params.id }]}::jsonb limit 1`
+      if (hasOrders) {
+        await tx`update products set status = 'draft', updated_at = now() where id = ${product.id} and shop_id = ${shop.id}`
+        await audit(user.email, `Product archived: ${product.id}`, tx)
+        return { deleted: false, archived: true }
+      }
+      await tx`delete from products where id = ${product.id} and shop_id = ${shop.id}`
+      await audit(user.email, `Product deleted: ${product.id}`, tx)
+      return { deleted: true }
+    })
   })
 
   r.get('/api/seller/orders', async (ctx) => {
@@ -268,15 +285,7 @@ export function sellerRoutes(r: Router) {
       await audit(user.email, 'Payout account marked active (local test mode, no Stripe)')
       return { url: null }
     }
-    const [p] = await sql`select * from payout_accounts where shop_id = ${shop.id}`
-    let account = p?.stripe_account_id
-    if (!account) {
-      const a = await stripe('/accounts', { type: 'express', country: 'US', email: user.email, business_profile: { name: shop.name, url: `${env.webUrl}/shop/${shop.slug}` }, capabilities: { transfers: { requested: true } }, metadata: { shop_id: shop.id } })
-      account = a.id
-      await sql`update payout_accounts set stripe_account_id = ${account}, status = 'onboarding' where shop_id = ${shop.id}`
-    }
-    const link = await stripe('/account_links', { account, type: 'account_onboarding', refresh_url: `${env.webUrl}/studio/payouts?refresh=1`, return_url: `${env.webUrl}/studio/payouts?return=1` })
-    return { url: link.url }
+    return startConnectOnboarding(shop.id,{id:user.id,email:user.email})
   })
 
   r.get('/api/seller/verification', async (ctx) => {

@@ -31,8 +31,13 @@ export const httpApi = {
     quote: (body) => http.post('/api/checkout/quote', body),
   },
   orders: {
-    create: (body) => http.post('/api/orders', body),
+    create: (body, idempotencyKey, recoveryOnly = false) => http.post('/api/orders', body, {
+      query: recoveryOnly ? { recover: '1' } : undefined,
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+      signal: AbortSignal.timeout(30_000),
+    }),
     get: (id, key) => http.get('/api/orders/' + encodeURIComponent(id), { query: { key } }),
+    resume: (id, key) => http.post(`/api/orders/${encodeURIComponent(id)}/payment`, { key }, { signal: AbortSignal.timeout(30_000) }),
     list: () => http.get('/api/orders'),
   },
   reviews: {

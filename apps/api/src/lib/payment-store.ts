@@ -39,6 +39,8 @@ export interface PaymentStore {
   orderIdForVendor(id: string): Promise<string | null>
   recoverable(limit: number): Promise<string[]>
   pendingRefundOrders(limit: number): Promise<string[]>
+  /** Due expiry evaluations, including unscheduled legacy rows. The service validates dates under the row lock. */
+  expiredReservations(limit: number, minutes: number, at: string): Promise<string[]>
 }
 
 /** Lock order for all financial writers: parent order, vendor order(s), operation. */
@@ -93,6 +95,18 @@ export const paymentStore: PaymentStore = {
   },
   async pendingRefundOrders(limit) {
     const rows = await sql`select id from orders where payment->'pendingRefund' is not null order by created_at limit ${limit}`
+    return rows.map((r: any) => r.id)
+  },
+  async expiredReservations(limit, minutes, at) {
+    const rows = await sql`select id from orders
+      where payment->>'provider' = 'stripe' and payment->>'status' = 'requires_payment'
+        and (payment->'stockReleasedAt' is null or payment->'stockReleasedAt' = 'null'::jsonb)
+        and (payment->'reconciliationRequired' is null or payment->'reconciliationRequired' in ('null'::jsonb, 'false'::jsonb))
+        and (payment->'refundReconciliationRequired' is null or payment->'refundReconciliationRequired' in ('null'::jsonb, 'false'::jsonb))
+        and (case when jsonb_typeof(payment->'expiryNextAttemptAtMs') = 'number'
+          then (payment->>'expiryNextAttemptAtMs')::numeric else 0 end) <= ${Date.parse(at)}::numeric
+      order by (case when jsonb_typeof(payment->'expiryLastAttemptAtMs') = 'number'
+          then (payment->>'expiryLastAttemptAtMs')::numeric else extract(epoch from created_at) * 1000 end), created_at, id limit ${limit}`
     return rows.map((r: any) => r.id)
   },
 }

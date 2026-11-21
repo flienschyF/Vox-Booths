@@ -1,3 +1,4 @@
+import { stripeTestCredentialDigest } from '../src/lib/stripe-test-config'
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 
 // Imported only in the child process. All data is synthetic and in memory; unknown SQL fails.
@@ -60,13 +61,17 @@ sql.unsafe = () => { throw new Error('Raw SQL is forbidden in this suite') }
 const audit = mock(async () => {})
 const stripe = mock(async (path: string) => path === '/accounts' ? { id: 'acct_mocked_test' } : { url: 'https://connect.stripe.test/onboarding' })
 const forbiddenExternal = mock(async () => { throw new Error('External calls are forbidden in this suite') })
+const storeFile = mock(async (_file: File, key: string) => `https://api.example.test/uploads/${key.replace(/\//g, '_')}`)
+Object.assign(config,{stripeTestPublishableKey:'pk_test_fixture',stripeTestAccountId:'acct_fixture'})
+Object.defineProperty(config,'stripeTestCredentialDigest',{get:()=>stripeTestCredentialDigest({stripeSecretKey:config.stripeSecretKey,stripeWebhookSecret:config.stripeWebhookSecret,stripeTestPublishableKey:'pk_test_fixture',stripeTestAccountId:'acct_fixture'})})
 mock.module('../src/lib/env', () => ({ env: config }))
 mock.module('../src/lib/db', () => ({
   sql, uid: (prefix: string) => `${prefix}_fixture`, audit, getSettings: async () => ({ platformFeeRate: 0.05 }), DEFAULT_SETTINGS: {}, textArray: (v: unknown) => v, j: (v: unknown) => v,
 }))
+mock.module('../src/lib/connect-onboarding', () => ({ startConnectOnboarding: async () => { const {requirePaymentSafety}=await import('../src/lib/payment-policy'); requirePaymentSafety(); await stripe('/accounts'); return stripe('/account_links') } }))
 mock.module('../src/lib/services', () => ({
   stripe, stripeEnabled: () => !!config.stripeSecretKey, sendMail: mock(async () => {}), mailLayout: (_t: string, body: string) => body,
-  storeFile: forbiddenExternal, verifyStripeSignature: forbiddenExternal, UPLOAD_DIR: '',
+  storeFile, verifyStripeSignature: forbiddenExternal, UPLOAD_DIR: '',
 }))
 globalThis.fetch = forbiddenExternal as unknown as typeof fetch
 const { handle } = await import('../src/index')
@@ -75,8 +80,8 @@ const { signAccess } = await import('../src/lib/auth')
 const LOCAL_TEST_MODE = { nodeEnv: 'test', allowUnpaidTestOrders: true, stripeSecretKey: '', stripeWebhookSecret: '', paymentSafetyEnabled: false }
 beforeEach(() => {
   for (const k of Object.keys(config)) delete config[k]
-  Object.assign(config, { jwtSecret: 'shop-status-unit-tests-only', accessTtlSec: 900, refreshTtlSec: 3600, corsOrigins: ['http://test'], webUrl: 'http://test', cookieSameSite: 'Lax', cookieSecure: false }, LOCAL_TEST_MODE)
-  users.clear(); shops.clear(); products.clear(); removeDuringSave = false; queries.length = 0; transactions = 0; audit.mockClear(); stripe.mockClear(); forbiddenExternal.mockClear()
+  Object.assign(config, { publicUrl: 'https://api.example.test', mediaUrlAllowlist: ['https://img.example.test'], stripeTestPublishableKey:'pk_test_fixture',stripeTestAccountId:'acct_fixture',jwtSecret: 'shop-status-unit-tests-only', accessTtlSec: 900, refreshTtlSec: 3600, corsOrigins: ['http://test'], webUrl: 'http://test', cookieSameSite: 'Lax', cookieSecure: false }, LOCAL_TEST_MODE)
+  users.clear(); shops.clear(); products.clear(); removeDuringSave = false; queries.length = 0; transactions = 0; audit.mockClear(); stripe.mockClear(); forbiddenExternal.mockClear(); storeFile.mockClear()
   for (const status of [...STATUSES, 'unknown']) {
     users.set(`seller-${status}`, { id: `seller-${status}`, email: `${status}@example.test`, full_name: 'Test Maker', role: 'seller', staff_role: null, shop_id: `shop-${status}`, status: 'active' })
     shops.set(`shop-${status}`, { id: `shop-${status}`, slug: `shop-${status}`, owner_id: `seller-${status}`, name: `Shop ${status}`, status: status === 'unknown' ? undefined : status, shipping: { flatRateCents: 500 }, policies: {} })
@@ -256,5 +261,77 @@ describe('listing stock integrity (D7)', () => {
   test('creating a listing needs no updatedAt', async () => {
     const res = await call('approved', 'POST', '/api/seller/products', listing)
     expect(res.status).toBe(201); expect(queries.some(q => q.text.startsWith('insert into products'))).toBe(true)
+  })
+})
+
+describe('media uploads check the real file content (audit item 5)', () => {
+  const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13], JPEG = [0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]
+  const WEBP = [...Buffer.from('RIFF'), 0, 0, 0, 0, ...Buffer.from('WEBPVP8 ')], MP4 = [0, 0, 0, 24, ...Buffer.from('ftypisom'), 0, 0, 2, 0]
+  const WEBM = [0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 0x42, 0x82, 0x84, ...Buffer.from('webm')]
+  const bytes = (head: number[] | string, size = 64) => { const b = new Uint8Array(Math.max(size, head.length)); b.set(typeof head === 'string' ? Buffer.from(head) : head); return b }
+  async function upload(content: Uint8Array, name: string, type: string, status = 'approved') {
+    const form = new FormData(); form.append('file', new File([content as BlobPart], name, { type }))
+    const res = await handle(new Request('http://api.test/api/media', { method: 'POST', headers: { authorization: `Bearer ${await signAccess(`seller-${status}`)}` }, body: form }))
+    return { status: res.status, json: await res.json() as any }
+  }
+  test.each([['PNG', PNG, 'image/png', 'png'], ['JPEG', JPEG, 'image/jpeg', 'jpg'], ['WebP', WEBP, 'image/webp', 'webp'], ['MP4', MP4, 'video/mp4', 'mp4'], ['WebM', WEBM, 'video/webm', 'webm']] as const)('%s content is stored with its real type', async (_n, head, type, ext) => {
+    const res = await upload(bytes(head as unknown as number[]), 'photo.bin', type)
+    expect(res.status).toBe(201)
+    const [file, key] = storeFile.mock.calls[0]!
+    expect(file.type).toBe(type); expect(key).toEndWith(`.${ext}`); expect(res.json.data.url).toEndWith(`.${ext}`)
+  })
+  test('the stored extension comes from the content, never from the file name', async () => {
+    const res = await upload(bytes(JPEG), 'invoice.html', '')
+    expect(res.status).toBe(201); expect(storeFile.mock.calls[0]![1]).toEndWith('.jpg')
+  })
+  test.each([
+    ['HTML declared as a PNG image', '<!doctype html><script>alert(1)</script>', 'evil.png', 'image/png'],
+    ['SVG declared as SVG', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', 'logo.svg', 'image/svg+xml'],
+    ['SVG renamed to .jpg and declared JPEG', '<svg xmlns="http://www.w3.org/2000/svg"></svg>', 'photo.jpg', 'image/jpeg'],
+    ['plain text declared as MP4', 'hello world, not a video', 'clip.mp4', 'video/mp4'],
+    ['empty file', '', 'empty.png', 'image/png'],
+  ])('%s is refused with 422 on field file', async (_n, content, name, type) => {
+    const res = await upload(bytes(content, content ? 64 : 0), name, type)
+    expect(res.status).toBe(422); expect(res.json.error.details).toEqual([expect.objectContaining({ field: 'file' })]); expect(storeFile).not.toHaveBeenCalled()
+  })
+  test('a declared type is ignored: PNG content sent as image/jpeg is stored as PNG', async () => {
+    const res = await upload(bytes(PNG), 'photo.jpg', 'image/jpeg')
+    expect(res.status).toBe(201)
+    const [file, key] = storeFile.mock.calls[0]!
+    expect(file.type).toBe('image/png'); expect(key).toEndWith('.png')
+  })
+  test('size limits stay: an image over 10 MB is refused', async () => {
+    const res = await upload(bytes(PNG, 10 * 1024 * 1024 + 1), 'big.png', 'image/png')
+    expect(res.status).toBe(422); expect(storeFile).not.toHaveBeenCalled()
+  })
+})
+
+describe('listing media must be our uploads or on the allowlist (audit item 5)', () => {
+  const OWN = 'https://api.example.test/uploads/shop-approved_m_fixture.jpg'
+  const create = (body: Record<string, unknown>) => call('approved', 'POST', '/api/seller/products', { ...listing, ...body })
+  test.each([[[OWN]], [['https://img.example.test/mug.jpg']], [[OWN, 'https://img.example.test/b.webp']]])('%p is accepted', async (images) => {
+    expect((await create({ images })).status).toBe(201)
+  })
+  test.each([
+    [['https://evil.example/x.jpg']], [['javascript:alert(1)']], [['data:image/svg+xml;base64,PHN2Zz4=']], [['http://img.example.test/mug.jpg']],
+    [['https://api.example.test/other/x.jpg']], [['https://api.example.test/uploads/x.jpg?redirect=https://evil.example']], [[OWN, 'https://evil.example/x.jpg']],
+  ])('%p is refused with 422 on field images', async (images) => {
+    const res = await create({ images })
+    expect(res.status).toBe(422); expect(res.json.error.details).toContainEqual(expect.objectContaining({ field: 'images' }))
+    expect(queries.some(q => q.text.startsWith('insert into products'))).toBe(false)
+  })
+  test('a video link to another site is refused on field videoUrl; our own upload is accepted', async () => {
+    const bad = await create({ videoUrl: 'https://evil.example/clip.mp4' })
+    expect(bad.status).toBe(422); expect(bad.json.error.details).toContainEqual(expect.objectContaining({ field: 'videoUrl' }))
+    expect((await create({ videoUrl: 'https://api.example.test/uploads/shop-approved_m_fixture.mp4' })).status).toBe(201)
+  })
+  test('an existing listing keeps the photo links it already has, but cannot add new outside links', async () => {
+    const legacy = 'https://lh3.googleusercontent.com/seed-photo'
+    products.set('product-a', { id: 'product-a', slug: 'mug', shop_id: 'shop-approved', title: 'Hand-thrown mug', category: 'ceramics', status: 'published', price_cents: 2500, stock: 5,
+      variants: null, images: [legacy], video_url: '', tags: ['handmade'], updated_at: new Date('2026-11-03T10:00:00.123Z') })
+    const keep = await call('approved', 'PUT', '/api/seller/products/product-a', { ...listing, images: [legacy], updatedAt: '2026-11-03T10:00:00.123Z' })
+    expect(keep.status).toBe(200)
+    const add = await call('approved', 'PUT', '/api/seller/products/product-a', { ...listing, images: [legacy, 'https://lh3.googleusercontent.com/new'], updatedAt: '2026-11-03T10:00:01.123Z' })
+    expect(add.status).toBe(422); expect(add.json.error.details).toContainEqual(expect.objectContaining({ field: 'images' }))
   })
 })

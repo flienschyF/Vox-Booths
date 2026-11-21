@@ -116,6 +116,7 @@ export function createRefundService(store: PaymentStore = paymentStore, request:
 
   /** Settles one order's pending refund from Stripe's own record. Never sends a refund request. */
   async function reconcile(orderId: string) {
+    requirePaymentSafety() // Reject local configuration before a recovery catch can create a review hold.
     const payment = await store.transaction(async tx => (await tx.lockOrder(orderId))?.payment)
     const p: PendingRefund | undefined = payment?.pendingRefund
     if (!p) return { orderId, action: 'none' }
