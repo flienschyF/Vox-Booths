@@ -7,7 +7,7 @@ Date: 2026-11-16. Target: the **frozen** revision 8 tree `4dcbb88ee3c0ccde5fc9e5
 | Check | Result |
 | --- | --- |
 | Fresh re-run of `run-tests.sh` on the unchanged tree (new PostgreSQL 16 cluster) | **334 PASS, 0 FAIL** (the worktree stayed clean: allow-lists and pins equal) |
-| Second independent review (an AI reviewer that did not write the code; it ran the suite itself, 334 PASS) | **no Critical, High or Medium finding**; one Low (L-1 below); RT01 residual confirmed as documented |
+| Second AI cross-session review (an AI reviewer that did not write the code; it ran the suite itself, 334 PASS) | **no Critical, High or Medium finding**; one Low (L-1 below); RT01 residual confirmed as documented |
 | Handoff contract error paths, as `vb_app` | all 20 documented outcomes produced ([`contract-probes-result-r8.txt`](contract-probes-result-r8.txt)) |
 | 0011 refusal before the cutover | exact errors confirmed ([`RESET_0011_VALIDATION.md`](RESET_0011_VALIDATION.md) §1) |
 

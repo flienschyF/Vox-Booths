@@ -19,7 +19,11 @@ import { migrationDriver } from '../../../../../apps/api/db/migration-driver'
 
 type Candidate = { id: string; name: string; draft: string; sha256: string }
 const here = new URL('./', import.meta.url)
-const candidates: Candidate[] = JSON.parse(await readFile(new URL('candidates.json', here), 'utf8'))
+// Revision 10: VBX_CANDIDATES selects another list in this folder. Only candidates-0012a-draft.json exists besides the
+// default; it adds the INERT draft 0012a for the local runner run-tests-0012a.sh. Without it nothing changes.
+const listName = process.env.VBX_CANDIDATES || 'candidates.json'
+if (!/^candidates(-[a-z0-9]+)*\.json$/.test(listName)) { console.error('Refusing: VBX_CANDIDATES must name a candidates*.json in executor/'); process.exit(2) }
+const candidates: Candidate[] = JSON.parse(await readFile(new URL(listName, here), 'utf8'))
 
 async function loadCandidates(through: string): Promise<Migration[]> {
   const out: Migration[] = []
@@ -44,7 +48,7 @@ if (arg === '--print-checksums') {
 if (arg === '--write-checksums') {   // author step after an edit; reviewers compare the result with --print-checksums
   const next = []
   for (const c of candidates) next.push({ ...c, sha256: digest(await readFile(new URL(c.draft, here))) })
-  await Bun.write(new URL('candidates.json', here), '[\n' + next.map(c => '  ' + JSON.stringify(c)).join(',\n') + '\n]\n')
+  await Bun.write(new URL(listName, here), '[\n' + next.map(c => '  ' + JSON.stringify(c)).join(',\n') + '\n]\n')
   process.exit(0)
 }
 if (arg === '--check') {

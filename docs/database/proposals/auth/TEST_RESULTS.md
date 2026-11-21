@@ -1,12 +1,20 @@
-# Auth candidate migrations (0008–0011): test results
+# Auth candidate migrations (0008–0011) and the inert draft 0012a: test results
 
-Run: 2026-11-14, `run-tests.sh` (revision 9 proposal), on a new local PostgreSQL 16 cluster (pgcrypto in schema `extensions`, as on Supabase; `TEMPORARY` revoked from `PUBLIC` for the executor's strict local policy). No hosted database was contacted. The revision 8 results stay in the history of this file at the frozen tree `4dcbb88ee3c0ccde5fc9e53a69a33f81e7d50549`.
+Run: 2026-11-16 09:52–09:54 (before the owner's 10:01 decision; no SQL run since: EXECUTION_RECORD_0012A.md), revision 10 (local, not pushed), on new local PostgreSQL 16 clusters (pgcrypto in schema `extensions`, as on Supabase; `TEMPORARY` revoked from `PUBLIC` for the executor's strict local policy). Each cluster was deleted afterwards. No hosted database was contacted. The revision 8 results stay in the history of this file at the frozen tree `4dcbb88ee3c0ccde5fc9e53a69a33f81e7d50549`, the revision 9 results at tree `6b035ebef8895b79aa371af57ae7ab5c0a9f879d`.
+
+| Suite | Result |
+| --- | --- |
+| `run-tests.sh` (0008–0011, unchanged candidates; policy v4 and the extended verifier list in force) | **339 PASS, 0 FAIL** (exit 0), the same as revision 9 |
+| `run-tests-0012a.sh` (inert draft 0012a on top of 0011, then reversed) | **31 PASS, 0 FAIL** (exit 0); RT01 still reproducible by design (INFO) |
+| `bun test test/migration-policy.test.ts` (SQL policy v4, 32 L-1 cases + 23 bypass-variant controls after the cross-check) | **144 pass, 0 fail**; the frozen revision 8 file (89 cases) and the base file (31) also pass against v4 |
 
 - **Forward steps** are applied by the repository's own executor (`executor/apply-candidates.ts`), which requires the disposable enrollment marker.
 - **Reverse steps** are the operator scripts.
 - Each case line shows `id/stage`: A = after 0008 + 0009, B = after 0010, C = after 0011. Error cases show the database's message.
 
-**Result: 339 PASS, 0 FAIL** (exit code 0).
+Since revision 10 the runners are stored as `*.draft.txt` and are run only from a temporary copy (handoff/SQL_GUARD_CORRECTION.md §4). The outputs below are of the same files, byte for byte.
+
+## run-tests.sh
 
 ```
 == Baseline 0001-0007 with existing accounts and sessions; operator creates vb_mailer
@@ -497,7 +505,7 @@ PASS L28 five stale failure reports cannot release, dead-letter or annotate a ne
 PASS L02 ten unstaggered rounds of two Super Admins demoting each other: no deadlock (fixed lock order)
 PASS L01 two Super Admins demote each other at once: one commits, the other gets VBX_FORBIDDEN, one Super Admin remains
 == Cost of the per-request access-token check (auth_session_active), informational
-INFO PERF auth_session_active: 0.015 ms per call inside the database (2000 calls, local PostgreSQL 16; network round trip not included)
+INFO PERF auth_session_active: 0.020 ms per call inside the database (2000 calls, local PostgreSQL 16; network round trip not included)
 == Earlier evidence re-checked after 0010
 PASS V01 PR #61 probes: S14 (vb_app changes users.role) now denied; the other 31 unchanged
 PASS V02 RT01 (refresh-token review) now refused
@@ -515,3 +523,49 @@ PASS PV0007 privileges equal the reviewed allow-list baseline-0007.txt (198 line
 PASS RB03b history is back to 0007, so the executor sees a clean prefix
 PASS RB04 the executor re-applies 0008-0011 (staff re-enrolled, canary re-sent) and reproduces the same schema
 ```
+
+## run-tests-0012a.sh (inert draft, local only)
+
+```
+== 0001-0011 as in run-tests.sh (fixtures, staff second factors, mail canary)
+PASS PV0011 privileges equal the reviewed allow-list baseline-0011.txt (340 lines)
+PASS SF0011 no verifier violation; sources equal the reviewed pins (23)
+== 0012a (inert draft): precheck, apply, backfill
+PASS O-B00a the default candidate list still holds 0008-0011 only (0012a is not a candidate)
+PASS O-B00b the separate draft list pins 0012a and the repository SQL policy (v4) accepts it
+PASS O-B01 precheck refuses while one stored hash does not parse (salt shorter than 8 bytes); nothing recorded
+PASS O-B02 the repository executor applies 0012a over existing accounts
+PASS PV0012a privileges equal the reviewed allow-list baseline-0012a.txt (363 lines)
+PASS SF0012a no verifier violation; sources equal the reviewed pins (27)
+PASS O-B03 backfill: every account (13/13) has a credential row whose parameters and salt rebuild its PHC prefix
+== Sign-in with the digest (API side computed in Bun, as the API would)
+PASS O-B04 an existing account signs in with its OLD password after the backfill (real Bun.password hash, no reset)
+PASS O-B05 email normalised as everywhere else (case, spaces)
+PASS O-B06 wrong password: no row, one failure counted in the database
+PASS O-B07 missing or 1-byte digest: no row
+PASS O-B08 unknown email: same parameters and a salt of the same length as a real account, stable per email, different per email (no enumeration by shape)
+PASS O-B09 unknown email: no row and one counted failure, exactly as a wrong password
+PASS O-B10 after 10 failures the right password is refused with VBX_LOCKED, and an unknown email locks the same way
+PASS O-B11 disabled account with the right password: VBX_FORBIDDEN (as issue_verified_login today)
+== Legacy writers keep the verifier in sync (sign-up, password reset)
+PASS O-B12 sign-up by today's direct INSERT: the trigger stores the verifier; the new account signs in with the digest
+PASS O-B13 password reset (0011 path, PHC string): the old password stops working, the new one signs in
+PASS O-B14 a PHC string that cannot be parsed is refused at write time (it could never sign in)
+== Privileges (negative)
+PASS O-B15 vb_app cannot read or write user_credentials or credential_secrets, nor call the helpers; vb_mailer cannot read them
+PASS O-B16 PUBLIC still has EXECUTE on no voxbazaar function
+== SH1: session-bound seller self-service
+PASS O-B17 become_seller(user, sid, shop): a sid that is not a live session of that user is refused; the live one works
+PASS O-B18 submit_verification(user, sid, ...): another user's live session is refused; the user's own session works
+== RT01 is still OPEN after 0012a (closed only by 0012b)
+INFO R10 still reproducible after 0012a (by design): vb_app reads the hash and mints a seller session. 0012b must revoke it.
+== Rollback (reverse draft) and re-apply
+PASS O-B20 0012a reversed: schema fingerprint equals the post-0011 state
+PASS PV0011 privileges equal the reviewed allow-list baseline-0011.txt (340 lines)
+PASS SF0011 no verifier violation; sources equal the reviewed pins (23)
+PASS O-B21 history back to 0011; accounts kept: 14
+PASS O-B22 after the reverse, today's sign-in path still works for an account whose password changed while 0012a was live
+PASS O-B23 the executor re-applies 0012a and reproduces the same schema; the new account signs in again: usr_ob12
+PASS O-B24 re-running the executor is a no-op
+```
+

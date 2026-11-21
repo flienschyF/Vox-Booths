@@ -19,9 +19,9 @@ Revision 5, 2026-11-13. Answer to the owner's coordination request of 2026-11-13
   - `run-tests.sh`: **334 PASS, 0 FAIL** (revision 8).
   - `bun run test:offline`: **664 pass**.
 
-## 0. Revision 6 (2026-11-14): independent review and fixes
+## 0. Revision 6 (2026-11-14): AI cross-session review and fixes
 
-- **Independent review.** An independent reviewer that had not written the code reported 15 findings (2 High, 4 Medium). The database team re-checked every reproduced finding. 12 are fixed with a regression test, F14 is corrected in the documentation, F13 moved to AUD-01b phase 2 and the payments track, and F5 is mitigated, with the PG17 run still open. Details: [REVIEW_FINDINGS.md](REVIEW_FINDINGS.md).
+- **AI cross-session review.** An AI cross-session reviewer that had not written the code reported 15 findings (2 High, 4 Medium). The database team re-checked every reproduced finding. 12 are fixed with a regression test, F14 is corrected in the documentation, F13 moved to AUD-01b phase 2 and the payments track, and F5 is mitigated, with the PG17 run still open. Details: [REVIEW_FINDINGS.md](REVIEW_FINDINGS.md).
 - **New in this revision:**
   - Function and grant contracts in one place: [CONTRACTS.md](CONTRACTS.md).
   - AUD-01b phase 2 scope and priority: [`../aud-01/phase2/PLAN.md`](../aud-01/phase2/PLAN.md), with probes that show the remaining direct writes.
@@ -58,7 +58,7 @@ Revision 5, 2026-11-13. Answer to the owner's coordination request of 2026-11-13
 - One sequence for the whole repository. The executor refuses gaps and any history that is not an exact prefix with matching checksums, so no other branch may take 0008–0011 while these are open. The backend's P1 work is part of 0009 (one unified session-lineage implementation), not a separate migration.
 - A candidate becomes a real migration in **one final commit**: copy the file to `apps/api/db/migrations/<name>.sql`, add it to `manifest.json` with the SHA-256 from `candidates.json`, and update the test `loadMigrations().toHaveLength(7)`. This happens only after owner approval of the PR and backend alignment. Until then nothing changes for `pnpm db:migrate`.
 - **The SQL policy (`apps/api/db/migration-sql-policy.ts`), revision 6 = policy v3.**
-  - **Correction:** the independent review showed that the v2 claim "SET ROLE, set_config, RESET, DELETE FROM stay refused" was **false**. Several gaps were older than v2 (REVIEW_FINDINGS.md F4).
+  - **Correction:** the AI cross-session review showed that the v2 claim "SET ROLE, set_config, RESET, DELETE FROM stay refused" was **false**. Several gaps were older than v2 (REVIEW_FINDINGS.md F4).
   - **Top-level statements are now an allow-list:** `CREATE TABLE/INDEX/UNIQUE INDEX/TRIGGER/CONSTRAINT TRIGGER/FUNCTION`, `ALTER TABLE` (no `DISABLE`, no `OWNER`), `ALTER DEFAULT PRIVILEGES`, object `GRANT`/`REVOKE` (never role membership), `INSERT`, `UPDATE`, `SELECT`.
   - **Refused everywhere,** even when quoted: `set_config`, `*_to_xml`, `dblink`, large-object and file functions, `pg_settings`.
   - **Refused as keywords:** `DO`, `DROP`, `TRUNCATE`, `MERGE`, `ROUTINE`, `RESET`, `COPY`, `EXECUTE` (except in GRANT/REVOKE and `EXECUTE FUNCTION` in a trigger), `DELETE FROM`.
@@ -107,7 +107,7 @@ One difference from Supabase is deliberate: the disposable cluster revokes `TEMP
 
 ## 6. Proposed next steps (each needs the owner's go-ahead)
 
-1. Independent review of this revision (SQL, policy v2, verifier, allow-lists).
+1. AI cross-session review of this revision (SQL, policy v2, verifier, allow-lists).
 2. The backend shares B1. We align 0009 and confirm the numbers together, then the backend builds the API release (B3) and the mail worker (B4) against the contract.
 3. Joint integration test on a disposable cluster: the API branch plus the candidates through the executor.
 4. With written approval: the final commit that moves 0008–0011 into `migrations/` and `manifest.json`.

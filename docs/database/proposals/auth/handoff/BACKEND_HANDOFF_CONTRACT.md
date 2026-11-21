@@ -2,7 +2,7 @@
 
 Date: 2026-11-16. Applies to the **frozen revision 8** candidates (tree `4dcbb88ee3c0ccde5fc9e53a69a33f81e7d50549`). These four functions are byte-identical in the revision 9 proposal, which changes only the mailer.
 
-The backend can integrate against this page **without reading the SQL**. Every row was checked against the function source and against a local PostgreSQL 16 run (test ids in brackets). Every documented error outcome was also produced once, as `vb_app`, by [`contract-probes.sql`](contract-probes.sql), with the output in [`contract-probes-result-r8.txt`](contract-probes-result-r8.txt) (state 0011, rolled back). Nothing here authorizes a hosted step.
+The backend can integrate against this page **without reading the SQL**. Every row was checked against the function source and against a local PostgreSQL 16 run (test ids in brackets). Every documented error outcome was also produced once, as `vb_app`, by [`contract-probes.sql`](contract-probes.sql.draft.txt), with the output in [`contract-probes-result-r8.txt`](contract-probes-result-r8.txt) (state 0011, rolled back). Nothing here authorizes a hosted step.
 
 ## 0. Rules for every call
 

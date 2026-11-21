@@ -89,7 +89,7 @@ describe('Auth candidate migrations 0008-0011 (proposal, not in manifest.json)',
     expect(await loadMigrations()).toHaveLength(7)   // the candidates are not real migrations yet
   })
 })
-describe('SQL policy v3 (independent review of revision 5, finding F4)', () => {
+describe('SQL policy v3 (AI cross-session review of revision 5, finding F4)', () => {
   const body = (b: string) => `CREATE FUNCTION voxbazaar.p() RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog, voxbazaar, pg_temp AS $fn$\nBEGIN ${b} END\n$fn$;`
   test.each([
     ['UPDATE qualified', body('UPDATE voxbazaar.t SET a = 1;')],
@@ -126,4 +126,66 @@ describe('SQL policy v3 (independent review of revision 5, finding F4)', () => {
     ['ALTER ROLE', 'ALTER ROLE vb_app SET search_path = public;'],
     ['COPY', 'COPY voxbazaar.t FROM STDIN;'],
   ])('%s is refused', (_n, sql) => expect(() => assertMigrationPolicy('v3.sql', sql)).toThrow('Unsupported destructive/nontransactional migration'))
+})
+describe('SQL policy v4 (AI cross-session re-review finding L-1)', () => {
+  test.each([
+    ['ADD COLUMN', 'ALTER TABLE voxbazaar.t ADD COLUMN c text;'],
+    ['ADD CONSTRAINT with ON DELETE SET NULL inside', 'ALTER TABLE voxbazaar.t ADD CONSTRAINT f FOREIGN KEY (a) REFERENCES voxbazaar.u (id) ON DELETE SET NULL;'],
+    ['two ADD subcommands', 'ALTER TABLE voxbazaar.t ADD COLUMN a text, ADD CONSTRAINT c CHECK (a <> \'x\');'],
+    ['unqualified target', 'ALTER TABLE t ADD COLUMN c text;'],
+    ['VALIDATE CONSTRAINT', 'ALTER TABLE voxbazaar.t VALIDATE CONSTRAINT c;'],
+    ['ENABLE ROW LEVEL SECURITY', 'ALTER TABLE voxbazaar.t ENABLE ROW LEVEL SECURITY;'],
+    ['index on voxbazaar', 'CREATE INDEX i ON voxbazaar.t (a);'],
+    ['trigger on voxbazaar', 'CREATE TRIGGER g BEFORE UPDATE ON voxbazaar.t FOR EACH ROW EXECUTE FUNCTION voxbazaar.f();'],
+    ['GRANT on a voxbazaar function', 'GRANT EXECUTE ON FUNCTION voxbazaar.f(text, text) TO vb_app;'],
+    ['GRANT USAGE ON SCHEMA voxbazaar', 'GRANT USAGE ON SCHEMA voxbazaar TO vb_mailer;'],
+    ['REVOKE ON ALL TABLES IN SCHEMA (removes privileges)', 'REVOKE ALL ON ALL TABLES IN SCHEMA voxbazaar FROM PUBLIC;'],
+    ['ALTER DEFAULT PRIVILEGES ... REVOKE', 'ALTER DEFAULT PRIVILEGES FOR ROLE vb_owner IN SCHEMA voxbazaar REVOKE ALL ON TABLES FROM PUBLIC;'],
+  ])('%s is accepted', (_n, sql) => expect(() => assertMigrationPolicy('v4.sql', sql)).not.toThrow())
+  test.each([
+    ['ENABLE ALWAYS TRIGGER', 'ALTER TABLE voxbazaar.users ENABLE ALWAYS TRIGGER t;'],
+    ['ENABLE REPLICA TRIGGER', 'ALTER TABLE voxbazaar.users ENABLE REPLICA TRIGGER t;'],
+    ['NO FORCE ROW LEVEL SECURITY', 'ALTER TABLE voxbazaar.users NO FORCE ROW LEVEL SECURITY;'],
+    ['SET SCHEMA', 'ALTER TABLE voxbazaar.users SET SCHEMA public;'],
+    ['INHERIT', 'ALTER TABLE voxbazaar.users INHERIT voxbazaar.shops;'],
+    ['SET storage parameters', 'ALTER TABLE voxbazaar.users SET (fillfactor = 70);'],
+    ['RENAME', 'ALTER TABLE voxbazaar.users RENAME TO accounts;'],
+    ['ALTER COLUMN TYPE', 'ALTER TABLE voxbazaar.users ALTER COLUMN email TYPE varchar;'],
+    ['a forbidden subcommand after an allowed one', 'ALTER TABLE voxbazaar.users ADD COLUMN x text, ENABLE ALWAYS TRIGGER t;'],
+    ['ALTER TABLE in another schema', 'ALTER TABLE public.users ADD COLUMN x text;'],
+    ['GRANT ON ALL TABLES IN SCHEMA', 'GRANT ALL ON ALL TABLES IN SCHEMA voxbazaar TO vb_app;'],
+    ['GRANT WITH GRANT OPTION', 'GRANT SELECT ON voxbazaar.users TO vb_app WITH GRANT OPTION;'],
+    ['GRANT TO PUBLIC', 'GRANT SELECT ON voxbazaar.users TO PUBLIC;'],
+    ['GRANT on another schema', 'GRANT SELECT ON public.users TO vb_app;'],
+    ['GRANT USAGE ON another schema', 'GRANT USAGE ON SCHEMA public TO vb_app;'],
+    ['trigger on another schema', 'CREATE TRIGGER t BEFORE INSERT ON public.foo FOR EACH ROW EXECUTE FUNCTION voxbazaar.f();'],
+    ['trigger calling another schema', 'CREATE TRIGGER t BEFORE INSERT ON voxbazaar.foo FOR EACH ROW EXECUTE FUNCTION public.f();'],
+    ['index on another schema', 'CREATE INDEX i ON public.foo (a);'],
+    ['table in another schema', 'CREATE TABLE public.foo (a int);'],
+    ['ALTER DEFAULT PRIVILEGES ... GRANT', 'ALTER DEFAULT PRIVILEGES FOR ROLE vb_owner IN SCHEMA voxbazaar GRANT SELECT ON TABLES TO vb_app;'],
+    // Negative controls added after the revision 10 cross-check: spelling, comment and quoting variants of the L-1 gaps.
+    ['lower case ENABLE ALWAYS TRIGGER', 'alter table voxbazaar.users enable always trigger t;'],
+    ['comment inside ENABLE ALWAYS TRIGGER', 'ALTER TABLE voxbazaar.users ENABLE /* x */ ALWAYS TRIGGER t;'],
+    ['ALTER TABLE IF EXISTS', 'ALTER TABLE IF EXISTS voxbazaar.users ENABLE ALWAYS TRIGGER t;'],
+    ['ONLY ... NO FORCE ROW LEVEL SECURITY', 'ALTER TABLE ONLY voxbazaar.users NO FORCE ROW LEVEL SECURITY;'],
+    ['quoted schema with SET SCHEMA', 'ALTER TABLE "voxbazaar"."users" SET SCHEMA public;'],
+    ['NO INHERIT', 'ALTER TABLE voxbazaar.users NO INHERIT voxbazaar.shops;'],
+    ['ENABLE TRIGGER ALL', 'ALTER TABLE voxbazaar.users ENABLE TRIGGER ALL;'],
+    ['REPLICA IDENTITY', 'ALTER TABLE voxbazaar.users REPLICA IDENTITY FULL;'],
+    ['GRANT ... ON TABLE ... WITH GRANT OPTION', 'GRANT SELECT ON TABLE voxbazaar.users TO vb_app WITH GRANT OPTION;'],
+    ['GRANT ON ALL FUNCTIONS IN SCHEMA', 'GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA voxbazaar TO vb_app;'],
+    ['GRANT to a role list ending in PUBLIC', 'GRANT SELECT ON voxbazaar.users TO vb_app, PUBLIC;'],
+    ['GRANT on pg_catalog', 'GRANT SELECT ON pg_catalog.pg_authid TO vb_app;'],
+    ['GRANT on an extensions function', 'GRANT EXECUTE ON FUNCTION extensions.hmac(bytea,bytea,text) TO vb_app;'],
+    ['GRANT ALL ON SCHEMA voxbazaar (includes CREATE)', 'GRANT ALL ON SCHEMA voxbazaar TO vb_app;'],
+    ['GRANT CREATE ON SCHEMA voxbazaar', 'GRANT CREATE ON SCHEMA voxbazaar TO vb_app;'],
+    ['GRANT USAGE, CREATE ON SCHEMA voxbazaar', 'GRANT USAGE, CREATE ON SCHEMA voxbazaar TO vb_app;'],
+    ['role membership', 'GRANT vb_owner TO vb_app;'],
+    ['quoted schema on a trigger table', 'CREATE TRIGGER t BEFORE INSERT ON "public".foo FOR EACH ROW EXECUTE FUNCTION voxbazaar.f();'],
+    ['constraint trigger on another schema', 'CREATE CONSTRAINT TRIGGER t AFTER INSERT ON public.foo FOR EACH ROW EXECUTE FUNCTION voxbazaar.f();'],
+    ['EXECUTE PROCEDURE spelling', 'CREATE TRIGGER t BEFORE INSERT ON voxbazaar.foo FOR EACH ROW EXECUTE PROCEDURE public.f();'],
+    ['UNIQUE INDEX on another schema', 'CREATE UNIQUE INDEX i ON public.foo (a);'],
+    ['TEMP table', 'CREATE TEMP TABLE foo (a int);'],
+    ['table in pg_temp', 'CREATE TABLE pg_temp.foo (a int);'],
+  ])('%s is refused', (_n, sql) => expect(() => assertMigrationPolicy('v4.sql', sql)).toThrow('Unsupported destructive/nontransactional migration'))
 })

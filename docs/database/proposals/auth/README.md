@@ -1,6 +1,6 @@
-# Authentication and account security: consolidated design for independent review (revision 5)
+# Authentication and account security: consolidated design for AI cross-session review (revision 5)
 
-Status: **proposals and local tests only**. Nothing is applied, nothing is in `migrations/` or `manifest.json`, no API code is changed, and no hosted Supabase change is made or approved.
+Status: **proposals and local tests only**. Since revision 10 every test tool here is stored as `*.draft.txt` (the folder is documentation-only; `scripts/security/check-sql-proposals.mjs`) and runs only from a temporary copy: [handoff/SQL_GUARD_CORRECTION.md](handoff/SQL_GUARD_CORRECTION.md) §4. Nothing is applied, nothing is in `migrations/` or `manifest.json`, no API code is changed, and no hosted Supabase change is made or approved.
 
 **Revision 5 (2026-11-13): executable candidates.** Start with [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md), which answers the owner's coordination request: approach, ordering and ownership, dependencies, blockers and deliverables. In short:
 - 0008–0011 now pass the repository's own migration SQL policy, with a minimal, tested policy v2;
@@ -34,11 +34,12 @@ The aim is one design and one set of migrations for `users` and `refresh_tokens`
 | [MAILER_CONTRACT.md](MAILER_CONTRACT.md) | **revision 5:** mailer contract, 0011 maintenance cutover, rollback and recovery |
 | [`privileges/`](privileges/README.md) | privilege collector, allow-lists per stage, staff-function verifier with source pins, negative controls (revision 6) |
 | [REVISION_9.md](REVISION_9.md) | **revision 9 proposal:** mailer hard lease expiry, evidence and identities |
+| [REVISION_10.md](REVISION_10.md) | **revision 10 (local):** SQL policy v4 (L-1), inert draft 0012a ([OPTION_B_0012A.md](OPTION_B_0012A.md)), 0012b gates ([OPTION_B_0012B_GATES.md](OPTION_B_0012B_GATES.md)), test-window handoff ([handoff/TEST_WINDOW_CLOSURE.md](handoff/TEST_WINDOW_CLOSURE.md)), [DEVELOPMENT_TIMELINE.md](DEVELOPMENT_TIMELINE.md) |
 | [BACKEND_COMPATIBILITY.md](BACKEND_COMPATIBILITY.md) | **revision 7:** 0009 / backend (PR #64–#66) compatibility matrix |
-| [REVIEW_FINDINGS.md](REVIEW_FINDINGS.md) | **revision 6:** independent review of revision 5 and the fixes |
+| [REVIEW_FINDINGS.md](REVIEW_FINDINGS.md) | **revision 6:** AI cross-session review of revision 5 and the fixes |
 | [CONTRACTS.md](CONTRACTS.md) | **revision 6:** privileged-function and grant contracts |
 | [GO_NO_GO.md](GO_NO_GO.md) | **revision 6:** evidence-backed GO/NO-GO and remaining owner decisions |
-| [`executor/`](executor/apply-candidates.ts) | **revision 5:** local candidate executor using `apps/api/db` migration code; SHA-256 pins |
+| [`executor/`](executor/apply-candidates.ts.draft.txt) | **revision 5:** local candidate executor using `apps/api/db` migration code; SHA-256 pins |
 | [TEST_RESULTS.md](TEST_RESULTS.md) | full output of `run-tests.sh` |
 
 **Owner decisions of 2026-11-13, as applied:**

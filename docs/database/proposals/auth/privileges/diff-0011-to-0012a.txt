@@ -1,0 +1,45 @@
+81a82
+> function voxbazaar.become_seller(text,text,text) | vb_app | EXECUTE | grantor=vb_owner
+89a91,92
+> function voxbazaar.login_parameters(text) | vb_app | EXECUTE | grantor=vb_owner
+> function voxbazaar.login_with_digest(text,bytea) | vb_app | EXECUTE | grantor=vb_owner
+104a108
+> function voxbazaar.submit_verification(text,text,text,jsonb) | vb_app | EXECUTE | grantor=vb_owner
+108a113
+> function-meta voxbazaar.become_seller(text,text,text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=d8192d21d09c66df1ad182129b7d831d
+119a125
+> function-meta voxbazaar.login_parameters(text) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=5744ebc49dec0490aa5fa0c113c81de3
+120a127
+> function-meta voxbazaar.login_with_digest(text,bytea) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=9c8dc470ac133c127f83fcfb2d8c936c
+126a134
+> function-meta voxbazaar.migration_0012_precheck() | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=bec5c49730dfab4fb709da3e291a2d22
+133a142
+> function-meta voxbazaar.phc_split(text) | invoker | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=bf284a17cfc196b55c15b4d5daca4870
+151a161
+> function-meta voxbazaar.submit_verification(text,text,text,jsonb) | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=1df1a06d8e369554dc1c9579b9955da3
+155a166
+> function-meta voxbazaar.users_sync_credential() | definer | search_path=pg_catalog, voxbazaar, pg_temp | src-md5=75d14a3ea34d2827e97ea86883f0d395
+170a182
+> owner function | voxbazaar.become_seller(text,text,text) | vb_owner
+181a194
+> owner function | voxbazaar.login_parameters(text) | vb_owner
+182a196
+> owner function | voxbazaar.login_with_digest(text,bytea) | vb_owner
+188a203
+> owner function | voxbazaar.migration_0012_precheck() | vb_owner
+195a211
+> owner function | voxbazaar.phc_split(text) | vb_owner
+213a230
+> owner function | voxbazaar.submit_verification(text,text,text,jsonb) | vb_owner
+217a235
+> owner function | voxbazaar.users_sync_credential() | vb_owner
+232a251
+> owner table | voxbazaar.credential_secrets | vb_owner
+253a273
+> owner table | voxbazaar.user_credentials | vb_owner
+258a279
+> rls voxbazaar.credential_secrets | enabled=t | forced=f
+279a301
+> rls voxbazaar.user_credentials | enabled=t | forced=f
+335a358
+> trigger voxbazaar.users | users_sync_credential | voxbazaar.users_sync_credential() | enabled=O

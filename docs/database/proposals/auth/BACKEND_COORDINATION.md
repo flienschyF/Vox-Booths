@@ -14,7 +14,7 @@ For the backend team. The database side is proposed in this folder and tested lo
 - **Disabling an account** now ends its login sessions in the same transaction (trigger, including today's direct UPDATE). The `sid` check fails at once, and re-enabling never revives them (K24).
 - The forward migrations stay out of `manifest.json` until both teams have aligned and the owner approves. Please do not take numbers 0008–0012 in another branch.
 
-**Revision 6 (2026-11-14), contract changes after the independent review.** Full table: [CONTRACTS.md](CONTRACTS.md).
+**Revision 6 (2026-11-14), contract changes after the AI cross-session review.** Full table: [CONTRACTS.md](CONTRACTS.md).
 - `issue_verified_login(user_id, password_hash)` (revision 7 adopts the backend's name): pass the exact hash the Argon2id check used. A reset in between returns no row (sign in again).
 - Revision 7: one session model with the backend. `auth_session_active` and `staff_token_bound` keep the backend's names. Full matrix: [BACKEND_COMPATIBILITY.md](BACKEND_COMPATIBILITY.md).
 - **Staff login:**

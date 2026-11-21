@@ -31,7 +31,10 @@ WITH reviewed(sig, kind, permission) AS (VALUES
   ('voxbazaar.issue_verified_login(text,text)', 'session', NULL), ('voxbazaar.rotate_login_session(text)', 'session', NULL),
   ('voxbazaar.logout_session(text)', 'session', NULL), ('voxbazaar.logout_all_sessions(text)', 'session', NULL),
   ('voxbazaar.auth_session_active(text,text)', 'session', NULL), ('voxbazaar.staff_token_bound(text,text,text)', 'session', NULL), ('voxbazaar.session_for_refresh(text)', 'session', NULL),
-  ('voxbazaar.request_password_reset(text)', 'reset', NULL), ('voxbazaar.complete_password_reset(text,text)', 'reset', NULL)
+  ('voxbazaar.request_password_reset(text)', 'reset', NULL), ('voxbazaar.complete_password_reset(text,text)', 'reset', NULL),
+  -- Revision 10: entry points of the INERT draft 0012a (present only on a cluster where run-tests-0012a.sh applied it).
+  ('voxbazaar.login_parameters(text)', 'session', NULL), ('voxbazaar.login_with_digest(text,bytea)', 'session', NULL),
+  ('voxbazaar.become_seller(text,text,text)', 'self-service', NULL), ('voxbazaar.submit_verification(text,text,text,jsonb)', 'self-service', NULL)
 ), app_fn AS (
   SELECT p.oid, p.proname, replace(p.oid::regprocedure::text, ' ', '') AS sig, p.prosecdef, p.proconfig, p.proargnames, p.prosrc
     FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace

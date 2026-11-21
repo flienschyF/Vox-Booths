@@ -56,7 +56,7 @@ function tokenize(sql: string): Token[] {
   return out
 }
 const words = (tokens: Token[]) => tokens.filter(t => t.kind === 'word').map(t => t.value)
-// Policy v3 (proposal, AUD-01/auth plan, after the independent review of revision 5; finding F4).
+// Policy v3 (proposal, AUD-01/auth plan, after the AI cross-session review of revision 5; finding F4).
 // Keywords refused anywhere (a quoted identifier such as "drop" is a name, not the keyword, and stays allowed).
 const BANNED = ['drop', 'truncate', 'commit', 'rollback', 'concurrently', 'do', 'execute', 'procedure', 'routine', 'merge',
   'reset', 'copy', 'disable', 'owner']
@@ -107,6 +107,71 @@ function statementAllowed(w: string[]) {
   if (a === 'alter') return b === 'table' || (b === 'default' && c === 'privileges')
   if (a === 'grant' || a === 'revoke') return w.includes('on')   // object privileges only, never role membership
   return ['insert', 'update', 'select'].includes(a || '')
+}
+// Policy v4 (revision 10, AI cross-session re-review finding L-1, owner-approved 2026-11-16): statement SHAPES.
+// - ALTER TABLE: the target is voxbazaar (or unqualified, resolved by the executor's search_path); every comma-separated
+//   subcommand starts with ADD, VALIDATE CONSTRAINT or ENABLE ROW LEVEL SECURITY. ENABLE ALWAYS/REPLICA TRIGGER,
+//   NO FORCE ROW LEVEL SECURITY, SET SCHEMA, INHERIT, RENAME, SET (storage) and every other subcommand are refused.
+// - CREATE TABLE / INDEX / TRIGGER: the target table, and a trigger's function, are voxbazaar or unqualified.
+// - GRANT: never WITH GRANT OPTION, never ON ALL ... IN SCHEMA, never TO PUBLIC, never on another schema's objects;
+//   on the schema itself only USAGE.
+//   REVOKE stays broad (it only removes privileges).
+// - ALTER DEFAULT PRIVILEGES: REVOKE only.
+function depthZeroParts(tokens: Token[], from: number) {
+  const parts: Token[][] = [[]]; let depth = 0
+  for (let i = from; i < tokens.length; i++) {
+    const t = tokens[i]!
+    if (t.kind === 'symbol' && t.value === '(') depth++
+    if (t.kind === 'symbol' && t.value === ')') depth--
+    if (depth === 0 && t.kind === 'symbol' && t.value === ',') { parts.push([]); continue }
+    parts[parts.length - 1]!.push(t)
+  }
+  return parts
+}
+// A name at tokens[i]: unqualified, or voxbazaar-qualified. Returns the index after the name, or -1.
+function ownName(tokens: Token[], i: number) {
+  const t = tokens[i]; if (!t || (t.kind !== 'word' && t.kind !== 'identifier')) return -1
+  if (tokens[i + 1]?.kind === 'symbol' && tokens[i + 1]!.value === '.') {
+    if (t.value !== 'voxbazaar') return -1
+    const n = tokens[i + 2]; return n && (n.kind === 'word' || n.kind === 'identifier') ? i + 3 : -1
+  }
+  return i + 1
+}
+function statementShape(st: Token[], w: string[]) {
+  const is = (j: number, v: string) => st[j]?.kind === 'word' && st[j]!.value === v
+  const bad = () => { throw new Error('unsupported statement') }
+  if (w[0] === 'alter' && w[1] === 'table') {
+    let i = 2
+    if (is(i, 'only')) i++
+    const after = ownName(st, i); if (after < 0) bad()
+    for (const part of depthZeroParts(st, after)) {
+      const k = (j: number) => part[j]?.kind === 'word' ? part[j]!.value : ''
+      const ok = k(0) === 'add' || (k(0) === 'validate' && k(1) === 'constraint') ||
+        (k(0) === 'enable' && k(1) === 'row' && k(2) === 'level' && k(3) === 'security' && part.length === 4)
+      if (!ok) bad()
+    }
+  }
+  if (w[0] === 'create') {
+    const onAt = st.findIndex(t => t.kind === 'word' && t.value === 'on')
+    const trigger = w[1] === 'trigger' || (w[1] === 'constraint' && w[2] === 'trigger')
+    const index = w[1] === 'index' || (w[1] === 'unique' && w[2] === 'index')
+    if (w[1] === 'table') { let i = 2; if (is(i, 'if')) i += 3; if (ownName(st, i) < 0) bad() }
+    if (trigger || index) { if (onAt < 0) bad(); let i = onAt + 1; if (is(i, 'only')) i++; if (ownName(st, i) < 0) bad() }
+    if (trigger) { const f = st.findIndex((t, j) => t.kind === 'word' && t.value === 'function' && is(j - 1, 'execute')); if (f < 0 || ownName(st, f + 1) < 0) bad() }
+  }
+  if (w[0] === 'grant') {
+    if (w.includes('option') || w.includes('public')) bad()
+    // Revision 10 cross-check (L-1 follow-up): on a schema only USAGE. CREATE (or ALL) on voxbazaar would let the grantee
+    // add objects that SECURITY DEFINER functions resolve through their pinned search_path.
+    const onAt = w.indexOf('on')
+    if (w[onAt + 1] === 'schema' && w.slice(1, onAt).join(' ') !== 'usage') bad()
+    for (let j = 0; j < st.length; j++) {
+      if (is(j, 'in') && is(j + 1, 'schema')) bad()
+      if (is(j, 'schema') && !is(j + 1, 'voxbazaar')) bad()
+      if (st[j + 1]?.kind === 'symbol' && st[j + 1]!.value === '.' && st[j]!.value !== 'voxbazaar') bad()
+    }
+  }
+  if (w[0] === 'alter' && w[1] === 'default' && w.includes('grant')) bad()
 }
 function functionPolicy(tokens: Token[]) {
   let i = 1
@@ -175,6 +240,7 @@ export function assertMigrationPolicy(name: string, sql: string) {
         functionPolicy(statement)
       } else {
         if (!statementAllowed(w)) throw new Error('unsupported statement')
+        statementShape(statement, w)
         // EXECUTE FUNCTION is permitted only in a CREATE TRIGGER declaration, never as dynamic SQL.
         const trigger = w[0] === 'create' && (w[1] === 'trigger' || (w[1] === 'constraint' && w[2] === 'trigger'))
         if (w.includes('function') && !trigger && !['revoke','grant'].includes(w[0] || '')) throw new Error('unsupported function form')

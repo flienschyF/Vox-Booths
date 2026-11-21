@@ -4,7 +4,7 @@ Status: **plan only** (owner decision 2026-11-14: high priority; planning in par
 
 ## 1. Evidence: what `vb_app` can still do after 0008–0011
 
-The probes in [`probes.sql`](probes.sql) ran as `vb_app` on a disposable replica at state 0011, in one transaction that was rolled back. **Every probe succeeded** ([`probes-result-0011.txt`](probes-result-0011.txt)):
+The probes in [`probes.sql`](probes.sql.draft.txt) ran as `vb_app` on a disposable replica at state 0011, in one transaction that was rolled back. **Every probe succeeded** ([`probes-result-0011.txt`](probes-result-0011.txt)):
 
 | Probe | Direct write by `vb_app`, no staff session | Why it matters |
 | --- | --- | --- |

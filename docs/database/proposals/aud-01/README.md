@@ -1,6 +1,6 @@
 # AUD-01 remediation proposal: user privileges (revision 6)
 
-> **Revision 6 (2026-11-14), after the independent review** ([`../auth/REVIEW_FINDINGS.md`](../auth/REVIEW_FINDINGS.md)):
+> **Revision 6 (2026-11-14), after the AI cross-session review** ([`../auth/REVIEW_FINDINGS.md`](../auth/REVIEW_FINDINGS.md)):
 > - **F1:** seller verification data changes only through `submit_verification` (refused once verified). `review_shop` approves only the submission the reviewer saw (`verification_digest`).
 > - **F7:** an expired TOTP lock starts a new count.
 > - **F8:** staff administration locks Super Admin rows in a fixed order (no deadlock).
@@ -17,7 +17,7 @@
 > **Revision 3 (2026-11-12):** this proposal is now part of the integrated plan in [`../auth/README.md`](../auth/README.md):
 > - **Numbering:** `0008a` → **0008**; `0008b` is merged into **0010**, together with the refresh-token revocation.
 > - **Password reset:** moved from 0008 to **0009**. Links now go only through the mail outbox; the `pr_`-token `reset_password` function is gone.
-> - **Tests:** run with [`../auth/run-tests.sh`](../auth/run-tests.sh); results in [`../auth/TEST_RESULTS.md`](../auth/TEST_RESULTS.md).
+> - **Tests:** run with [`../auth/run-tests.sh`](../auth/run-tests.sh.draft.txt); results in [`../auth/TEST_RESULTS.md`](../auth/TEST_RESULTS.md).
 > - **Owner decision (Support):** buyer and seller accounts only, with a reason; staff accounts, roles and credentials stay out of Support's reach. Tests W17–W18 and X22–X24 were added.
 >
 > Where the text below says 0008a or 0008b, read 0008 and 0010.
