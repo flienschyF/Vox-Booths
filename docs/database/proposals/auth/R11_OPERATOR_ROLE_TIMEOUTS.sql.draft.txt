@@ -1,0 +1,13 @@
+-- R2 S3, Revision 11 draft. OPERATOR STEP for a cluster that was bootstrapped BEFORE this change (roles.sql only runs on
+-- fresh roles). Same three lines as apps/api/db/bootstrap/roles.sql; run by the bootstrap operator (on Supabase: postgres),
+-- in one transaction. A HOSTED run needs the owner's written approval. Takes effect for NEW vb_app connections only:
+-- restart or recycle the API's pool (and the pooler's server connections) afterwards.
+-- Check before and after (settings only, no secret):
+--   SELECT unnest(setconfig) FROM pg_db_role_setting WHERE setrole = 'vb_app'::regrole;
+BEGIN;
+ALTER ROLE vb_app SET statement_timeout = '3s';
+ALTER ROLE vb_app SET lock_timeout = '3s';
+ALTER ROLE vb_app SET idle_in_transaction_session_timeout = '10s';
+COMMIT;
+-- Reverse (operator): ALTER ROLE vb_app SET statement_timeout = '30s'; ALTER ROLE vb_app SET lock_timeout = '5s';
+--                     ALTER ROLE vb_app RESET idle_in_transaction_session_timeout;

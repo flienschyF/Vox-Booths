@@ -34,8 +34,12 @@ RESET ROLE;
 REVOKE vb_owner FROM CURRENT_USER;
 ALTER ROLE vb_app SET search_path = pg_catalog, voxbazaar, pg_temp;
 ALTER ROLE vb_migrator SET search_path = pg_catalog, voxbazaar, pg_temp;
-ALTER ROLE vb_app SET statement_timeout = '30s';
-ALTER ROLE vb_app SET lock_timeout = '5s';
+-- R2 S3 (Revision 11 draft): short server-side limits for the API role, independent of the API's own settings, so a
+-- blocked auth call fails fast instead of reaching auto_explain's 10 s threshold with its parameters. Long jobs that
+-- connect as vb_app raise their own limits per transaction with SET LOCAL (as the payment monitor does).
+ALTER ROLE vb_app SET statement_timeout = '3s';
+ALTER ROLE vb_app SET lock_timeout = '3s';
+ALTER ROLE vb_app SET idle_in_transaction_session_timeout = '10s';
 ALTER ROLE vb_migrator SET idle_in_transaction_session_timeout = '90s';
 COMMIT;
 -- HOSTED COMPATIBILITY REVIEW (not authorization to execute):

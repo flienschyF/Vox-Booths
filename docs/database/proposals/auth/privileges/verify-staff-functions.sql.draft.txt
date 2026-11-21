@@ -22,6 +22,7 @@ WITH reviewed(sig, kind, permission) AS (VALUES
   ('voxbazaar.reset_staff_mfa(text,text,text)', 'staff', 'staff:manage'),
   ('voxbazaar.review_shop(text,text,text,text,boolean,text)', 'staff', 'sellers:review'),
   ('voxbazaar.staff_mfa_begin(text)', 'enrollment', NULL), ('voxbazaar.staff_mfa_confirm(text,text)', 'enrollment', NULL),
+  ('voxbazaar.staff_mfa_confirm_v2(text,text)', 'enrollment', NULL),   -- Revision 11 draft (0013)
   ('voxbazaar.open_staff_session(text,text)', 'staff-sign-in', NULL),
   ('voxbazaar.open_staff_session(text,text,text)', 'staff-sign-in', NULL),
   ('voxbazaar.close_staff_session(text)', 'staff-sign-in', NULL),

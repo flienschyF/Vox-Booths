@@ -274,7 +274,7 @@ role vb_app | login=t super=f createdb=f createrole=f replication=f bypassrls=f 
 role vb_mailer | login=t super=f createdb=f createrole=f replication=f bypassrls=f inherit=f
 role vb_migrator | login=t super=f createdb=f createrole=f replication=f bypassrls=f inherit=f
 role vb_owner | login=f super=f createdb=f createrole=f replication=f bypassrls=f inherit=f
-role-setting vb_app | (all databases) | search_path=pg_catalog, voxbazaar, pg_temp statement_timeout=30s lock_timeout=5s
+role-setting vb_app | (all databases) | search_path=pg_catalog, voxbazaar, pg_temp statement_timeout=3s lock_timeout=3s idle_in_transaction_session_timeout=10s
 role-setting vb_migrator | (all databases) | search_path=pg_catalog, voxbazaar, pg_temp idle_in_transaction_session_timeout=90s
 schema extensions | vb_owner | USAGE | grantor=supabase_admin
 schema public | PUBLIC | USAGE | grantor=pg_database_owner
