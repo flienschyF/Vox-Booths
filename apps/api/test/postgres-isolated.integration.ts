@@ -13,6 +13,8 @@ import { loadMigrations, executeMigrations, digest } from '../db/migration-plan'
 import { migrationDriver, MIGRATION_LOCK } from '../db/migration-driver'
 import { loadDatabaseConfig } from '../src/lib/database-config'
 import { createDatabaseClient } from '../src/lib/database-client'
+import { operatorStepsBetween0009And0010 } from './helpers/auth-operator-steps'
+import { rollback0013To } from './helpers/rollback-0008-0013'
 
 if (!import.meta.main || !process.argv.includes('--run')) {
   console.log('Explicit isolated PostgreSQL runner: --run --control-file=<private controller file>. Never use an existing application database.')
@@ -83,8 +85,13 @@ const admin=rawClient(c.adminUser,c.adminPassword,'postgres')
 let target: SQL, app: SQL, migrator: SQL
 let schemaReady=false
 const migrations=await loadMigrations()
+// Fresh side databases (concurrency, R2 integrity, PG17 compatibility probes) exercise the runner and 0001-0007 only:
+// 0010 and 0011 refuse until the operator steps between 0009 and 0010 have run (migrations PR 0008-0013).
+const baseMigrations=migrations.slice(0,7)
 const root=resolve(import.meta.dir,'../../..')
 const bootstrap=join(root,'apps/api/db/bootstrap/roles.sql')
+const bootstrapExtensions=join(root,'apps/api/db/bootstrap/extensions.sql')
+const fingerprintSql=readFileSync(join(root,'docs/database/audit/tools/fingerprint.sql'),'utf8')
 function psql(user:string,pass:string,db:string,file:string) {
   const r=spawnSync(join(c.bin,'psql.exe'),['-X','-h','::1','-p',String(c.port),'-U',user,'-d',db,'-v','ON_ERROR_STOP=1','-f',file],{
     encoding:'utf8',env:{SystemRoot:process.env.SystemRoot,PATH:process.env.PATH,TEMP:process.env.TEMP,TMP:process.env.TMP,
@@ -100,7 +107,10 @@ async function permissionChecks() {
   await check('All private tables and sequences are owned by vb_owner; RLS is not accidentally enabled',async()=>{
     const rows=await target`select c.relname,pg_get_userbyid(c.relowner) as owner,c.relrowsecurity as rls
       from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='voxbazaar' and c.relkind in ('r','S')`
-    assert.equal(rows.filter((r:any)=>r.relname!=='audit_log_id_seq').length,22) // 18 before 0005; plus order_status_history, order_items and their identity sequences
+    // 22 after 0007 (18 before 0005; plus order_status_history, order_items and their identity sequences). Migrations PR 0008-0013:
+    // +10 = staff_mfa, staff_sessions(+seq), login_sessions, login_throttle, password_resets(+seq), mail_outbox(+seq),
+    // connect_account_operations.
+    assert.equal(rows.filter((r:any)=>r.relname!=='audit_log_id_seq').length,32)
     for(const row of rows){assert.equal(row.owner,'vb_owner');assert.equal(row.rls,false)}
   })
   await check('Effective vb_app grants have no schema/database CREATE, TEMP or owner membership',async()=>{
@@ -140,6 +150,16 @@ async function permissionChecks() {
     ['DELETE order items','DELETE FROM voxbazaar.order_items WHERE false'],
     ['UPDATE vendor order items','UPDATE voxbazaar.vendor_orders SET items=items WHERE false'],
     ['Call item derivation directly','SELECT voxbazaar.derive_order_items(NULL::voxbazaar.vendor_orders)'],
+    // Migrations PR 0008-0013: direct auth writes revoked by 0010, journal deletes (0012), the counter-less confirm (0013).
+    ['INSERT user directly (0010)',"INSERT INTO voxbazaar.users(id,email,password_hash,full_name) VALUES ('x','x@example.test','$argon2id$x','x')"],
+    ['UPDATE password hash directly (0010)',"UPDATE voxbazaar.users SET password_hash=password_hash WHERE false"],
+    ['UPDATE role directly (0010)',"UPDATE voxbazaar.users SET role=role WHERE false"],
+    ['READ refresh tokens (0010)','SELECT * FROM voxbazaar.refresh_tokens LIMIT 1'],
+    ['INSERT shop directly (0010)',"INSERT INTO voxbazaar.shops(id,slug,owner_id,name,city,state) VALUES ('x','x','x','x','x','VA')"],
+    ['READ staff second factors (0008)','SELECT * FROM voxbazaar.staff_mfa LIMIT 1'],
+    ['READ mail outbox (0009)','SELECT * FROM voxbazaar.mail_outbox LIMIT 1'],
+    ['DELETE Connect journal (0012)','DELETE FROM voxbazaar.connect_account_operations WHERE false'],
+    ['Call the counter-less staff_mfa_confirm (0013)',"SELECT voxbazaar.staff_mfa_confirm('x','000000')"],
   ]
   for(const [label,statement]of deniedQueries)await check('Runtime denied: '+label,async()=>{
     await denied(()=>app.begin(async tx=>{await tx.unsafe(statement!);throw new Error('Unexpected privilege; rolling back test probe')}))
@@ -280,11 +300,11 @@ async function main() {
       const make=()=>{const client=createDatabaseClient(loadDatabaseConfig({NODE_ENV:'test',DATABASE_SCHEMA:'voxbazaar',DATABASE_SSL_MODE:'disable',
         MIGRATION_DATABASE_URL:uri('vb_migrator',c.migratorPassword,db)},'migration'));pools.push(client);return client}
       const first=make(),second=make()
-      const settled=await Promise.allSettled([executeMigrations(migrationDriver(first),migrations),executeMigrations(migrationDriver(second),migrations)])
+      const settled=await Promise.allSettled([executeMigrations(migrationDriver(first),baseMigrations),executeMigrations(migrationDriver(second),baseMigrations)])
       const applied=settled.flatMap(r=>r.status==='fulfilled'?r.value:[])
-      assert.equal(applied.length,migrations.length)
+      assert.equal(applied.length,baseMigrations.length)
       for(const r of settled)if(r.status==='rejected')assert.match(String(r.reason),/advisory lock/)
-      assert.equal((await fresh`select id from voxbazaar.schema_migrations`).length,migrations.length)
+      assert.equal((await fresh`select id from voxbazaar.schema_migrations`).length,baseMigrations.length)
     })
     return
   }
@@ -296,15 +316,20 @@ async function main() {
   await admin.unsafe('CREATE ROLE vb_bootstrap_operator LOGIN NOINHERIT CREATEROLE NOCREATEDB NOSUPERUSER PASSWORD '+literal(c.operatorPassword))
   await target.unsafe('GRANT CREATE ON DATABASE '+sqlName(c.database)+' TO vb_bootstrap_operator')
   const operatorOk=await check('Committed role bootstrap under a non-superuser operator',async()=>psql('vb_bootstrap_operator',c.operatorPassword,c.database,bootstrap))
+  if(operatorOk) await check('pgcrypto bootstrap (extensions.sql) under the same non-superuser operator',async()=>psql('vb_bootstrap_operator',c.operatorPassword,c.database,bootstrapExtensions))
   const existing=await target`select rolname from pg_roles where rolname in ('vb_owner','vb_migrator','vb_app')`
   if(!operatorOk) {
     assert.equal(existing.length,0,'Failed bootstrap must roll back its roles')
     await check('Failed non-superuser bootstrap rolls back all application roles',async()=>assert.equal(existing.length,0))
     if(!await check('Committed bootstrap with isolated cluster administrator (fallback for remaining tests)',async()=>psql(c.adminUser,c.adminPassword,c.database,bootstrap)))return
+    if(!await check('pgcrypto bootstrap (extensions.sql) with the isolated cluster administrator',async()=>psql(c.adminUser,c.adminPassword,c.database,bootstrapExtensions)))return
   }
   await admin.unsafe('ALTER ROLE vb_migrator PASSWORD '+literal(c.migratorPassword))
   await admin.unsafe('ALTER ROLE vb_app PASSWORD '+literal(c.appPassword))
+  const mailerPassword=password()
+  await admin.unsafe('ALTER ROLE vb_mailer PASSWORD '+literal(mailerPassword))
   app=configuredClient('runtime');migrator=configuredClient('migration')
+  const mailer=rawClient('vb_mailer',mailerPassword,c.database)
   await check('Application-configured direct connection authenticates as vb_app',async()=>{
     const [r]=await app`select current_user as role,current_setting('search_path') as path,inet_server_port() as port`
     assert.equal(r.role,'vb_app');assert.equal(r.path,'pg_catalog,voxbazaar,pg_temp');assert.equal(r.port,c.port)
@@ -325,12 +350,28 @@ async function main() {
     const runtime={...e,DATABASE_URL:uri('vb_app',c.appPassword),LOCAL_DATABASE_WRITE_APPROVAL:'integration:'+c.database}
     await safety.verifyPg17Connection(app,safety.assertPg17DatabaseWrite(runtime,'integration'))
   })
-  schemaReady=await check('Apply the exact committed migrations in manifest order',async()=>{
-    if(pg17) {
-      const {main}=await import('../db/migrate-pg17')
-      await main(['--apply','--confirm-reviewed-migrations'],JSON.parse(readFileSync(join(c.root,'environment.json'),'utf8')))
-      assert.deepEqual([...await app`select name from schema_migrations order by id`].map(r=>r.name),migrations.map(m=>m.name))
-    } else assert.deepEqual(await executeMigrations(migrationDriver(migrator),migrations),migrations.map(m=>m.name))
+  // Staged apply (owner 2026-11-22): 0001-0009 with --to, the operator steps, then 0010-0013. Without the steps 0010 refuses.
+  const runner=async(args:string[])=>{
+    if(pg17) {const {main}=await import('../db/migrate-pg17');await main(['--apply','--confirm-reviewed-migrations',...args],JSON.parse(readFileSync(join(c.root,'environment.json'),'utf8')))}
+    else await executeMigrations(migrationDriver(migrator),migrations,args.length?{to:args[1]}:{})
+  }
+  schemaReady=await check('Apply 0001-0009 in manifest order with the runner option --to 0009',async()=>{
+    await runner(['--to','0009'])
+    assert.deepEqual([...await app`select name from schema_migrations order by id`].map(r=>r.name),migrations.slice(0,9).map(m=>m.name))
+  })
+  if(!schemaReady)return
+  schemaReady=await check('0010 refuses before the operator steps (no active Super Admin with a second factor)',async()=>{
+    await assert.rejects(()=>executeMigrations(migrationDriver(migrator),migrations,{to:'0010'}),/VBX_PREREQUISITE/)
+    assert.equal((await app`select id from schema_migrations`).length,9)
+  })
+  if(!schemaReady)return
+  schemaReady=await check('Operator steps: first Super Admin enrolled with a second factor, canary reset mail delivered',async()=>{
+    await operatorStepsBetween0009And0010({migrator,app,mailer})
+  })
+  if(!schemaReady)return
+  schemaReady=await check('Apply the remaining committed migrations 0010-0013 in manifest order',async()=>{
+    await runner([])
+    assert.deepEqual([...await app`select name from schema_migrations order by id`].map(r=>r.name),migrations.map(m=>m.name))
   })
   if(!schemaReady)return
   await check('Migration history and SHA-256 receipts match the committed manifest',async()=>{
@@ -384,8 +425,36 @@ async function main() {
     assert.equal((await app`select id from schema_migrations`).length,migrations.length)
   })
 
+  await check('Rollback 0013 -> 0008 restores the exact post-0007 schema; staged re-apply reproduces 0013 (separate fresh database)',async()=>{
+    const db=c.database+'_rollback'
+    await admin.unsafe('CREATE DATABASE '+sqlName(db))
+    const owner=rawClient(c.adminUser,c.adminPassword,db),mail=rawClient('vb_mailer',mailerPassword,db)
+    const conn=(role:'runtime'|'migration')=>{const client=createDatabaseClient(loadDatabaseConfig({NODE_ENV:'test',DATABASE_SCHEMA:'voxbazaar',DATABASE_SSL_MODE:'disable',
+      DATABASE_URL:uri('vb_app',c.appPassword,db),MIGRATION_DATABASE_URL:uri('vb_migrator',c.migratorPassword,db)},role));pools.push(client);return client}
+    const rApp=conn('runtime'),rMigrator=conn('migration')
+    await owner.unsafe('CREATE SCHEMA voxbazaar AUTHORIZATION vb_owner')
+    await owner.unsafe('REVOKE ALL ON SCHEMA voxbazaar FROM PUBLIC')
+    await owner.unsafe('REVOKE TEMPORARY ON DATABASE '+sqlName(db)+' FROM PUBLIC')
+    psql(c.adminUser,c.adminPassword,db,bootstrapExtensions)
+    const fingerprint=async()=>{const [row]=await owner.unsafe(fingerprintSql) as any[];const v:any=Object.values(row)[0]
+      const d=typeof v==='string'?JSON.parse(v):{...v};delete d.history;return JSON.stringify(d)}
+    await executeMigrations(migrationDriver(rMigrator),migrations,{to:'0007'})
+    const after0007=await fingerprint()
+    await executeMigrations(migrationDriver(rMigrator),migrations,{to:'0009'})
+    await operatorStepsBetween0009And0010({migrator:rMigrator,app:rApp,mailer:mail})
+    await executeMigrations(migrationDriver(rMigrator),migrations)
+    const after0013=await fingerprint()
+    assert.deepEqual(await rollback0013To(rMigrator),['0013_staff_mfa_lock_and_row_validation','0012_connect_account_operations',
+      '0011_password_reset_cutover','0010_revoke_direct_auth_writes','0009_session_lineage_auth_hardening','0008_staff_identity_additive'])
+    assert.equal((await owner`select max(id) as last from voxbazaar.schema_migrations`)[0].last,'0007')
+    assert.equal(await fingerprint(),after0007)
+    await executeMigrations(migrationDriver(rMigrator),migrations,{to:'0009'})
+    await operatorStepsBetween0009And0010({migrator:rMigrator,app:rApp,mailer:mail})
+    assert.deepEqual(await executeMigrations(migrationDriver(rMigrator),migrations),migrations.slice(9).map(m=>m.name))
+    assert.equal(await fingerprint(),after0013)
+  })
   await permissionChecks()
-  await r2IntegrityChecks({admin, databasePrefix:c.database, migrations, check,
+  await r2IntegrityChecks({admin, databasePrefix:c.database, migrations:baseMigrations, check,
     connect(role, database) {
       if(role==='admin') return rawClient(c.adminUser,c.adminPassword,database)
       const client=createDatabaseClient(loadDatabaseConfig({NODE_ENV:'test',DATABASE_SCHEMA:'voxbazaar',DATABASE_SSL_MODE:'disable',
@@ -427,7 +496,10 @@ async function main() {
     {id:id('super_admin'),email:id('super_admin')+'@example.test',role:'admin',staff:'super_admin',shop:null},
   ].map(u=>({...u,password:password()}))
   const fixtureOk=await check('Synthetic fixtures commit under runtime grants and deferred user/shop FKs',async()=>{
-    await app.begin(async tx=>{
+    // Synthetic fixtures are written by the isolated cluster administrator: since 0010 vb_app has no direct INSERT on users,
+    // shops or verifications. The payout binding is inserted with triggers off (session_replication_role = replica): the
+    // 0012 trigger otherwise requires a linked Connect operation, which these synthetic accounts do not have.
+    await target.begin(async tx=>{
       for(const u of identities)await tx`insert into users(id,email,password_hash,full_name,role,staff_role,shop_id)
         values(${u.id},${u.email},${await Bun.password.hash(u.password,{algorithm:'argon2id'})},${'Synthetic '+u.id},${u.role},${u.staff},${u.shop})`
       await tx`insert into categories(slug,name) values ('isolated-test','Synthetic test')`
@@ -435,7 +507,9 @@ async function main() {
         await tx`insert into shops(id,slug,owner_id,name,city,state,status,shipping)
           values(${id('shop_'+side)},${id('synthetic-shop-'+side)},${id('seller_'+side)},${'Synthetic Shop '+side},'Test City','VA','approved',
           ${app.json({flatRateCents:100,freeOverCents:null,pickup:true,processingDays:[1,2]})})`
+        await tx.unsafe('SET LOCAL session_replication_role = replica')
         await tx`insert into payout_accounts(shop_id,status,stripe_account_id) values(${id('shop_'+side)},'active',${'acct_'+side+'_'+suffix})`
+        await tx.unsafe('SET LOCAL session_replication_role = origin')
         await tx`insert into products(id,slug,shop_id,title,category,price_cents,stock,images,status)
           values(${id('product_'+side)},${id('synthetic-product-'+side)},${id('shop_'+side)},${'Synthetic Product '+side},
           'isolated-test',1000,20,${app.json(['http://test/synthetic.png'])},'published')`
@@ -710,7 +784,7 @@ async function main() {
       assert.equal(r.definer,!['vendor_orders_check_transition','validate_existing_financials'].includes(r.proname),r.proname)
     }
   })
-  if (pg17) await pg17CompatibilityChecks({admin,owner:target,app,migrator,database:c.database,shadowPassword:c.shadowPassword,migrations,check,
+  if (pg17) await pg17CompatibilityChecks({admin,owner:target,app,migrator,database:c.database,shadowPassword:c.shadowPassword,migrations:baseMigrations,check,
     connect(role,database=c.database) {
       if(role==='admin')return rawClient(c.adminUser,c.adminPassword,database)
       if(role==='shadow')return rawClient('vb_pg17_shadow',c.shadowPassword,database)

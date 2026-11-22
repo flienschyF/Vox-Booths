@@ -93,9 +93,30 @@
  {
   "id": "S14",
   "role": "vb_app",
+  "expect": "error",
+  "fragment": "permission denied",
+  "description": "vb_app cannot change users.role (AUD-01 closed by 0010; until 0010 this succeeded)"
+ },
+ {
+  "id": "S15",
+  "role": "vb_migrator",
   "expect": "ok",
   "fragment": "",
-  "description": "RISK (documented): vb_app can change users.role; API must guard it"
+  "description": "nobody can use vb_mailer: only an ADMIN-only edge of the named bootstrap operator (0009 rule)"
+ },
+ {
+  "id": "S16",
+  "role": "supabase_admin",
+  "expect": "error",
+  "fragment": "vb_mailer is usable by",
+  "description": "a SET membership in vb_mailer (any role) is refused by the 0009 rule"
+ },
+ {
+  "id": "S17",
+  "role": "supabase_admin",
+  "expect": "error",
+  "fragment": "vb_mailer is usable by",
+  "description": "an ADMIN-only membership in vb_mailer held by another role than the named operator is refused"
  },
  {
   "id": "I01",

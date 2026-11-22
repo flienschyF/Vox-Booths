@@ -19,7 +19,7 @@ psql -d postgres -U supabase_admin -At -f docs/database/audit/tools/fingerprint.
 docs/database/audit/tools/test-rollback-0007.sh
 ```
 
-**Disposable-target guard** ([`tools/lib/disposable-guard.sh`](tools/lib/disposable-guard.sh)), used by every script that writes. It refuses unless: the connection goes only through `PGHOST` (Unix socket directory or loopback) and an explicit `PGPORT` other than 5432/6543, with `PGHOSTADDR`, `PGSERVICE`, `PGSERVICEFILE`, `PGOPTIONS`, `DATABASE_URL` and `MIGRATION_DATABASE_URL` unset; the server reports a socket or loopback address; the login is the local bootstrap superuser `supabase_admin`; no Supabase platform schema (`auth`, `storage`, `realtime`, `graphql`, `vault`, `extensions`, …) exists; and the `postgres` database carries the marker `voxbazaar-disposable-replica token=<VB_DISPOSABLE_TOKEN> system=<cluster system identifier>`. Only `build-local-replica.sh` writes that marker, and only on a pristine cluster (no extra databases or roles). A marker copied to another cluster fails because the system identifier differs. Results in section 7.
+**Disposable-target guard** ([`tools/lib/disposable-guard.sh`](tools/lib/disposable-guard.sh)), used by every script that writes. It refuses unless: the connection goes only through `PGHOST` (Unix socket directory or loopback) and an explicit `PGPORT` other than 5432/6543, with `PGHOSTADDR`, `PGSERVICE`, `PGSERVICEFILE`, `PGOPTIONS`, `DATABASE_URL` and `MIGRATION_DATABASE_URL` unset; the server reports a socket or loopback address; the login is the local bootstrap superuser `supabase_admin`; no Supabase platform schema (`auth`, `storage`, `realtime`, `graphql`, `vault`, …) exists (`extensions` is accepted since the migrations PR 0008–0013, because 0008 needs pgcrypto there; tests G13/G14); and the `postgres` database carries the marker `voxbazaar-disposable-replica token=<VB_DISPOSABLE_TOKEN> system=<cluster system identifier>`. Only `build-local-replica.sh` writes that marker, and only on a pristine cluster (no extra databases or roles). A marker copied to another cluster fails because the system identifier differs. Results in section 7.
 
 ## 1. Schema fingerprint (build from `main` = Supabase Development)
 
@@ -98,7 +98,7 @@ PASS S14 | role=vb_app | expect=ok | RISK (documented): vb_app can change users.
 # total=32 pass=32 fail=0
 ```
 
-Probe S14 is expected to **succeed**: it documents finding AUD-01 (`vb_app` may change `users.role`). When migration 0008 revokes that privilege, flip its expectation to `error (permission denied)`.
+Probe S14 is expected to **succeed**: it documents finding AUD-01 (`vb_app` may change `users.role`). Since the migrations PR 0008–0013, 0010 revokes that privilege and S14 expects `error (permission denied)`; S15–S17 cover the `vb_mailer` membership rule of 0009. Re-run per docs/database/migrations/OPERATOR_STEPS_0008_0013.md §3.
 
 Probes I06 and I14 report a different constraint than the most obvious one: an older 0003 check fires before the 0007 check (AUD-04), and the refund trigger rejects before the composite foreign key is evaluated. Both still reject the bad row.
 
