@@ -1,0 +1,7 @@
+{
+  "description": "Staff MFA enrollment routes (apps/api/src/routes/mfa.ts)",
+  "routes": [
+    "POST /api/admin/mfa/begin",
+    "POST /api/admin/mfa/confirm"
+  ]
+}

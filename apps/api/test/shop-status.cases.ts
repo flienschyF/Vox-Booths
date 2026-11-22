@@ -16,7 +16,8 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
   if (!text || text === "p.status = 'published' and s.status = 'approved'") return { fragment: text }
   queries.push({ text, values })
   let result: any[]
-  if (text.startsWith('select * from users where id =')) result = users.has(values[0]) ? [users.get(values[0])] : []
+  if (text.startsWith('select auth_session_active(')) { result = [{ active: values[1] === 'fixture-session' && users.has(values[0]) && users.get(values[0]).status === 'active' }] }
+  else if (text.startsWith('select * from users where id =')) result = users.has(values[0]) ? [users.get(values[0])] : []
   else if (text.startsWith('select * from shops where id =')) result = shops.has(values[0]) ? [shops.get(values[0])] : []
   else if (text.startsWith('select * from products where shop_id =') || text.startsWith('select vo.*, o.contact') || text.startsWith('select vo.* from vendor_orders')) result = []
   else if (text.startsWith('select * from payout_accounts where shop_id =')) result = [{ shop_id: values[0], status: 'not_connected', stripe_account_id: null }]
@@ -40,7 +41,8 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
   else if (text.startsWith('select status from products where id =')) result = products.has(values[0]) ? [{ status: products.get(values[0]).status }] : []
   else if (text.startsWith('select 1 from shops where slug =')) result = []
   else if (text.startsWith('update shops set slug =')) result = [shops.get(values.at(-1))]
-  else if (text.startsWith('update shops set shipping =') || text.startsWith('update verifications set status =')) result = []
+  else if (text.startsWith('update shops set shipping =')) result = []
+  else if (text.startsWith('select verification_status from submit_verification(')) result = [{ verification_status: 'submitted' }]
   else if (text.startsWith('select * from verifications where shop_id =') || text.startsWith('select r.*, p.title as product_title from reviews')) result = []
   else if (text.startsWith('update reviews set reply =')) result = [{ id: values[1], product_id: 'product-a', shop_id: values[2], author_name: 'Buyer B.', rating: 5, body: 'Lovely', reply: values[0], created_at: '2026-11-02T00:00:00Z' }]
   else if (text.startsWith('select t.*, s.name as shop_name, ou.email as owner_email, s.status as shop_status from threads')) {
@@ -89,7 +91,7 @@ beforeEach(() => {
 })
 
 async function call(status: string, method: string, path: string, body?: unknown) {
-  const headers: Record<string, string> = { authorization: `Bearer ${await signAccess(`seller-${status}`)}` }
+  const headers: Record<string, string> = { authorization: `Bearer ${await signAccess(`seller-${status}`, 'fixture-session')}` }
   if (body) headers['content-type'] = 'application/json'
   const res = await handle(new Request('http://api.test' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }))
   return { status: res.status, json: await res.json() as any }
@@ -171,7 +173,7 @@ describe('payout onboarding configuration (D1)', () => {
 })
 
 describe('remaining shop-status restrictions (D5)', () => {
-  const writes = () => queries.filter(q => /^(update|insert|delete) /.test(q.text))
+  const writes = () => queries.filter(q => /^(update|insert|delete) |from submit_verification\(/.test(q.text))
   const actions: [string, string, string, unknown][] = [
     ['booth profile', 'PUT', '/api/seller/shop', { tagline: 'New tagline' }],
     ['shipping settings', 'PUT', '/api/seller/shipping', { flatRateCents: 500, freeOverCents: null, pickup: false, processingDays: [1, 3] }],
@@ -271,7 +273,7 @@ describe('media uploads check the real file content (audit item 5)', () => {
   const bytes = (head: number[] | string, size = 64) => { const b = new Uint8Array(Math.max(size, head.length)); b.set(typeof head === 'string' ? Buffer.from(head) : head); return b }
   async function upload(content: Uint8Array, name: string, type: string, status = 'approved') {
     const form = new FormData(); form.append('file', new File([content as BlobPart], name, { type }))
-    const res = await handle(new Request('http://api.test/api/media', { method: 'POST', headers: { authorization: `Bearer ${await signAccess(`seller-${status}`)}` }, body: form }))
+    const res = await handle(new Request('http://api.test/api/media', { method: 'POST', headers: { authorization: `Bearer ${await signAccess(`seller-${status}`, 'fixture-session')}` }, body: form }))
     return { status: res.status, json: await res.json() as any }
   }
   test.each([['PNG', PNG, 'image/png', 'png'], ['JPEG', JPEG, 'image/jpeg', 'jpg'], ['WebP', WEBP, 'image/webp', 'webp'], ['MP4', MP4, 'video/mp4', 'mp4'], ['WebM', WEBM, 'video/webm', 'webm']] as const)('%s content is stored with its real type', async (_n, head, type, ext) => {

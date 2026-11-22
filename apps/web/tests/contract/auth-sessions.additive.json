@@ -1,0 +1,27 @@
+{
+  "description": "Session-family authentication changes; current response envelope unchanged",
+  "errorCodes": {
+    "STAFF_MFA_REQUIRED": [
+      401
+    ],
+    "INVALID_MFA": [
+      401
+    ],
+    "STAFF_REAUTH": [
+      401
+    ],
+    "AUTH_UNAVAILABLE": [
+      503
+    ],
+    "ACCOUNT_CONFLICT": [
+      409
+    ],
+    "PASSWORD_RESET_UNAVAILABLE": [
+      503
+    ]
+  },
+  "clientOnlyCodes": [
+    "STALE_AUTH_RESULT",
+    "LOGOUT_FAILED"
+  ]
+}

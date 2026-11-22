@@ -1,3 +1,4 @@
+import {assertAuthSchema} from './lib/auth'
 import { Router, ApiError, fail, json, corsHeaders, parseCookies, type Ctx } from './lib/http'
 import { env } from './lib/env'
 import { authRoutes } from './routes/auth'
@@ -13,7 +14,8 @@ for (const register of [authRoutes, catalogRoutes, orderRoutes, sellerRoutes, ad
 
 export async function handle(req: Request, server?: { requestIP(r: Request): { address: string } | null }): Promise<Response> {
   const url = new URL(req.url)
-  const cors = corsHeaders(req.headers.get('origin'))
+  // Staff MFA enrollment carries credentials: no response on these paths may be cached, errors included.
+  const cors = { ...corsHeaders(req.headers.get('origin')), ...(url.pathname.startsWith('/api/admin/mfa/') ? { 'Cache-Control': 'no-store' } : {}) }
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
   try {
     const hit = router.match(req.method, url.pathname)
@@ -35,6 +37,7 @@ export async function handle(req: Request, server?: { requestIP(r: Request): { a
     const headers = new Headers(cors)
     for (const c of ctx.setCookie) headers.append('Set-Cookie', c)
     headers.set('Content-Type', 'application/json; charset=utf-8')
+    if (ctx.noStore) headers.set('Cache-Control', 'no-store')
     const payload = result?.__envelope ? { data: result.data, meta: result.meta } : { data: result }
     return new Response(JSON.stringify(payload), { status: req.method === 'POST' && !url.pathname.startsWith('/api/auth') && !url.pathname.startsWith('/api/checkout') ? 201 : 200, headers })
   } catch (e: any) {
@@ -47,6 +50,7 @@ export async function handle(req: Request, server?: { requestIP(r: Request): { a
 }
 
 if (import.meta.main) {
+  await assertAuthSchema()
   const server = Bun.serve({ port: env.port, maxRequestBodySize: 110 * 1024 * 1024, fetch: (req, srv) => handle(req, srv) })
   console.log(`VoxBazaar API listening on ${server.url}`)
 }
