@@ -1,15 +1,14 @@
 'use client'
-import { useEffect, useState } from 'react'
-import { AlertTriangle, BadgeCheck, CheckCircle2, ClipboardList, CreditCard, DollarSign, ExternalLink, ImagePlus, MessageCircle, Package, Plus, Store, Trash2, Truck, Upload } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { BadgeCheck } from 'lucide-react'
 import { api } from '../api'
 import { useResource, fieldErrors } from '../lib/useResource'
-import { DashBadge, DashCard, DashEmpty, DashNotice, DashStat, DashTitle, ConfirmModal } from '../dashboard/DashboardShell'
+import { DashBadge, DashCard, DashEmpty, DashNotice, DashTitle } from '../dashboard/DashboardShell'
 import { Async, FieldError, FormAlert, statusLabel } from '../components/ui'
-import { Media } from '../components/Cards'
 import { Threads } from '../views/Account'
 import { Stars } from '../components/Reviews'
-import { centsToDollars, dollarsToCents, formatCents, formatDate, processingLabel, slugify } from '../lib/format'
-import { href, navigate } from '../lib/router'
+import { formatDate } from '../lib/format'
+import { href } from '../lib/router'
 import { US_STATES } from '@voxbazaar/shared'
 
 // Overview lives in ./Overview.tsx.
@@ -25,19 +24,19 @@ import { US_STATES } from '@voxbazaar/shared'
 // ---------------- Verification (INFORM Consumers Act) ----------------
 export function SellerVerification() {
   const res = useResource(() => api.seller.verification(), [])
-  return <Async resource={res}>{(v) => <VerificationForm initial={v} />}</Async>
+  return <Async resource={res}>{(v: any) => <VerificationForm initial={v} />}</Async>
 }
-function VerificationForm({ initial }) {
-  const [v, setV] = useState(initial)
+function VerificationForm({ initial }: { initial: any }) {
+  const [v, setV] = useState<any>(initial)
   const [f, setF] = useState({ businessType: initial.businessType || 'individual', legalName: initial.legalName || '', businessName: initial.businessName || '', phone: initial.phone || '', addressLine1: '', city: '', state: '', zip: '', homeBased: initial.homeBased ?? true, agreement: false })
-  const [state, setState] = useState({ busy: false, error: null })
-  const set = (k, val) => setF((x) => ({ ...x, [k]: val }))
+  const [state, setState] = useState<{ busy: boolean; error: any }>({ busy: false, error: null })
+  const set = (k: keyof typeof f, val: string | boolean) => setF((x) => ({ ...x, [k]: val }))
   const errs = fieldErrors(state.error)
-  const submit = async (e) => { e.preventDefault(); setState({ busy: true, error: null }); try { setV(await api.seller.submitVerification(f)); setState({ busy: false, error: null }) } catch (error) { setState({ busy: false, error }) } }
+  const submit = async (e: FormEvent) => { e.preventDefault(); setState({ busy: true, error: null }); try { setV(await api.seller.submitVerification(f)); setState({ busy: false, error: null }) } catch (error) { setState({ busy: false, error }) } }
   return <>
-    <DashTitle label="MY SHOP / VERIFICATION" title="Seller verification" description="We verify every seller before payouts, and collect the information required for high-volume sellers under the INFORM Consumers Act." />
+    <DashTitle label="MY SHOP / VERIFICATION" title="Seller verification" description="Tell us who runs this shop. Our team reviews these details. They include the information the INFORM Consumers Act requires of high-volume sellers." />
     <div className="vb-verify-status"><BadgeCheck size={20} /> Status: <DashBadge status={v.status} label={statusLabel(v.status)} />{v.submittedAt && <small>Submitted {formatDate(v.submittedAt)}</small>}</div>
-    {v.status === 'verified' ? <DashNotice tone="success">Your shop is verified. You’ll be asked to confirm these details once a year.</DashNotice> :
+    {v.status === 'verified' ? <DashNotice tone="success">Your shop is verified.</DashNotice> :
       v.status === 'submitted' ? <DashNotice>Thanks. Our team is reviewing your details, usually within 2 business days.</DashNotice> :
       <DashCard title="Business details"><form className="vb-dash-form" onSubmit={submit} noValidate>
         {state.error && !Object.keys(errs).length && <FormAlert error={state.error} />}
@@ -68,12 +67,12 @@ export function SellerMessages() {
 
 export function SellerReviews() {
   const res = useResource(() => api.seller.reviews(), [])
-  const [drafts, setDrafts] = useState({}), [error, setError] = useState(null)
-  const reply = async (r) => { setError(null); try { const u = await api.seller.replyReview(r.id, drafts[r.id] || ''); res.setData((l) => l.map((x) => (x.id === u.id ? { ...x, ...u } : x))) } catch (e) { setError(e) } }
+  const [drafts, setDrafts] = useState<Record<string, string>>({}), [error, setError] = useState<any>(null)
+  const reply = async (r: any) => { setError(null); try { const u = await api.seller.replyReview(r.id, drafts[r.id] || ''); res.setData((l: any) => l.map((x: any) => (x.id === u.id ? { ...x, ...u } : x))) } catch (e) { setError(e) } }
   return <>
     <DashTitle label="MY SHOP / REVIEWS" title="Reviews" description="Reviews come only from buyers who received their order. You can reply once, publicly." />
     {error && <FormAlert error={error} />}
-    <Async resource={res}>{(list) => list.length ? <div className="vb-admin-list">{list.map((r) => <article key={r.id} className="vb-dash-panel">
+    <Async resource={res}>{(list: any[]) => list.length ? <div className="vb-admin-list">{list.map((r: any) => <article key={r.id} className="vb-dash-panel">
       <div className="vb-review-head"><Stars value={r.rating} label={false} /><b>{r.authorName}</b><small>{formatDate(r.createdAt)} · {r.productTitle}</small></div>
       {r.body && <p className="vb-dash-body-copy">{r.body}</p>}
       {r.reply ? <div className="vb-review-reply"><b>Your reply</b><p>{r.reply}</p></div>
