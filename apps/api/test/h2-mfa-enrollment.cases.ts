@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from 'bun:test'
 
-// Imported only in the child process. The fake database follows staff_mfa_begin / staff_mfa_confirm in draft 0008
+// Imported only in the child process. The fake database follows staff_mfa_begin (0008) and staff_mfa_confirm_v2 (0013)
 // (SHA 633ff209...). All values are synthetic; any write or unknown SQL fails the request.
 const config: any = {}
 const TOKEN = 'a'.repeat(64), SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', GOOD_CODE = '123456', WRONG_CODE = '654321'
 const URI = `otpauth://totp/VoxBazaar:staff@example.test?secret=${SECRET}&issuer=VoxBazaar&algorithm=SHA1&digits=6&period=30`
 const dbError = (sqlState: string, message: string, extra: Record<string, unknown> = {}) => Object.assign(new Error(message), { errno: sqlState, ...extra })
 const queries: { text: string; values: any[] }[] = []
-let tokens = new Map<string, { begun: boolean }>()
+let tokens = new Map<string, { begun: boolean; failed?: number; lockedUntil?: number }>()
+const DB_USER = 'usr_staff_from_db'
 let failNext: Error | undefined
 
 const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
@@ -24,13 +25,17 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
       t.begun = true
       return [{ user_id: 'usr_staff', secret_base32: SECRET, otpauth_uri: URI }]
     }
-    if (text.startsWith('select staff_mfa_confirm(')) {
+    if (text.startsWith('select staff_mfa_confirm(')) throw new Error('0013 revokes staff_mfa_confirm from vb_app; the API must call v2')
+    if (text.startsWith('select confirmed, user_id from staff_mfa_confirm_v2(')) {
       takeFailure()
       const t = tokens.get(values[0])
       if (!t || !t.begun) throw dbError('42501', 'VBX_INVALID_TOKEN: enrollment link is invalid or expired')
-      if (values[1] !== GOOD_CODE) return [{ confirmed: false }]
+      // As 0013: while locked no code is evaluated; an expired lock resets the counter; the 5th wrong code locks for 15 minutes.
+      if (t.lockedUntil && t.lockedUntil > Date.now()) return [{ confirmed: false, user_id: null }]
+      if (t.lockedUntil) { t.failed = 0; t.lockedUntil = undefined }
+      if (values[1] !== GOOD_CODE) { t.failed = (t.failed || 0) + 1; if (t.failed >= 5) t.lockedUntil = Date.now() + 15 * 60 * 1000; return [{ confirmed: false, user_id: null }] }
       tokens.delete(values[0])
-      return [{ confirmed: true }]
+      return [{ confirmed: true, user_id: DB_USER }]
     }
     if (text.startsWith('select email from users where id =')) return [{ email: 'staff@example.test' }]
     throw new Error(`Unexpected fixture SQL: ${text}`)
@@ -133,7 +138,7 @@ describe('POST /api/admin/mfa/confirm', () => {
     await begin()
     const res = await confirm(GOOD_CODE)
     expect(res.status).toBe(201); expect(res.json.data).toEqual({ enrolled: true }); expect(res.cache).toBe('no-store')
-    expect(calls('staff_mfa_confirm').map((q) => q.values)).toEqual([[TOKEN, GOOD_CODE]])
+    expect(calls('staff_mfa_confirm_v2').map((q) => q.values)).toEqual([[TOKEN, GOOD_CODE]])
     expect(sendMail).toHaveBeenCalledTimes(1)
     const [to, subject, html] = sendMail.mock.calls[0]
     expect(to).toBe('staff@example.test'); expect(html).toMatch(/A new authenticator was set up at .*GMT\./)
@@ -147,16 +152,33 @@ describe('POST /api/admin/mfa/confirm', () => {
   test.each(['12345', '1234567', 'abcdef', '', 123456])('malformed code %p never reaches the database or the limit', async (code) => {
     await begin()
     expect((await post('/api/admin/mfa/confirm', { token: TOKEN, code })).status).toBe(422)
-    expect(calls('staff_mfa_confirm')).toEqual([])
+    expect(calls('staff_mfa_confirm_v2')).toEqual([])
   })
   test('a refused token is a 400 and uses no wrong-code attempt', async () => {
     for (let i = 0; i < 6; i++) expect((await confirm(WRONG_CODE, 'b'.repeat(64))).status).toBe(400)
-    expect(calls('staff_mfa_confirm')).toHaveLength(6)
+    expect(calls('staff_mfa_confirm_v2')).toHaveLength(6)
   })
-  test('after a restart (no begin in this process) enrollment still succeeds; the mail is skipped and says why', async () => {
+  test('after a restart (no begin in this process) the mail still goes to the user the database returns', async () => {
     tokens.set(TOKEN, { begun: true })
     expect((await confirm(GOOD_CODE)).status).toBe(201)
-    expect(sendMail).not.toHaveBeenCalled(); expect(logged.join('\n')).toContain('mfa_notification_skipped')
+    expect(queries.find((q) => q.text.startsWith('select email from users where id ='))!.values).toEqual([DB_USER])
+    expect(sendMail).toHaveBeenCalledTimes(1); expect(logged.join('\n')).not.toContain('mfa_notification_skipped')
+  })
+  test('the database lock (5 wrong codes, any API instance) answers like a wrong code: 422, no mail, nothing revealed', async () => {
+    tokens.set(TOKEN, { begun: true, failed: 5, lockedUntil: Date.now() + 60_000 })
+    const res = await confirm(GOOD_CODE)
+    expect(res.status).toBe(422); expect(res.json.error.details[0].field).toBe('code'); expect(sendMail).not.toHaveBeenCalled()
+    expect(JSON.stringify(res.json)).not.toMatch(/lock/i)
+  })
+  test('a lockout error from the database (VBX_LOCKED) maps to 429 RATE_LIMITED', async () => {
+    await begin(); failNext = dbError('42501', 'VBX_LOCKED: enrollment locked')
+    const res = await confirm(GOOD_CODE)
+    expect(res.status).toBe(429); expect(res.json.error.code).toBe('RATE_LIMITED'); expect(sendMail).not.toHaveBeenCalled()
+  })
+  test('the API never calls the 0008 staff_mfa_confirm, which 0013 revokes from vb_app', async () => {
+    await begin(); await confirm(WRONG_CODE); await confirm(GOOD_CODE)
+    expect(queries.filter((q) => q.text.includes('staff_mfa_confirm(')).length).toBe(0)
+    expect(calls('staff_mfa_confirm_v2').map((q) => q.values)).toEqual([[TOKEN, WRONG_CODE], [TOKEN, GOOD_CODE]])
   })
   test('a mail failure does not change the result', async () => {
     await begin(); sendMail.mockImplementationOnce(async () => { throw new Error(`provider refused ${TOKEN}`) })
@@ -172,7 +194,7 @@ describe('M5 rate limits (in memory per process, M6)', () => {
     for (let i = 0; i < 5; i++) expect((await confirm(WRONG_CODE)).status).toBe(422)
     const sixth = await confirm(WRONG_CODE)
     expect(sixth.status).toBe(429); expect(sixth.json.error.code).toBe('RATE_LIMITED'); expect(sixth.cache).toBe('no-store')
-    expect(calls('staff_mfa_confirm')).toHaveLength(5)
+    expect(calls('staff_mfa_confirm_v2')).toHaveLength(5)
   })
   test('while limited even the right code is refused; after 15 minutes it works', async () => {
     const start = new Date('2026-11-18T10:00:00Z'); setSystemTime(start)
@@ -186,7 +208,7 @@ describe('M5 rate limits (in memory per process, M6)', () => {
     await begin()
     const results = await Promise.all(Array.from({ length: 12 }, () => confirm(WRONG_CODE)))
     expect(results.filter((r) => r.status === 422)).toHaveLength(5); expect(results.filter((r) => r.status === 429)).toHaveLength(7)
-    expect(calls('staff_mfa_confirm')).toHaveLength(5)
+    expect(calls('staff_mfa_confirm_v2')).toHaveLength(5)
   })
   test('the wrong-code limit follows the token across IP addresses', async () => {
     await begin()
@@ -230,7 +252,7 @@ describe('made-up tokens cannot reset a real token\'s wrong-code limit', () => {
     expect((await confirm(WRONG_CODE, TOKEN, '203.0.113.11')).status).toBe(422)
     queries.length = 0
     const blocked = await confirm(GOOD_CODE, TOKEN, '203.0.113.11')
-    expect(blocked.status).toBe(429); expect(blocked.json.error.code).toBe('RATE_LIMITED'); expect(calls('staff_mfa_confirm')).toEqual([])
+    expect(blocked.status).toBe(429); expect(blocked.json.error.code).toBe('RATE_LIMITED'); expect(calls('staff_mfa_confirm_v2')).toEqual([])
   }, 120_000)
   test('a table full of live counters refuses new tokens with 429 and keeps every live counter', async () => {
     await begin()
@@ -239,7 +261,7 @@ describe('made-up tokens cannot reset a real token\'s wrong-code limit', () => {
     expect(reserveCodeAttempt(tokenKey('one-too-many'))).toBe(false)
     queries.length = 0
     const refused = await confirm(GOOD_CODE, 'one-too-many', '203.0.113.12')
-    expect(refused.status).toBe(429); expect(calls('staff_mfa_confirm')).toEqual([])
+    expect(refused.status).toBe(429); expect(calls('staff_mfa_confirm_v2')).toEqual([])
     expect((await confirm(WRONG_CODE, TOKEN, '203.0.113.12')).status).toBe(422)
     expect((await confirm(GOOD_CODE, TOKEN, '203.0.113.12')).status).toBe(429)
   }, 60_000)

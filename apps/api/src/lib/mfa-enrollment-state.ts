@@ -1,6 +1,6 @@
 // Limits and short-lived state for staff MFA enrollment.
-// M6: all of this is in memory PER PROCESS. It is not shared between API instances and is lost on restart. The durable
-// failure counter belongs in a later database revision of staff_mfa_confirm (M5), which does not count failures today.
+// M6: all of this is in memory PER PROCESS. It is not shared between API instances and is lost on restart. Since 0013 the
+// durable failure counter is in the database (staff_mfa_confirm_v2 locks after 5 wrong codes); these limits are an extra layer.
 // Enrollment tokens are never kept here, only their SHA-256.
 // Deployment: the per-IP limits use the connection address (ctx.ip). Behind a proxy or load balancer that address is the
 // proxy's, so every user would share one limit. A trusted-proxy setting is required before such a deployment; do not trust
@@ -8,7 +8,6 @@
 import { createHash } from 'node:crypto'
 
 const WINDOW_MS = 15 * 60 * 1000
-const ENROLLMENT_TTL_MS = 72 * 60 * 60 * 1000 // the database token lifetime
 export const MAX_ENTRIES = 10_000
 export const MAX_WRONG_CODES_PER_TOKEN = 5
 export const MAX_BEGIN_PER_IP = 10
@@ -17,7 +16,6 @@ export const MAX_CONFIRM_PER_IP = 20
 type Counter = { count: number; resetAt: number }
 const wrongCodes = new Map<string, Counter>()
 const ipAttempts = new Map<string, Counter>()
-const enrollments = new Map<string, { userId: string; expiresAt: number }>()
 
 export const tokenKey = (token: string) => createHash('sha256').update(token).digest('hex')
 
@@ -65,16 +63,7 @@ export function releaseCodeAttempt(key: string) {
   if (current && --current.count <= 0) wrongCodes.delete(key)
 }
 
-export function rememberEnrollment(key: string, userId: string) {
-  makeRoom(enrollments)
-  enrollments.set(key, { userId, expiresAt: Date.now() + ENROLLMENT_TTL_MS })
-}
+/** The enrollment is confirmed: its wrong-code counter is no longer needed. */
+export function clearCodeAttempts(key: string) { wrongCodes.delete(key) }
 
-/** Ends the token's state and returns who began it. Unknown after a restart or on another API instance (M6). */
-export function finishEnrollment(key: string) {
-  const entry = enrollments.get(key)
-  enrollments.delete(key); wrongCodes.delete(key)
-  return entry && entry.expiresAt > Date.now() ? entry.userId : undefined
-}
-
-export function resetMfaEnrollmentState() { wrongCodes.clear(); ipAttempts.clear(); enrollments.clear() }
+export function resetMfaEnrollmentState() { wrongCodes.clear(); ipAttempts.clear() }
