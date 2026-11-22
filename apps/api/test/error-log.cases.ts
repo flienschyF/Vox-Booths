@@ -53,6 +53,30 @@ async function call(method: string, path: string, body?: unknown) {
   return { status: res.status, json: await res.json() as any }
 }
 
+describe('shared database-error mapping in the global handler and sign-up', () => {
+  test.each([['57014', 'canceling statement due to statement timeout'], ['55P03', 'canceling statement due to lock timeout']])('%s is a 503 SERVICE_UNAVAILABLE with a generic message, logged redacted', async (state, message) => {
+    failWith = Object.assign(new Error(`${message} for ${FAKE_EMAIL}`), { errno: state, severity: 'ERROR' })
+    const res = await call('GET', '/api/categories')
+    expect(res.status).toBe(503)
+    expect(res.json).toEqual({ error: { code: 'SERVICE_UNAVAILABLE', message: 'The service is busy right now. Please try again in a moment.' } })
+    expect(JSON.parse(logged[0])).toEqual({ event: 'unhandled_database_error', method: 'GET', path: '/api/categories', sqlState: state, code: null, constraint: null })
+    expect(logged[0]).not.toContain(FAKE_EMAIL); expect(logged[0]).not.toContain('timeout')
+  })
+  test('sign-up: the 0013 account-row rule is a 422 VALIDATION_ERROR that never echoes the rule or the row', async () => {
+    failWith = Object.assign(new Error('VBX_INVALID: account row rejected (users_email_normalized)'), { errno: '22023' })
+    const res = await call('POST', '/api/auth/register', { fullName: 'Jane Fixture', email: FAKE_EMAIL, password: 'Fixture2026' })
+    expect(res.status).toBe(422)
+    expect(res.json).toEqual({ error: { code: 'VALIDATION_ERROR', message: 'Some account details could not be saved. Check them and try again.' } })
+    const all = JSON.stringify(res.json) + logged.join('\n')
+    for (const leak of ['users_email_normalized', 'account row rejected', FAKE_EMAIL, 'argon2id']) expect(all).not.toContain(leak)
+  })
+  test('sign-up: a statement timeout is a 503 SERVICE_UNAVAILABLE', async () => {
+    failWith = Object.assign(new Error('canceling statement due to statement timeout'), { errno: '57014' })
+    const res = await call('POST', '/api/auth/register', { fullName: 'Jane Fixture', email: FAKE_EMAIL, password: 'Fixture2026' })
+    expect(res.status).toBe(503); expect(res.json.error.code).toBe('SERVICE_UNAVAILABLE')
+  })
+})
+
 describe('unhandled errors are logged without user data', () => {
   test('a failing insert: the row, hash, address, email, message and query never reach the log', async () => {
     failWith = failingInsert()

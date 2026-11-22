@@ -409,6 +409,37 @@ describe('R2 A1 redacted logging for POST /api/seller/applications', () => {
   })
 })
 
+describe('shared database-error mapping on routes that write users (0013 users_validate_row, timeouts)', () => {
+  const rowRejected = () => dbError('22023', 'VBX_INVALID: account row rejected (users_email_normalized)')
+  const newStaff = { email: 'Ops@VoxBazaar.test ', fullName: 'Ops Lead', staffRole: 'support', password: 'Opsteam2026' }
+  const timeout = () => dbError('57014', 'canceling statement due to statement timeout')
+  const expectGeneric422 = (res: any) => {
+    expect(res.status).toBe(422); expect(res.json.error.code).toBe('VALIDATION_ERROR')
+    expect(res.json.error.message).toBe('Some account details could not be saved. Check them and try again.')
+    for (const leak of ['users_email_normalized', 'account row rejected']) { expect(JSON.stringify(res.json)).not.toContain(leak); expect(logged.join('\n')).not.toContain(leak) }
+  }
+  const apply = { shopName: 'Chesapeake Candle Co', category: 'Home & living', city: 'Annapolis', state: 'MD', fullName: 'Sam Rivera', email: 'sam@example.test', password: 'Candles2026' }
+  const applyNow = async () => { const r = await handle(new Request('http://api.test/api/seller/applications', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(apply) })); return { status: r.status, json: await r.json() as any } }
+  test('seller application (Open Your Shop)', async () => { nextFunctionError = rowRejected(); expectGeneric422(await applyNow()) })
+  test('staff creation (POST /api/admin/staff)', async () => { nextFunctionError = rowRejected(); expectGeneric422(await call('admin-super', 'POST', '/api/admin/staff', newStaff)) })
+  test('staff role change (PATCH /api/admin/users/:id)', async () => {
+    nextFunctionError = rowRejected(); expectGeneric422(await call('admin-super', 'PATCH', '/api/admin/users/buyer-a', { staffRole: 'moderator', reason: 'Joins the moderation team' }))
+  })
+  test('account status change (PATCH /api/admin/users/:id)', async () => {
+    nextFunctionError = rowRejected(); expectGeneric422(await call('admin-support', 'PATCH', '/api/admin/users/buyer-a', { status: 'disabled', reason: 'Chargeback abuse' }))
+  })
+  test('a statement timeout in a contract call is a 503 SERVICE_UNAVAILABLE, logged redacted', async () => {
+    nextFunctionError = timeout()
+    const res = await call('admin-super', 'POST', '/api/admin/staff', newStaff)
+    expect(res.status).toBe(503); expect(res.json.error.code).toBe('SERVICE_UNAVAILABLE')
+    expect(logged.map(l => JSON.parse(l))).toContainEqual({ event: 'staff_account_error', sqlState: '57014', code: null, constraint: null })
+  })
+  test('a lock timeout in the seller application is a 503 SERVICE_UNAVAILABLE', async () => {
+    nextFunctionError = dbError('55P03', 'canceling statement due to lock timeout')
+    const res = await applyNow(); expect(res.status).toBe(503); expect(res.json.error.code).toBe('SERVICE_UNAVAILABLE')
+  })
+})
+
 describe('promotion conflicts carry a machine-readable reason (same code and status)', () => {
   const isSeller = () => dbError('23514', 'VBX_IS_SELLER: seller accounts cannot be staff')
   const lastSuper = () => dbError('23514', 'VBX_LAST_SUPER_ADMIN: keep at least one active Super Admin with a second factor')

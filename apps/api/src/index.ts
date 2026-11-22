@@ -9,6 +9,7 @@ import { adminRoutes } from './routes/admin'
 import { miscRoutes } from './routes/misc'
 import { logUnhandledError } from './lib/error-log'
 import { clientIp } from './lib/client-ip'
+import { sharedDatabaseError } from './lib/database-errors'
 
 export const router = new Router()
 for (const register of [authRoutes, catalogRoutes, orderRoutes, sellerRoutes, adminRoutes, miscRoutes]) register(router)
@@ -46,6 +47,8 @@ export async function handle(req: Request, server?: { requestIP(r: Request): { a
     if (e instanceof SyntaxError) return json(400, { error: { code: 'BAD_JSON', message: 'Invalid JSON body' } }, cors)
     if (e instanceof ApiError) return json(e.status, { error: { code: e.code, message: e.message, ...(e.details ? { details: e.details } : {}) } }, cors)
     logUnhandledError(req.method, url.pathname, e)
+    const shared = sharedDatabaseError(e)
+    if (shared) return json(shared.status, { error: { code: shared.code, message: shared.message } }, cors)
     return json(500, { error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' } }, cors)
   }
 }

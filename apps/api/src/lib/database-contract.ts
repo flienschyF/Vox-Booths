@@ -11,6 +11,8 @@ export async function callContract<T>(event: string, errors: ContractErrors, run
   } catch (error) {
     if (error instanceof ApiError) throw error
     const known = contractError(error, errors)
+    // Server-side causes (missing grant, timeouts) are still worth a redacted log line.
+    if (known && known.status >= 500) console.error(JSON.stringify({ event, ...redactedDatabaseError(error) }))
     if (known?.field) invalid([{ field: known.field, message: known.message }])
     if (known?.reason) fail(known.status, known.code, known.message, [{ field: known.detailField ?? '', message: known.message, reason: known.reason }])
     if (known) fail(known.status, known.code, known.message)

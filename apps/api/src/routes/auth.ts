@@ -1,4 +1,4 @@
-import { databaseSqlState, isInvalidResetProof } from '../lib/database-errors'
+import { databaseSqlState, isInvalidResetProof, sharedDatabaseError } from '../lib/database-errors'
 import {isEmail,isStrongPassword} from '@voxbazaar/shared'
 import {Router,ApiError,fail,invalid,cookie,requireCookieOrigin,type Ctx} from '../lib/http'
 import {sql,uid} from '../lib/db'
@@ -21,6 +21,7 @@ function secretSafe(handler:(ctx:Ctx)=>unknown){return async(ctx:Ctx)=>{try{retu
  const state=databaseSqlState(error)
  if(state==='23505')fail(409,'ACCOUNT_CONFLICT','An account with those details already exists.')
  console.error(JSON.stringify({event:'auth_database_error',sqlState:state||'unknown'}))
+ const shared=sharedDatabaseError(error);if(shared)fail(shared.status,shared.code,shared.message)
  fail(503,'AUTH_UNAVAILABLE','Authentication is temporarily unavailable. Please try again.')
 }}}
 export function authRoutes(router:Router){

@@ -41,7 +41,9 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
     throw new Error(`Unexpected fixture SQL: ${text}`)
   })()
 }
-sql.begin = async () => { throw new Error('No transaction is expected on these routes') }
+// staff_mfa_confirm_v2 commits its failure counter only if it runs in autocommit: a transaction would roll it back.
+let beginCalls = 0
+sql.begin = async () => { beginCalls++; throw new Error('No transaction is expected on these routes') }
 sql.unsafe = () => { throw new Error('Raw SQL is forbidden in this suite') }
 
 const sendMail = mock(async (_to: string, _subject: string, _html: string) => {})
@@ -64,7 +66,7 @@ const original = { error: console.error, log: console.log, warn: console.warn }
 beforeEach(() => {
   for (const k of Object.keys(config)) delete config[k]
   Object.assign(config, { jwtSecret: 'h2-contract-unit-tests-only', accessTtlSec: 900, refreshTtlSec: 3600, corsOrigins: ['http://test'], webUrl: 'http://test', cookieSameSite: 'Lax', nodeEnv: 'test' })
-  tokens = new Map([[TOKEN, { begun: false }]]); queries.length = 0; failNext = undefined; logged.length = 0; sendMail.mockClear(); resetMfaEnrollmentState()
+  tokens = new Map([[TOKEN, { begun: false }]]); beginCalls = 0; queries.length = 0; failNext = undefined; logged.length = 0; sendMail.mockClear(); resetMfaEnrollmentState()
   const capture = (...args: unknown[]) => { logged.push(args.map((a) => a instanceof Error ? `${a.message} ${a.stack} ${JSON.stringify(a)}` : typeof a === 'string' ? a : JSON.stringify(a)).join(' ')) }
   console.error = capture; console.log = capture; console.warn = capture
 })
@@ -174,6 +176,13 @@ describe('POST /api/admin/mfa/confirm', () => {
     await begin(); failNext = dbError('42501', 'VBX_LOCKED: enrollment locked')
     const res = await confirm(GOOD_CODE)
     expect(res.status).toBe(429); expect(res.json.error.code).toBe('RATE_LIMITED'); expect(sendMail).not.toHaveBeenCalled()
+  })
+  test('staff_mfa_confirm_v2 is never called inside a transaction, so its failure counter commits', async () => {
+    await begin(); await confirm(WRONG_CODE); await confirm(WRONG_CODE); await confirm(GOOD_CODE)
+    expect(calls('staff_mfa_confirm_v2')).toHaveLength(3)
+    expect(beginCalls).toBe(0)
+    const source = await Bun.file(new URL('../src/routes/mfa.ts', import.meta.url)).text()
+    expect(source).toContain('staff_mfa_confirm_v2'); expect(source).not.toMatch(/\.begin\(|\btx`|BEGIN|SAVEPOINT/)
   })
   test('the API never calls the 0008 staff_mfa_confirm, which 0013 revokes from vb_app', async () => {
     await begin(); await confirm(WRONG_CODE); await confirm(GOOD_CODE)
