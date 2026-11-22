@@ -69,7 +69,8 @@ afterEach(() => {
 })
 
 async function post(path: string, body?: unknown, ip = '203.0.113.10') {
-  const res = await handle(new Request('http://api.test' + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }))
+  // The client address is the connection address (#77); x-forwarded-for is ignored, so each fake client gets its own.
+  const res = await handle(new Request('http://api.test' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }), { requestIP: () => ({ address: ip }) })
   return { status: res.status, cache: res.headers.get('cache-control'), json: await res.json() as any }
 }
 const begin = (token = TOKEN, ip?: string) => post('/api/admin/mfa/begin', { token }, ip)

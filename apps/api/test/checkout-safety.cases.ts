@@ -121,7 +121,8 @@ const bag = { items: [{ productId: 'product-a', quantity: 1 }, { productId: 'pro
   contact: { email: 'buyer@example.test', fullName: 'Fixture Buyer' }, address: { line1: '1 Test Street', city: 'Test City', state: 'VA', zip: '22314' } }
 const KEY = 'checkout-key-' + '0123456789abcdef0123456789abcdef'
 async function checkout(body: any = bag, headers: Record<string, string> = {}, ip = '203.0.113.10') {
-  const response = await handle(new Request('http://test/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ip, ...headers }, body: JSON.stringify(body) }))
+  // The client address is the connection address (#77); x-forwarded-for is ignored, so each fake client gets its own.
+  const response = await handle(new Request('http://test/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }), { requestIP: () => ({ address: ip }) })
   return { status: response.status, payload: await response.json() as any }
 }
 const createCalls = () => calls.filter(c => c.path === '/payment_intents' && c.method === 'POST')

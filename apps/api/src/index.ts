@@ -8,6 +8,7 @@ import { sellerRoutes } from './routes/seller'
 import { adminRoutes } from './routes/admin'
 import { miscRoutes } from './routes/misc'
 import { logUnhandledError } from './lib/error-log'
+import { clientIp } from './lib/client-ip'
 
 export const router = new Router()
 for (const register of [authRoutes, catalogRoutes, orderRoutes, sellerRoutes, adminRoutes, miscRoutes]) register(router)
@@ -21,7 +22,7 @@ export async function handle(req: Request, server?: { requestIP(r: Request): { a
     const hit = router.match(req.method, url.pathname)
     if (!hit) return json(404, { error: { code: 'NOT_FOUND', message: 'Route not found' } }, cors)
     if (hit === 'method') return json(405, { error: { code: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' } }, cors)
-    const ctx: Ctx = { req, url, params: hit.params, query: url.searchParams, body: undefined, ip: server?.requestIP(req)?.address || req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local', cookies: parseCookies(req.headers.get('cookie')), setCookie: [] }
+    const ctx: Ctx = { req, url, params: hit.params, query: url.searchParams, body: undefined, ip: clientIp(req, server?.requestIP(req)?.address, env.trustedProxyHops), cookies: parseCookies(req.headers.get('cookie')), setCookie: [] }
     if (!['GET', 'HEAD'].includes(req.method)) {
       // Compare the media type, not a substring in attacker-controlled parameters.
       const type = (req.headers.get('content-type') || '').split(';', 1)[0].trim().toLowerCase()
