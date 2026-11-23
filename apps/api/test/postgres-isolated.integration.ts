@@ -151,11 +151,14 @@ async function permissionChecks() {
     ['UPDATE vendor order items','UPDATE voxbazaar.vendor_orders SET items=items WHERE false'],
     ['Call item derivation directly','SELECT voxbazaar.derive_order_items(NULL::voxbazaar.vendor_orders)'],
     // Migrations PR 0008-0013: direct auth writes revoked by 0010, journal deletes (0012), the counter-less confirm (0013).
-    ['INSERT user directly (0010)',"INSERT INTO voxbazaar.users(id,email,password_hash,full_name) VALUES ('x','x@example.test','$argon2id$x','x')"],
+    // 0010 keeps a column INSERT on users for sign-up (id, email, password_hash, full_name, created_at) and on shops for
+    // opening a shop. The columns below are set only inside the owner's functions: one probe per column, naming only that
+    // column, so each refusal proves that column's INSERT privilege is absent.
+    ...['role','staff_role','status','shop_id'].map(col=>['INSERT user '+col+' directly (0010)','INSERT INTO voxbazaar.users('+col+') VALUES (DEFAULT)']),
     ['UPDATE password hash directly (0010)',"UPDATE voxbazaar.users SET password_hash=password_hash WHERE false"],
     ['UPDATE role directly (0010)',"UPDATE voxbazaar.users SET role=role WHERE false"],
     ['READ refresh tokens (0010)','SELECT * FROM voxbazaar.refresh_tokens LIMIT 1'],
-    ['INSERT shop directly (0010)',"INSERT INTO voxbazaar.shops(id,slug,owner_id,name,city,state) VALUES ('x','x','x','x','x','VA')"],
+    ...['status','status_reason','featured'].map(col=>['INSERT shop '+col+' directly (0010)','INSERT INTO voxbazaar.shops('+col+') VALUES (DEFAULT)']),
     ['READ staff second factors (0008)','SELECT * FROM voxbazaar.staff_mfa LIMIT 1'],
     ['READ mail outbox (0009)','SELECT * FROM voxbazaar.mail_outbox LIMIT 1'],
     ['DELETE Connect journal (0012)','DELETE FROM voxbazaar.connect_account_operations WHERE false'],
@@ -496,10 +499,12 @@ async function main() {
     {id:id('super_admin'),email:id('super_admin')+'@example.test',role:'admin',staff:'super_admin',shop:null},
   ].map(u=>({...u,password:password()}))
   const fixtureOk=await check('Synthetic fixtures commit under runtime grants and deferred user/shop FKs',async()=>{
-    // Synthetic fixtures are written by the isolated cluster administrator: since 0010 vb_app has no direct INSERT on users,
-    // shops or verifications. The payout binding is inserted with triggers off (session_replication_role = replica): the
-    // 0012 trigger otherwise requires a linked Connect operation, which these synthetic accounts do not have.
+    // Synthetic fixtures are written by the isolated cluster administrator: since 0010 vb_app cannot set role, staff_role,
+    // shop_id or a shop's status directly. The administrator's connection has the default search_path, so the schema is
+    // set explicitly. The payout binding is inserted with triggers off (session_replication_role = replica): the 0012
+    // trigger otherwise requires a linked Connect operation, which these synthetic accounts do not have.
     await target.begin(async tx=>{
+      await tx.unsafe('SET LOCAL search_path = pg_catalog, voxbazaar')
       for(const u of identities)await tx`insert into users(id,email,password_hash,full_name,role,staff_role,shop_id)
         values(${u.id},${u.email},${await Bun.password.hash(u.password,{algorithm:'argon2id'})},${'Synthetic '+u.id},${u.role},${u.staff},${u.shop})`
       await tx`insert into categories(slug,name) values ('isolated-test','Synthetic test')`
@@ -794,8 +799,12 @@ async function main() {
       has_function_privilege('vb_app',p.oid,'EXECUTE') as app_exec,
       exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE') as public_exec
       from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='voxbazaar' order by p.proname`
-    assert.deepEqual([...rows].map((r:any)=>r.proname),['derive_order_items','orders_check_totals','refunds_check_cap','validate_existing_financials','vendor_orders_check_transition','vendor_orders_derive_items','vendor_orders_record_status'])
-    for(const r of rows){
+    // 0008-0013 add the auth, mail and Connect functions (some executable by vb_app by design). Every voxbazaar function is
+    // owned by vb_owner and none is executable by PUBLIC (validation S18); the 0005-0007 trigger functions are checked in full.
+    for(const r of rows){assert.equal(r.owner,'vb_owner',r.proname);assert.equal(r.public_exec,false,r.proname)}
+    const triggers=['derive_order_items','orders_check_totals','refunds_check_cap','validate_existing_financials','vendor_orders_check_transition','vendor_orders_derive_items','vendor_orders_record_status']
+    assert.deepEqual([...rows].map((r:any)=>r.proname).filter(n=>triggers.includes(n)),triggers)
+    for(const r of rows.filter((x:any)=>triggers.includes(x.proname))){
       assert.equal(r.owner,'vb_owner');assert.equal(r.app_exec,false,r.proname);assert.equal(r.public_exec,false,r.proname)
       assert.deepEqual(r.config,['search_path=pg_catalog, voxbazaar, pg_temp'],r.proname)
       assert.equal(r.definer,!['vendor_orders_check_transition','validate_existing_financials'].includes(r.proname),r.proname)
