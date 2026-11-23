@@ -74,7 +74,7 @@ function Sidebar({ name, groups, isActive, onNavigate, onClose }: { name: string
     </nav>
     <div className="flex flex-col gap-0.5 border-t border-line px-3 py-3">
       <a href={href('/')} className={link(false)}><ExternalLink size={17} aria-hidden="true" /> View marketplace</a>
-      <button type="button" className={'btn-reset w-full text-left ' + link(false)} onClick={async () => { await logout(); navigate('/') }}><LogOut size={17} aria-hidden="true" /> Sign out</button>
+      <button type="button" className={'btn-reset w-full text-left ' + link(false)} onClick={async () => { if (await logout()) navigate('/') }}><LogOut size={17} aria-hidden="true" /> Sign out</button>
     </div>
   </div>
 }
@@ -140,10 +140,10 @@ export function DashBadge({ status, label }: { status?: string | null; label?: R
 export function DashStat({ label, value, detail, icon: Icon }: { label: ReactNode; value: ReactNode; detail?: ReactNode; icon?: ComponentType<any> }) { return <div className="vb-dash-stat"><div className="vb-dash-stat-top"><span>{label}</span>{Icon && <Icon size={18} />}</div><strong>{value}</strong>{detail && <small>{detail}</small>}</div> }
 export function DashNotice({ children, tone }: { children: ReactNode; tone?: 'success' | 'danger' }) { return <div className={'vb-dash-notice' + (tone ? ' is-' + tone : '')}><ShieldCheck size={17} /><span>{children}</span></div> }
 export function DashEmpty({ title, description, action }: { title: ReactNode; description?: ReactNode; action?: ReactNode }) { return <div className="vb-dash-empty"><FolderKanban size={29} /><h3>{title}</h3><p>{description}</p>{action}</div> }
-export function ConfirmModal({ title, detail, confirmLabel = 'Confirm', danger = false, onConfirm, onClose, children }: { title: ReactNode; detail?: ReactNode; confirmLabel?: string; danger?: boolean; onConfirm: () => void; onClose: () => void; children?: ReactNode }) {
+export function ConfirmModal({ title, detail, confirmLabel = 'Confirm', danger = false, confirmDisabled = false, cancelDisabled = false, onConfirm, onClose, children }: { title: ReactNode; detail?: ReactNode; confirmLabel?: string; danger?: boolean; confirmDisabled?: boolean; cancelDisabled?: boolean; onConfirm: () => void; onClose: () => void; children?: ReactNode }) {
   useEffect(() => { const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }; document.addEventListener('keydown', esc); return () => document.removeEventListener('keydown', esc) }, [onClose])
   return <div className="vb-modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
     <section className="vb-modal" role="alertdialog" aria-modal="true" aria-labelledby="vb-confirm-title"><h2 id="vb-confirm-title">{title}</h2>{detail && <p>{detail}</p>}{children}
-      <div className="vb-modal-buttons"><button className="vb-outline-button" onClick={onClose} autoFocus>Cancel</button><button className={'vb-button ' + (danger ? 'vb-danger' : '')} onClick={onConfirm}>{confirmLabel}</button></div></section>
+      <div className="vb-modal-buttons"><button className="vb-outline-button" onClick={onClose} disabled={cancelDisabled} autoFocus>Cancel</button><button className={'vb-button ' + (danger ? 'vb-danger' : '')} onClick={onConfirm} disabled={confirmDisabled}>{confirmLabel}</button></div></section>
   </div>
 }

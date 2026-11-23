@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 
-const { request, refreshSession, tokenStore, ApiError } = await import('../../src/api/client.js')
+const { request, refreshSession, tokenStore, ApiError, beginAuthentication, acceptAuthentication, logoutSession } = await import('../../src/api/client.js')
 const { httpApi } = await import('../../src/api/http.js')
 const { createCheckoutSubmission } = await import('../../src/lib/checkoutSubmission.ts')
 
@@ -28,7 +28,7 @@ function fakeApi({ refreshOk = true } = {}) {
     return init.headers?.Authorization === `Bearer ${token}` ? json(200, { data: { path }, meta: {} }) : json(401, { error: { code: 'UNAUTHENTICATED', message: 'Please sign in to continue.' } })
   }
 }
-beforeEach(() => tokenStore.set('expired-token'))
+beforeEach(() => acceptAuthentication({ accessToken: 'expired-token' }, beginAuthentication()))
 afterEach(() => { globalThis.fetch = realFetch; if (realNavigator) Object.defineProperty(globalThis, 'navigator', realNavigator) })
 
 describe('session refresh (unit)', () => {
@@ -135,5 +135,34 @@ describe('error envelope (unit)', () => {
   test('a network failure becomes NETWORK_ERROR with a plain message', async () => {
     globalThis.fetch = async () => { throw new TypeError('fetch failed') }
     await assert.rejects(request('GET', '/api/home', { auth: false }), (e) => e.status === 0 && e.code === 'NETWORK_ERROR' && /could not reach VoxBazaar/.test(e.message))
+  })
+})
+
+
+describe('logout generation fencing (unit)', () => {
+  test('a late successful refresh cannot overwrite local sign-out even when abort is ignored', async () => {
+    let release, arrived
+    const held = new Promise(r => { release = r }), requested = new Promise(r => { arrived = r })
+    globalThis.fetch = async url => {
+      if (String(url).endsWith('/refresh')) { arrived(); await held; return json(200, { data: { accessToken: 'late-spent-session' } }) }
+      if (String(url).endsWith('/logout')) return json(200, { data: { signedOut: true } })
+      throw new Error('Unexpected fixture request')
+    }
+    const pending = refreshSession(); await requested
+    const logout = logoutSession(); release(); await logout
+    assert.equal(await pending, false); assert.equal(tokenStore.get(), null)
+  })
+  test('sign-out supersedes an earlier login response', async () => {
+    const ticket = beginAuthentication()
+    globalThis.fetch = async () => json(200, { data: { signedOut: true } })
+    await logoutSession()
+    assert.throws(() => acceptAuthentication({ accessToken: 'stale-login' }, ticket), e => e.code === 'STALE_AUTH_RESULT')
+    assert.equal(tokenStore.get(), null)
+  })
+  test('failed logout stays locally fenced and surfaces a retryable network error', async () => {
+    let requests = 0
+    globalThis.fetch = async () => { requests++; throw new TypeError('synthetic offline') }
+    await assert.rejects(logoutSession(), e => e instanceof ApiError && e.code === 'NETWORK_ERROR' && e.status === 0)
+    assert.equal(tokenStore.get(), null); assert.equal(await refreshSession(), false); assert.equal(requests, 1)
   })
 })

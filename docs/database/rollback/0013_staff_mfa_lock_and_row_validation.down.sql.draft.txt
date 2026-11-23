@@ -1,0 +1,16 @@
+-- Reverse of the 0013 draft. OPERATOR SCRIPT (DROP is forbidden in forward migrations); run as vb_migrator with
+-- SET LOCAL ROLE vb_owner, like the other reverse drafts. Data is kept: counters and locks in staff_mfa stay as they are
+-- (the 0008 columns already existed). Afterwards vb_app can call the 0008 staff_mfa_confirm again (no counter).
+DO $pre$
+BEGIN
+  IF (SELECT max(id) FROM voxbazaar.schema_migrations) <> '0013' THEN
+    RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: 0013 is not the latest applied migration';
+  END IF;
+END
+$pre$;
+DROP TRIGGER users_validate_row ON voxbazaar.users;
+DROP FUNCTION voxbazaar.users_validate_row();
+REVOKE EXECUTE ON FUNCTION voxbazaar.staff_mfa_confirm_v2(text, text) FROM vb_app;
+DROP FUNCTION voxbazaar.staff_mfa_confirm_v2(text, text);
+GRANT EXECUTE ON FUNCTION voxbazaar.staff_mfa_confirm(text, text) TO vb_app;
+DELETE FROM voxbazaar.schema_migrations WHERE id = '0013';

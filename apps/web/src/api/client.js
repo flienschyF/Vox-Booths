@@ -15,29 +15,53 @@ export class ApiError extends Error {
 
 let accessToken = null
 const listeners = new Set()
-export const tokenStore = {
-  get: () => accessToken,
-  set: (t) => { accessToken = t || null },
-  onAuthLost: (fn) => { listeners.add(fn); return () => listeners.delete(fn) },
+let generation = 0, signedOut = false, refreshing = null, controller = null
+const FENCE = 'voxbazaar-auth-signout-v1'
+const storedFence = () => { try { return typeof window !== 'undefined' ? window.localStorage.getItem(FENCE) || '' : '' } catch { return '' } }
+let observedFence = storedFence()
+const invalidate = () => { generation++; signedOut = true; accessToken = null; controller?.abort(); listeners.forEach(fn => fn()) }
+const syncFence = () => { const next = storedFence(); if (next !== observedFence) { observedFence = next; invalidate() } }
+const channel = typeof window !== 'undefined' && typeof window.BroadcastChannel === 'function' ? new window.BroadcastChannel('voxbazaar-auth-v1') : null
+if (channel) channel.onmessage = e => { if (e.data?.type === 'signout') { observedFence = storedFence(); invalidate() } }
+if (typeof window !== 'undefined') window.addEventListener('storage', e => { if (e.key === FENCE) syncFence() })
+const exclusive = fn => typeof navigator !== 'undefined' && navigator.locks?.request ? navigator.locks.request('voxbazaar-auth-refresh', fn) : fn()
+export const tokenStore = { get: () => accessToken, set: t => { accessToken = t || null }, onAuthLost: fn => { listeners.add(fn); return () => listeners.delete(fn) } }
+export const authGeneration = () => generation
+export function beginAuthentication() { syncFence(); generation++; controller?.abort(); signedOut = true; accessToken = null; return { generation, fence: observedFence } }
+export function acceptAuthentication(data, ticket) {
+ syncFence()
+ if (ticket.generation !== generation || ticket.fence !== observedFence) throw new ApiError(409, 'STALE_AUTH_RESULT', 'Sign-in was superseded. Please sign in again.')
+ signedOut = false; accessToken = data.accessToken
 }
-
-// Refresh tokens are single-use (the API rotates them), so only one refresh runs at a time: shared within this tab,
-// and serialized across tabs with the Web Locks API so two tabs never send the same cookie.
-const exclusive = (fn) => (typeof navigator !== 'undefined' && navigator.locks?.request ? navigator.locks.request('voxbazaar-auth-refresh', fn) : fn())
-let refreshing = null
 export async function refreshSession() {
-  refreshing ||= exclusive(() => fetch(config.apiUrl + '/api/auth/refresh', { method: 'POST', credentials: 'include' }))
-    .then(async (r) => {
-      if (!r.ok) throw new Error('refresh failed')
-      const body = await r.json()
-      tokenStore.set(body.data.accessToken)
-      return true
-    })
-    .catch(() => { tokenStore.set(null); listeners.forEach((fn) => fn()); return false })
-    .finally(() => { refreshing = null })
-  return refreshing
+ syncFence(); if (signedOut) return false
+ if (refreshing) return refreshing
+ const ticket = { generation, fence: observedFence }
+ const operation = exclusive(async () => {
+  syncFence(); if (signedOut || ticket.generation !== generation || ticket.fence !== observedFence) return false
+  const abort = new AbortController(); controller = abort
+  try {
+   const response = await fetch(config.apiUrl + '/api/auth/refresh', { method: 'POST', credentials: 'include', cache: 'no-store', signal: abort.signal })
+   if (!response.ok) throw new Error('refresh failed')
+   const body = await response.json(); syncFence()
+   if (signedOut || ticket.generation !== generation || ticket.fence !== observedFence) return false
+   accessToken = body.data.accessToken; return true
+  } finally { if (controller === abort) controller = null }
+ }).catch(() => { if (ticket.generation === generation) { accessToken = null; listeners.forEach(fn => fn()) } return false })
+ refreshing = operation
+ try { return await operation } finally { if (refreshing === operation) refreshing = null }
 }
-
+export async function logoutSession() {
+ invalidate()
+ observedFence = String(Date.now()) + ':' + Math.random().toString(36).slice(2) // Coordination marker, never a credential.
+ try { if (typeof window !== 'undefined') window.localStorage.setItem(FENCE, observedFence) } catch { /* Server revocation remains authoritative. */ }
+ channel?.postMessage({ type: 'signout' })
+ try { return await exclusive(async () => {
+  const response = await fetch(config.apiUrl + '/api/auth/logout', { method: 'POST', credentials: 'include', cache: 'no-store' })
+  if (!response.ok) throw new ApiError(response.status, 'LOGOUT_FAILED', 'Sign-out could not be confirmed. Retry before leaving a shared device.')
+  return { signedOut: true }
+ }) } catch (e) { if (e instanceof ApiError) throw e; throw new ApiError(0, 'NETWORK_ERROR', 'Sign-out could not reach VoxBazaar. Retry before leaving a shared device.') }
+}
 export async function request(method, path, { body, query, auth = true, retry = true, signal, headers: extraHeaders } = {}) {
   const url = new URL(config.apiUrl + path, typeof window === "undefined" ? "http://localhost" : window.location.origin)
   if (query) Object.entries(query).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, Array.isArray(v) ? v.join(',') : v) })

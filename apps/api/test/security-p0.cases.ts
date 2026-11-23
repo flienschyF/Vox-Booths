@@ -16,7 +16,8 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
   if (!text || text === "p.status = 'published' and s.status = 'approved'") return { fragment: text }
   queries.push({ text, values })
   let result: any[]
-  if (text.startsWith('select * from users where id =')) {
+  if (text.startsWith('select auth_session_active(')) { result = [{ active: values[1] === 'fixture-session' && users.has(values[0]) && users.get(values[0]).status === 'active' }] }
+  else if (text.startsWith('select * from users where id =')) {
     result = users.has(values[0]) ? [users.get(values[0])] : []
   } else if (text.startsWith('select * from orders where id =')) {
     result = orders.has(values[0]) ? [orders.get(values[0])] : []
@@ -131,7 +132,7 @@ beforeEach(seedFixtures)
 afterEach(() => { expect(forbiddenExternal).not.toHaveBeenCalled() })
 async function call(method: string, path: string, userId?: string, body?: unknown) {
   const headers: Record<string, string> = {}
-  if (userId) headers.Authorization = 'Bearer ' + await signAccess(userId)
+  if (userId) headers.Authorization = 'Bearer ' + await signAccess(userId, 'fixture-session')
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   const res = await handle(new Request('http://test' + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }))
   return { status: res.status, payload: await res.json() as any }
@@ -317,6 +318,6 @@ describe('staff order permissions', () => {
     ['GET', '/api/admin/users', 'moderator'], ['POST', '/api/admin/staff', 'support'],
   ])('%s %s rejects unauthorized role %s before reading private records', async (method, path, role) => {
     expectForbidden(await call(method!, path!, role, method === 'POST' ? {} : undefined))
-    expect(queries.every(q => q.text.startsWith('select * from users where id ='))).toBe(true)
+    expect(queries.every(q => q.text.startsWith('select * from users where id =') || q.text === 'select auth_session_active(?,?) as active')).toBe(true)
   })
 })

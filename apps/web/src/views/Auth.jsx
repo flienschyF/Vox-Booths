@@ -40,10 +40,11 @@ export function LoginPage({ params }) {
   const { login } = useSession()
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [visible, setVisible] = useState(false)
   const [error, setError] = useState(null), [busy, setBusy] = useState(false)
+  const [totp, setTotp] = useState(''), [needsMfa, setNeedsMfa] = useState(false)
   const submit = async (e) => {
     e.preventDefault(); setError(null); setBusy(true)
-    try { const u = await login({ email, password }); navigate(nextPath(params) || (u.role === 'admin' ? '/admin' : u.role === 'seller' ? '/studio' : '/account')) }
-    catch (err) { setError(err) } finally { setBusy(false) }
+    try { const u = await login({ email, password, ...(needsMfa ? { totp } : {}) }); navigate(nextPath(params) || (u.role === 'admin' ? '/admin' : u.role === 'seller' ? '/studio' : '/account')) }
+    catch (err) { if (err.code === 'STAFF_MFA_REQUIRED' || err.code === 'INVALID_MFA') setNeedsMfa(true); setError(err) } finally { setBusy(false) }
   }
   return <AuthLayout title="Welcome back" subtitle="Sign in to track orders, message makers and manage your shop.">
     <form onSubmit={submit} className="vx-auth-form" noValidate>
@@ -56,6 +57,7 @@ export function LoginPage({ params }) {
           <button type="button" className="vx-password-toggle" onClick={() => setVisible(!visible)} aria-label={visible ? 'Hide password' : 'Show password'}>{visible ? 'Hide' : 'Show'}</button>
         </div>
       </div>
+      {needsMfa && <Field label="Authenticator code" id="login-totp" inputMode="numeric" autoComplete="one-time-code" value={totp} onChange={(e) => setTotp(e.target.value)} required />}
       <button className="vx-button vx-button-primary" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
     </form>
     <p className="vx-auth-switch">New to VoxBazaar? <a href={href('/register' + (nextPath(params) ? '?next=' + encodeURIComponent(nextPath(params)) : ''))}>Create an account</a></p>
@@ -95,13 +97,9 @@ export function RegisterPage({ params }) {
 }
 
 export function ForgotPasswordPage() {
-  const [email, setEmail] = useState(''), [sent, setSent] = useState(false), [error, setError] = useState(null)
-  const submit = async (e) => { e.preventDefault(); setError(null); try { await api.auth.requestPasswordReset(email); setSent(true) } catch (err) { setError(err) } }
-  return <AuthLayout title="Reset your password" subtitle="We’ll email you a link to choose a new password.">
-    {sent ? <div className="vx-message" role="status">If an account exists for <b>{email}</b>, a reset link is on its way. The link expires in 1 hour.</div>
-      : <form onSubmit={submit} className="vx-auth-form">{error && <div className="vx-error" role="alert">{error.message}</div>}
-        <Field label="Email address" id="forgot-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <button className="vx-button vx-button-primary" type="submit">Send reset link</button></form>}
+  return <AuthLayout title="Reset your password" subtitle="Password reset is temporarily unavailable.">
+    <div className="vx-message" role="status">Reset emails cannot be requested right now. Please try again later.</div>
+    <button className="vx-button vx-button-primary" type="button" disabled>Reset unavailable</button>
     <p className="vx-auth-switch"><a href={href('/login')}>Back to sign in</a></p>
   </AuthLayout>
 }

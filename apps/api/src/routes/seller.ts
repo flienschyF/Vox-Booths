@@ -2,16 +2,32 @@ import { startConnectOnboarding } from '../lib/connect-onboarding'
 import { US_STATES, slugify, isEmail, isStrongPassword, isZip, RESERVED_SLUGS, VENDOR_ORDER_FLOW, OPEN_VENDOR_STATUSES, formatCents } from '@voxbazaar/shared'
 import { Router, fail, invalid, notFound } from '../lib/http'
 import { sql, uid, audit, textArray, getSettings } from '../lib/db'
-import { currentUser, requireSeller, hashPassword, publicUser, signAccess, issueRefresh } from '../lib/auth'
+import { currentUser, requireSeller, hashPassword, publicUser, signAccess, currentSessionId } from '../lib/auth'
 import { toShop, toProduct } from '../lib/catalog'
 import { env } from '../lib/env'
-import { cookie } from '../lib/http'
+import { sessionResponse } from './auth'
 import { sendMail, mailLayout } from '../lib/services'
 import { toVendorOrder } from './orders'
 import { toReview } from './catalog'
 import { SqlPaymentTransaction } from '../lib/payment-store'
 import { enqueueSellerTransfer, processSellerTransfer } from '../lib/transfers'
 import { assertFulfillablePayment, checkoutPaymentMode } from '../lib/payment-policy'
+import { callContract } from '../lib/database-contract'
+import type { ContractErrors } from '../lib/database-errors'
+import { mail } from '../lib/mail-templates'
+
+const SELLER_APPLICATION_ERRORS: ContractErrors = {
+  '23505:': { status: 409, code: 'ACCOUNT_CONFLICT', message: 'An account or shop with those details already exists.' },
+  '42501:VBX_LOCKED': { status: 429, code: 'RATE_LIMITED', message: 'Too many attempts. Please wait before trying again.' },
+  '42501:VBX_FORBIDDEN': { status: 403, code: 'FORBIDDEN', message: 'This account cannot open a shop.' },
+  '23514:VBX_NOT_ELIGIBLE': { status: 409, code: 'ACCOUNT_CONFLICT', message: 'This account already has a shop or staff role.' },
+}
+const SUBMIT_VERIFICATION_ERRORS: ContractErrors = {
+  '42501:VBX_FORBIDDEN': { status: 403, code: 'FORBIDDEN', message: 'This shop cannot submit verification.' },
+  '22023:VBX_INVALID': { status: 422, code: 'VALIDATION_ERROR', field: 'data', message: 'Check your verification details.' },
+  'P0002:VBX_NOT_FOUND': { status: 404, code: 'NOT_FOUND', message: 'Verification not found' },
+  '55000:VBX_ALREADY_VERIFIED': { status: 409, code: 'CONFLICT', message: 'Your details are already verified. Contact support to change verified details.' },
+}
 import { refundVendorOrderService } from '../lib/refunds'
 import { isAllowedMediaUrl } from '../lib/media-check'
 
@@ -39,23 +55,26 @@ export function sellerRoutes(r: Router) {
     } else if (user.role !== 'buyer') details.push({ field: 'email', message: 'This account already has a shop or staff role.' })
     if (details.length) invalid(details)
     const settings = await getSettings()
-    const out = await sql.begin(async (tx) => {
+    let newRefresh: string | undefined
+    const existingSid = user ? await currentSessionId(ctx) : undefined
+    // Redacted (R2 A1): a failing-row DETAIL here would contain the new password hash, so the raw error is never logged.
+    const out = await callContract('seller_application_error', SELLER_APPLICATION_ERRORS, () => sql.begin(async (tx) => {
       let userId = user?.id
-      if (!userId) { userId = uid('usr'); await tx`insert into users (id, email, password_hash, full_name) values (${userId}, ${e}, ${await hashPassword(password)}, ${String(fullName).trim()})` }
+      if (!userId) { userId = uid('usr'); const passwordHash=await hashPassword(password); await tx`insert into users(id,email,password_hash,full_name) values(${userId},${e},${passwordHash},${String(fullName).trim()})`; const [created]=await tx`select * from issue_verified_login(${userId},${passwordHash})`; newRefresh=created.refresh_token }
       const [{ n }] = await tx`select count(*)::int as n from shops where founding`
       const shopId = uid('shp')
       await tx`insert into shops (id, slug, owner_id, name, category, city, state, founding) values (${shopId}, ${slug}, ${userId}, ${name}, ${category}, ${String(city).trim()}, ${state}, ${n < settings.foundingQuota})`
       await tx`insert into verifications (shop_id) values (${shopId})`
       await tx`insert into payout_accounts (shop_id) values (${shopId})`
-      const [u] = await tx`update users set role = 'seller', shop_id = ${shopId} where id = ${userId} returning *`
+      await tx`select become_seller(${userId}, ${shopId})`
+      const [u] = await tx`select * from users where id = ${userId}`
       await audit(u.email, `Seller application: ${name}`, tx)
       return u
-    })
-    sendMail(out.email, 'Your VoxBazaar shop is being set up', mailLayout('Welcome, maker!', `<p>${name} is under review. Meanwhile, verify your identity, connect payouts and add products in <a href="${env.webUrl}/studio">My Shop Dashboard</a>.</p>`))
-    const mobile = ctx.body?.client === 'mobile'
-    const refreshToken = await issueRefresh(out.id)
-    if (!mobile) ctx.setCookie.push(cookie('vb_refresh', refreshToken, env.refreshTtlSec))
-    return { user: publicUser(out), accessToken: await signAccess(out.id), ...(mobile ? { refreshToken } : {}) }
+    }))
+    sendMail(out.email, ...mail.sellerWelcome(name))
+    if (newRefresh) return sessionResponse(ctx, out, newRefresh)
+    // An authenticated buyer keeps the same revocable session; native clients retain their stored refresh token.
+    return { user: publicUser(out), accessToken: await signAccess(out.id, existingSid!) }
   })
 
   r.get('/api/seller/dashboard', async (ctx) => {
@@ -220,7 +239,7 @@ export function sellerRoutes(r: Router) {
       if (!ref) notFound('Order')
       // The shop order is cancelled and its stock restored only once the buyer's refund is confirmed (lib/refunds.ts).
       const done = await refundVendorOrderService({ orderId: ref.order_id, vendorOrderId: ctx.params.id, shopId: shop.id, kind: 'seller_cancel', reason: 'Cancelled by seller', actor: user.email })
-      if (done.outcome === 'refunded' && done.buyerEmail) sendMail(done.buyerEmail, `Part of your order was cancelled`, mailLayout('Order cancelled', `<p>${shop.name} cancelled order ${done.vendorOrder.id}. We refunded ${formatCents(done.amountCents)} to your original payment method.</p>`))
+      if (done.outcome === 'refunded' && done.buyerEmail) sendMail(done.buyerEmail, ...mail.orderCancelled(shop.name, done.vendorOrder.id, done.amountCents))
       return toVendorOrder(done.vendorOrder)
     }
     const out = await sql.begin(async (tx) => {
@@ -245,8 +264,8 @@ export function sellerRoutes(r: Router) {
       return { row, before: vo, statusChanged: next !== vo.status }
     })
     const vo = out.row
-    if (out.statusChanged && status === 'shipped') sendMail(out.before.email, `Your order from ${shop.name} has shipped`, mailLayout('On its way!', `<p>${vo.carrier} tracking: <b>${vo.tracking}</b></p>`))
-    if (out.statusChanged && status === 'ready_for_pickup') sendMail(out.before.email, `Ready for pickup at ${shop.name}`, mailLayout('Ready for pickup', `<p>${shop.name} will message you a pickup time and place.</p>`))
+    if (out.statusChanged && status === 'shipped') sendMail(out.before.email, ...mail.shipped(shop.name, vo.carrier, vo.tracking))
+    if (out.statusChanged && status === 'ready_for_pickup') sendMail(out.before.email, ...mail.readyForPickup(shop.name))
     if (['delivered','picked_up'].includes(vo.status) && out.before.payment.provider === 'stripe') await processSellerTransfer(vo.id)
     return toVendorOrder(vo)
   })
@@ -306,9 +325,11 @@ export function sellerRoutes(r: Router) {
     if (details.length) invalid(details)
     const data = { businessType: b.businessType, legalName: String(b.legalName).trim(), businessName: String(b.businessName || '').trim(), phone: String(b.phone).trim(),
       addressLine1: String(b.addressLine1).trim(), city: String(b.city).trim(), state: b.state, zip: String(b.zip).trim(), homeBased: !!b.homeBased, agreementAcceptedAt: new Date().toISOString() }
-    await sql`update verifications set status = 'submitted', data = ${data}, submitted_at = now() where shop_id = ${shop.id}`
+    // submit_verification (0008) checks ownership again and refuses to replace verified data.
+    const [v] = await callContract('submit_verification_error', SUBMIT_VERIFICATION_ERRORS,
+      () => sql`select verification_status from submit_verification(${user.id}::text, ${shop.id}::text, ${JSON.stringify(data)}::jsonb)`)
     await audit(user.email, `Verification submitted: ${shop.name}`)
-    return { status: 'submitted', submittedAt: new Date().toISOString(), businessType: data.businessType, legalName: data.legalName, businessName: data.businessName, phone: data.phone, city: data.city, state: data.state, homeBased: data.homeBased }
+    return { status: v.verification_status, submittedAt: new Date().toISOString(), businessType: data.businessType, legalName: data.legalName, businessName: data.businessName, phone: data.phone, city: data.city, state: data.state, homeBased: data.homeBased }
   })
 
   r.get('/api/seller/reviews', async (ctx) => {
