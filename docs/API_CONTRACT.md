@@ -47,7 +47,7 @@ Both implementations must behave identically. When the backend changes a rule, c
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/api/categories` | with `productCount` |
-| GET | `/api/products` | query: `q, category, state, tags (comma list: personalized, made-to-order, free-shipping, pickup, on-sale, vintage, in-stock), sort (newest, price-asc, price-desc), page, limit`. Only published products of approved shops. |
+| GET | `/api/products` | query: `q, category, state, tags (comma list: personalized, made-to-order, free-shipping, pickup, on-sale, vintage, in-stock), sort (newest, price-asc, price-desc), page, limit, minPriceCents, maxPriceCents` (optional integers 0–10000000, inclusive, compared with `fromPriceCents`; 422 `VALIDATION_ERROR` on a bad value or min > max). Only published products of approved shops. |
 | GET | `/api/products/:slug` | → `{ product, shop, more, similar }` |
 | GET | `/api/shops` | query: `state, founding, q` |
 | GET | `/api/shops/:slug` | → `{ shop, products }`. Shop exposes **city and state only**, never a street address. |

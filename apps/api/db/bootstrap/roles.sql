@@ -9,6 +9,18 @@ BEGIN;
 CREATE ROLE vb_owner NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 CREATE ROLE vb_migrator LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 CREATE ROLE vb_app LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+-- Mail worker (0009): its own login, no attribute and no membership (checked by 0009's precheck). Its password is
+-- provisioned out of band, separately from vb_app's, and kept only in the worker's secret store.
+CREATE ROLE vb_mailer LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+-- PostgreSQL 16+: when a non-superuser with CREATEROLE (Supabase: postgres) runs this file, every role above gets an
+-- ADMIN-only membership edge for that operator, granted by the bootstrap superuser; the operator cannot revoke it.
+-- Migration 0009 accepts such an edge on vb_mailer ONLY for the operator named here, and refuses any other holder or
+-- any INHERIT/SET edge. The operator that ran this bootstrap is recorded in vb_mailer's role comment (a non-superuser
+-- cannot set a custom parameter on a role; it can comment on a role it administers). To name another operator, change
+-- that comment in the same reviewed form before 0009 runs.
+DO $operator$ BEGIN
+  EXECUTE format('COMMENT ON ROLE vb_mailer IS %L', 'voxbazaar bootstrap_operator=' || current_user);
+END $operator$;
 GRANT vb_owner TO vb_migrator;
 -- Supabase postgres is not a true superuser; schema authorization requires role membership.
 -- This temporary grant is scoped to the bootstrap transaction and removed below.
@@ -34,8 +46,12 @@ RESET ROLE;
 REVOKE vb_owner FROM CURRENT_USER;
 ALTER ROLE vb_app SET search_path = pg_catalog, voxbazaar, pg_temp;
 ALTER ROLE vb_migrator SET search_path = pg_catalog, voxbazaar, pg_temp;
-ALTER ROLE vb_app SET statement_timeout = '30s';
-ALTER ROLE vb_app SET lock_timeout = '5s';
+-- R2 S3: short server-side limits for the API role, independent of the API's own settings, so a
+-- blocked auth call fails fast instead of reaching auto_explain's 10 s threshold with its parameters. Long jobs that
+-- connect as vb_app raise their own limits per transaction with SET LOCAL (as the payment monitor does).
+ALTER ROLE vb_app SET statement_timeout = '3s';
+ALTER ROLE vb_app SET lock_timeout = '3s';
+ALTER ROLE vb_app SET idle_in_transaction_session_timeout = '10s';
 ALTER ROLE vb_migrator SET idle_in_transaction_session_timeout = '90s';
 COMMIT;
 -- HOSTED COMPATIBILITY REVIEW (not authorization to execute):
@@ -47,5 +63,5 @@ COMMIT;
 -- pg_temp is explicitly LAST to avoid implicit temporary-table shadowing; this is not an ACL or SQL-injection boundary.
 -- PG16 creator ADMIN authority can survive REVOKE above. Its operator policy is NOT accepted by this script.
 -- See docs/SUPABASE_HOSTED_COMPATIBILITY.md before any future hosted action.
--- Grant CONNECT on the verified database to vb_migrator/vb_app if not inherited.
+-- Grant CONNECT on the verified database to vb_migrator/vb_app/vb_mailer if not inherited.
 -- Provision separate login passwords out of band; never paste credentials into this file or Git.

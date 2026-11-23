@@ -9,7 +9,7 @@ Review of the existing `voxbazaar` schema (migrations 0001–0007). Nothing here
 | Audit and gap report (schema, Supabase compatibility, security, Stripe Connect) | [AUDIT_AND_GAP_REPORT.md](AUDIT_AND_GAP_REPORT.md) |
 | Migration and rollback plan | [MIGRATION_AND_ROLLBACK_PLAN.md](MIGRATION_AND_ROLLBACK_PLAN.md) |
 | SQL validation and test evidence | [VALIDATION_EVIDENCE.md](VALIDATION_EVIDENCE.md) |
-| Validation probes | [validation/](validation/) (`00_fixture.sql`, `S01`–`S14`, `I01`–`I18`, `C01_last_unit_race.sh`, `C02_checkout_deadlock.sh`) |
+| Validation probes | [validation/](validation/) (`00_fixture.sql`, `S01`–`S19`, `I01`–`I18`, `C01_last_unit_race.sh`, `C02_checkout_deadlock.sh`) |
 | Reverse draft for 0007 | [../rollback/0007_financial_integrity.down.sql.draft.txt](../rollback/0007_financial_integrity.down.sql.draft.txt) |
 | Demo seed | `apps/api/db/demo-orders.ts` (orders) + `apps/api/db/seed.ts` (writes them); test `apps/api/test/demo-orders.test.ts` |
 
@@ -19,7 +19,7 @@ Review of the existing `voxbazaar` schema (migrations 0001–0007). Nothing here
 | --- | --- | --- |
 | `tools/lib/disposable-guard.sh` | Sourced by every writing script: refuses anything but an enrolled throwaway cluster | — |
 | `tools/build-local-replica.sh [last_id]` | Enroll an empty local cluster, then build the schema exactly like `apply-hosted.ts` | local only |
-| `tools/run-validation.sh` | Run the 32 probes and check each expected result | local only |
+| `tools/run-validation.sh` | Run the 37 probes and check each expected result | local only |
 | `tools/test-rollback-0007.sh` | Guard checks, then apply → reverse → re-apply 0007 and compare fingerprints | local only, empty cluster |
 | `tools/test-disposable-guard.sh` | Shows the guard refuses remote, default-port, unenrolled and wrong-token targets | local only |
 | `tools/fingerprint.sql` | Per-section MD5 of the schema definition (read-only) | any; on Supabase only with approval |

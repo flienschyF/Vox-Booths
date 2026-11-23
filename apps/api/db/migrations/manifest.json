@@ -33,5 +33,35 @@
     "id": "0007",
     "name": "0007_financial_integrity.sql",
     "sha256": "09a99d6aeef7523b85b154c634dcda9cd61d5bbf4dcad6fb024dfa23ee9b3834"
+  },
+  {
+    "id": "0008",
+    "name": "0008_staff_identity_additive.sql",
+    "sha256": "a2281ededbb996e48f4373115d469948f96ba0bd2ead11f1e80b25ee3f1a9d81"
+  },
+  {
+    "id": "0009",
+    "name": "0009_session_lineage_auth_hardening.sql",
+    "sha256": "29a3f9bd2a9a736fc3560637e73b22a8db0e325a23dffc35548c6d2d30709b2f"
+  },
+  {
+    "id": "0010",
+    "name": "0010_revoke_direct_auth_writes.sql",
+    "sha256": "5d49a9d22e8b55f44bd05e04fb28b3a4e5644443bc24f78a79ab836c90cd02dc"
+  },
+  {
+    "id": "0011",
+    "name": "0011_password_reset_cutover.sql",
+    "sha256": "e387502e8d32e86b9b91de51f9a485c61dda2d31a2d7e14c931bbaa0aa23285b"
+  },
+  {
+    "id": "0012",
+    "name": "0012_connect_account_operations.sql",
+    "sha256": "572126f7f3f43c49c30fe54f6f6c6ae739893831dac3dd1c038826a2bb76b908"
+  },
+  {
+    "id": "0013",
+    "name": "0013_staff_mfa_lock_and_row_validation.sql",
+    "sha256": "d1853cd2cc46afe36d0d57e11911f8e86b280744f6f39624df53e606e5743ad9"
   }
 ]

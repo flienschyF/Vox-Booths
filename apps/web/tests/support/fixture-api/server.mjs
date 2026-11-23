@@ -60,6 +60,9 @@ function products(q) {
   if (q.get('category')) list = list.filter((p) => p.category === q.get('category'))
   if (q.get('state')) list = list.filter((p) => p.shop.state === q.get('state'))
   for (const t of (q.get('tags') || '').split(',').filter(Boolean)) list = list.filter((p) => t === 'pickup' ? p.shop.pickup : t === 'free-shipping' ? p.freeShipping : t === 'in-stock' ? p.stock !== 0 : t === 'on-sale' ? p.salePriceCents != null : t === 'personalized' ? !!p.personalization : p.tags.includes(t))
+  const min = q.get('minPriceCents'), max = q.get('maxPriceCents')
+  if (min) list = list.filter((p) => p.fromPriceCents >= Number(min))
+  if (max) list = list.filter((p) => p.fromPriceCents <= Number(max))
   const sort = q.get('sort') || 'newest'
   list.sort((a, b) => sort === 'price-asc' ? a.fromPriceCents - b.fromPriceCents : sort === 'price-desc' ? b.fromPriceCents - a.fromPriceCents : b.createdAt.localeCompare(a.createdAt))
   const limit = Math.min(60, Math.max(1, Number(q.get('limit')) || 24)), page = Math.max(1, Number(q.get('page')) || 1)
