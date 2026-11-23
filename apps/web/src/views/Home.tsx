@@ -145,7 +145,7 @@ export function Home() {
         <div>
           <p className="m-0 mb-3 text-[11px] font-bold uppercase tracking-[.14em] text-[#A9C6FF]">For makers and small businesses</p>
           <h2 className="m-0 font-display text-[28px] leading-tight text-white md:text-[36px]">Have something special to sell?</h2>
-          <p className="m-0 mt-3 max-w-[38rem] leading-relaxed text-[#D6E2F7]">Turn your passion into an online business. Open your own VoxBazaar shop and start selling. Founding Makers in the Northern Virginia pilot get free setup and six months of Growth features.</p>
+          <p className="m-0 mt-3 max-w-[38rem] leading-relaxed text-[#D6E2F7]">Turn your passion into an online business. Open your own VoxBazaar shop and start selling. Founding Makers in the Northern Virginia pilot get free setup, a Founding Maker badge and featured placement at launch.</p>
           <ul className="m-0 mt-4 grid list-none gap-2 p-0 text-[15px] text-white">
             {['Open your booth in minutes', 'Your own branded storefront', 'Products, orders and payouts in one dashboard'].map((t) => <li key={t} className="flex items-center gap-2"><BadgeCheck size={17} aria-hidden="true" className="text-[#8FB5FF]" />{t}</li>)}
           </ul>

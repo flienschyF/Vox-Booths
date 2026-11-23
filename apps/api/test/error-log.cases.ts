@@ -7,11 +7,12 @@ let failWith: unknown = null
 const sql: any = (strings: TemplateStringsArray, ..._values: any[]) => {
   const text = strings.join('?').replace(/\s+/g, ' ').trim()
   if (!text || /^[a-z_.]+ = /.test(text) || text.includes("p.status = 'published'")) return { fragment: text }
-  if (text.startsWith('select 1 from users where email =')) return Promise.resolve([])
+  if (/^select 1 from users where email ?=/.test(text)) return Promise.resolve([])
   if (failWith) return Promise.reject(failWith)
   throw new Error(`Unexpected fixture SQL: ${text}`)
 }
-sql.begin = async () => { throw new Error('No transaction expected') }
+// Sign-up inserts inside a transaction since #64; the callback runs against the same fixture, so the insert fails in it.
+sql.begin = async (fn: (tx: any) => unknown) => fn(sql)
 sql.unsafe = () => { throw new Error('Raw SQL is forbidden in this suite') }
 const forbiddenExternal = mock(async () => { throw new Error('External calls are forbidden in this suite') })
 mock.module('../src/lib/env', () => ({ env: config }))
@@ -52,14 +53,39 @@ async function call(method: string, path: string, body?: unknown) {
   return { status: res.status, json: await res.json() as any }
 }
 
+describe('shared database-error mapping in the global handler and sign-up', () => {
+  test.each([['57014', 'canceling statement due to statement timeout'], ['55P03', 'canceling statement due to lock timeout']])('%s is a 503 SERVICE_UNAVAILABLE with a generic message, logged redacted', async (state, message) => {
+    failWith = Object.assign(new Error(`${message} for ${FAKE_EMAIL}`), { errno: state, severity: 'ERROR' })
+    const res = await call('GET', '/api/categories')
+    expect(res.status).toBe(503)
+    expect(res.json).toEqual({ error: { code: 'SERVICE_UNAVAILABLE', message: 'The service is busy right now. Please try again in a moment.' } })
+    expect(JSON.parse(logged[0])).toEqual({ event: 'unhandled_database_error', method: 'GET', path: '/api/categories', sqlState: state, code: null, constraint: null })
+    expect(logged[0]).not.toContain(FAKE_EMAIL); expect(logged[0]).not.toContain('timeout')
+  })
+  test('sign-up: the 0013 account-row rule is a 422 VALIDATION_ERROR that never echoes the rule or the row', async () => {
+    failWith = Object.assign(new Error('VBX_INVALID: account row rejected (users_email_normalized)'), { errno: '22023' })
+    const res = await call('POST', '/api/auth/register', { fullName: 'Jane Fixture', email: FAKE_EMAIL, password: 'Fixture2026' })
+    expect(res.status).toBe(422)
+    expect(res.json).toEqual({ error: { code: 'VALIDATION_ERROR', message: 'Some account details could not be saved. Check them and try again.' } })
+    const all = JSON.stringify(res.json) + logged.join('\n')
+    for (const leak of ['users_email_normalized', 'account row rejected', FAKE_EMAIL, 'argon2id']) expect(all).not.toContain(leak)
+  })
+  test('sign-up: a statement timeout is a 503 SERVICE_UNAVAILABLE', async () => {
+    failWith = Object.assign(new Error('canceling statement due to statement timeout'), { errno: '57014' })
+    const res = await call('POST', '/api/auth/register', { fullName: 'Jane Fixture', email: FAKE_EMAIL, password: 'Fixture2026' })
+    expect(res.status).toBe(503); expect(res.json.error.code).toBe('SERVICE_UNAVAILABLE')
+  })
+})
+
 describe('unhandled errors are logged without user data', () => {
   test('a failing insert: the row, hash, address, email, message and query never reach the log', async () => {
     failWith = failingInsert()
     const res = await call('POST', '/api/auth/register', { fullName: 'Jane Fixture', email: FAKE_EMAIL, password: 'Fixture2026' })
-    expect(res.status).toBe(500)
-    expect(res.json).toEqual({ error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' } })
+    // Sign-up maps database errors to 503 AUTH_UNAVAILABLE and logs only the SQLSTATE (the #64 contract).
+    expect(res.status).toBe(503)
+    expect(res.json).toEqual({ error: { code: 'AUTH_UNAVAILABLE', message: 'Authentication is temporarily unavailable. Please try again.' } })
     expect(logged).toHaveLength(1)
-    expect(JSON.parse(logged[0])).toEqual({ event: 'unhandled_database_error', method: 'POST', path: '/api/auth/register', sqlState: '23514', code: null, constraint: 'users_password_hash_format' })
+    expect(JSON.parse(logged[0])).toEqual({ event: 'auth_database_error', sqlState: '23514' })
     for (const leak of ['argon2id', 'ZmFrZWRpZ2VzdA', 'Hidden Lane', '23219', FAKE_EMAIL, 'Failing row', 'violates', 'insert into', 'parameters', 'detail']) expect(logged[0]).not.toContain(leak)
   })
   test('a normal Error keeps a useful line: method, path, error name and stack frames, but not the message', async () => {

@@ -30,12 +30,22 @@ export async function pg17CompatibilityChecks(c:{
         await tx`select pg_sleep(0.5)`
       })} catch {failed=true}
       assert.equal(failed,true)
-      const [state]=await owner`select exists(select 1 from pg_stat_activity where pid=${backend}) as backend_alive,
-        exists(select 1 from voxbazaar.audit_log where actor='pg17-timeout') as row_committed`
-      assert.equal(state.backend_alive,false);assert.equal(state.row_committed,false)
+      // The write must never be visible: checked at once. The terminated backend leaves pg_stat_activity, and its session
+      // advisory lock is released, only when its process has exited, which can lag the client's error on Windows. Both are
+      // polled together, bounded to 5 s; the check still fails if either has not happened by then.
+      const [state]=await owner`select exists(select 1 from voxbazaar.audit_log where actor='pg17-timeout') as row_committed`
+      assert.equal(state.row_committed,false,'timed-out write was committed')
       const lockSession=await app.reserve()
       try {
-        const [lock]=await lockSession`select pg_try_advisory_lock(198616,3017) as acquired`;assert.equal(lock.acquired,true)
+        let alive=true,acquired=false
+        for(const deadline=Date.now()+5000;;){
+          alive=(await owner`select exists(select 1 from pg_stat_activity where pid=${backend}) as alive`)[0].alive
+          if(!alive)acquired=(await lockSession`select pg_try_advisory_lock(198616,3017) as acquired`)[0].acquired
+          if(acquired||Date.now()>=deadline)break
+          await Bun.sleep(50)
+        }
+        assert.equal(alive,false,'timed-out backend still present after 5 s')
+        assert.equal(acquired,true,'session advisory lock not released within 5 s')
         await lockSession`select pg_advisory_unlock(198616,3017)`
       } finally {lockSession.release()}
     } finally {session.release();await timed.close({timeout:2})}

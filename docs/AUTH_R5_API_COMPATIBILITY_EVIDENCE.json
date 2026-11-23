@@ -1,0 +1,260 @@
+{
+  "date": "2026-11-14",
+  "model": "gpt-6.1-sol",
+  "reasoningEffort": "not exposed",
+  "reviewed": {
+    "pr62": "8c054c5383dff5e76594020c822ec931e2f647b0",
+    "pr64": "31463d9e5f40aaa958725821811e92bcb6ccd285",
+    "pr65": "929597120b51b43bea49de0cc27e34fc935d5d54",
+    "pr66": "75eff89aad25c3638bcdf3f4387a472d36340976"
+  },
+  "runtimeSnapshot": "444a2f4d60f870dc532dd8fea6d1485d8519825b30ee75ed9a9102eb91ac5ec8",
+  "candidate": {
+    "version": "PostgreSQL 17.11 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit",
+    "cases": [
+      {
+        "id": "C1-same-executor-idempotent",
+        "status": "PASS"
+      },
+      {
+        "id": "C2-0011-refuses-without-canary",
+        "status": "PASS"
+      },
+      {
+        "id": "C3-current-API-incompatibility-reproduced",
+        "status": "PASS"
+      },
+      {
+        "id": "C4-reset-execute-denied-before-0011",
+        "status": "PASS"
+      },
+      {
+        "id": "C5-sensitive-writes-denied",
+        "status": "PASS"
+      },
+      {
+        "id": "RT01-arbitrary-user-session-must-be-denied",
+        "status": "FAIL",
+        "error": "RT01_ARBITRARY_SQL_SESSION_MINT_NOT_CLOSED"
+      },
+      {
+        "id": "C6-16-refresh-one-successor",
+        "status": "PASS"
+      },
+      {
+        "id": "C7-ancestor-logout-invalidates-sid",
+        "status": "PASS"
+      },
+      {
+        "id": "C8-disable-reenable-no-revival",
+        "status": "PASS"
+      },
+      {
+        "id": "MAILER-stale-claim-ack-must-be-rejected",
+        "status": "FAIL",
+        "error": "MAILER_STALE_ACK_ACCEPTED\n\ntrue !== false\n"
+      }
+    ],
+    "missing": [
+      "auth_session_active(text,text)",
+      "session_for_refresh(text)",
+      "issue_verified_login(text,text)",
+      "bind_staff_login(text,text)",
+      "staff_token_bound(text,text,text)"
+    ],
+    "transport": "strict identity checked disposable loopback; same migration executor; not Unix-socket shell harness",
+    "maintainedMigrations": 7,
+    "candidateMigrationsApplied": 3,
+    "canary": false,
+    "applied0011": false,
+    "hosted": false,
+    "providerCalls": 0
+  },
+  "security": {
+    "passed": 10,
+    "failed": 1,
+    "skipped": 0,
+    "cases": [
+      {
+        "id": "R1",
+        "status": "PASS"
+      },
+      {
+        "id": "R2",
+        "status": "PASS"
+      },
+      {
+        "id": "R3",
+        "status": "PASS"
+      },
+      {
+        "id": "R4",
+        "status": "PASS"
+      },
+      {
+        "id": "R5",
+        "status": "PASS"
+      },
+      {
+        "id": "R6",
+        "status": "PASS"
+      },
+      {
+        "id": "R7",
+        "status": "PASS"
+      },
+      {
+        "id": "M2",
+        "status": "PASS"
+      },
+      {
+        "id": "R8",
+        "status": "PASS"
+      },
+      {
+        "id": "R9",
+        "status": "PASS"
+      },
+      {
+        "id": "R10",
+        "status": "FAIL",
+        "error": "RT01_ARBITRARY_SQL_SESSION_MINT_NOT_CLOSED"
+      }
+    ]
+  },
+  "reset": {
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "invalidProof": 400,
+    "permissionDenied": 503,
+    "restoredGrantInvalidProof": 400,
+    "realApi": true,
+    "providerCalls": 0
+  },
+  "checks": [
+    {
+      "name": "fix-api",
+      "exit": 0
+    },
+    {
+      "name": "fix-web",
+      "exit": 0
+    },
+    {
+      "name": "fix-types",
+      "exit": 0
+    },
+    {
+      "name": "fix-build",
+      "exit": 0
+    },
+    {
+      "name": "fix-sql-guard",
+      "exit": 0
+    }
+  ],
+  "counts": {
+    "apiOffline": {
+      "pass": 646,
+      "fail": 0,
+      "skip": 15
+    },
+    "databaseOffline": {
+      "pass": 633,
+      "fail": 0,
+      "skip": 0
+    },
+    "frontend": {
+      "pass": 87,
+      "fail": 0,
+      "skip": 0
+    }
+  },
+  "notRun": [
+    "full 303-case PostgreSQL shell suite",
+    "browser R11-R14 on this follow-up",
+    "full three-pass gate",
+    "hosted acceptance"
+  ],
+  "retainedFailures": [
+    "bcrypt baseline fixture incompatible with Argon2id candidate precheck",
+    "probe read generic code instead of Bun errno SQLSTATE",
+    "reset probe exhausted shared process rate limit; separated processes without weakening controls"
+  ],
+  "rawEvidenceStatus": "Pending publication",
+  "evidence": [
+    {
+      "file": "candidate-probes.ts",
+      "sha256": "731b4c2d78230fc11cc93853fde61872a38e9a6aa14ffb83fec19e34cd3ca556"
+    },
+    {
+      "file": "candidate-runner.mjs",
+      "sha256": "500397de9f82a6d2ac0f924591825c55b371ca34112de46461c0989ee7044b25"
+    },
+    {
+      "file": "reset-contract.ts",
+      "sha256": "6c4f591c1f7454719b6f0455d99ee0340167e86badea2e1af28bf7e166ed923d"
+    },
+    {
+      "file": "fix-runner.mjs",
+      "sha256": "c06a089e5b2305d9d8b89cece97e433771c17a209978aeee8a326aa153739e5f"
+    },
+    {
+      "file": "policy-compare.json",
+      "sha256": "6b2a01b381e2d6dde5dd91be3e002952b5944b2fc8a17ca5df966cbbb24b70ad"
+    },
+    {
+      "file": "offline-results.json",
+      "sha256": "132a91e0238a0c0c0dafc1658a9b80b75eaed6a6b9fbbc444b337d19ad33620d"
+    },
+    {
+      "file": "fix-validation.json",
+      "sha256": "f4b0a152d68f372d981649886be840f61a9d43c3e9d567886ee17b0b9b0fc472"
+    },
+    {
+      "file": "mvp-native-549ab04b-b344-4500-bf61-4758ba820cdc/r5-probes.log",
+      "sha256": "23a4c1893dc45db03f1ced6605eab12be41baefd3ad1a957252963ec12956bf5"
+    },
+    {
+      "file": "mvp-native-1f743edc-93ce-471a-8cd9-37e331ec6256/candidate-results.json",
+      "sha256": "d26cc74f49a5e2a5ddcb679690a1e48ce496cbde7282d1f2bf6d4adb07cd5e75"
+    },
+    {
+      "file": "mvp-native-3479c8db-e756-4860-8d4a-1e72c97e7f7d/candidate-results.json",
+      "sha256": "649d5ffb6b47088c2263d2d1d1b54a327591cd4a34e404badc7a9a31d3012343"
+    },
+    {
+      "file": "mvp-native-a9d34604-9172-4233-85bc-51604a7db47e/reset-contract.log",
+      "sha256": "976e3b20ab7dedb05b1b4e1705e55ce95795f99ce4a8c03488d0f9366a7470d5"
+    },
+    {
+      "file": "mvp-native-acd8607b-1262-481e-aec5-5b754e92ffd4/R1-R10.json",
+      "sha256": "f67fc90eb240a90ea3a0123435a29cb6d738e69125bcd5d2ff6475baa2924b2d"
+    },
+    {
+      "file": "mvp-native-acd8607b-1262-481e-aec5-5b754e92ffd4/reset-contract.json",
+      "sha256": "65557b7f3e13094e4f8bbf3f0a4eb6e23d8c1dea10c825693fc09e0ccebd4c49"
+    },
+    {
+      "file": "fix-api.log",
+      "sha256": "910dcdde3b41485ed2e6bacfe03f028f2b3d57b500e34bb9d8e3cc3f0130797b"
+    },
+    {
+      "file": "fix-web.log",
+      "sha256": "2469e7247ef2a64bc179dbdf0973766f380ff76eae76ae1f579477992a2654b0"
+    },
+    {
+      "file": "fix-types.log",
+      "sha256": "c972afee1f5570b5edaf3cf1c4dec4a7785ae9f1ed31467312410d85caacf0e0"
+    },
+    {
+      "file": "fix-build.log",
+      "sha256": "db282cf4dc7a01e19457fe25c723430a8ed8ed18b2c598f529db4cd69aa5e046"
+    },
+    {
+      "file": "fix-sql-guard.log",
+      "sha256": "81bcf03b1e8601872c6ccb4a609ea42fcceb5b8f37230922bbee4d470ddd4a2f"
+    }
+  ]
+}

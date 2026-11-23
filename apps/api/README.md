@@ -58,6 +58,17 @@ Remote seeds/tests are blocked. Local seed, migration apply and integration test
 
 `test/api.test.ts` is skipped by default. Its explicit integration mode requires a separately verified, already migrated/seeded local database, matching migration history, the native enrollment evidence, a private seed credentials file and RUN_DATABASE_INTEGRATION=true. It does not migrate, seed or reset. Do not enable it against Supabase development.
 
+## Client address and rate limits
+
+Per-IP rate limits use the connection address. `X-Forwarded-For` is ignored by default, because a client can send any value in it.
+
+Behind a proxy or load balancer, set `TRUSTED_PROXY_HOPS` to the number of trusted proxies in front of the API. The API then reads the entry that many places from the right of `X-Forwarded-For`. For example, use `1` for one load balancer and `2` for a CDN in front of a load balancer.
+
+- Without this setting, every client behind a proxy shares one limit.
+- Set it only when the API accepts connections from those proxies alone. Otherwise a client can connect directly and choose its own address.
+- The value must be a whole number, 0 or greater. The API refuses to start on any other value.
+- If the header has no valid address at that position, the API uses the connection address.
+
 ## Staff roles
 
 | Permission | Super Admin | Support | Moderator |
