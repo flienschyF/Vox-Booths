@@ -13,7 +13,7 @@ import { loadMigrations, executeMigrations, digest } from '../db/migration-plan'
 import { migrationDriver, MIGRATION_LOCK } from '../db/migration-driver'
 import { loadDatabaseConfig } from '../src/lib/database-config'
 import { createDatabaseClient } from '../src/lib/database-client'
-import { operatorStepsBetween0009And0010 } from './helpers/auth-operator-steps'
+import { operatorStepsBetween0009And0010, totp } from './helpers/auth-operator-steps'
 import { rollback0013To } from './helpers/rollback-0008-0013'
 
 if (!import.meta.main || !process.argv.includes('--run')) {
@@ -520,6 +520,21 @@ async function main() {
     })
   })
   if(!fixtureOk){skip('Targeted real API/payment regressions','Runtime fixture insertion failed; no production source was patched to bypass it.');return}
+  // 0008-0013: staff sign in with a second factor. Each synthetic staff account is enrolled the way an operator would
+  // (operator_issue_staff_enrollment as vb_migrator/vb_owner, then staff_mfa_begin and staff_mfa_confirm_v2 as vb_app);
+  // the TOTP secrets stay in this process.
+  const staffSecrets=new Map<string,string>()
+  const staffOk=fixtureOk&&await check('Synthetic staff enrolled with a second factor (staff_mfa_begin + staff_mfa_confirm_v2)',async()=>{
+    for(const u of identities.filter(x=>x.role==='admin')){
+      const token=await migrator.begin(async tx=>{await tx.unsafe('SET LOCAL ROLE vb_owner')
+        const [r]=await tx`select voxbazaar.operator_issue_staff_enrollment(${u.id},${'Disposable test: synthetic staff enrolment'}) as token`;return String(r?.token||'')})
+      const [begun]=await app`select secret_base32 from staff_mfa_begin(${token})`
+      const [confirmed]=await app`select confirmed, user_id from staff_mfa_confirm_v2(${token},${totp(String(begun?.secret_base32),-1)})`
+      assert.equal(confirmed?.confirmed,true);assert.equal(confirmed?.user_id,u.id)
+      staffSecrets.set(u.id,String(begun.secret_base32));secrets.push(String(begun.secret_base32),token)
+    }
+  })
+  if(!staffOk){skip('Targeted real API/payment regressions','Staff enrolment failed');return}
   const tokens=new Map<string,string>()
   async function call(method:string,path:string,token?:string,body?:unknown) {
     const response=await handle(new Request('http://test'+path,{method,headers:{
@@ -529,8 +544,10 @@ async function main() {
   }
   await check('Real authentication and sessions for buyers, sellers and staff',async()=>{
     for(const u of identities){
-      const reply=await call('POST','/api/auth/login',undefined,{email:u.email,password:u.password,client:'mobile'})
-      assert.equal(reply.status,200);assert.equal(reply.payload.data.user.id,u.id)
+      const second=staffSecrets.get(u.id)
+      const reply=await call('POST','/api/auth/login',undefined,{email:u.email,password:u.password,client:'mobile',...(second?{totp:totp(second,0)}:{})})
+      assert.equal(reply.status,200,JSON.stringify(reply.payload).slice(0,200));assert.equal(reply.payload.data.user.id,u.id)
+      if(second)assert.equal(typeof reply.payload.data.staffToken,'string')
       tokens.set(u.id,reply.payload.data.accessToken);secrets.push(reply.payload.data.accessToken,reply.payload.data.refreshToken)
       if(u.id===id('buyer_a')){
         const fresh=await call('POST','/api/auth/refresh',undefined,{refreshToken:reply.payload.data.refreshToken})
