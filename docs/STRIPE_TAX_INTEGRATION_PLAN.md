@@ -18,6 +18,8 @@ Statements about Stripe Tax's API are marked **(verify)**. They must be checked 
 | Reporting | `/api/admin/finance` shows total tax collected. There is no breakdown by state or jurisdiction and no tax refunds. |
 | Stripe lock | `assertStripeTestConfig` (#59) accepts only `sk_test_`/`rk_test_` keys and a verified test bundle. `PAYMENT_SAFETY_ENABLED` gates real payment calls. |
 
+**Done (#91, merged 2026-11-23):** AK, DE, MT and NH are now in `fallbackTaxRates` at 0 (OR was already 0), with tests. Other states not in the table still get the interim 6% until Stripe Tax lands.
+
 **Finding to fix independently (PR 0):** the `?? 0.06` default charges 6% in every state not in the table. That includes states with **no state sales tax**: Alaska, Delaware, Montana and New Hampshire (and Oregon, which is listed as 0). Until Stripe Tax lands, the fallback should be 0 for unlisted states, or checkout should be refused there, per the owner's decision. It's a small change with no Stripe dependency.
 
 ## 2. Scope
@@ -58,7 +60,7 @@ Statements about Stripe Tax's API are marked **(verify)**. They must be checked 
 | `tax_quotes` | Quote-time calculations reused at order creation: `id`, `shop_id`, `context_hash` (address, lines, shipping, tax codes), `stripe_calculation_id`, `tax_cents`, `expires_at` **(verify** calculation expiry**)**, `consumed_by_vendor_order_id` (unique). |
 | `refunds` | New: `goods_cents`, `shipping_cents`, `tax_cents` (each ≥ 0, summing to `amount_cents`), `tax_reversal_id`. The 0007 cap stays. A new check keeps the sum of refunded tax at or below `vendor_orders.tax_cents`. |
 | `tax_transaction_operations` | Durable outbox for "create tax transaction" and "create reversal" calls: idempotency key, state (`pending`, `sent`, `confirmed`, `failed`), attempts, the Stripe id. This follows the pattern of `seller_transfer_operations`, so a lost response is reconciled, never duplicated. |
-| `settings.fallbackTaxRates` | Kept for option B and C. It is reviewed, versioned in the audit log, and **0 for states not listed** (PR 0). |
+| `settings.fallbackTaxRates` | Kept for option B and C. It is reviewed, versioned in the audit log. AK, DE, MT and NH are at 0 since #91. Other states not listed still default to 6% in the interim. |
 
 **0007 stays unchanged:** `payout_cents` never includes tax.
 
@@ -111,7 +113,7 @@ Tax changes need tests and two reviewers (brief §9).
   - the proportional refund split, with integer cents: the parts sum exactly and no part goes negative;
   - the context hash;
   - the fallback-policy matrix (A, B, C);
-  - the 0-for-unlisted-states fallback (PR 0).
+  - the zero rates for AK, DE, MT and NH (done in #91).
 - **Contract, with a fake Stripe Tax client** (like the Stripe safety suites):
   - quote with per-line and shipping tax;
   - order with a reused calculation, then 409 `TAX_CHANGED`;
@@ -160,7 +162,7 @@ Tax changes need tests and two reviewers (brief §9).
 
 | # | PR | Contents | Needs |
 | --- | --- | --- | --- |
-| 0 | `fix(api): no default tax for unlisted states` | `?? 0.06` becomes 0 (or refuse checkout, per the owner), with tests for AK, DE, MT, NH and OR. No Stripe. | Owner choice; after the freeze |
+| 0 | `fix(api): no fallback sales tax for AK, DE, MT and NH` | **Done in #91:** those states at 0 in `fallbackTaxRates`, with tests. The 6% default for other unlisted states remains until PR 4. | Merged |
 | 1 | `docs/db: 0015 tax proposal` | Draft SQL, rollback and privilege review by the DB team (not applied) | This plan |
 | 2 | `feat(api): Stripe Tax client (server-only, test lock)` | Calculation, transaction and reversal calls behind `STRIPE_TAX_ENABLED` and the #59 lock; redacted errors; idempotency; fake client. No routes. | — |
 | 3 | `feat: tax codes for categories and products` | Admin category tax codes, optional product tax code from an allow-list, settings UI | 0015 applied, owner codes |
