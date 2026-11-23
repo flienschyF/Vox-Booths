@@ -87,13 +87,14 @@ export function AdminSellers() {
             </ul>
           </>}
         </Panel>
-        {open && <SellerPanel shop={open} canReview={canReview} onClose={() => setOpenId(null)} onDone={(msg) => { setOpenId(null); announce(msg); res.reload() }} />}
+        {open && <SellerPanel shop={open} canReview={canReview} onClose={() => setOpenId(null)} onDone={(msg) => { setOpenId(null); announce(msg); res.reload() }}
+          onStale={(msg) => { announce(msg); res.reload() }} />}
       </>
     }}</Async>
   </div>
 }
 
-function SellerPanel({ shop: s, canReview, onClose, onDone }: { shop: any; canReview: boolean; onClose: () => void; onDone: (msg: string) => void }) {
+function SellerPanel({ shop: s, canReview, onClose, onDone, onStale }: { shop: any; canReview: boolean; onClose: () => void; onDone: (msg: string) => void; onStale: (msg: string) => void }) {
   const [action, setAction] = useState<Action | null>(null)
   const v = s.verificationDetail || {}
   const verified = ['verified', 'submitted'].includes(v.status)
@@ -137,20 +138,26 @@ function SellerPanel({ shop: s, canReview, onClose, onDone }: { shop: any; canRe
         <p className="m-0 mt-2 text-xs leading-relaxed text-muted">Collected for the INFORM Consumers Act. Street addresses aren’t shown here.</p>
       </section>
     </div>
-    {action && <ActionDialog action={action} verified={verified} onClose={() => setAction(null)} onDone={onDone} />}
+    {action && <ActionDialog action={action} verified={verified} onClose={() => setAction(null)} onDone={onDone}
+      onStale={(msg) => { setAction(null); onStale(msg) }} />}
   </SidePanel>
 }
 
-function ActionDialog({ action, verified, onClose, onDone }: { action: Action; verified: boolean; onClose: () => void; onDone: (msg: string) => void }) {
+function ActionDialog({ action, verified, onClose, onDone, onStale }: { action: Action; verified: boolean; onClose: () => void; onDone: (msg: string) => void; onStale: (msg: string) => void }) {
   const [reason, setReason] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState<any>(null)
   const copy = ACTION_COPY[action.kind], s = action.shop
   const errs = fieldErrors(error)
   const confirm = async () => {
     setBusy(true); setError(null)
     try {
-      await api.admin.reviewSeller(s.id, action.kind === 'feature' || action.kind === 'unfeature' ? { featured: action.kind === 'feature' } : { status: action.kind, reason })
+      // Approval sends the digest of the verification this dialog was opened on; the API refuses (409) if it changed since.
+      await api.admin.reviewSeller(s.id, action.kind === 'feature' || action.kind === 'unfeature' ? { featured: action.kind === 'feature' }
+        : action.kind === 'approved' ? { status: action.kind, reason, verificationDigest: s.verificationDetail?.digest ?? null } : { status: action.kind, reason })
       onDone(`${s.name} ${copy.done}`)
-    } catch (e) { setError(e); setBusy(false) }
+    } catch (e: any) {
+      if (e?.status === 409) return onStale('The seller’s details changed. Reload and review again.')
+      setError(e); setBusy(false)
+    }
   }
   const verb = s.status !== 'pending' && action.kind === 'approved' ? 'Reinstate' : copy.verb
   return <ConfirmDialog title={`${verb} ${s.name}?`} onClose={onClose}

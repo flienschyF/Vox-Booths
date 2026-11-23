@@ -8,6 +8,7 @@ import { validConnectCreation } from './connect-policy'
 import {connectDispatchPermitted,type ConnectDispatchWindow} from './connect-recovery-policy'
 import { validIntentCreation } from './stripe-payment-profile'
 import { fail, ApiError } from './http'
+import { escapeHtml, mailSubject, type SafeHtml } from './mail-html'
 
 // ---------------- Stripe (REST, no SDK) ----------------
 const form = (obj: Record<string, any>, prefix = ''): string[] =>
@@ -98,7 +99,8 @@ export async function verifyStripeSignature(payload: string, header: string | nu
 }
 
 // ---------------- Email (Resend) ----------------
-export async function sendMail(to: string, subject: string, html: string) {
+export async function sendMail(to: string, rawSubject: string, html: string) {
+  const subject = mailSubject(rawSubject)
   if (!env.resendApiKey) { console.log(`[mail:dev] to=${to} subject="${subject}"`); return }
   // A mail failure never fails the request that sent it. The log holds the event and provider status only: no
   // recipient, subject, body or provider response text.
@@ -111,8 +113,8 @@ export async function sendMail(to: string, subject: string, html: string) {
   } catch { console.error(JSON.stringify({ event: 'mail_send_failed', status: null })); return }
   if (!res.ok) console.error(JSON.stringify({ event: 'mail_send_failed', status: res.status }))
 }
-export const mailLayout = (title: string, body: string) =>
-  `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;color:#142033"><h2 style="font-family:Georgia,serif">${title}</h2>${body}<p style="color:#4E5F78;font-size:12px;margin-top:32px">VoxBazaar · Your Business. Your Booth. Your Marketplace.</p></div>`
+export const mailLayout = (title: string, body: SafeHtml) =>
+  `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;color:#142033"><h2 style="font-family:Georgia,serif">${escapeHtml(title)}</h2>${body}<p style="color:#4E5F78;font-size:12px;margin-top:32px">VoxBazaar · Your Business. Your Booth. Your Marketplace.</p></div>`
 
 // ---------------- Media storage (S3 / Cloudflare R2, or local disk) ----------------
 const s3 = env.s3.bucket ? new S3Client({ bucket: env.s3.bucket, endpoint: env.s3.endpoint || undefined, accessKeyId: env.s3.accessKeyId, secretAccessKey: env.s3.secretAccessKey }) : null

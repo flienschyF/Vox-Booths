@@ -80,11 +80,11 @@ async function main(){
   const s=await actor('clicks')
   current='disabled gate zero mutation';assert.equal((await call(s)).status,503);assert.equal(requests.length,0);assert.equal((await mapping(s)).stripe_account_id,null);check(current)
   env.connectOnboardingSafetyEnabled=true
-  current='missing proposal zero mutation';assert.equal((await call(s)).status,503);assert.equal(requests.length,0);check(current)
-  // Candidate proposal executes ONLY after the original baseline gate passed on this fresh loopback cluster.
-  const proposal=readFileSync(new URL('../../../docs/database/proposals/CONNECT_ONBOARDING_OPERATIONS.sql.draft.txt',import.meta.url),'utf8')
-  await migrator.begin(async tx=>{await tx.unsafe('set local role vb_owner');await tx.unsafe(proposal)})
-  current='real migrations plus isolated proposal exact role grants'
+  // Migrations PR 0008-0013: the journal is migration 0012 and exists from the start; the former "missing proposal" case
+  // (503 while the table is absent) is covered offline by connect-safety.test.ts and is no longer reachable here.
+  const [journal]=await admin`select to_regclass('voxbazaar.connect_account_operations') is not null as present,(select max(id) from voxbazaar.schema_migrations) as last`
+  assert.equal(journal.present,true);assert.equal(journal.last,'0013')
+  current='real migrations 0001-0013 exact role grants'
   const [p]=await sql`select current_user,has_table_privilege(current_user,'voxbazaar.connect_account_operations','DELETE') as del,has_table_privilege(current_user,'voxbazaar.connect_account_operations','TRUNCATE') as trunc,has_column_privilege(current_user,'voxbazaar.connect_account_operations','request_parameters','UPDATE') as immutable`
   assert.equal(p.current_user,'vb_app');assert(!p.del&&!p.trunc&&!p.immutable);check(current)
   current='invalid local bundle no journal no provider mutation';const digest=env.stripeTestCredentialDigest;env.stripeTestCredentialDigest='0'.repeat(64);assert.equal((await call(s)).status,503);assert.equal(await op(s),undefined);assert.equal(requests.length,0);env.stripeTestCredentialDigest=digest;check(current)
@@ -291,7 +291,7 @@ async function main(){
   current='Connect work leaves all existing financial state unchanged'
   assert.deepEqual(await financial(),financialBefore);check(current)
   assert.equal(checks.length,58);assert.equal(apiErrors,0);assert.equal(externalAttempts,0)
-  writeFileSync(file,JSON.stringify({status:'PASS',passed:checks.length,failed:0,skipped:0,checks,apiRole:'vb_app',realPostgres:true,realHttpApi:true,postgresVersion:'17.11',baseMigrations:'0001-0007',separateProposalLocalOnly:true,externalAttempts,apiErrors,realProviderCalls:0,syntheticRequests:requests.length,syntheticAccountCreationRequests:creates().length,syntheticCreatedOperationAccounts:byKey.size,freshProcessRecovery:true,recoveryWindowHours:23,fullPaginationRecentUnrelated:501,fullPaginationHistoricalUnrelated:1500,environmentActivation:false},null,2))
+  writeFileSync(file,JSON.stringify({status:'PASS',passed:checks.length,failed:0,skipped:0,checks,apiRole:'vb_app',realPostgres:true,realHttpApi:true,postgresVersion:'17.11',baseMigrations:'0001-0013',separateProposalLocalOnly:false,externalAttempts,apiErrors,realProviderCalls:0,syntheticRequests:requests.length,syntheticAccountCreationRequests:creates().length,syntheticCreatedOperationAccounts:byKey.size,freshProcessRecovery:true,recoveryWindowHours:23,fullPaginationRecentUnrelated:501,fullPaginationHistoricalUnrelated:1500,environmentActivation:false},null,2))
  }catch(e:any){writeFileSync(file,JSON.stringify({status:'FAIL',passed:checks.length,failed:1,skipped:0,failedCheck:current,diagnostic:String(e.message).slice(0,700),apiErrors,externalAttempts},null,2));throw Error('CONNECT_POSTGRES_FAILED: '+current+' '+e.message)}
  finally{if(server)await server.stop(true);await sql.close({timeout:5});await admin.close();await migrator.close();globalThis.fetch=native;console.error=priorError}
 }

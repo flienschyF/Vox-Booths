@@ -1,10 +1,12 @@
 // Minimal web-standard router (Request → Response). No framework dependency.
 import { env } from './env'
 
+/** `reason` is an optional machine-readable cause for clients (additive to the `{ field, message }` contract). */
+export type ErrorDetail = { field: string; message: string; reason?: string }
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string, public details?: { field: string; message: string }[]) { super(message) }
+  constructor(public status: number, public code: string, message: string, public details?: ErrorDetail[]) { super(message) }
 }
-export const fail = (status: number, code: string, message: string, details?: { field: string; message: string }[]): never => { throw new ApiError(status, code, message, details) }
+export const fail = (status: number, code: string, message: string, details?: ErrorDetail[]): never => { throw new ApiError(status, code, message, details) }
 export const invalid = (details: { field: string; message: string }[]): never => fail(422, 'VALIDATION_ERROR', 'Please check the highlighted fields.', details)
 export const notFound = (what = 'Resource'): never => fail(404, 'NOT_FOUND', `${what} not found`)
 
@@ -17,6 +19,8 @@ export interface Ctx {
   ip: string
   cookies: Record<string, string>
   setCookie: string[]
+  /** Set when the response carries a one-time credential: answered with `Cache-Control: no-store`. */
+  noStore?: boolean
 }
 type Handler = (ctx: Ctx) => Promise<unknown> | unknown
 interface Route { method: string; parts: string[]; handler: Handler }
@@ -51,8 +55,8 @@ export class Router {
 export const parseCookies = (h: string | null) =>
   Object.fromEntries((h || '').split(';').map((c) => c.trim()).filter(Boolean).map((c) => { const i = c.indexOf('='); return [c.slice(0, i), decodeURIComponent(c.slice(i + 1))] }))
 
-export const cookie = (name: string, value: string, maxAgeSec: number) =>
-  `${name}=${encodeURIComponent(value)}; Path=/api/auth; HttpOnly; SameSite=${env.cookieSameSite}; Max-Age=${maxAgeSec}${env.cookieSecure ? '; Secure' : ''}`
+export const cookie = (name: string, value: string, maxAgeSec: number, path: '/api/auth' | '/api/admin' = '/api/auth') =>
+  `${name}=${encodeURIComponent(value)}; Path=${path}; HttpOnly; SameSite=${env.cookieSameSite}; Max-Age=${maxAgeSec}${env.cookieSecure ? '; Secure' : ''}`
 
 /** Cookie sessions need a trusted browser origin; CORS alone cannot prevent a simple POST mutation. */
 export function requireCookieOrigin(ctx: Ctx) {

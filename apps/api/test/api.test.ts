@@ -4,9 +4,22 @@ import { describe, test, expect, beforeAll, afterAll } from 'bun:test'
 import { assertLocalDatabaseWrite, verifyDisposableConnection } from '../db/safety'
 import { loadMigrations, pendingMigrations } from '../db/migration-plan'
 import { isAbsolute, relative, resolve } from 'node:path'
+import { totp } from './helpers/totp'
 
 describe.skipIf(process.env.RUN_DATABASE_INTEGRATION !== 'true')('Explicitly approved local PostgreSQL integration', () => {
 let seedAccounts: {id:string;email:string;password:string}[] = []
+// Staff need a second factor (0008-0013). The operator issues one enrollment token per synthetic staff account
+// (operator_issue_staff_enrollment, as vb_migrator; docs/database/migrations/OPERATOR_STEPS_0008_0013.md) into a private
+// JSON file { "<user id>": "<token>" } outside the repository. The suite enrols through the API (H2 routes) and keeps
+// the returned TOTP secrets in memory only.
+const staffSecrets = new Map<string, string>()
+const staffSessions = new Map<string, string>() // user id -> access token
+const staffTokens = new Map<string, string>()   // access token -> staff session token
+const privateFile = (file: string, what: string) => {
+  const rel = relative(resolve(import.meta.dir, '../../..'), resolve(file))
+  if (!isAbsolute(file) || (!rel.startsWith('..') && !isAbsolute(rel))) throw new Error(`A private ${what} file outside the repository is required`)
+  return file
+}
 
 let handle: (req: Request) => Promise<Response>
 const originalFetch = globalThis.fetch
@@ -25,6 +38,16 @@ beforeAll(async () => {
   // These in-process API tests must never call an external payment/email/storage provider.
   globalThis.fetch = (async () => { externalHttpAttempts++; throw new Error('External HTTP forbidden in local database tests') }) as unknown as typeof fetch
   handle = (await import('../src/index')).handle
+  const enrollment: Record<string, string> = await Bun.file(privateFile(process.env.STAFF_ENROLLMENT_FILE || '', 'staff enrollment')).json()
+  for (const [id, token] of Object.entries(enrollment)) {
+    if (!seedAccounts.some(u => u.id === id)) throw new Error('Enrollment for an unknown synthetic account')
+    const begun = await call('POST', '/api/admin/mfa/begin', { token })
+    if (begun.status !== 201 || typeof begun.data?.secret !== 'string') throw new Error('Staff enrollment begin failed: ' + begun.status)
+    // The previous 30-second step: sign-in then uses the current one, which totp_match accepts only after it.
+    const confirmed = await call('POST', '/api/admin/mfa/confirm', { token, code: totp(begun.data.secret, -1) })
+    if (confirmed.status !== 201 || confirmed.data?.enrolled !== true) throw new Error('Staff enrollment confirm failed: ' + confirmed.status)
+    staffSecrets.set(id, begun.data.secret)
+  }
 })
 
 afterAll(() => {
@@ -35,6 +58,7 @@ afterAll(() => {
 async function call(method: string, path: string, body?: any, token?: string, extra: Record<string, string> = {}) {
   const headers: Record<string, string> = { ...extra }
   if (token) headers.Authorization = `Bearer ${token}`
+  if (token && staffTokens.has(token) && !('x-staff-token' in headers)) headers['x-staff-token'] = staffTokens.get(token)!
   let payload: any
   if (body instanceof FormData) payload = body
   else if (body !== undefined) { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body) }
@@ -42,7 +66,16 @@ async function call(method: string, path: string, body?: any, token?: string, ex
   const json: any = await res.json()
   return { status: res.status, data: json.data, meta: json.meta, error: json.error, cookie: res.headers.get('set-cookie') }
 }
-const loginFixture = async (id: string) => { const user = seedAccounts.find(u => u.id === id); if (!user) throw new Error('Missing synthetic account'); return login(user.email, user.password) }
+const loginFixture = async (id: string) => { const user = seedAccounts.find(u => u.id === id); if (!user) throw new Error('Missing synthetic account'); return staffSecrets.has(id) ? staffLogin(id, user) : login(user.email, user.password) }
+// Password + current TOTP code + staff session token. One sign-in per staff account per run: a code step is accepted once.
+const staffLogin = async (id: string, user: { email: string; password: string }) => {
+  if (staffSessions.has(id)) return staffSessions.get(id)!
+  expect((await call('POST', '/api/auth/login', { email: user.email, password: user.password })).error?.code).toBe('STAFF_MFA_REQUIRED')
+  const r = await call('POST', '/api/auth/login', { email: user.email, password: user.password, totp: totp(staffSecrets.get(id)!), client: 'mobile' })
+  expect(r.status).toBe(200); expect(typeof r.data.staffToken).toBe('string')
+  staffSessions.set(id, r.data.accessToken); staffTokens.set(r.data.accessToken, r.data.staffToken)
+  return r.data.accessToken as string
+}
 const login = async (email: string, password: string) => { const r = await call('POST', '/api/auth/login', { email, password }); expect(r.status).toBe(200); return r.data.accessToken as string }
 
 const state: any = {}

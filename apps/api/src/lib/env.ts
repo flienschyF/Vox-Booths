@@ -1,5 +1,6 @@
 import { loadDatabaseConfig } from './database-config'
 import { isObviousWeakSecret } from './credential-strength'
+import { parseTrustedProxyHops } from './client-ip'
 const list = (v?: string) => (v || '').split(',').map((s) => s.trim()).filter(Boolean)
 
 // Only an explicit NODE_ENV of development or test counts as local. Anything else, including an unset
@@ -42,6 +43,8 @@ export function loadEnv(e: Record<string, string | undefined> = process.env) {
     try { url = new URL(origin) } catch { /* reported below */ }
     if (!url || url.protocol !== 'https:' || url.origin !== origin) problems.push('MEDIA_URL_ALLOWLIST entries must be exact https origins like https://images.example.com')
   }
+  const trustedProxyHops = parseTrustedProxyHops(e.TRUSTED_PROXY_HOPS)
+  if (trustedProxyHops === null) problems.push('TRUSTED_PROXY_HOPS must be a whole number, 0 or greater')
 
   const secureRaw = e.COOKIE_SECURE?.trim().toLowerCase()
   if (secureRaw && !['true', 'false'].includes(secureRaw)) problems.push('COOKIE_SECURE must be true or false')
@@ -83,6 +86,7 @@ export function loadEnv(e: Record<string, string | undefined> = process.env) {
     cookieSecure,
     cookieSameSite: cookieSameSite!,
     mediaUrlAllowlist,
+    trustedProxyHops: trustedProxyHops!,
     stripeSecretKey: e.STRIPE_SECRET_KEY || '',
     stripeWebhookSecret: e.STRIPE_WEBHOOK_SECRET || '',
     stripeTestPublishableKey: e.STRIPE_TEST_PUBLISHABLE_KEY || '',

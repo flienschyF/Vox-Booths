@@ -7,6 +7,9 @@
 #   2. VB_DISPOSABLE_TOKEN: 32 lowercase hex characters chosen by the operator for this cluster (e.g. openssl rand -hex 16).
 #   3. The server answers on a Unix socket or loopback address, the login role is the local bootstrap superuser
 #      supabase_admin, and no Supabase platform schema exists (auth, storage, realtime, graphql, vault, ...).
+#      "extensions" is not on that list since the migrations PR 0008-0013: migration 0008 requires pgcrypto in a schema of
+#      that name, so local replicas create it (apps/api/db/bootstrap/extensions.sql). The other platform schemas and the
+#      enrollment marker (token + system identifier) still identify a hosted database.
 #   4. Enroll: the cluster must be pristine (only postgres/template databases, only supabase_admin + pg_* roles) and is
 #      then marked with a database comment bound to the token and the cluster's system identifier.
 #      Verify: that comment must match exactly. A copy of the marker on any other cluster has a different identifier.
@@ -20,7 +23,7 @@ case "${PGPORT:-}" in ''|5432|6543) vb_guard_fail "set an explicit non-default P
 export PGDATABASE=postgres
 vb_guard_q(){ psql -X -At -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -c "$1" 2>/dev/null; }
 vb_guard_facts=$(vb_guard_q "SELECT coalesce(host(inet_server_addr()),'socket') || '|' || r.rolsuper || '|' || (SELECT count(*) FROM pg_namespace
-    WHERE nspname IN ('auth','storage','realtime','graphql','graphql_public','vault','pgbouncer','supabase_migrations','supabase_functions','extensions'))
+    WHERE nspname IN ('auth','storage','realtime','graphql','graphql_public','vault','pgbouncer','supabase_migrations','supabase_functions'))
     || '|' || (SELECT system_identifier FROM pg_control_system()) || '|' || coalesce(shobj_description(d.oid,'pg_database'),'')
   FROM pg_roles r, pg_database d WHERE r.rolname = current_user AND current_user = 'supabase_admin' AND d.datname = 'postgres'") ||
   vb_guard_fail "cannot connect as the local bootstrap superuser supabase_admin"

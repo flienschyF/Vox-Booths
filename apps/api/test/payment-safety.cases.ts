@@ -22,7 +22,8 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
   if (text === "p.status = 'published' and s.status = 'approved'") return { fragment: text }
   operations.push(text)
   let result: any[] = []
-  if (text.startsWith('select * from users where id =')) {
+  if (text.startsWith('select auth_session_active(')) { result = [{ active: values[1] === 'fixture-session' && values[0] === 'seller-fixture' }] }
+  else if (text.startsWith('select * from users where id =')) {
     result = values[0] === 'seller-fixture' ? [{ id: 'seller-fixture', email: 'seller@example.test', full_name: 'Test Maker', role: 'seller', staff_role: null, shop_id: 'shop-fixture', status: 'active' }] : []
   } else if (text.startsWith('select * from shops where id =')) {
     result = values[0] === 'shop-fixture' ? [{ id: 'shop-fixture', owner_id: 'seller-fixture', name: 'Test shop', status: 'approved' }] : []
@@ -227,7 +228,7 @@ describe('seller fulfillment requires confirmed payment', () => {
   }
   async function patchOrder(patch: Record<string, unknown>, id = 'order-fixture-1') {
     const res = await handle(new Request('http://test/api/seller/orders/' + id, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await signAccess('seller-fixture') }, body: JSON.stringify(patch),
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await signAccess('seller-fixture', 'fixture-session') }, body: JSON.stringify(patch),
     }))
     return { status: res.status, payload: await res.json() as any }
   }

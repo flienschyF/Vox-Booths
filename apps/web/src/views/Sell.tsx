@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useState, type FormEvent, type InputHTMLAttributes } from 'react'
 import { ArrowRight, BadgeCheck, CheckCircle2, Store } from 'lucide-react'
 import { api } from '../api'
 import { useSession } from '../state/session'
@@ -12,27 +12,28 @@ import { US_STATES } from '@voxbazaar/shared'
 
 const PROMISES = ['Open your booth in minutes.', 'No technical skills required.', 'Your own branded storefront.', 'Sell to customers across the United States.', 'Manage products, orders, and payments from one simple dashboard.']
 const PLANS = [
-  { name: 'Starter Booth', price: '$0', text: 'Basic storefront, up to 10 listings, product photos and videos, order management, standard marketplace visibility.' },
-  { name: 'Growth Booth', price: '$9.99/mo', text: 'More listings, advanced storefront customization, sales analytics, discount codes and promotional tools.' },
-  { name: 'Premium Booth', price: '$19.99/mo', text: 'Everything in Growth, plus advanced analytics, AI listing assistance and marketing integrations.' },
+  { name: 'Starter Booth', price: '$0', text: 'Basic storefront, product photos and videos, order management, standard marketplace visibility.' },
+  { name: 'Growth Booth', price: '$9.99/mo', text: 'Planned, not available yet: more listings, advanced storefront customization, sales analytics, discount codes and promotional tools.' },
+  { name: 'Premium Booth', price: '$19.99/mo', text: 'Planned, not available yet: everything in Growth, plus advanced analytics, AI listing assistance and marketing integrations.' },
 ]
 const MAKES = ['Jewelry & accessories', 'Home & living', 'Kitchen & dining', 'Art & decor', 'Personalized gifts', 'Clothing', 'Skincare & bath', 'Vintage & collectibles']
 
 export function SellPage() {
   const { user, setUser } = useSession()
   const [form, setForm] = useState({ shopName: '', category: '', city: '', state: '', fullName: '', email: '', password: '' })
-  const [agree, setAgree] = useState(false), [error, setError] = useState(null), [busy, setBusy] = useState(false)
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
+  const [agree, setAgree] = useState(false), [error, setError] = useState<any>(null), [busy, setBusy] = useState(false)
+  type Field = keyof typeof form
+  const set = (k: Field, v: string) => setForm((f) => ({ ...f, [k]: v }))
   const errs = fieldErrors(error)
   const alreadySeller = user && user.role !== 'buyer'
-  const submit = async (e) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault(); setError(null)
     if (!agree) return setError({ message: 'Please accept the Seller Policy to continue.' })
     setBusy(true)
     try { const res = await api.seller.apply(form); setUser(res.user); navigate('/studio?welcome=1') }
     catch (err) { setError(err) } finally { setBusy(false) }
   }
-  const input = (k, label, props = {}) => <label>{label}<input value={form[k]} onChange={(e) => set(k, e.target.value)} aria-invalid={!!errs[k]} {...props} /><FieldError message={errs[k]} /></label>
+  const input = (k: Field, label: string, props: InputHTMLAttributes<HTMLInputElement> = {}) => <label>{label}<input value={form[k]} onChange={(e) => set(k, e.target.value)} aria-invalid={!!errs[k]} {...props} /><FieldError message={errs[k]} /></label>
 
   return <div className="vb-container vb-page vb-sell-page">
     <div className="vb-sell-grid">
@@ -44,7 +45,7 @@ export function SellPage() {
         <h2 className="vb-subhead">Booth plans</h2>
         <div className="vb-plan-grid">{PLANS.map((p) => <div className="vb-plan" key={p.name}><b>{p.name}</b><strong>{p.price}</strong><p>{p.text}</p></div>)}</div>
         <p className="vb-commerce-muted">A small platform fee applies to successful sales, in addition to payment processing. Payouts go directly to your bank through Stripe.</p>
-        <div className="vb-founding" id="founding"><BadgeCheck size={22} /><div><b>VoxBazaar Founding Makers</b><p>The first 100 qualified sellers in our Northern Virginia pilot get free shop setup, six months of Growth features, reduced platform fees for an introductory period, a Founding Maker badge, onboarding help and featured placement at launch.</p></div></div>
+        <div className="vb-founding" id="founding"><BadgeCheck size={22} /><div><b>VoxBazaar Founding Makers</b><p>The first 100 qualified sellers in our Northern Virginia pilot get free shop setup, a Founding Maker badge, onboarding help and featured placement at launch. Any further pilot benefits will be confirmed before launch.</p></div></div>
       </div>
 
       <aside className="vb-form-panel vb-sell-form">

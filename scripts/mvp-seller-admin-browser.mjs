@@ -42,7 +42,8 @@ export async function sellerAdminAcceptance({context,login,run:record,api,webOri
 
  await run('P3 admin approval dialog publishes booth and verifies seller',async()=>{
   await a.goto(webOrigin+'/admin/sellers');await a.getByRole('row').filter({hasText:name}).getByRole('button',{name:/Review/}).click();await a.getByRole('dialog').getByRole('button',{name:'Approve',exact:true}).click()
-  await save(a,'/api/admin/sellers/'+shop.id,'PATCH','Approve');await a.getByRole('alertdialog').waitFor({state:'hidden'})
+  const approval=response(a,'/api/admin/sellers/'+shop.id,'PATCH');await click(a,'Approve');const approved=await approval;assert(approved.ok(),'REAL_WRITE_STATUS_'+approved.status())
+  assert.match(String(approved.request().postDataJSON()?.verificationDigest??''),/^[0-9a-f]{64}$/,'APPROVAL_MUST_SEND_VERIFICATION_DIGEST');await a.getByRole('alertdialog').waitFor({state:'hidden'})
   assert.equal((await request(null,'/api/shops/'+shop.slug)).status,200);await s.goto(webOrigin+'/studio/verification');await s.getByText('Verified',{exact:true}).waitFor()
  })
  await run('P3 product validation rejects empty fields and real upload creates listing',async()=>{
@@ -147,7 +148,7 @@ export async function sellerAdminAcceptance({context,login,run:record,api,webOri
   }finally{await sc.close()}
  })
  await run('P3 seller loading gate and retry require actual API response',async()=>{
-  await s.goto(webOrigin+'/studio/booth');let release;const held=new Promise(r=>release=r),pattern='**/api/seller/products'
+  await s.goto(webOrigin+'/studio/booth');await s.getByRole('heading',{name:'Your Booth',exact:true}).waitFor();let release;const held=new Promise(r=>release=r),pattern='**/api/seller/products'
   await s.route(pattern,async r=>{await held;return r.continue()})
   try{await s.goto(webOrigin+'/studio/products');await s.getByRole('heading',{name:'Products',exact:true}).waitFor();await s.locator('.vb-app-loading').waitFor();assert.equal(await s.getByText('No products yet',{exact:true}).count(),0);release();await s.getByRole('link',{name:'Browser Synthetic Bowl',exact:true}).first().waitFor()}finally{release();await s.unroute(pattern)}
  })
