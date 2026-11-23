@@ -1,5 +1,5 @@
 import { US_STATES } from '@voxbazaar/shared'
-import { Router, notFound } from '../lib/http'
+import { Router, notFound, invalid } from '../lib/http'
 import { sql, getSettings } from '../lib/db'
 import { LISTING_SELECT, SHOP_COLUMNS, toListing, publicShop, toProduct, totalStock, isFreeShipping, fromPrice } from '../lib/catalog'
 import { ok } from '../lib/http'
@@ -22,6 +22,13 @@ export function catalogRoutes(r: Router) {
     const tags = (q.get('tags') || '').split(',').filter(Boolean)
     const limit = Math.min(60, Math.max(1, Number(q.get('limit')) || 24)), page = Math.max(1, Number(q.get('page')) || 1)
     const ids = (q.get('ids') || '').split(',').filter(Boolean)
+    // Optional price range in integer cents (inclusive), applied to fromPriceCents: the lowest price a buyer can pay.
+    const cents = (name: string) => { const raw = q.get(name); return raw === null || raw === '' ? null : /^\d{1,8}$/.test(raw) && Number(raw) <= 10_000_000 ? Number(raw) : NaN }
+    const minPrice = cents('minPriceCents'), maxPrice = cents('maxPriceCents')
+    const priceErrors = [['minPriceCents', minPrice], ['maxPriceCents', maxPrice]].filter(([, v]) => Number.isNaN(v))
+      .map(([field]) => ({ field: field as string, message: 'Enter a whole number of cents from 0 to 10000000' }))
+    if (!priceErrors.length && minPrice != null && maxPrice != null && minPrice > maxPrice) priceErrors.push({ field: 'maxPriceCents', message: 'The maximum price must be at least the minimum price' })
+    if (priceErrors.length) invalid(priceErrors)
     const rows = await sql`${LISTING_SELECT()} where ${LIVE}
       ${search ? sql`and (to_tsvector('english', p.title || ' ' || p.description || ' ' || p.materials) @@ plainto_tsquery('english', ${search}) or p.title ilike ${'%' + search + '%'} or s.name ilike ${'%' + search + '%'})` : sql``}
       ${category ? sql`and p.category = ${category}` : sql``}
@@ -35,6 +42,8 @@ export function catalogRoutes(r: Router) {
       'on-sale': (p) => p.salePriceCents != null, 'in-stock': (p) => totalStock(p) !== 0,
     }
     for (const t of tags) if (tests[t]) items = items.filter(tests[t])
+    if (minPrice != null) items = items.filter((p) => p.fromPriceCents >= minPrice)
+    if (maxPrice != null) items = items.filter((p) => p.fromPriceCents <= maxPrice)
     const sort = q.get('sort') || 'newest'
     if (sort === 'price-asc') items.sort((a, b) => a.fromPriceCents - b.fromPriceCents)
     else if (sort === 'price-desc') items.sort((a, b) => b.fromPriceCents - a.fromPriceCents)
