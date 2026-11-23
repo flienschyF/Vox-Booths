@@ -98,7 +98,7 @@ PASS S14 | role=vb_app | expect=ok | RISK (documented): vb_app can change users.
 # total=32 pass=32 fail=0
 ```
 
-Probe S14 is expected to **succeed**: it documents finding AUD-01 (`vb_app` may change `users.role`). Since the migrations PR 0008–0013, 0010 revokes that privilege and S14 expects `error (permission denied)`; S15–S17 cover the `vb_mailer` membership rule of 0009. Re-run per docs/database/migrations/OPERATOR_STEPS_0008_0013.md §3.
+Probe S14 is expected to **succeed**: it documents finding AUD-01 (`vb_app` may change `users.role`). Since the migrations PR 0008–0013, 0010 revokes that privilege and S14 expects `error (permission denied)`; S15–S17 cover the `vb_mailer` membership rule of 0009; S18 (with control S19) checks that no voxbazaar function is executable by PUBLIC. Re-run per docs/database/migrations/OPERATOR_STEPS_0008_0013.md §3.
 
 Probes I06 and I14 report a different constraint than the most obvious one: an older 0003 check fires before the 0007 check (AUD-04), and the refund trigger rejects before the composite foreign key is evaluated. Both still reject the bad row.
 

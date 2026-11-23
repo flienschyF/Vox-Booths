@@ -119,6 +119,20 @@
   "description": "an ADMIN-only membership in vb_mailer held by another role than the named operator is refused"
  },
  {
+  "id": "S18",
+  "role": "vb_app",
+  "expect": "ok",
+  "fragment": "",
+  "description": "no function in schema voxbazaar is executable by PUBLIC (owner review of PR #84)"
+ },
+ {
+  "id": "S19",
+  "role": "supabase_admin",
+  "expect": "error",
+  "fragment": "executable by PUBLIC",
+  "description": "control for S18: a function granted to PUBLIC is reported"
+ },
+ {
   "id": "I01",
   "role": "vb_app",
   "expect": "ok",
