@@ -43,11 +43,38 @@ export function pendingMigrations(migrations: Migration[], history: MigrationRec
   }
   return migrations.slice(history.length)
 }
-export async function executeMigrations(driver: MigrationDriver, migrations: Migration[]) {
+/**
+ * Staged apply (--to <id>): validates a stop point against the FULL verified manifest. It can only stop early: the
+ * migrations up to and including <id> are applied in manifest order; none is skipped or reordered, and the manifest,
+ * checksum and history checks above are unchanged (they always run against the full list).
+ */
+export function parseStopAt(migrations: Migration[], to: string | undefined): number {
+  if (to === undefined) return migrations.length
+  if (!/^\d{4}$/.test(to)) throw new Error('--to expects a four-digit migration id from the manifest')
+  const index = migrations.findIndex(m => m.id === to)
+  if (index < 0) throw new Error('--to names a migration that is not in the manifest')
+  return index + 1
+}
+export async function executeMigrations(driver: MigrationDriver, migrations: Migration[], options: { to?: string } = {}) {
+  const stopAt = parseStopAt(migrations, options.to)
   return driver.locked(async db => {
     await db.initialize()
-    const pending = pendingMigrations(migrations, await db.history())
-    for (const migration of pending) await db.apply(migration)
-    return pending.map(m => m.name)
+    const history = await db.history()
+    const pending = pendingMigrations(migrations, history)
+    if (history.length > stopAt) throw new Error('Database history is already past --to; nothing is rolled back or skipped')
+    const selected = pending.slice(0, stopAt - history.length)
+    for (const migration of selected) await db.apply(migration)
+    return selected.map(m => m.name)
   })
+}
+/** CLI helper: extracts "--to <id>" (at most once) and returns the remaining arguments unchanged. */
+export function takeStopAtArgument(args: string[]): { to?: string; rest: string[] } {
+  const rest: string[] = []; let to: string | undefined
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] !== '--to') { rest.push(args[i]!); continue }
+    const value = args[i + 1]
+    if (to !== undefined || value === undefined || value.startsWith('--')) throw new Error('--to expects exactly one migration id')
+    to = value; i++
+  }
+  return { to, rest }
 }

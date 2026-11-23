@@ -1,0 +1,20 @@
+-- Reverse of the 0012 draft (connect_account_operations). OPERATOR SCRIPT, not a forward migration (DROP is forbidden
+-- there). Run as vb_migrator with SET LOCAL ROLE vb_owner, like the other reverse drafts. Refuses while a Connect
+-- operation exists, so no onboarding record is ever lost: the journal is the only proof of which Stripe account a shop
+-- was linked through.
+DO $pre$
+BEGIN
+  IF EXISTS (SELECT 1 FROM voxbazaar.connect_account_operations) THEN
+    RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: % Connect operation(s) recorded; export and review them first',
+      (SELECT count(*) FROM voxbazaar.connect_account_operations);
+  END IF;
+  IF (SELECT max(id) FROM voxbazaar.schema_migrations) <> '0012' THEN
+    RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: 0012 is not the latest applied migration';
+  END IF;
+END
+$pre$;
+DROP TRIGGER protect_connect_binding ON voxbazaar.payout_accounts;
+DROP TRIGGER protect_connect_operation ON voxbazaar.connect_account_operations;
+DROP TABLE voxbazaar.connect_account_operations;
+DROP FUNCTION voxbazaar.protect_connect_binding(), voxbazaar.protect_connect_operation();
+DELETE FROM voxbazaar.schema_migrations WHERE id = '0012';

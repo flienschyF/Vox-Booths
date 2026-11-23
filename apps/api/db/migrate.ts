@@ -1,14 +1,17 @@
-import { loadMigrations, executeMigrations } from './migration-plan'
+import { loadMigrations, executeMigrations, parseStopAt, takeStopAtArgument } from './migration-plan'
 import { assertLocalDatabaseWrite, verifyDisposableConnection } from './safety'
 import { loadDatabaseConfig } from '../src/lib/database-config'
 
-export async function main(args = process.argv.slice(2), e = process.env) {
+export async function main(argv = process.argv.slice(2), e = process.env) {
+  const { to, rest: args } = takeStopAtArgument(argv)
   if (args.some(a => !['--dry-run', '--apply', '--confirm-reviewed-migrations'].includes(a)) ||
-      (args.includes('--dry-run') && args.includes('--apply'))) throw new Error('Use --dry-run (offline default), or separately approved --apply --confirm-reviewed-migrations')
+      (args.includes('--dry-run') && args.includes('--apply'))) throw new Error('Use --dry-run (offline default), or separately approved --apply --confirm-reviewed-migrations [--to <id>]')
   const migrations = await loadMigrations()
+  const stopAt = parseStopAt(migrations, to)
   if (!args.includes('--apply')) {
     console.log('OFFLINE PLAN ONLY: database history/privileges are not inspected; no connection or SQL execution.')
-    for (const m of migrations) console.log(m.id + ' ' + m.name + ' sha256=' + m.sha256)
+    for (const m of migrations.slice(0, stopAt)) console.log(m.id + ' ' + m.name + ' sha256=' + m.sha256)
+    if (stopAt < migrations.length) console.log('STOP after ' + migrations[stopAt - 1]!.id + ' (--to); later migrations stay pending: ' + migrations.slice(stopAt).map(m => m.id).join(', '))
     return
   }
   if (!args.includes('--confirm-reviewed-migrations')) throw new Error('Explicit reviewed-migration confirmation is required')
@@ -19,7 +22,7 @@ export async function main(args = process.argv.slice(2), e = process.env) {
   const client = createDatabaseClient(config, e)
   try {
     await verifyDisposableConnection(client, target)
-    const applied = await executeMigrations(migrationDriver(client), migrations)
+    const applied = await executeMigrations(migrationDriver(client), migrations, { to })
     console.log(applied.length ? 'Applied: ' + applied.join(', ') : 'Verified checksums; no pending migrations.')
   } finally { await client.close({ timeout: 5 }) }
 }
