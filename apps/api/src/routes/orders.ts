@@ -15,6 +15,7 @@ import {
   resumeCheckoutPayment, reservationMinutes,
 } from '../lib/checkout-safety'
 import { toReview } from './catalog'
+import { mail } from '../lib/mail-templates'
 
 export const toVendorOrder = (v: any, shop?: any) => ({
   id: v.id, orderId: v.order_id, shopId: v.shop_id, shop: shop || v.shop_json || null, items: v.items, delivery: v.delivery, processingDays: v.processing_days,
@@ -68,12 +69,10 @@ export { adjustStock } from '../lib/inventory'
 export async function notifyPaid(orderId: string) {
   const o = await loadOrder(orderId)
   if (!o) return
-  const link = `${env.webUrl}/orders/${o.id}?key=${o._accessKey}`
-  sendMail(o.email, `Order ${o.id} confirmed`, mailLayout('Thank you, your order is in.',
-    `<p>Order <b>${o.id}</b> · ${formatCents(o.totalCents)}</p><p>Your order went to ${o.vendorOrders.length} ${o.vendorOrders.length === 1 ? 'maker' : 'makers'}. Each ships separately with its own tracking.</p><p><a href="${link}">View your order</a></p>`))
+  sendMail(o.email, ...mail.orderConfirmed({ id: o.id, accessKey: o._accessKey, totalCents: o.totalCents, makers: o.vendorOrders.length }))
   for (const v of o.vendorOrders) {
     const [owner] = await sql`select u.email from shops s join users u on u.id = s.owner_id where s.id = ${v.shopId}`
-    if (owner) sendMail(owner.email, `New order ${v.id}`, mailLayout('You have a new order', `<p>${v.items.map((i: any) => `${i.title} × ${i.quantity}`).join('<br>')}</p><p>You earn ${formatCents(v.payoutCents)}. <a href="${env.webUrl}/studio/orders">Open My Shop Dashboard</a></p>`))
+    if (owner) sendMail(owner.email, ...mail.newOrder(v.id, v.items, v.payoutCents))
   }
 }
 
@@ -227,7 +226,7 @@ export function orderRoutes(r: Router) {
     if (t) [t] = await sql`update threads set messages = messages || ${[msg]}::jsonb, updated_at = now() where id = ${t.id} returning *`
     else [t] = await sql`insert into threads (id, shop_id, buyer_email, buyer_name, product_id, product_title, messages)
       values (${uid('thr')}, ${shopId}, ${from}, ${u?.fullName || from}, ${p?.id || null}, ${p?.title || null}, ${[{ ...msg, ...(u ? { buyerUserId: u.id } : {}) }]}) returning *`
-    sendMail(s.owner_email, `New question from a buyer`, mailLayout('A buyer sent you a message', `<p>${text.slice(0, 400)}</p><p><a href="${env.webUrl}/studio/messages">Reply in My Shop Dashboard</a></p>`))
+    sendMail(s.owner_email, ...mail.buyerQuestion(text))
     return toThread(t, s.name)
   })
 
@@ -250,7 +249,7 @@ export function orderRoutes(r: Router) {
     if (!text) invalid([{ field: 'body', message: 'Write a message' }])
     if (text.length > 2000) invalid([{ field: 'body', message: 'Keep messages under 2,000 characters' }])
     const [row] = await sql`update threads set messages = messages || ${[{ from: isSeller ? 'seller' : 'buyer', body: text, at: new Date().toISOString() }]}::jsonb, updated_at = now() where id = ${t.id} returning *`
-    sendMail(isSeller ? t.buyer_email : t.owner_email, isSeller ? `${t.shop_name} replied` : 'New buyer message', mailLayout(isSeller ? `${t.shop_name} replied` : 'A buyer replied', `<p>${text.slice(0, 400)}</p>`))
+    sendMail(isSeller ? t.buyer_email : t.owner_email, ...mail.threadReply(isSeller, t.shop_name, text))
     return toThread(row, t.shop_name)
   })
 }

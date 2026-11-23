@@ -64,7 +64,7 @@ function AccountMenu() {
       <a role="menuitem" className={item} href={href('/account/messages')} onClick={() => setOpen(false)}>Messages</a>
       <a role="menuitem" className={item} href={href('/account/saved')} onClick={() => setOpen(false)}>Saved items</a>
       {user.role !== 'buyer' && <a role="menuitem" className={item} href={href(ws.path)} onClick={() => setOpen(false)}>{user.role === 'seller' ? 'My Shop Dashboard' : 'Marketplace Admin'}</a>}
-      <button role="menuitem" type="button" className={'btn-reset mt-1 border-t border-line ' + item} onClick={async () => { setOpen(false); await logout(); navigate('/') }}><LogOut size={16} /> Sign out</button>
+      <button role="menuitem" type="button" className={'btn-reset mt-1 border-t border-line ' + item} onClick={async () => { setOpen(false); if (await logout()) navigate('/') }}><LogOut size={16} /> Sign out</button>
     </div>}
   </div>
 }
@@ -120,7 +120,7 @@ function MenuSheet({ open, onClose, categories, returnFocus }: { open: boolean; 
         <p className={heading}>Help</p>
         <a className={link} href={href('/help/buyer-promise')}>Buyer Promise</a>
         <a className={link} href={href('/help/shipping-returns')}>Shipping &amp; returns</a>
-        {user && <button type="button" className={'btn-reset mt-4 w-full border-t border-line pt-2 text-left ' + link} onClick={async () => { onClose(); await logout(); navigate('/') }}><LogOut size={17} className="mr-2" /> Sign out</button>}
+        {user && <button type="button" className={'btn-reset mt-4 w-full border-t border-line pt-2 text-left ' + link} onClick={async () => { onClose(); if (await logout()) navigate('/') }}><LogOut size={17} className="mr-2" /> Sign out</button>}
       </nav>
     </div>
   </div>

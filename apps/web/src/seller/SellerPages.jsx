@@ -33,7 +33,12 @@ function VerificationForm({ initial }) {
   const [state, setState] = useState({ busy: false, error: null })
   const set = (k, val) => setF((x) => ({ ...x, [k]: val }))
   const errs = fieldErrors(state.error)
-  const submit = async (e) => { e.preventDefault(); setState({ busy: true, error: null }); try { setV(await api.seller.submitVerification(f)); setState({ busy: false, error: null }) } catch (error) { setState({ busy: false, error }) } }
+  const submit = async (e) => {
+    e.preventDefault(); setState({ busy: true, error: null })
+    try { setV(await api.seller.submitVerification(f)); setState({ busy: false, error: null }) }
+    // 409 = VBX_ALREADY_VERIFIED: verified details change only through Marketplace Admin.
+    catch (error) { setState({ busy: false, error: error?.status === 409 ? { message: 'Contact support to change verified details.' } : error }) }
+  }
   return <>
     <DashTitle label="MY SHOP / VERIFICATION" title="Seller verification" description="We verify every seller before payouts, and collect the information required for high-volume sellers under the INFORM Consumers Act." />
     <div className="vb-verify-status"><BadgeCheck size={20} /> Status: <DashBadge status={v.status} label={statusLabel(v.status)} />{v.submittedAt && <small>Submitted {formatDate(v.submittedAt)}</small>}</div>
