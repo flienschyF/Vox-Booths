@@ -6,11 +6,13 @@ import { storeFile, UPLOAD_DIR } from '../lib/services'
 import { isSafeMediaName, resolveUploadFile } from '../lib/media-path'
 import { processStripeWebhook } from '../lib/stripe-webhooks'
 import { MEDIA_TYPES, detectMediaType } from '../lib/media-check'
+import { limitPublicRoute } from '../lib/public-limits'
 
 export function miscRoutes(r: Router) {
   r.get('/api/health', async () => { await sql`select 1`; return { ok: true } })
 
   r.post('/api/reports', async (ctx) => {
+    limitPublicRoute(ctx, 'report', (await currentUser(ctx))?.id ?? null)
     const { targetType, targetId, reason, details = '', email } = ctx.body || {}
     if (!['product', 'shop', 'review'].includes(targetType)) invalid([{ field: 'targetType', message: 'Invalid target' }])
     if (!String(reason || '').trim()) invalid([{ field: 'reason', message: 'Choose a reason' }])
@@ -25,6 +27,7 @@ export function miscRoutes(r: Router) {
 
   r.post('/api/media', async (ctx) => {
     const u = await requireUser(ctx)
+    limitPublicRoute(ctx, 'media', u.id)
     if (u.role === 'buyer') fail(403, 'FORBIDDEN', 'Only sellers and staff can upload media.')
     const file = ctx.body instanceof FormData ? (ctx.body.get('file') as File | null) : null
     if (!file || typeof file === 'string') invalid([{ field: 'file', message: 'Choose a file' }])

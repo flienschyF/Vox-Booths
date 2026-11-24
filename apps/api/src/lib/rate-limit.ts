@@ -4,6 +4,8 @@
 export interface RateLimiter {
   /** Counts one request for `key`. Returns false once more than `max` requests arrived in the current window. */
   hit(key: string, max: number): boolean
+  /** Whole seconds until `key`'s current window ends (at least 1), or 0 when it has no open window. Counts nothing. */
+  retryAfterSeconds(key: string): number
   clear(): void
 }
 
@@ -20,6 +22,10 @@ export function createRateLimiter({ windowMs, maxKeys = 50_000, now = Date.now }
       }
       hits.set(key, { n: 1, reset: t + windowMs })
       return true
+    },
+    retryAfterSeconds(key) {
+      const h = hits.get(key), t = now()
+      return h && h.reset > t ? Math.max(1, Math.ceil((h.reset - t) / 1000)) : 0
     },
     clear() { hits.clear() },
   }
