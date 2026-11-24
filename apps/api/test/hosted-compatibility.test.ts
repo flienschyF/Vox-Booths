@@ -192,6 +192,9 @@ test('temporary schema is last in startup, bootstrap defaults and migration tran
   const bootstrap=await readFile(new URL('../db/bootstrap/roles.sql',import.meta.url),'utf8')
   expect(bootstrap).toContain('ALTER ROLE vb_app SET search_path = pg_catalog, voxbazaar, pg_temp;')
   expect(bootstrap).toContain('ALTER ROLE vb_migrator SET search_path = pg_catalog, voxbazaar, pg_temp;')
+  expect(bootstrap).toContain('ALTER ROLE vb_mailer SET search_path = pg_catalog, voxbazaar, pg_temp;')
+  // PR #93 review F4: the mail worker role has its own short limits, like vb_app.
+  for (const s of ["statement_timeout = '5s'","lock_timeout = '3s'","idle_in_transaction_session_timeout = '10s'"]) expect(bootstrap).toContain('ALTER ROLE vb_mailer SET '+s+';')
   const fake=fakeMigrationClient()
   await executeMigrations(migrationDriver(fake.client),await loadMigrations())
   expect(fake.events).toContain('set local search_path = pg_catalog, voxbazaar, pg_temp')
