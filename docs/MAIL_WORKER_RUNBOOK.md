@@ -19,7 +19,7 @@ voxbazaar.fail_outbox(p_id bigint, p_claim_token text, p_error text) RETURNS voi
   - an attempt is counted at claim time, 5 at most;
   - links older than 1 hour are never sent;
   - the limit is clamped to 1–50.
-- Delivery is at least once. A mail whose send finished after its lease expired is offered again. The worker sends `Idempotency-Key: vb-mail-outbox-<id>` so the provider can de-duplicate that retry (Resend's de-duplication window **(verify)**).
+- Delivery is at least once. A mail whose send finished after its lease expired is offered again. The worker sends `Idempotency-Key: vb-mail-outbox-<id>` so the provider can de-duplicate that retry.
 - The idempotency key is `vb-mail-outbox-<id>`. Resend keeps it for 24 hours and requires an identical payload for the same key, so don't change `MAIL_FROM` or `WEB_URL` while mail is still pending.
 
 ## Behaviour
