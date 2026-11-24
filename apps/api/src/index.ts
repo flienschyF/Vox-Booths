@@ -10,6 +10,7 @@ import { miscRoutes } from './routes/misc'
 import { logUnhandledError } from './lib/error-log'
 import { clientIp } from './lib/client-ip'
 import { sharedDatabaseError } from './lib/database-errors'
+import { listenPlan, startApi } from './lib/listen'
 
 export const router = new Router()
 for (const register of [authRoutes, catalogRoutes, orderRoutes, sellerRoutes, adminRoutes, miscRoutes]) register(router)
@@ -54,7 +55,9 @@ export async function handle(req: Request, server?: { requestIP(r: Request): { a
 }
 
 if (import.meta.main) {
+  // Loopback only in local development; API_HOST is required elsewhere (src/lib/listen.ts). Checked before the database.
+  const plan = listenPlan(process.env)
   await assertAuthSchema()
-  const server = Bun.serve({ port: env.port, maxRequestBodySize: 110 * 1024 * 1024, fetch: (req, srv) => handle(req, srv) })
-  console.log(`VoxBazaar API listening on ${server.url}`)
+  const servers = startApi(plan, { port: env.port, maxRequestBodySize: 110 * 1024 * 1024, fetch: (req: Request, srv: any) => handle(req, srv) })
+  for (const server of servers) console.log(`VoxBazaar API listening on ${server.url}`)
 }
