@@ -8,7 +8,8 @@ import { validConnectCreation } from './connect-policy'
 import {connectDispatchPermitted,type ConnectDispatchWindow} from './connect-recovery-policy'
 import { validIntentCreation } from './stripe-payment-profile'
 import { fail, ApiError } from './http'
-import { escapeHtml, mailSubject, type SafeHtml } from './mail-html'
+import { mailLayout, mailSubject } from './mail-html'
+import { sendResendEmail } from './resend'
 
 // ---------------- Stripe (REST, no SDK) ----------------
 const form = (obj: Record<string, any>, prefix = ''): string[] =>
@@ -104,17 +105,11 @@ export async function sendMail(to: string, rawSubject: string, html: string) {
   if (!env.resendApiKey) { console.log(`[mail:dev] to=${to} subject="${subject}"`); return }
   // A mail failure never fails the request that sent it. The log holds the event and provider status only: no
   // recipient, subject, body or provider response text.
-  let res: Response
-  try {
-    res = await fetch('https://api.resend.com/emails', {
-      method: 'POST', headers: { Authorization: `Bearer ${env.resendApiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: env.mailFrom, to, subject, html }),
-    })
-  } catch { console.error(JSON.stringify({ event: 'mail_send_failed', status: null })); return }
-  if (!res.ok) console.error(JSON.stringify({ event: 'mail_send_failed', status: res.status }))
+  const result = await sendResendEmail({ from: env.mailFrom, to, subject, html }, { apiKey: env.resendApiKey })
+  if (result.kind !== 'sent') console.error(JSON.stringify({ event: 'mail_send_failed', status: result.status }))
 }
-export const mailLayout = (title: string, body: SafeHtml) =>
-  `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;color:#142033"><h2 style="font-family:Georgia,serif">${escapeHtml(title)}</h2>${body}<p style="color:#4E5F78;font-size:12px;margin-top:32px">VoxBazaar · Your Business. Your Booth. Your Marketplace.</p></div>`
+// mailLayout lives in mail-html.ts so the mail worker can use it without this module's configuration.
+export { mailLayout }
 
 // ---------------- Media storage (S3 / Cloudflare R2, or local disk) ----------------
 const s3 = env.s3.bucket ? new S3Client({ bucket: env.s3.bucket, endpoint: env.s3.endpoint || undefined, accessKeyId: env.s3.accessKeyId, secretAccessKey: env.s3.secretAccessKey }) : null
