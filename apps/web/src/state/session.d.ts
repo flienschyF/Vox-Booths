@@ -4,9 +4,9 @@ export interface SessionUser { id: string; email: string; fullName: string; role
 export interface Session {
   user: SessionUser | null
   ready: boolean
-  login: (body: { email: string; password: string }) => Promise<SessionUser>
+  login: (body: { email: string; password: string; totp?: string }) => Promise<SessionUser>
   register: (body: { fullName: string; email: string; password: string }) => Promise<SessionUser>
-  logout: () => Promise<void>
+  logout: () => Promise<boolean>
   refreshUser: () => Promise<SessionUser | null>
   setUser: (user: SessionUser | null) => void
 }

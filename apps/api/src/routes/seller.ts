@@ -1,17 +1,35 @@
+import { startConnectOnboarding } from '../lib/connect-onboarding'
 import { US_STATES, slugify, isEmail, isStrongPassword, isZip, RESERVED_SLUGS, VENDOR_ORDER_FLOW, OPEN_VENDOR_STATUSES, formatCents } from '@voxbazaar/shared'
 import { Router, fail, invalid, notFound } from '../lib/http'
 import { sql, uid, audit, textArray, getSettings } from '../lib/db'
-import { currentUser, requireSeller, hashPassword, publicUser, signAccess, issueRefresh } from '../lib/auth'
+import { currentUser, requireSeller, hashPassword, publicUser, signAccess, currentSessionId } from '../lib/auth'
 import { toShop, toProduct } from '../lib/catalog'
 import { env } from '../lib/env'
-import { cookie } from '../lib/http'
-import { stripe, sendMail, mailLayout } from '../lib/services'
+import { sessionResponse } from './auth'
+import { sendMail, mailLayout } from '../lib/services'
 import { toVendorOrder } from './orders'
 import { toReview } from './catalog'
 import { SqlPaymentTransaction } from '../lib/payment-store'
 import { enqueueSellerTransfer, processSellerTransfer } from '../lib/transfers'
 import { assertFulfillablePayment, checkoutPaymentMode } from '../lib/payment-policy'
+import { callContract } from '../lib/database-contract'
+import type { ContractErrors } from '../lib/database-errors'
+import { mail } from '../lib/mail-templates'
+
+const SELLER_APPLICATION_ERRORS: ContractErrors = {
+  '23505:': { status: 409, code: 'ACCOUNT_CONFLICT', message: 'An account or shop with those details already exists.' },
+  '42501:VBX_LOCKED': { status: 429, code: 'RATE_LIMITED', message: 'Too many attempts. Please wait before trying again.' },
+  '42501:VBX_FORBIDDEN': { status: 403, code: 'FORBIDDEN', message: 'This account cannot open a shop.' },
+  '23514:VBX_NOT_ELIGIBLE': { status: 409, code: 'ACCOUNT_CONFLICT', message: 'This account already has a shop or staff role.' },
+}
+const SUBMIT_VERIFICATION_ERRORS: ContractErrors = {
+  '42501:VBX_FORBIDDEN': { status: 403, code: 'FORBIDDEN', message: 'This shop cannot submit verification.' },
+  '22023:VBX_INVALID': { status: 422, code: 'VALIDATION_ERROR', field: 'data', message: 'Check your verification details.' },
+  'P0002:VBX_NOT_FOUND': { status: 404, code: 'NOT_FOUND', message: 'Verification not found' },
+  '55000:VBX_ALREADY_VERIFIED': { status: 409, code: 'CONFLICT', message: 'Your details are already verified. Contact support to change verified details.' },
+}
 import { refundVendorOrderService } from '../lib/refunds'
+import { isAllowedMediaUrl } from '../lib/media-check'
 
 // The updatedAt format this API returns (Date.toISOString), required on product updates.
 const API_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
@@ -37,23 +55,26 @@ export function sellerRoutes(r: Router) {
     } else if (user.role !== 'buyer') details.push({ field: 'email', message: 'This account already has a shop or staff role.' })
     if (details.length) invalid(details)
     const settings = await getSettings()
-    const out = await sql.begin(async (tx) => {
+    let newRefresh: string | undefined
+    const existingSid = user ? await currentSessionId(ctx) : undefined
+    // Redacted (R2 A1): a failing-row DETAIL here would contain the new password hash, so the raw error is never logged.
+    const out = await callContract('seller_application_error', SELLER_APPLICATION_ERRORS, () => sql.begin(async (tx) => {
       let userId = user?.id
-      if (!userId) { userId = uid('usr'); await tx`insert into users (id, email, password_hash, full_name) values (${userId}, ${e}, ${await hashPassword(password)}, ${String(fullName).trim()})` }
+      if (!userId) { userId = uid('usr'); const passwordHash=await hashPassword(password); await tx`insert into users(id,email,password_hash,full_name) values(${userId},${e},${passwordHash},${String(fullName).trim()})`; const [created]=await tx`select * from issue_verified_login(${userId},${passwordHash})`; newRefresh=created.refresh_token }
       const [{ n }] = await tx`select count(*)::int as n from shops where founding`
       const shopId = uid('shp')
       await tx`insert into shops (id, slug, owner_id, name, category, city, state, founding) values (${shopId}, ${slug}, ${userId}, ${name}, ${category}, ${String(city).trim()}, ${state}, ${n < settings.foundingQuota})`
       await tx`insert into verifications (shop_id) values (${shopId})`
       await tx`insert into payout_accounts (shop_id) values (${shopId})`
-      const [u] = await tx`update users set role = 'seller', shop_id = ${shopId} where id = ${userId} returning *`
+      await tx`select become_seller(${userId}, ${shopId})`
+      const [u] = await tx`select * from users where id = ${userId}`
       await audit(u.email, `Seller application: ${name}`, tx)
       return u
-    })
-    sendMail(out.email, 'Your VoxBazaar shop is being set up', mailLayout('Welcome, maker!', `<p>${name} is under review. Meanwhile, verify your identity, connect payouts and add products in <a href="${env.webUrl}/studio">My Shop Dashboard</a>.</p>`))
-    const mobile = ctx.body?.client === 'mobile'
-    const refreshToken = await issueRefresh(out.id)
-    if (!mobile) ctx.setCookie.push(cookie('vb_refresh', refreshToken, env.refreshTtlSec))
-    return { user: publicUser(out), accessToken: await signAccess(out.id), ...(mobile ? { refreshToken } : {}) }
+    }))
+    sendMail(out.email, ...mail.sellerWelcome(name))
+    if (newRefresh) return sessionResponse(ctx, out, newRefresh)
+    // An authenticated buyer keeps the same revocable session; native clients retain their stored refresh token.
+    return { user: publicUser(out), accessToken: await signAccess(out.id, existingSid!) }
   })
 
   r.get('/api/seller/dashboard', async (ctx) => {
@@ -126,8 +147,13 @@ export function sellerRoutes(r: Router) {
     if (!(await sql`select 1 from categories where slug = ${String(b.category || '')} and active`).length) details.push({ field: 'category', message: 'Choose a category' })
     if (!Number.isInteger(b.priceCents) || b.priceCents < 100 || b.priceCents > 10_000_000) details.push({ field: 'priceCents', message: 'Price must be between $1.00 and $100,000' })
     if (b.salePriceCents != null && (!Number.isInteger(b.salePriceCents) || b.salePriceCents >= b.priceCents || b.salePriceCents < 100)) details.push({ field: 'salePriceCents', message: 'Sale price must be lower than the regular price' })
-    const images = (Array.isArray(b.images) ? b.images : []).filter((x: unknown) => typeof x === 'string' && /^https?:\/\//.test(x)).slice(0, 8)
+    // Listing media must be our own uploads or on the MEDIA_URL_ALLOWLIST. A URL already on this listing stays allowed.
+    const mediaRules = { publicUrl: env.publicUrl, s3PublicBaseUrl: env.s3?.publicBaseUrl, allowlist: env.mediaUrlAllowlist }
+    const allowedMedia = (x: unknown) => isAllowedMediaUrl(x, mediaRules) || (!!base && (base.images || []).includes(x)) || (!!base && !!x && x === base.video_url)
+    const images = (Array.isArray(b.images) ? b.images : []).filter((x: unknown) => typeof x === 'string' && x.trim()).slice(0, 8)
     if (!images.length) details.push({ field: 'images', message: 'Add at least one photo' })
+    else if (!images.every(allowedMedia)) details.push({ field: 'images', message: 'Upload your photos to VoxBazaar; links to other sites can’t be used' })
+    if (b.videoUrl && !allowedMedia(b.videoUrl)) details.push({ field: 'videoUrl', message: 'Upload your video to VoxBazaar; links to other sites can’t be used' })
     let variants: { name: string; options: { label: string; priceCents?: number; stock?: number }[] } | null = null
     if (b.variants?.options?.length) {
       const opts = b.variants.options.filter((o: any) => String(o.label || '').trim()).map((o: any) => ({
@@ -180,11 +206,21 @@ export function sellerRoutes(r: Router) {
   r.put('/api/seller/products/:id', (ctx) => saveProduct(ctx, ctx.params.id))
   r.delete('/api/seller/products/:id', async (ctx) => {
     const { shop, user } = await requireSeller(ctx, 'listings')
-    const [hasOrders] = await sql`select 1 from vendor_orders where shop_id = ${shop.id} and items @> ${[{ productId: ctx.params.id }]}::jsonb limit 1`
-    if (hasOrders) { await sql`update products set status = 'draft' where id = ${ctx.params.id} and shop_id = ${shop.id}`; return { deleted: false, archived: true } }
-    await sql`delete from products where id = ${ctx.params.id} and shop_id = ${shop.id}`
-    await audit(user.email, `Product deleted: ${ctx.params.id}`)
-    return { deleted: true }
+    return sql.begin(async (tx) => {
+      // Serialize with staff moderation and checkout; the check and mutation share one row lock.
+      const [product] = await tx`select id, status from products where id = ${ctx.params.id} and shop_id = ${shop.id} for update`
+      if (!product) notFound('Product')
+      if (product.status === 'removed') fail(409, 'REMOVED', 'This listing was removed by VoxBazaar. Contact support to appeal.')
+      const [hasOrders] = await tx`select 1 from vendor_orders where shop_id = ${shop.id} and items @> ${[{ productId: ctx.params.id }]}::jsonb limit 1`
+      if (hasOrders) {
+        await tx`update products set status = 'draft', updated_at = now() where id = ${product.id} and shop_id = ${shop.id}`
+        await audit(user.email, `Product archived: ${product.id}`, tx)
+        return { deleted: false, archived: true }
+      }
+      await tx`delete from products where id = ${product.id} and shop_id = ${shop.id}`
+      await audit(user.email, `Product deleted: ${product.id}`, tx)
+      return { deleted: true }
+    })
   })
 
   r.get('/api/seller/orders', async (ctx) => {
@@ -203,7 +239,7 @@ export function sellerRoutes(r: Router) {
       if (!ref) notFound('Order')
       // The shop order is cancelled and its stock restored only once the buyer's refund is confirmed (lib/refunds.ts).
       const done = await refundVendorOrderService({ orderId: ref.order_id, vendorOrderId: ctx.params.id, shopId: shop.id, kind: 'seller_cancel', reason: 'Cancelled by seller', actor: user.email })
-      if (done.outcome === 'refunded' && done.buyerEmail) sendMail(done.buyerEmail, `Part of your order was cancelled`, mailLayout('Order cancelled', `<p>${shop.name} cancelled order ${done.vendorOrder.id}. We refunded ${formatCents(done.amountCents)} to your original payment method.</p>`))
+      if (done.outcome === 'refunded' && done.buyerEmail) sendMail(done.buyerEmail, ...mail.orderCancelled(shop.name, done.vendorOrder.id, done.amountCents))
       return toVendorOrder(done.vendorOrder)
     }
     const out = await sql.begin(async (tx) => {
@@ -228,8 +264,8 @@ export function sellerRoutes(r: Router) {
       return { row, before: vo, statusChanged: next !== vo.status }
     })
     const vo = out.row
-    if (out.statusChanged && status === 'shipped') sendMail(out.before.email, `Your order from ${shop.name} has shipped`, mailLayout('On its way!', `<p>${vo.carrier} tracking: <b>${vo.tracking}</b></p>`))
-    if (out.statusChanged && status === 'ready_for_pickup') sendMail(out.before.email, `Ready for pickup at ${shop.name}`, mailLayout('Ready for pickup', `<p>${shop.name} will message you a pickup time and place.</p>`))
+    if (out.statusChanged && status === 'shipped') sendMail(out.before.email, ...mail.shipped(shop.name, vo.carrier, vo.tracking))
+    if (out.statusChanged && status === 'ready_for_pickup') sendMail(out.before.email, ...mail.readyForPickup(shop.name))
     if (['delivered','picked_up'].includes(vo.status) && out.before.payment.provider === 'stripe') await processSellerTransfer(vo.id)
     return toVendorOrder(vo)
   })
@@ -268,15 +304,7 @@ export function sellerRoutes(r: Router) {
       await audit(user.email, 'Payout account marked active (local test mode, no Stripe)')
       return { url: null }
     }
-    const [p] = await sql`select * from payout_accounts where shop_id = ${shop.id}`
-    let account = p?.stripe_account_id
-    if (!account) {
-      const a = await stripe('/accounts', { type: 'express', country: 'US', email: user.email, business_profile: { name: shop.name, url: `${env.webUrl}/shop/${shop.slug}` }, capabilities: { transfers: { requested: true } }, metadata: { shop_id: shop.id } })
-      account = a.id
-      await sql`update payout_accounts set stripe_account_id = ${account}, status = 'onboarding' where shop_id = ${shop.id}`
-    }
-    const link = await stripe('/account_links', { account, type: 'account_onboarding', refresh_url: `${env.webUrl}/studio/payouts?refresh=1`, return_url: `${env.webUrl}/studio/payouts?return=1` })
-    return { url: link.url }
+    return startConnectOnboarding(shop.id,{id:user.id,email:user.email})
   })
 
   r.get('/api/seller/verification', async (ctx) => {
@@ -297,9 +325,11 @@ export function sellerRoutes(r: Router) {
     if (details.length) invalid(details)
     const data = { businessType: b.businessType, legalName: String(b.legalName).trim(), businessName: String(b.businessName || '').trim(), phone: String(b.phone).trim(),
       addressLine1: String(b.addressLine1).trim(), city: String(b.city).trim(), state: b.state, zip: String(b.zip).trim(), homeBased: !!b.homeBased, agreementAcceptedAt: new Date().toISOString() }
-    await sql`update verifications set status = 'submitted', data = ${data}, submitted_at = now() where shop_id = ${shop.id}`
+    // submit_verification (0008) checks ownership again and refuses to replace verified data.
+    const [v] = await callContract('submit_verification_error', SUBMIT_VERIFICATION_ERRORS,
+      () => sql`select verification_status from submit_verification(${user.id}::text, ${shop.id}::text, ${JSON.stringify(data)}::jsonb)`)
     await audit(user.email, `Verification submitted: ${shop.name}`)
-    return { status: 'submitted', submittedAt: new Date().toISOString(), businessType: data.businessType, legalName: data.legalName, businessName: data.businessName, phone: data.phone, city: data.city, state: data.state, homeBased: data.homeBased }
+    return { status: v.verification_status, submittedAt: new Date().toISOString(), businessType: data.businessType, legalName: data.legalName, businessName: data.businessName, phone: data.phone, city: data.city, state: data.state, homeBased: data.homeBased }
   })
 
   r.get('/api/seller/reviews', async (ctx) => {

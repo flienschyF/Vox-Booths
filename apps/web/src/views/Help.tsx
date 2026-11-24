@@ -4,10 +4,10 @@ import { Breadcrumbs } from '../components/Layout'
 import { href } from '../lib/router'
 
 // Policy summaries. Final wording must be reviewed by VoxBazaar's legal counsel before launch.
-const PAGES = {
+const PAGES: Record<string, { title: string; body: string[] }> = {
   'buyer-promise': { title: 'VoxBazaar Buyer Promise', body: [
     'Every shop on VoxBazaar follows marketplace-wide minimum standards for shipping, returns and refunds, on top of its own shop policies.',
-    'If your order does not arrive, arrives damaged, or is not as described, contact the maker from your order page. If you can’t resolve it together within 3 business days, open a case and our team will step in.',
+    'If your order does not arrive, arrives damaged, or is not as described, contact the maker from your order page. If you can’t resolve it together within 3 business days, email support@voxbazaar.com and our team will step in.',
     'Makers must ship within the processing time shown on the listing. If an order will be late, the maker must tell you and offer a new date or a full refund.',
     'Payments are processed by Stripe. VoxBazaar never sees or stores your card number.',
   ] },
@@ -22,7 +22,7 @@ const PAGES = {
     'Listings that break these rules are removed, and repeat violations can lead to shop suspension.',
   ] },
   'seller-policy': { title: 'Seller policy', body: [
-    'Sellers must be US-based at launch and complete identity verification before receiving payouts. High-volume sellers are verified as required by the INFORM Consumers Act.',
+    'Sellers must be US-based at launch and submit their identity and business details in My Shop Dashboard, which the VoxBazaar team reviews. These include the details the INFORM Consumers Act requires of high-volume sellers.',
     'Payouts are made through Stripe Connect to the seller’s verified bank account. VoxBazaar deducts its platform fee from each successful sale.',
     'Home-based sellers: your residential address is never displayed publicly. Buyers see your city and state only.',
     'Sellers must describe items accurately, ship within the stated processing time, and respond to buyer messages within 2 business days.',
@@ -34,7 +34,7 @@ const PAGES = {
   contact: { title: 'Contact', body: ['Questions about an order? Message the maker from your order page first. For anything else, email support@voxbazaar.com.'] },
 }
 
-export function HelpPage({ topic }) {
+export function HelpPage({ topic }: { topic: string }) {
   const page = PAGES[topic]
   if (!page) return <NotFound />
   return <div className="vb-container vb-page vb-legal vb-help">

@@ -66,6 +66,14 @@ export class MemoryPaymentStore implements PaymentStore {
   }
   async orderIdForVendor(id:string) { return this.data.vendors.get(id)?.order_id || null }
   async pendingRefundOrders(limit:number) { return [...this.data.orders.values()].filter(o=>o.payment?.pendingRefund).slice(0,limit).map(o=>o.id) }
+  async expiredReservations(limit:number, minutes:number, at:string) {
+    const number=(v:any)=>typeof v==='number'&&Number.isFinite(v)?v:0
+    return [...this.data.orders.values()].filter(o=>o.payment?.provider==='stripe'&&o.payment.status==='requires_payment'&&!o.payment.stockReleasedAt&&
+      !o.payment.reconciliationRequired&&!o.payment.refundReconciliationRequired&&number(o.payment.expiryNextAttemptAtMs)<=Date.parse(at))
+      .sort((a,b)=>(typeof a.payment.expiryLastAttemptAtMs==='number'?number(a.payment.expiryLastAttemptAtMs):new Date(a.created_at).getTime())-
+        (typeof b.payment.expiryLastAttemptAtMs==='number'?number(b.payment.expiryLastAttemptAtMs):new Date(b.created_at).getTime())||new Date(a.created_at).getTime()-new Date(b.created_at).getTime()||a.id.localeCompare(b.id))
+      .slice(0,limit).map(o=>o.id)
+  }
   async recoverable(limit:number) { return [...this.data.operations.values()].filter(o=>['pending','needs_reconciliation'].includes(o.state)||
     (o.state==='in_flight' && new Date(o.lease_expires_at || 0).getTime()<=this.clock)).slice(0,limit).map(o=>o.vendor_order_id) }
 }

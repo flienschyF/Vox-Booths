@@ -87,7 +87,7 @@ try {
   if($cleanupProcess.ExecutablePath -ne (Join-Path $bin 'postgres.exe') -or -not $cleanupProcess.CommandLine.Replace('/','\').ToLowerInvariant().Contains($data.Replace('/','\').ToLowerInvariant())){throw 'Refusing cleanup: executable/data ownership mismatch'}
   if((Get-FileHash -LiteralPath (Join-Path $bin 'pg_ctl.exe') -Algorithm SHA256).Hash.ToLowerInvariant() -ne $release.files.'pg_ctl.exe'){throw 'Refusing cleanup: binary changed'}
   $stop=Start-Process -FilePath (Join-Path $bin 'pg_ctl.exe') -ArgumentList @('-D',('"'+$data+'"'),'-m','fast','-w','stop') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $root 'stop.log') -RedirectStandardError (Join-Path $root 'stop-error.log')
-  if(-not $stop.WaitForExit(15000) -or (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid'))){throw 'Disposable PG17 cleanup failed'}
+  if(-not $stop.WaitForExit(60000) -or (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid'))){throw 'Disposable PG17 cleanup failed'}
  }
  if((@(& netstat.exe -ano | Where-Object {$_ -match ':5432\s+.*LISTENING'}) -join "`n") -ne $original){throw 'Existing PostgreSQL listener changed during testing'}
  if(@(& netstat.exe -ano | Where-Object {$_ -match ':55432\s+.*LISTENING'}).Count){throw 'Disposable PG17 listener remains'}

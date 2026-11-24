@@ -1,3 +1,4 @@
+import { stripeTestCredentialDigest } from '../src/lib/stripe-test-config'
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
 import { fileURLToPath } from 'node:url'
 
@@ -21,7 +22,8 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
   if (text === "p.status = 'published' and s.status = 'approved'") return { fragment: text }
   operations.push(text)
   let result: any[] = []
-  if (text.startsWith('select * from users where id =')) {
+  if (text.startsWith('select auth_session_active(')) { result = [{ active: values[1] === 'fixture-session' && values[0] === 'seller-fixture' }] }
+  else if (text.startsWith('select * from users where id =')) {
     result = values[0] === 'seller-fixture' ? [{ id: 'seller-fixture', email: 'seller@example.test', full_name: 'Test Maker', role: 'seller', staff_role: null, shop_id: 'shop-fixture', status: 'active' }] : []
   } else if (text.startsWith('select * from shops where id =')) {
     result = values[0] === 'shop-fixture' ? [{ id: 'shop-fixture', owner_id: 'seller-fixture', name: 'Test shop', status: 'approved' }] : []
@@ -53,7 +55,7 @@ const sql: any = (strings: TemplateStringsArray, ...values: any[]) => {
     result = [{ status: 'active', stripe_account_id: 'acct_mocked_test', shop_status: 'approved' }]
   } else if (text.startsWith('insert into orders')) {
     const [id, buyer_id, email, access_key, contact, address, items_cents, shipping_cents, tax_cents, total_cents, payment] = values
-    persistedOrders.set(id, { id, buyer_id, email, access_key, contact, address, items_cents, shipping_cents, tax_cents, total_cents, payment, created_at: '2026-11-02T00:00:00Z' })
+    persistedOrders.set(id, { id, buyer_id, email, access_key, contact, address, items_cents, shipping_cents, tax_cents, total_cents, payment, created_at: new Date().toISOString() })
   } else if (text.startsWith('insert into vendor_orders')) {
     const [id, order_id, shop_id, items, delivery, processing_days, subtotal_cents, shipping_cents, tax_cents, platform_fee_cents, payout_cents, status, history] = values
     persistedVendorOrders.push({ id, order_id, shop_id, items, delivery, processing_days, subtotal_cents, shipping_cents, tax_cents, platform_fee_cents, payout_cents, status, history })
@@ -94,13 +96,15 @@ const refundReply = (params: any): any => ({ id: 're_mocked_test', object: 'refu
 let onRefund = refundReply
 const stripe = mock(async (path: string, params: any, ..._rest: any[]) => {
   operations.push('STRIPE ' + path)
-  return path === '/refunds' ? onRefund(params) : { id: 'pi_mocked_test', client_secret: 'mocked-client-secret' }
+  return path === '/refunds' ? onRefund(params) : { id: 'pi_mocked_test', client_secret: 'mocked-client-secret', amount: params.amount, currency: params.currency, metadata: params.metadata, payment_method_types: params.allowed_payment_method_types || ['card'], livemode: false, status: 'requires_payment_method' }
 })
 const sendMail = mock(async () => {})
 const audit = mock(async () => {})
 const getSettings = mock(async () => ({ platformFeeRate: 0.05 }))
 const buildQuote = mock(async () => structuredClone(quote))
 const forbiddenExternal = mock(async () => { throw new Error('External calls are forbidden in payment unit tests') })
+Object.assign(config,{stripeTestPublishableKey:'pk_test_fixture',stripeTestAccountId:'acct_fixture'})
+Object.defineProperty(config,'stripeTestCredentialDigest',{get:()=>stripeTestCredentialDigest({stripeSecretKey:config.stripeSecretKey,stripeWebhookSecret:config.stripeWebhookSecret,stripeTestPublishableKey:'pk_test_fixture',stripeTestAccountId:'acct_fixture'})})
 mock.module('../src/lib/env', () => ({ env: config }))
 mock.module('../src/lib/db', () => ({ sql, uid: () => 'fixture-id', audit, getSettings, DEFAULT_SETTINGS: {}, j: (v: unknown) => v, textArray: (v: unknown) => v }))
 mock.module('../src/lib/quote', () => ({ buildQuote }))
@@ -157,7 +161,7 @@ describe('checkout fails closed before any side effects', () => {
   })
   test.each([
     { stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: '' },
-    { stripeSecretKey: '', stripeWebhookSecret: 'fixture-webhook' },
+    { stripeSecretKey: '', stripeWebhookSecret: 'whsec_fixture' },
     { stripeSecretKey: '   ', stripeWebhookSecret: '\t' },
   ])('partial or blank configuration never silently falls back: %p', async credentials => {
     Object.assign(config, credentials, { allowUnpaidTestOrders: true }); expectDisabled(await createOrder())
@@ -174,7 +178,7 @@ describe('checkout fails closed before any side effects', () => {
 
 describe('successful checkout contract stays stable', () => {
   test.each(['production', 'development', 'test'])('configured %s checkout requires payment and returns the Stripe DTO', async nodeEnv => {
-    Object.assign(config, { nodeEnv, stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: 'fixture-webhook', allowUnpaidTestOrders: true })
+    Object.assign(config, { nodeEnv, stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: 'whsec_fixture', allowUnpaidTestOrders: true })
     const r = await createOrder()
     expect(r.status).toBe(201); expect(Object.keys(r.payload.data).sort()).toEqual(['order', 'accessKey', 'payment'].sort())
     expect(r.payload.data.payment).toEqual({ mode: 'stripe', clientSecret: 'mocked-client-secret' })
@@ -183,7 +187,7 @@ describe('successful checkout contract stays stable', () => {
     expect(r.payload.data.order.vendorOrders).toHaveLength(1); expect(stock).toBe(4)
     expect(stripe).toHaveBeenCalledTimes(1); expect(stripe.mock.calls[0]?.[0]).toBe('/payment_intents')
     expect(stripe.mock.calls[0]?.[1].amount).toBe(1160); expect(sendMail).not.toHaveBeenCalled()
-    expect(JSON.stringify(r.payload)).not.toContain('sk_test_fixture'); expect(JSON.stringify(r.payload)).not.toContain('fixture-webhook')
+    expect(JSON.stringify(r.payload)).not.toContain('sk_test_fixture'); expect(JSON.stringify(r.payload)).not.toContain('whsec_fixture')
   })
   test.each(['development', 'test'])('explicit %s no-charge mode retains the existing none DTO', async nodeEnv => {
     Object.assign(config, { nodeEnv, allowUnpaidTestOrders: true })
@@ -214,7 +218,7 @@ describe('actual server environment parsing', () => {
 describe('seller fulfillment requires confirmed payment', () => {
   function fixture(payment: any, status = 'awaiting_shipment') {
     if (payment?.provider === 'stripe' && payment.status === 'paid') {
-      config.stripeSecretKey ||= 'sk_test_fixture'; config.stripeWebhookSecret ||= 'fixture-webhook'
+      config.stripeSecretKey ||= 'sk_test_fixture'; config.stripeWebhookSecret ||= 'whsec_fixture'
     }
     persistedOrders.set('order-fixture', { id: 'order-fixture', email: 'buyer@example.test', payment })
     persistedVendorOrders.length = 0
@@ -224,12 +228,12 @@ describe('seller fulfillment requires confirmed payment', () => {
   }
   async function patchOrder(patch: Record<string, unknown>, id = 'order-fixture-1') {
     const res = await handle(new Request('http://test/api/seller/orders/' + id, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await signAccess('seller-fixture') }, body: JSON.stringify(patch),
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await signAccess('seller-fixture', 'fixture-session') }, body: JSON.stringify(patch),
     }))
     return { status: res.status, payload: await res.json() as any }
   }
   test.each(['requires_payment', 'processing', 'failed', 'cancelled', 'unknown', 'missing'])('%s payment blocks all seller mutations and side effects', async state => {
-    Object.assign(config, { stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: 'fixture-webhook' })
+    Object.assign(config, { stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: 'whsec_fixture' })
     const actions = [
       { before: 'awaiting_shipment', patch: { status: 'shipped', carrier: 'USPS', tracking: 'test-tracking' } },
       { before: 'shipped', patch: { status: 'delivered' } },
@@ -276,7 +280,7 @@ describe('seller fulfillment requires confirmed payment', () => {
   test.each([
     ['shipped', 'delivered'], ['ready_for_pickup', 'picked_up'],
   ])('replaying %s -> %s sends only one seller transfer', async (before, after) => {
-    Object.assign(config, { stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: 'fixture-webhook' })
+    Object.assign(config, { stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: 'whsec_fixture' })
     fixture({ status: 'paid', provider: 'stripe', chargeId: 'ch_mocked_test' }, before)
     for (let i = 0; i < 3; i++) {
       const r = await patchOrder({ status: after })
@@ -288,20 +292,20 @@ describe('seller fulfillment requires confirmed payment', () => {
     expect(persistedVendorOrders[0].history).toHaveLength(1)
   })
   test('simultaneous completion replays send one transfer with a modeled row lock', async () => {
-    Object.assign(config, { stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: 'fixture-webhook' })
+    Object.assign(config, { stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: 'whsec_fixture' })
     fixture({ status: 'paid', provider: 'stripe', chargeId: 'ch_mocked_test' }, 'shipped')
     const replies = await Promise.all([patchOrder({ status: 'delivered' }), patchOrder({ status: 'delivered' }), patchOrder({ status: 'delivered' })])
     expect(replies.map(r => r.status)).toEqual([200, 200, 200])
     expect(stripe).toHaveBeenCalledTimes(1); expect(persistedVendorOrders[0].history).toHaveLength(1)
   })
   test('an already-completed legacy order does not trigger a new transfer on replay', async () => {
-    Object.assign(config, { stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: 'fixture-webhook' })
+    Object.assign(config, { stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: 'whsec_fixture' })
     fixture({ status: 'paid', provider: 'stripe', chargeId: 'ch_mocked_test' }, 'delivered')
     expect((await patchOrder({ status: 'delivered' })).status).toBe(200)
     expect(stripe).not.toHaveBeenCalled(); expect(persistedVendorOrders[0].history).toEqual([])
   })
   test('tracking edits on a completed order do not create a transfer', async () => {
-    Object.assign(config, { stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: 'fixture-webhook' })
+    Object.assign(config, { stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: 'whsec_fixture' })
     fixture({ status: 'paid', provider: 'stripe', chargeId: 'ch_mocked_test' }, 'delivered')
     const r = await patchOrder({ tracking: 'updated-tracking' })
     expect(r.status).toBe(200); expect(r.payload.data.tracking).toBe('updated-tracking'); expect(stripe).not.toHaveBeenCalled()
@@ -314,7 +318,7 @@ describe('seller fulfillment requires confirmed payment', () => {
     expect(sendMail).not.toHaveBeenCalled(); expect(stripe).not.toHaveBeenCalled()
   })
   test('a repeated cancellation does not issue another refund or stock release', async () => {
-    Object.assign(config, { stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: 'fixture-webhook' })
+    Object.assign(config, { stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: 'whsec_fixture' })
     fixture({ status: 'paid', provider: 'stripe', intentId: 'pi_mocked_test' }, 'cancelled')
     expect((await patchOrder({ status: 'cancelled' })).status).toBe(200)
     expect(stripe).not.toHaveBeenCalled(); expect(sendMail).not.toHaveBeenCalled(); expect(stock).toBe(5)
@@ -323,7 +327,7 @@ describe('seller fulfillment requires confirmed payment', () => {
 
   describe('seller cancellation commits only after the refund is confirmed', () => {
     const paidByCard = () => {
-      Object.assign(config, { stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: 'fixture-webhook' })
+      Object.assign(config, { stripeSecretKey: 'sk_test_fixture', stripeWebhookSecret: 'whsec_fixture' })
       fixture({ status: 'paid', provider: 'stripe', intentId: 'pi_mocked_test', chargeId: 'ch_mocked_test' })
     }
     const at = (marker: string) => operations.findIndex(q => q.startsWith(marker))
@@ -381,7 +385,7 @@ describe('seller fulfillment requires confirmed payment', () => {
   })
 
   test('real-payment fulfillment stays disabled until migration activation', async () => {
-    Object.assign(config,{stripeSecretKey:'sk_test_fixture',stripeWebhookSecret:'fixture-webhook',paymentSafetyEnabled:false})
+    Object.assign(config,{stripeSecretKey:'sk_test_fixture',stripeWebhookSecret:'whsec_fixture',paymentSafetyEnabled:false})
     fixture({status:'paid',provider:'stripe',chargeId:'ch_mocked_test'})
     const r=await patchOrder({status:'shipped',carrier:'USPS',tracking:'test-tracking'})
     expect(r.status).toBe(503);expect(r.payload.error.code).toBe('PAYMENT_SAFETY_DISABLED')

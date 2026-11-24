@@ -1,10 +1,12 @@
 // Minimal web-standard router (Request → Response). No framework dependency.
 import { env } from './env'
 
+/** `reason` is an optional machine-readable cause for clients (additive to the `{ field, message }` contract). */
+export type ErrorDetail = { field: string; message: string; reason?: string }
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string, public details?: { field: string; message: string }[]) { super(message) }
+  constructor(public status: number, public code: string, message: string, public details?: ErrorDetail[]) { super(message) }
 }
-export const fail = (status: number, code: string, message: string, details?: { field: string; message: string }[]): never => { throw new ApiError(status, code, message, details) }
+export const fail = (status: number, code: string, message: string, details?: ErrorDetail[]): never => { throw new ApiError(status, code, message, details) }
 export const invalid = (details: { field: string; message: string }[]): never => fail(422, 'VALIDATION_ERROR', 'Please check the highlighted fields.', details)
 export const notFound = (what = 'Resource'): never => fail(404, 'NOT_FOUND', `${what} not found`)
 
@@ -17,6 +19,8 @@ export interface Ctx {
   ip: string
   cookies: Record<string, string>
   setCookie: string[]
+  /** Set when the response carries a one-time credential: answered with `Cache-Control: no-store`. */
+  noStore?: boolean
 }
 type Handler = (ctx: Ctx) => Promise<unknown> | unknown
 interface Route { method: string; parts: string[]; handler: Handler }
@@ -51,14 +55,23 @@ export class Router {
 export const parseCookies = (h: string | null) =>
   Object.fromEntries((h || '').split(';').map((c) => c.trim()).filter(Boolean).map((c) => { const i = c.indexOf('='); return [c.slice(0, i), decodeURIComponent(c.slice(i + 1))] }))
 
-export const cookie = (name: string, value: string, maxAgeSec: number) =>
-  `${name}=${encodeURIComponent(value)}; Path=/api/auth; HttpOnly; SameSite=${env.cookieSameSite}; Max-Age=${maxAgeSec}${env.cookieSecure ? '; Secure' : ''}`
+export const cookie = (name: string, value: string, maxAgeSec: number, path: '/api/auth' | '/api/admin' = '/api/auth') =>
+  `${name}=${encodeURIComponent(value)}; Path=${path}; HttpOnly; SameSite=${env.cookieSameSite}; Max-Age=${maxAgeSec}${env.cookieSecure ? '; Secure' : ''}`
+
+/** Cookie sessions need a trusted browser origin; CORS alone cannot prevent a simple POST mutation. */
+export function requireCookieOrigin(ctx: Ctx) {
+  const origin = ctx.req.headers.get('origin')
+  let webOrigin: string | undefined
+  try { webOrigin = new URL(env.webUrl).origin } catch { /* Invalid configuration cannot grant trust. */ }
+  if (!origin || origin === 'null' || ![ctx.url.origin, webOrigin, ...env.corsOrigins].includes(origin))
+    fail(403, 'CSRF_ORIGIN_REJECTED', 'This session request must come from a trusted VoxBazaar site.')
+}
 
 // Credentials are always allowed, so only exact configured origins are reflected (env.ts rejects '*').
 export function corsHeaders(origin: string | null): Record<string, string> {
   const allowed = origin && env.corsOrigins.includes(origin)
   return allowed
-    ? { 'Access-Control-Allow-Origin': origin!, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', Vary: 'Origin' }
+    ? { 'Access-Control-Allow-Origin': origin!, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, Idempotency-Key', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', Vary: 'Origin' }
     : {}
 }
 

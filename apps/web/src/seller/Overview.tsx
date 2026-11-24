@@ -42,7 +42,7 @@ function OverviewView({ d, welcome }: { d: any; welcome: boolean }) {
   const boothUrl = `${config.siteUrl.replace(/^https?:\/\//, '')}${boothPath}`
   const steps = [
     { done: !!shop.story && !!shop.logo, label: 'Personalize your booth', detail: 'Add your logo, cover photo and story.', url: '/studio/booth' },
-    { done: ['verified', 'submitted'].includes(d.verification?.status), label: 'Verify your identity', detail: 'Required before payouts.', url: '/studio/verification' },
+    { done: ['verified', 'submitted'].includes(d.verification?.status), label: 'Verify your identity', detail: 'Our team reviews your details.', url: '/studio/verification' },
     { done: d.payouts?.status === 'active', label: 'Connect payouts', detail: 'Stripe sends your earnings to your bank.', url: '/studio/payouts' },
     { done: stats.published > 0, label: 'Publish your first product', detail: 'Photos, price and shipping details.', url: '/studio/products/new' },
   ]

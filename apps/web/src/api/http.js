@@ -1,8 +1,8 @@
 // Remote implementation of the VoxBazaar API contract (see docs/API_CONTRACT.md).
 // The local adapter in ./local implements exactly the same functions.
-import { http, refreshSession, tokenStore } from './client'
+import { http, refreshSession, tokenStore, beginAuthentication, acceptAuthentication, logoutSession } from './client'
 
-const withToken = (data) => { if (data?.accessToken) tokenStore.set(data.accessToken); return data }
+const authenticate = async (path, body) => { const ticket = beginAuthentication(); const data = await http.post(path, body, { auth: false }); acceptAuthentication(data, ticket); return data.user }
 
 export const httpApi = {
   mode: 'remote',
@@ -13,10 +13,9 @@ export const httpApi = {
       try { return (await refreshSession()) ? await http.get('/api/auth/me') : null }
       catch { return null }
     },
-    login: (body) => http.post('/api/auth/login', body, { auth: false }).then(withToken).then((d) => d.user),
-    register: (body) => http.post('/api/auth/register', body, { auth: false }).then(withToken).then((d) => d.user),
-    logout: () => http.post('/api/auth/logout').finally(() => tokenStore.set(null)),
-    requestPasswordReset: (email) => http.post('/api/auth/password-reset', { email }, { auth: false }),
+    login: (body) => authenticate('/api/auth/login', body),
+    register: (body) => authenticate('/api/auth/register', body),
+    logout: () => logoutSession(),
     confirmPasswordReset: (body) => http.post('/api/auth/password-reset/confirm', body, { auth: false }),
   },
   catalog: {
@@ -31,8 +30,13 @@ export const httpApi = {
     quote: (body) => http.post('/api/checkout/quote', body),
   },
   orders: {
-    create: (body) => http.post('/api/orders', body),
+    create: (body, idempotencyKey, recoveryOnly = false) => http.post('/api/orders', body, {
+      query: recoveryOnly ? { recover: '1' } : undefined,
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+      signal: AbortSignal.timeout(30_000),
+    }),
     get: (id, key) => http.get('/api/orders/' + encodeURIComponent(id), { query: { key } }),
+    resume: (id, key) => http.post(`/api/orders/${encodeURIComponent(id)}/payment`, { key }, { signal: AbortSignal.timeout(30_000) }),
     list: () => http.get('/api/orders'),
   },
   reviews: {
@@ -79,6 +83,8 @@ export const httpApi = {
     users: (query) => http.get('/api/admin/users', { query }),
     updateUser: (id, body) => http.patch('/api/admin/users/' + id, body),
     addStaff: (body) => http.post('/api/admin/staff', body),
+    mfaBegin: (body) => http.post('/api/admin/mfa/begin', body),
+    mfaConfirm: (body) => http.post('/api/admin/mfa/confirm', body),
     categories: () => http.get('/api/admin/categories'),
     addCategory: (body) => http.post('/api/admin/categories', body),
     updateCategory: (slug, body) => http.patch('/api/admin/categories/' + slug, body),

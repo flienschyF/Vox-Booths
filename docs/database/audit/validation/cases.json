@@ -1,0 +1,261 @@
+[
+ {
+  "id": "S01",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "permission denied",
+  "description": "vb_app cannot create tables in voxbazaar"
+ },
+ {
+  "id": "S02",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "permission denied",
+  "description": "vb_app cannot create tables in public"
+ },
+ {
+  "id": "S03",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "permission denied",
+  "description": "vb_app cannot TRUNCATE"
+ },
+ {
+  "id": "S04",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "permission denied",
+  "description": "vb_app cannot change order totals after insert"
+ },
+ {
+  "id": "S05",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "permission denied",
+  "description": "vb_app cannot change vendor order items or payout"
+ },
+ {
+  "id": "S06",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "permission denied",
+  "description": "vb_app cannot write order_items directly"
+ },
+ {
+  "id": "S07",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "permission denied",
+  "description": "vb_app cannot write status history directly"
+ },
+ {
+  "id": "S08",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "permission denied",
+  "description": "vb_app cannot delete orders"
+ },
+ {
+  "id": "S09",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "permission denied",
+  "description": "vb_app cannot update or delete refunds"
+ },
+ {
+  "id": "S10",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "permission denied",
+  "description": "vb_app cannot alter migration history"
+ },
+ {
+  "id": "S11",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "permission denied",
+  "description": "vb_app cannot rewrite the audit log"
+ },
+ {
+  "id": "S12",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "permission denied",
+  "description": "vb_app cannot call SECURITY DEFINER internals"
+ },
+ {
+  "id": "S13",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "permission denied",
+  "description": "vb_app cannot assume vb_owner"
+ },
+ {
+  "id": "S14",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "permission denied",
+  "description": "vb_app cannot change users.role (AUD-01 closed by 0010; until 0010 this succeeded)"
+ },
+ {
+  "id": "S15",
+  "role": "vb_migrator",
+  "expect": "ok",
+  "fragment": "",
+  "description": "nobody can use vb_mailer: only an ADMIN-only edge of the named bootstrap operator (0009 rule)"
+ },
+ {
+  "id": "S16",
+  "role": "supabase_admin",
+  "expect": "error",
+  "fragment": "vb_mailer is usable by",
+  "description": "a SET membership in vb_mailer (any role) is refused by the 0009 rule"
+ },
+ {
+  "id": "S17",
+  "role": "supabase_admin",
+  "expect": "error",
+  "fragment": "vb_mailer is usable by",
+  "description": "an ADMIN-only membership in vb_mailer held by another role than the named operator is refused"
+ },
+ {
+  "id": "S18",
+  "role": "vb_app",
+  "expect": "ok",
+  "fragment": "",
+  "description": "no function in schema voxbazaar is executable by PUBLIC (owner review of PR #84)"
+ },
+ {
+  "id": "S19",
+  "role": "supabase_admin",
+  "expect": "error",
+  "fragment": "executable by PUBLIC",
+  "description": "control for S18: a function granted to PUBLIC is reported"
+ },
+ {
+  "id": "I01",
+  "role": "vb_app",
+  "expect": "ok",
+  "fragment": "",
+  "description": "Valid single-shop checkout commits; order_items and history are derived"
+ },
+ {
+  "id": "I02",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "VBX_ORDER_TOTAL_MISMATCH",
+  "description": "Order totals must equal the sum of its vendor orders (checked at commit)"
+ },
+ {
+  "id": "I03",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "VBX_ORDER_TOTAL_MISMATCH",
+  "description": "An order without vendor orders is rejected at commit"
+ },
+ {
+  "id": "I04",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "VBX_SUBTOTAL_MISMATCH",
+  "description": "Vendor subtotal must equal its item lines"
+ },
+ {
+  "id": "I05",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "VBX_INVALID_ITEMS",
+  "description": "A line for another shop's product is rejected"
+ },
+ {
+  "id": "I06",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "vendor_order_totals_valid",
+  "description": "Payout must equal subtotal + shipping - fee"
+ },
+ {
+  "id": "I07",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "orders_total_matches",
+  "description": "Order total must equal items + shipping + tax"
+ },
+ {
+  "id": "I08",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "orders_payment_shape",
+  "description": "Payment provider \"none\" must be paid"
+ },
+ {
+  "id": "I09",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "vendor_orders_status_matches_delivery",
+  "description": "Status must match delivery method"
+ },
+ {
+  "id": "I10",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "VBX_INVALID_TRANSITION",
+  "description": "Illegal status transition is rejected"
+ },
+ {
+  "id": "I11",
+  "role": "vb_app",
+  "expect": "ok",
+  "fragment": "",
+  "description": "Legal transitions are recorded with the actor from vbx.* settings"
+ },
+ {
+  "id": "I12",
+  "role": "vb_app",
+  "expect": "ok",
+  "fragment": "",
+  "description": "Partial refund within the paid amount is accepted"
+ },
+ {
+  "id": "I13",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "VBX_REFUND_EXCEEDS_TOTAL",
+  "description": "Refunds can never exceed what was paid for the vendor order"
+ },
+ {
+  "id": "I14",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "VBX_REFUND_ORDER_MISMATCH",
+  "description": "A refund must belong to the vendor order's parent order"
+ },
+ {
+  "id": "I15",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "products_stock_nonnegative",
+  "description": "Stock can never go below zero"
+ },
+ {
+  "id": "I16",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "order_items_product_id_fkey",
+  "description": "A sold product cannot be deleted (order lines keep it)"
+ },
+ {
+  "id": "I17",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "orders_stripe_intent_unique",
+  "description": "One Stripe PaymentIntent maps to one order"
+ },
+ {
+  "id": "I18",
+  "role": "vb_app",
+  "expect": "error",
+  "fragment": "vendor_order_one_shop",
+  "description": "One vendor order per shop per order"
+ }
+]

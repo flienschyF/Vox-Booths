@@ -45,3 +45,58 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  # Scans only what this change adds, so findings already in the history (listed in the PR that added this job) do not
+  # block. Lines added by the PR or push are piped to a pinned, checksum-verified gitleaks; values are redacted.
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks 8.30.1 (pinned, checksum verified)
+        run: |
+          curl -sSfL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks && rm gitleaks.tar.gz
+      - name: Scan the lines this change adds
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then range="$(git merge-base "$PR_BASE" "$PR_HEAD")..$PR_HEAD"
+          elif [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then range="$PUSH_BEFORE..$PUSH_AFTER"
+          else range="$PUSH_AFTER~1..$PUSH_AFTER"; fi
+          echo "Scanning lines added in $range"
+          git diff --no-color --unified=0 "$range" | grep -E '^\+' | grep -vE '^\+\+\+ ' > added.txt || true
+          echo "$(wc -l < added.txt) added lines"
+          ./gitleaks stdin --redact --no-banner --exit-code 1 < added.txt
+
+  # Mock-backed browser tests (apps/web/tests/e2e) against the e2e production build and headless Chrome.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VB_OFFLINE_BROWSER: '1'
+      VB_CHROME_PATH: /usr/bin/google-chrome
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @voxbazaar/web build:e2e
+      - name: Browser tests (a suite skipped for a missing prerequisite fails the job)
+        run: |
+          set -o pipefail
+          pnpm --filter @voxbazaar/web test:e2e 2>&1 | tee e2e.log
+          if grep -E '# (playwright-core is not available|no production build|not an e2e build|the build proxies|fixture API could not listen|could not start the local web fixture)' e2e.log; then
+            echo "::error::An e2e suite was skipped because a prerequisite is missing"; exit 1
+          fi

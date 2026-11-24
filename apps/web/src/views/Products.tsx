@@ -1,17 +1,18 @@
 'use client'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react'
 import { US_STATES } from '@voxbazaar/shared'
 import { api } from '../api'
 import { useResource } from '../lib/useResource'
 import { ProductCard, ProductGrid } from '../components/Cards'
-import { EmptyState, ErrorState } from '../components/ui'
+import { EmptyState, ErrorState, FieldError } from '../components/ui'
 import { href, navigate, withQuery } from '../lib/router'
+import { centsToInput, parseDollars, priceLabel, readCents } from '../lib/priceFilter'
 
 const STATES = US_STATES as Record<string, string>
 const PAGE_SIZE = 24
-// Facets the API already supports (GET /api/products?tags=…). Price and rating filters
-// need API support first (decision 10) and are deliberately not shown.
+// Facets the API supports (GET /api/products?tags=…). Price is a separate range filter below; rating filters need API
+// support first (decision 10) and are deliberately not shown.
 const GROUPS: { title: string; options: [string, string][] }[] = [
   { title: 'Item type', options: [['personalized', 'Personalizable'], ['made-to-order', 'Made to order'], ['vintage', 'Vintage']] },
   { title: 'Delivery', options: [['free-shipping', 'Free shipping'], ['pickup', 'Local pickup']] },
@@ -20,7 +21,7 @@ const GROUPS: { title: string; options: [string, string][] }[] = [
 const TAG_LABEL = Object.fromEntries(GROUPS.flatMap((g) => g.options))
 const SORTS: [string, string][] = [['newest', 'Newest'], ['rating', 'Top rated'], ['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low']]
 
-interface Filters { q: string; category: string; state: string; tags: string[]; sort: string; page: number }
+interface Filters { q: string; category: string; state: string; tags: string[]; sort: string; page: number; minPriceCents?: number; maxPriceCents?: number }
 type SetFilters = (patch: Partial<Filters>) => void
 
 function FilterPanel({ filters, set, categories, idPrefix }: { filters: Filters; set: SetFilters; categories: any[]; idPrefix: string }) {
@@ -41,6 +42,7 @@ function FilterPanel({ filters, set, categories, idPrefix }: { filters: Filters;
         <input type="checkbox" checked={filters.tags.includes(id)} onChange={() => toggle(id)} className="size-[18px] shrink-0 accent-vb-blue" />{label}
       </label>)}
     </fieldset>)}
+    <PriceFilter filters={filters} set={set} idPrefix={idPrefix} legend={legend} />
     <div>
       <label htmlFor={idPrefix + '-state'} className={legend + ' block'}>Ships from</label>
       <select id={idPrefix + '-state'} value={filters.state} onChange={(e) => set({ state: e.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-outline bg-white px-2.5 text-[15px] text-ink lg:text-sm">
@@ -49,6 +51,30 @@ function FilterPanel({ filters, set, categories, idPrefix }: { filters: Filters;
       </select>
     </div>
   </div>
+}
+
+// Dollars in the inputs; integer cents in the URL and the API.
+function PriceFilter({ filters, set, idPrefix, legend }: { filters: Filters; set: SetFilters; idPrefix: string; legend: string }) {
+  const [min, setMin] = useState(centsToInput(filters.minPriceCents)), [max, setMax] = useState(centsToInput(filters.maxPriceCents)), [error, setError] = useState('')
+  useEffect(() => { setMin(centsToInput(filters.minPriceCents)); setMax(centsToInput(filters.maxPriceCents)); setError('') }, [filters.minPriceCents, filters.maxPriceCents])
+  const apply = (e: FormEvent) => {
+    e.preventDefault()
+    const lo = parseDollars(min), hi = parseDollars(max)
+    if (lo === undefined || hi === undefined) return setError('Enter amounts like 25 or 25.50, up to $100,000.')
+    if (lo != null && hi != null && lo > hi) return setError('The maximum must be at least the minimum.')
+    setError(''); set({ minPriceCents: lo ?? undefined, maxPriceCents: hi ?? undefined })
+  }
+  const input = 'mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-outline bg-white px-2.5 text-[15px] text-ink'
+  return <form onSubmit={apply} noValidate aria-labelledby={idPrefix + '-price'} className="m-0">
+    <p id={idPrefix + '-price'} className={legend}>Price</p>
+    <div className="flex items-end gap-2">
+      <label className="min-w-0 flex-1 text-[13px] text-muted">Min ($)<input id={idPrefix + '-price-min'} inputMode="decimal" placeholder="0" value={min} onChange={(e) => setMin(e.target.value)} aria-invalid={!!error} className={input} /></label>
+      <span aria-hidden="true" className="pb-3 text-muted">–</span>
+      <label className="min-w-0 flex-1 text-[13px] text-muted">Max ($)<input id={idPrefix + '-price-max'} inputMode="decimal" placeholder="Any" value={max} onChange={(e) => setMax(e.target.value)} aria-invalid={!!error} className={input} /></label>
+    </div>
+    <FieldError message={error} />
+    <button type="submit" className="vbx-btn-outline mt-2 min-h-11 w-full">Apply price</button>
+  </form>
 }
 
 function FilterSheet({ open, onClose, total, children }: { open: boolean; onClose: () => void; total: number | null; children: ReactNode }) {
@@ -97,6 +123,7 @@ export function Products({ params }: { params: URLSearchParams }) {
   const filters: Filters = {
     q: params.get('q') || '', category: params.get('category') || '', state: params.get('state') || '',
     tags: (params.get('tags') || '').split(',').filter(Boolean), sort: params.get('sort') || 'newest', page: Math.max(1, Number(params.get('page')) || 1),
+    minPriceCents: readCents(params.get('minPriceCents')), maxPriceCents: readCents(params.get('maxPriceCents')),
   }
   const [sheet, setSheet] = useState(false)
   // Any filter change returns to page 1; page links are real <a> elements (see Pagination).
@@ -115,6 +142,7 @@ export function Products({ params }: { params: URLSearchParams }) {
     ...(catName ? [{ key: 'cat', label: catName, clear: { category: '' } }] : []),
     ...filters.tags.map((t) => ({ key: t, label: TAG_LABEL[t] || t, clear: { tags: filters.tags.filter((x) => x !== t) } })),
     ...(filters.state ? [{ key: 'state', label: `Ships from ${STATES[filters.state]}`, clear: { state: '' } }] : []),
+    ...(filters.minPriceCents != null || filters.maxPriceCents != null ? [{ key: 'price', label: priceLabel(filters.minPriceCents, filters.maxPriceCents), clear: { minPriceCents: undefined, maxPriceCents: undefined } }] : []),
   ]
   const filterCount = active.filter((a) => a.key !== 'q').length
 

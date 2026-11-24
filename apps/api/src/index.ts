@@ -1,4 +1,5 @@
-import { Router, ApiError, json, corsHeaders, parseCookies, type Ctx } from './lib/http'
+import {assertAuthSchema} from './lib/auth'
+import { Router, ApiError, fail, json, corsHeaders, parseCookies, type Ctx } from './lib/http'
 import { env } from './lib/env'
 import { authRoutes } from './routes/auth'
 import { catalogRoutes } from './routes/catalog'
@@ -6,24 +7,32 @@ import { orderRoutes } from './routes/orders'
 import { sellerRoutes } from './routes/seller'
 import { adminRoutes } from './routes/admin'
 import { miscRoutes } from './routes/misc'
+import { logUnhandledError } from './lib/error-log'
+import { clientIp } from './lib/client-ip'
+import { sharedDatabaseError } from './lib/database-errors'
+import { listenPlan, startApi } from './lib/listen'
 
 export const router = new Router()
 for (const register of [authRoutes, catalogRoutes, orderRoutes, sellerRoutes, adminRoutes, miscRoutes]) register(router)
 
 export async function handle(req: Request, server?: { requestIP(r: Request): { address: string } | null }): Promise<Response> {
   const url = new URL(req.url)
-  const cors = corsHeaders(req.headers.get('origin'))
+  // Staff MFA enrollment carries credentials: no response on these paths may be cached, errors included.
+  const cors = { ...corsHeaders(req.headers.get('origin')), ...(url.pathname.startsWith('/api/admin/mfa/') ? { 'Cache-Control': 'no-store' } : {}) }
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
-  const hit = router.match(req.method, url.pathname)
-  if (!hit) return json(404, { error: { code: 'NOT_FOUND', message: 'Route not found' } }, cors)
-  if (hit === 'method') return json(405, { error: { code: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' } }, cors)
-  const ctx: Ctx = { req, url, params: hit.params, query: url.searchParams, body: undefined, ip: server?.requestIP(req)?.address || req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local', cookies: parseCookies(req.headers.get('cookie')), setCookie: [] }
   try {
+    const hit = router.match(req.method, url.pathname)
+    if (!hit) return json(404, { error: { code: 'NOT_FOUND', message: 'Route not found' } }, cors)
+    if (hit === 'method') return json(405, { error: { code: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' } }, cors)
+    const ctx: Ctx = { req, url, params: hit.params, query: url.searchParams, body: undefined, ip: clientIp(req, server?.requestIP(req)?.address, env.trustedProxyHops), cookies: parseCookies(req.headers.get('cookie')), setCookie: [] }
     if (!['GET', 'HEAD'].includes(req.method)) {
-      const type = req.headers.get('content-type') || ''
+      // Compare the media type, not a substring in attacker-controlled parameters.
+      const type = (req.headers.get('content-type') || '').split(';', 1)[0].trim().toLowerCase()
+      if (['/api/auth/logout', '/api/auth/refresh'].includes(url.pathname) && type && type !== 'application/json')
+        fail(415, 'UNSUPPORTED_MEDIA_TYPE', 'Session requests must use application/json or an empty body.')
       if (url.pathname === '/api/webhooks/stripe') ctx.body = await req.text()
-      else if (type.includes('multipart/form-data')) ctx.body = await req.formData()
-      else if (type.includes('application/json')) { const t = await req.text(); ctx.body = t ? JSON.parse(t) : {} }
+      else if (type === 'multipart/form-data') ctx.body = await req.formData()
+      else if (type === 'application/json') { const t = await req.text(); ctx.body = t ? JSON.parse(t) : {} }
       else ctx.body = {}
     }
     const result: any = await hit.handler(ctx)
@@ -31,17 +40,24 @@ export async function handle(req: Request, server?: { requestIP(r: Request): { a
     const headers = new Headers(cors)
     for (const c of ctx.setCookie) headers.append('Set-Cookie', c)
     headers.set('Content-Type', 'application/json; charset=utf-8')
+    if (ctx.noStore) headers.set('Cache-Control', 'no-store')
     const payload = result?.__envelope ? { data: result.data, meta: result.meta } : { data: result }
     return new Response(JSON.stringify(payload), { status: req.method === 'POST' && !url.pathname.startsWith('/api/auth') && !url.pathname.startsWith('/api/checkout') ? 201 : 200, headers })
   } catch (e: any) {
+    if (e instanceof URIError) return json(400, { error: { code: 'BAD_ENCODING', message: 'Invalid request encoding' } }, cors)
     if (e instanceof SyntaxError) return json(400, { error: { code: 'BAD_JSON', message: 'Invalid JSON body' } }, cors)
     if (e instanceof ApiError) return json(e.status, { error: { code: e.code, message: e.message, ...(e.details ? { details: e.details } : {}) } }, cors)
-    console.error(`[error] ${req.method} ${url.pathname}`, e)
+    logUnhandledError(req.method, url.pathname, e)
+    const shared = sharedDatabaseError(e)
+    if (shared) return json(shared.status, { error: { code: shared.code, message: shared.message } }, cors)
     return json(500, { error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' } }, cors)
   }
 }
 
 if (import.meta.main) {
-  const server = Bun.serve({ port: env.port, maxRequestBodySize: 110 * 1024 * 1024, fetch: (req, srv) => handle(req, srv) })
-  console.log(`VoxBazaar API listening on ${server.url}`)
+  // Loopback only in local development; API_HOST is required elsewhere (src/lib/listen.ts). Checked before the database.
+  const plan = listenPlan(process.env)
+  await assertAuthSchema()
+  const servers = startApi(plan, { port: env.port, maxRequestBodySize: 110 * 1024 * 1024, fetch: (req: Request, srv: any) => handle(req, srv) })
+  for (const server of servers) console.log(`VoxBazaar API listening on ${server.url}`)
 }

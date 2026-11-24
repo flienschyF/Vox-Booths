@@ -1,0 +1,490 @@
+{
+  "date": "2026-11-10",
+  "decision": "GO for independent local review; activation not authorized",
+  "branch": "feature/mvp-browser-acceptance",
+  "head": "cdcbd0057fec59f9148e3ff96c0c5cd6d78daecf",
+  "approvedCommittedSourceDigest": "85b8cac78218513c472d117686af5d72a36fcad9eee71243c24a45a32ea040c6",
+  "testedSnapshotDigest": "311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406",
+  "metadataGeneratedAfterExecution": true,
+  "manifest": [
+    {
+      "file": "apps/api/test/mvp-server.ts",
+      "sha256": "80ed91b6fb582961caedd72b898ec18c22ddaee596d2bb8db58bcf39cd78baf9",
+      "tested": true
+    },
+    {
+      "file": "docs/MVP_PHASE3_BROWSER_ACCEPTANCE.md",
+      "sha256": "e02bb5ed8761fe34b4931dd30d9d5e8fa234bcd8fff5ee9371ae0ccb1196e684",
+      "tested": false
+    },
+    {
+      "file": "docs/evidence/MVP_PHASE3_SOURCE.json",
+      "sha256": "bb0f7191c5da86168e40c3455ce01a87184745ba2871fac0dd5d2531e256c621",
+      "tested": false
+    },
+    {
+      "file": "scripts/mvp-browser-workflows.mjs",
+      "sha256": "b14aaa898ef42024e3bafbf868afece81f3b8ba64b70537db2e45914ce96e9f5",
+      "tested": true
+    },
+    {
+      "file": "scripts/mvp-real-backend-runner.mjs",
+      "sha256": "a867a7ce7990ff35958550c72ef9fe070663d85fc1e4ee4df8707c1422c91e62",
+      "tested": true
+    },
+    {
+      "file": "scripts/mvp-seller-admin-browser.mjs",
+      "sha256": "fdf33907671c5df3520028a8510820e2f44d10b32557f190e15d2e1bb4e0ad96",
+      "tested": true
+    }
+  ],
+  "selfHashExcluded": "docs/MVP_PHASE3_BROWSER_EVIDENCE.json",
+  "gate": {
+    "status": "PASS",
+    "snapshotDigest": "311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406",
+    "manifest": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-browser-acceptance\\tmp\\mvp-snapshots\\311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406\\manifest.json",
+    "source": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-browser-acceptance\\tmp\\mvp-snapshots\\311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406\\source",
+    "integrityAfter": true,
+    "childExitCode": 0
+  },
+  "native": {
+    "status": "PASS",
+    "snapshotDigest": "311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406",
+    "phase2": true,
+    "reviewedCommit": "31b316d526f01654b16798fdeff7137b5082e87b",
+    "run": "448d188d-717d-47a9-b15f-9852066f2a1f",
+    "steps": [
+      {
+        "name": "init",
+        "exitCode": 0,
+        "log": "init.log"
+      },
+      {
+        "name": "start",
+        "exitCode": 0
+      },
+      {
+        "name": "fixture",
+        "exitCode": 0,
+        "log": "fixture.log"
+      },
+      {
+        "name": "acceptance",
+        "exitCode": 0,
+        "log": "acceptance.log"
+      },
+      {
+        "name": "existing-real-backend",
+        "exitCode": 0,
+        "log": "existing-real-backend.log"
+      },
+      {
+        "name": "real-api-workflows",
+        "exitCode": 0,
+        "log": "real-api-workflows.log"
+      },
+      {
+        "name": "real-browser-workflows",
+        "exitCode": 0,
+        "log": "real-browser-workflows.log"
+      },
+      {
+        "name": "security-acceptance",
+        "exitCode": 0,
+        "log": "security-acceptance.log"
+      },
+      {
+        "name": "missing-prerequisite-must-fail",
+        "exitCode": 0,
+        "expectedChildFailure": true
+      },
+      {
+        "name": "real-api-shutdown",
+        "exitCode": 0,
+        "externalAttempts": 0,
+        "apiErrors": 0
+      },
+      {
+        "name": "stop",
+        "exitCode": 0,
+        "log": "stop.log"
+      }
+    ],
+    "failure": null,
+    "hostedConnections": false,
+    "providerCalls": 0,
+    "migrationsExecuted": true,
+    "localOnly": true,
+    "clusterStopped": true,
+    "evidence": "C:\\PROJECT VBAZAAR\\voxbazaar-mvp-browser-acceptance\\tmp\\mvp-snapshots\\311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406\\source\\tmp\\mvp-native-448d188d-717d-47a9-b15f-9852066f2a1f"
+  },
+  "browser": {
+    "expected": 26,
+    "status": "PASS",
+    "checks": [
+      "browser login cookie restore and actual buyer order history",
+      "inbox network failure is explicit and retry loads real messages",
+      "makers network failure is explicit and retry loads real shops",
+      "local shops and products failures have independent retry states",
+      "saved product failure remains visible and can retry",
+      "admin review label takes precedence over failed payment status",
+      "admin order request failure exposes retry and recovers real rows",
+      "genuine empty maker results remain an empty state, not an error",
+      "R1 real cross-origin browser logout cannot clear a valid session cookie",
+      "P3 seller registration/application rejects invalid form then creates pending booth",
+      "P3 seller verification submits real form and survives reload",
+      "P3 booth write failure keeps input and retry persists edit",
+      "P3 admin approval dialog publishes booth and verifies seller",
+      "P3 product validation rejects empty fields and real upload creates listing",
+      "P3 product edit persists dollars/cents and archive hides from buyers",
+      "P3 seller restores legitimate archived listing",
+      "P3 admin removal requires reason and retries after network failure",
+      "P3 admin-removed listing disables publishing and server rejects seller save/archive",
+      "P3 admin restore returns listing to public catalog",
+      "P3 admin rejects second application only with persisted reason",
+      "P3 fulfillment validates tracking then persists manual shipped/delivered states",
+      "P3 pickup UI progresses ready then picked up without shipping",
+      "P3 seller reply rejects oversized body and valid retry survives reload",
+      "P3 support role exposes read-only seller details and rejects direct writes",
+      "P3 seller loading gate and retry require actual API response",
+      "P3 admin order detail preserves uncertain payment review presentation"
+    ],
+    "failures": [],
+    "passed": 26,
+    "failed": 0,
+    "skipped": 0,
+    "pageErrors": 0,
+    "providerAttempts": 0,
+    "realApi": true,
+    "mockResponses": 0,
+    "faultInjection": "abort selected requests only",
+    "webStopped": true
+  },
+  "security": {
+    "status": "PASS",
+    "passed": 28,
+    "failed": 0,
+    "skipped": 0,
+    "externalAttempts": 0,
+    "checks": [
+      {
+        "name": "production migration receipts, runtime role and exact ACL boundaries",
+        "status": "PASS"
+      },
+      {
+        "name": "restricted SQL rejects negative stock, tenant-column changes and audit rewrites",
+        "status": "PASS"
+      },
+      {
+        "name": "anonymous and buyer cannot access admin orders",
+        "status": "PASS"
+      },
+      {
+        "name": "support cannot approve seller or moderate products",
+        "status": "PASS"
+      },
+      {
+        "name": "different buyer cannot read order, recovery metadata or history",
+        "status": "PASS"
+      },
+      {
+        "name": "cross-shop product read and mutation are rejected",
+        "status": "PASS"
+      },
+      {
+        "name": "cross-shop order mutation is rejected without tracking change",
+        "status": "PASS"
+      },
+      {
+        "name": "unrelated buyer cannot create purchase review",
+        "status": "PASS"
+      },
+      {
+        "name": "invalid review ratings fail validation before writes",
+        "status": "PASS"
+      },
+      {
+        "name": "concurrent verified reviews create one record",
+        "status": "PASS"
+      },
+      {
+        "name": "other buyer and seller cannot read or reply to private thread",
+        "status": "PASS"
+      },
+      {
+        "name": "guest email spoof cannot join account-bound conversation",
+        "status": "PASS"
+      },
+      {
+        "name": "message product must belong to addressed shop",
+        "status": "PASS"
+      },
+      {
+        "name": "concurrent conversation replies append without loss",
+        "status": "PASS"
+      },
+      {
+        "name": "16 different buyers and keys compete for final unit safely",
+        "status": "PASS"
+      },
+      {
+        "name": "opposite-order multi-product carts serialize all product locks",
+        "status": "PASS"
+      },
+      {
+        "name": "normalized line items and append-only status history match fulfilled workflow",
+        "status": "PASS"
+      },
+      {
+        "name": "seller cannot bypass admin removal through ordered-product delete/archive",
+        "status": "PASS"
+      },
+      {
+        "name": "concurrent staff removal and seller archive preserve removal",
+        "status": "PASS"
+      },
+      {
+        "name": "staff restore, seller archive/republication and unsold delete remain valid",
+        "status": "PASS"
+      },
+      {
+        "name": "conversation replies enforce the initial message length limit",
+        "status": "PASS"
+      },
+      {
+        "name": "invalid JSON returns standard error without sensitive data",
+        "status": "PASS"
+      },
+      {
+        "name": "unknown-origin CORS response does not grant credentials",
+        "status": "PASS"
+      },
+      {
+        "name": "cookie refresh/logout reject untrusted origins without consuming the session",
+        "status": "PASS"
+      },
+      {
+        "name": "missing/null cookie origins fail while explicit native refresh remains supported",
+        "status": "PASS"
+      },
+      {
+        "name": "malformed cookie returns controlled client error envelope",
+        "status": "PASS"
+      },
+      {
+        "name": "R1 rejects cross-origin body-token media-type variants without session or cookie mutation",
+        "status": "PASS"
+      },
+      {
+        "name": "malformed route encoding returns controlled client error envelope",
+        "status": "PASS"
+      }
+    ]
+  },
+  "realApiChecks": 34,
+  "backendOffline": {
+    "passed": 641,
+    "failed": 0
+  },
+  "frontendUnitContract": {
+    "passed": 74,
+    "failed": 0,
+    "skipped": 0
+  },
+  "typecheck": "API/web/shared PASS",
+  "productionBuild": "PASS",
+  "runtime": {
+    "postgres": "17.11",
+    "apiRole": "vb_app",
+    "realMigrations": "0001-0007 via vb_migrator",
+    "realChrome": true,
+    "mockResponses": 0,
+    "httpResponseCounts": {
+      "GET": 91,
+      "POST": 51,
+      "PUT": 6,
+      "PATCH": 10,
+      "DELETE": 1
+    },
+    "apiErrors": 0,
+    "externalAttempts": 0
+  },
+  "artifacts": [
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/manifest.json",
+      "sha256": "9a7e97d6c4a00bd01254ce4d30f3052c6e8d712e987c610c203b66ab9caa8247"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/gate-result.json",
+      "sha256": "f4e1b0a6961fe80bf02c482c1d32eedaca6ae6d0567e2be23155095d008d5163"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/clean-dependencies.json",
+      "sha256": "9215b6527aabbf3d10e00fea4f11ba17a738132a6f02e3de25a73dffbd97227b"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/dependency-resolution.json",
+      "sha256": "8b67c42ac5438b80b4db8c214ca7001ee4dcd47ebb0b6bc16faa8bfa6ae473aa"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/mvp-native-448d188d-717d-47a9-b15f-9852066f2a1f/results.json",
+      "sha256": "3988138e112ccb5be2a439cfb19448ad7064610c9eb316b35e699545b48132f8"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/mvp-native-448d188d-717d-47a9-b15f-9852066f2a1f/source.json",
+      "sha256": "9dd54d87026a8775edc5b4a70ecc3588ac0fa510f327cc3024cfdacbdb37de8e"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/mvp-native-448d188d-717d-47a9-b15f-9852066f2a1f/api-ready.json",
+      "sha256": "b0c4ebe183fe08444ea17dc1ea8f6ff5467ad97123ad50a9a5e5bd07032e94ba"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/mvp-native-448d188d-717d-47a9-b15f-9852066f2a1f/api-result.json",
+      "sha256": "50d25291e23bf1475c87052c296eb49bd713be882dc38c81dc898724afcea2e9"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/mvp-native-448d188d-717d-47a9-b15f-9852066f2a1f/fixture.log",
+      "sha256": "3feb3fa41bb9c8c785e0727d8046c362cd2c0a5152d1e4bf07d46953d3ed73ce"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/mvp-native-448d188d-717d-47a9-b15f-9852066f2a1f/browser-result.json",
+      "sha256": "5311865942af11360a2d3aec5f851d6ef04d551a3e1bb48609c2dbccd80b76a1"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/mvp-native-448d188d-717d-47a9-b15f-9852066f2a1f/browser-http-evidence.json",
+      "sha256": "ad856c4e97fa47f206d5ff39d7e96e7baf47b85a69df87afeecb1771aba84fb7"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/mvp-native-448d188d-717d-47a9-b15f-9852066f2a1f/real-browser-workflows.log",
+      "sha256": "4228b141a70dc97ba81b9d270b8f948d0ebf4b3a063d869bd77edfb9cd92dc0f"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/mvp-native-448d188d-717d-47a9-b15f-9852066f2a1f/security-result.json",
+      "sha256": "e190b63bdea282fa544dc6399c3769178011def90a02edf799a386e755bdf298"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/mvp-native-448d188d-717d-47a9-b15f-9852066f2a1f/security-acceptance.log",
+      "sha256": "f332b78eec7343c50253e0b06ec34bfdab6d5ff26bd4c700ea763f16f53f2be4"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/mvp-native-448d188d-717d-47a9-b15f-9852066f2a1f/existing-real-backend.log",
+      "sha256": "9e37023eb3b780e541179876edbed5016d3869ec8e2f863ad320f277fafccf89"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/mvp-native-448d188d-717d-47a9-b15f-9852066f2a1f/web-build.log",
+      "sha256": "a8864abd5839cc018fac9e34f3865328611b443e7a861d37bbee3d120524503d"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/mvp-native-448d188d-717d-47a9-b15f-9852066f2a1f/negative-prerequisite.log",
+      "sha256": "1a32ff8a3f163857c84634a9c6b69656a45cfc09e48647bec59c02b4a3fbb659"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/validation-1794311909596/results.json",
+      "sha256": "32ced94dc5992c39460e2b3be278611da9d654933ffdb1d36035ccb54537a425"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/validation-1794311909596/backend-offline.log",
+      "sha256": "b82e75d2354ca8046aae0abb2c6e4caceb987b106bc8291836afa76e903607d8"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/validation-1794311909596/api-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/validation-1794311909596/web-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/validation-1794311909596/shared-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "tmp/mvp-snapshots/311317e5526d0f9c175ae424b7418c64356342774c4ca44cbbc5fc72958a9406/source/tmp/validation-1794311909596/web-unit-contract.log",
+      "sha256": "e957bae3c906dcec96806426287b9834d36d5c14ff55d088e484ce8be93238ee"
+    }
+  ],
+  "failedDevelopmentRuns": [
+    {
+      "snapshot": "44bc9fd52d1204b23a5f86c974f752b08b22494dc9071dc7b5b52a16762a5b0d",
+      "status": "FAIL",
+      "browserPassed": 9,
+      "failed": [
+        "P3 seller registration/application rejects invalid form then creates pending booth",
+        "P3 seller verification submits real form and survives reload",
+        "P3 booth write failure keeps input and retry persists edit",
+        "P3 admin approval dialog publishes booth and verifies seller",
+        "P3 product validation rejects empty fields and real upload creates listing",
+        "P3 product edit persists dollars/cents and archive hides from buyers",
+        "P3 seller restores legitimate archived listing",
+        "P3 admin removal requires reason and retries after network failure",
+        "P3 admin-removed listing disables publishing and server rejects seller save/archive",
+        "P3 admin restore returns listing to public catalog",
+        "P3 admin rejects second application only with persisted reason",
+        "BROWSER_SETUP_OR_RUNTIME_FAILED"
+      ],
+      "evidence": "tmp/mvp-snapshots/44bc9fd52d1204b23a5f86c974f752b08b22494dc9071dc7b5b52a16762a5b0d/source/tmp/mvp-native-c351f380-b9a7-44d5-9206-c676fe798c3d"
+    },
+    {
+      "snapshot": "4de67ad636c1238ba088f991c3c6efb091381d25a6062184d27263b7d3c0d6f8",
+      "status": "FAIL",
+      "browserPassed": 19,
+      "failed": [
+        "P3 admin rejects second application only with persisted reason",
+        "BROWSER_SETUP_OR_RUNTIME_FAILED"
+      ],
+      "evidence": "tmp/mvp-snapshots/4de67ad636c1238ba088f991c3c6efb091381d25a6062184d27263b7d3c0d6f8/source/tmp/mvp-native-6b03c353-0aa3-41af-8323-759f982ee3f8"
+    },
+    {
+      "snapshot": "56e75a2f0e0162b3876b01c0ebd634e62157c908e44ad5fcdb3c607fb5dff5a3",
+      "status": "FAIL",
+      "browserPassed": 9,
+      "failed": [
+        "P3 seller registration/application rejects invalid form then creates pending booth",
+        "P3 seller verification submits real form and survives reload",
+        "P3 booth write failure keeps input and retry persists edit",
+        "P3 admin approval dialog publishes booth and verifies seller",
+        "P3 product validation rejects empty fields and real upload creates listing",
+        "P3 product edit persists dollars/cents and archive hides from buyers",
+        "P3 seller restores legitimate archived listing",
+        "P3 admin removal requires reason and retries after network failure",
+        "P3 admin-removed listing disables publishing and server rejects seller save/archive",
+        "P3 admin restore returns listing to public catalog",
+        "P3 admin rejects second application only with persisted reason",
+        "BROWSER_SETUP_OR_RUNTIME_FAILED"
+      ],
+      "evidence": "tmp/mvp-snapshots/56e75a2f0e0162b3876b01c0ebd634e62157c908e44ad5fcdb3c607fb5dff5a3/source/tmp/mvp-native-828eb0e1-fd20-435d-a666-55964b17df9c"
+    },
+    {
+      "snapshot": "a04a64403a4abf6d34659068044b104e754e8829e0cfe89562b3392dfdb3e031",
+      "status": "FAIL",
+      "browserPassed": 13,
+      "failed": [
+        "P3 seller verification submits real form and survives reload",
+        "P3 admin approval dialog publishes booth and verifies seller",
+        "P3 seller restores legitimate archived listing",
+        "P3 admin removal requires reason and retries after network failure",
+        "P3 admin-removed listing disables publishing and server rejects seller save/archive",
+        "P3 admin restore returns listing to public catalog",
+        "P3 admin rejects second application only with persisted reason",
+        "BROWSER_SETUP_OR_RUNTIME_FAILED"
+      ],
+      "evidence": "tmp/mvp-snapshots/a04a64403a4abf6d34659068044b104e754e8829e0cfe89562b3392dfdb3e031/source/tmp/mvp-native-e8ea2a5a-eecd-4a3b-8e6c-498a852bfc76"
+    },
+    {
+      "snapshot": "c61b706df89e0b124148b8f4ba67232e4821977c32f0370c075b92e23f83a199",
+      "status": "FAIL",
+      "browserPassed": 24,
+      "failed": [
+        "P3 pickup UI progresses ready then picked up without shipping",
+        "P3 seller reply rejects oversized body and valid retry survives reload",
+        "BROWSER_SETUP_OR_RUNTIME_FAILED"
+      ],
+      "evidence": "tmp/mvp-snapshots/c61b706df89e0b124148b8f4ba67232e4821977c32f0370c075b92e23f83a199/source/tmp/mvp-native-e0accd24-81be-4675-ae07-3b5b3b2edc91"
+    }
+  ],
+  "remainingGaps": [
+    "non-desktop/non-Chrome/accessibility",
+    "other dashboard forms not in scoped matrix",
+    "provider and hosted activation separately gated"
+  ]
+}

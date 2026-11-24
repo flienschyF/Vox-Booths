@@ -1,0 +1,140 @@
+{
+  "reviewDate": "2026-11-09",
+  "reviewTimezone": "Asia/Irkutsk",
+  "status": "PHASE_1_5_REVIEW_REQUIRED_NO_DEPLOYMENT",
+  "frontend": {
+    "branch": "feature/ui-ux-redesign",
+    "head": "33ace43bf957d9eb081e60037fbdc34e2cddd744",
+    "preexistingDirtyChangesPreserved": true
+  },
+  "phase1": {
+    "branch": "feature/p0-checkout-safety",
+    "head": "de52f03605f92d9d5edd7b09cb2e4ab2e2af1ab4",
+    "startingTrackedModified": 9,
+    "startingUntracked": 6,
+    "finalStatusMatchesStarting": true,
+    "sourceUnchanged": true,
+    "sourceSha256": {
+      "apps/api/.env.example": "a8c50193199e41fe0b4bfbac859fa39cd9afb5cb820e6c5acfdcddba39822cbd",
+      "apps/api/package.json": "60271fb7d93179e429add74d58cd146368f326f43f1617dcceb44b124a5884c3",
+      "apps/api/src/lib/env.ts": "d7bc7ad1e8edd133652db84b1d01654fff7d96f5fe902d3109403a82b9a71a22",
+      "apps/api/src/lib/payment-store.ts": "65c6064aa3975565c5eb9805307b878b5879346e8e9a0141aea5b9b0e642cedb",
+      "apps/api/src/lib/stripe-webhooks.ts": "7ec9f8a649751d4b243a86c7d89ae469f6014c1d600abc37f8bfc797b03024f1",
+      "apps/api/src/routes/orders.ts": "ba9d50137738dc84289a452333bf0049a209b53458cf02e83b2f44bc61fb7796",
+      "apps/api/test/durable-payments.cases.ts": "435a106106028e9a4cd626cfc8433b00ef711965c6b226f0263e02aa34de8053",
+      "apps/api/test/helpers/payment-memory-store.ts": "b02cfe7d99bf2d2dca0409a6bac577ccb284d6be7b98fd6027f1def4754fcca3",
+      "docs/API_CONTRACT.md": "2d62fd45a2784f91b2567fb8214c118b1045a2e0cc6c52ef7bfb56a7c2dae30b",
+      "apps/api/src/jobs/expire-checkout-reservations.ts": "3ea275a14bf93cb713e62c05f77ef183cf76fad548f2e1c99dd671f6a4b28ba0",
+      "apps/api/src/lib/checkout-safety.ts": "84ac692f2a8cbcaa8eb8b1ff7baf6b8e1d15f7af257f7875ac18943cefc2905a",
+      "apps/api/src/lib/rate-limit.ts": "5f619e9583c43978dbce1be311c5df85de54c69c3c2381a30ebc47542c9f57ff",
+      "apps/api/test/checkout-config.test.ts": "ef765b7115dc0bfe254e1f4a807949fa1d814a875957d33b2fe47bf18ff8fe57",
+      "apps/api/test/checkout-safety.cases.ts": "cf19b03e933c09f618931c6275b216ee3ef370aa141b1cfc7a40349f732e7909",
+      "apps/api/test/checkout-safety.test.ts": "3ea7aade2b17e5567be674fcfd8786cc9162ef5e690573cc38d7383c893dc60a"
+    }
+  },
+  "integrationSourceSha256": {
+    "apps/api/src/lib/http.ts": "3b646b8a6379d1d49ce7f1a676bd3ec342504f54bf3448682d15d12ea43c3523",
+    "apps/api/test/checkout-cors.test.ts": "53670631ac98c86722a5b1441cdccb6833da55600419d6b3f024e1f787fc0074",
+    "apps/web/src/api/client.js": "38ea3f3e2da215ae8d7af95e5279e1092ab21aeb63abd036762d613e119b26b7",
+    "apps/web/src/api/http.js": "cf64a62b0e60c9929fd1f49214a1a5ac006d67694312d51a660fc7d2da5e66f9",
+    "apps/web/src/lib/checkoutSubmission.ts": "c5e02ff40a1cf27622870c2b48539be81147f3cfe22c0bb35c5f81e4a38881a0",
+    "apps/web/src/lib/apiErrors.ts": "ee7cfcfc08b8af6dd2107997f723d81f682f941c16da02d4c4671db7aca7c39c",
+    "apps/web/src/state/cart.tsx": "cd92e8b7adaa662013697ecb569f86bd3f3f2602d709f29dd73362f215708fcf",
+    "apps/web/src/views/Checkout.tsx": "ddfc51f8b0cd66209a7835bf09640185d4c9b5379e7cb3371fa698a5f8fb2117",
+    "apps/web/tests/unit/checkout-submission.test.mjs": "bf115e2d6890778173c8e930522c8e1c3588697d0df7627ee8ad2246f7effe15",
+    "apps/web/tests/unit/api-client.test.mjs": "5c7d3842a64daf5a7f10717fdc45e387b9f5373aa54f194244863b15f75452a8",
+    "apps/web/tests/contract/checkout-safety.additive.json": "f5a1e884e58ac5c3a0c0e75c2a2d92a91fc17e4c301f36da62853e7e2c9d9d01",
+    "apps/web/tests/contract/contract.test.mjs": "62540e0474492151e8077ae985e515c68e9dcf3457c7e3d151594d031dc4c620",
+    "apps/web/tests/e2e/checkout-safety.test.mjs": "6dacb5a44f59dcaff9920580c719f056db468f489834319ec72759671185c31d",
+    "apps/web/tests/support/browser.mjs": "b5742f287b979806685a68f8586f39577a31f0c9e3fc1bc36e34cd9dd994fec3"
+  },
+  "results": {
+    "webUnitContract": {
+      "passed": 54,
+      "failed": 0,
+      "skipped": 0,
+      "command": "node --import ./tests/support/register-hooks.mjs --test \"tests/unit/*.test.mjs\" \"tests/contract/*.test.mjs\"",
+      "cwd": "apps/web"
+    },
+    "phase1ApiOffline": {
+      "outerPassed": 613,
+      "outerFailed": 0,
+      "isolatedChildPassed": [
+        42,
+        47,
+        88,
+        38,
+        46
+      ],
+      "isolatedChildFailed": 0,
+      "note": "Outer count includes five wrapper tests; do not call the sum unique cases.",
+      "log": "backend-offline.log"
+    },
+    "checkoutCors": {
+      "passed": 2,
+      "failed": 0,
+      "log": "checkout-cors.log"
+    },
+    "backendTypeScript": {
+      "exitCode": 0,
+      "log": "backend-typecheck.log"
+    },
+    "webTypeScript": {
+      "exitCode": 0,
+      "incremental": false,
+      "includes": [
+        "app",
+        "src",
+        "tests"
+      ],
+      "log": "web-typecheck.log"
+    },
+    "productionWebBuild": {
+      "exitCode": 0,
+      "syntheticStripePublishableKey": true,
+      "telemetryDisabled": true,
+      "log": "web-build.log"
+    },
+    "checkoutBrowser": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "nonLoopbackRequestsBlocked": true,
+      "provider": "mocked Stripe.js",
+      "log": "checkout-browser-final.log"
+    },
+    "whitespaceCheck": {
+      "exitCode": 0,
+      "command": "git diff --check"
+    }
+  },
+  "validationSnapshot": "C:\\PROJECT VBAZAAR\\voxbazaar\\tmp\\phase15-VbrWj9",
+  "environment": {
+    "sourceCopiesExcludeEnvFiles": true,
+    "childEnvironmentAllowlisted": true,
+    "realDatabaseConnections": false,
+    "realProviderCalls": false,
+    "schemaChanges": false,
+    "expiryJobExecuted": false,
+    "dependencyInstallation": false
+  },
+  "earlierAttempts": [
+    "Disposable snapshot omitted the policy JSON fixture: 601 outer passes and 12 fixture-read failures; corrected source-copy inputs yielded the passing final run.",
+    "Sandbox declaration-file access failed; approved access to existing dependencies resolved it.",
+    "Web TypeScript found a new Web Locks generic return type mismatch; fixed and final checks passed.",
+    "Initial browser run: one pass and two selector failures (search forms also matched); corrected checkout selectors and final four cases all passed."
+  ],
+  "rolloutBlockers": [
+    "Phase 1 remains uncommitted and absent from the frontend backend tree.",
+    "Unlinked PaymentIntent replay needs a provider-retention age guard.",
+    "Reconciliation-required orders must not be reported as definitively expired.",
+    "Expiry batching needs fairness/retry ownership and monitored scheduler infrastructure."
+  ],
+  "restrictions": {
+    "committed": false,
+    "pushed": false,
+    "pullRequestOpened": false,
+    "branchesMerged": false,
+    "hostedInfrastructureModified": false
+  }
+}

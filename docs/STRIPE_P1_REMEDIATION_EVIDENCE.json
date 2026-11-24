@@ -1,0 +1,790 @@
+{
+  "date": "2026-11-10",
+  "verdict": "GO for another independent offline review; publication and activation remain gated",
+  "branch": "feature/stripe-safety-p1-integration",
+  "head": "60bd7231614c9616ce1abbd07a11f9ab19ee83fb",
+  "originalMvpBaseline": "cdcbd0057fec59f9148e3ff96c0c5cd6d78daecf",
+  "source": {
+    "digest": "1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2",
+    "testedInputs": 421,
+    "preExecution": true,
+    "integrityAfter": true,
+    "metadataGeneratedAfterExecution": [
+      "docs/STRIPE_P1_REMEDIATION.md",
+      "docs/STRIPE_P1_REMEDIATION_EVIDENCE.json",
+      "docs/evidence/STRIPE_P1_COMBINED_SOURCE.json"
+    ]
+  },
+  "manifest": [
+    {
+      "file": "apps/api/.env.example",
+      "sha256": "33a6cea1c8257ccf5996e4c1fa3d285439aaa94313d933ed7f1d77b611614455",
+      "tested": true
+    },
+    {
+      "file": "apps/api/package.json",
+      "sha256": "63753724b034c74e361db6bb7cade5867dd737c5afe09a8b8efc906c6a83fdf8",
+      "tested": true
+    },
+    {
+      "file": "apps/api/src/lib/checkout-safety.ts",
+      "sha256": "a8e4ccbc7fc606ceb4afb9831645bbbf704e6e33b10b4c673551179142be6ad0",
+      "tested": true
+    },
+    {
+      "file": "apps/api/src/lib/env.ts",
+      "sha256": "f191565986fcc6b8751ad3c3e0884e48af5d04b552d0742445d901995c0279ab",
+      "tested": true
+    },
+    {
+      "file": "apps/api/src/lib/payment-policy.ts",
+      "sha256": "0067a6c0ed480ba52ea1a5759ff4cf5146bce2331e1cd2b19cc402dda829425e",
+      "tested": true
+    },
+    {
+      "file": "apps/api/src/lib/refunds.ts",
+      "sha256": "bcc594172e31985df11fb1d08399846bcc93996fbdc3d0401f67f81f864ce1f5",
+      "tested": true
+    },
+    {
+      "file": "apps/api/src/lib/services.ts",
+      "sha256": "6a36136ad0a1ee099e1e750a320266411ec5c462810f61ff6eddf75d825102d1",
+      "tested": true
+    },
+    {
+      "file": "apps/api/src/lib/stripe-payment-profile.ts",
+      "sha256": "6026625af2fe61f0b26256ef5449c7f3f95f6606ab7740ab25c55b0a85ce081c",
+      "tested": true
+    },
+    {
+      "file": "apps/api/src/lib/stripe-test-config.ts",
+      "sha256": "4d012c770b9d84bec07e81773b42acfe1d763da6019860c5f47b564c28fe4764",
+      "tested": true
+    },
+    {
+      "file": "apps/api/src/lib/stripe-webhooks.ts",
+      "sha256": "f3f914835a5df353a6786a770c29f23baf24d3daf498054e5b2b51312757f73b",
+      "tested": true
+    },
+    {
+      "file": "apps/api/src/routes/orders.ts",
+      "sha256": "7e368b6390db4eae4bd1ba0af579a2ecbd5e2a9cdd43af21edb29b16c0f48398",
+      "tested": true
+    },
+    {
+      "file": "apps/api/test/checkout-safety.cases.ts",
+      "sha256": "342f152efd248490e56385f4cb332195be1f94285e200a6502bc15389d54c629",
+      "tested": true
+    },
+    {
+      "file": "apps/api/test/durable-payments.cases.ts",
+      "sha256": "625d67c903c0382591d57b3d3363852de211854e7e6458296cbf191499f3848b",
+      "tested": true
+    },
+    {
+      "file": "apps/api/test/payment-monitor.cases.ts",
+      "sha256": "5e8fdbfc3eb7fa28e4c99140891abfcbd052804f0229240de97bc192ea9c813f",
+      "tested": true
+    },
+    {
+      "file": "apps/api/test/payment-safety.cases.ts",
+      "sha256": "6c8b454a57a956ba3223fd92f5025ef9df497753ac033b4b46a08a134d436fa6",
+      "tested": true
+    },
+    {
+      "file": "apps/api/test/postgres-isolated.integration.ts",
+      "sha256": "8edac55c4bb6a6434b8e73e957a3042603635940dc0f4760149887852ce6861c",
+      "tested": true
+    },
+    {
+      "file": "apps/api/test/shop-status.cases.ts",
+      "sha256": "afaf0b61537ed85bec5e6f37591112205fc7478ccd863b6799d6e2d5587c1ea1",
+      "tested": true
+    },
+    {
+      "file": "apps/api/test/stripe-safety-postgres.ts",
+      "sha256": "77387715720e2a9010ac6d5ff68f845cee41516c2e67a745f919b4a5a30f0d3b",
+      "tested": true
+    },
+    {
+      "file": "apps/api/test/stripe-test-safety.cases.ts",
+      "sha256": "9264466ac1905bc965b51c975407f5123e94a75d0438baf4b1c5a4783b0e6122",
+      "tested": true
+    },
+    {
+      "file": "apps/api/test/stripe-test-safety.test.ts",
+      "sha256": "9a5c51e0374ccffcb344bbb26db971fb9d9f21e0d5ac88c606ffbc401c04fc5a",
+      "tested": true
+    },
+    {
+      "file": "docs/STRIPE_P1_REMEDIATION.md",
+      "sha256": "0aaeebc559e8e162d6167687b865428ae9f12da3dfe5eb37e254edf29604ca7b",
+      "tested": false
+    },
+    {
+      "file": "docs/evidence/STRIPE_P1_COMBINED_SOURCE.json",
+      "sha256": "61e7bd3f3cdd5b30f0cdf9b2d75e29abdee8d1741f920ebcf8022e5e7cbc4cfd",
+      "tested": false
+    },
+    {
+      "file": "scripts/mvp-real-backend-runner.mjs",
+      "sha256": "c304597d5a2d14e6b3974addab8b7542de2ecc58a10bb120c5a38fb6cae95661",
+      "tested": true
+    }
+  ],
+  "selfHashExcluded": "docs/STRIPE_P1_REMEDIATION_EVIDENCE.json",
+  "patch": {
+    "file": "tmp/STRIPE_P1_COMBINED.patch",
+    "sha256": "efb0f4b4ae142ee8cf98b6bb363940165352d30ea21459a031bd7ca388bbd1da"
+  },
+  "provenance": {
+    "stripeHead": "cdcbd0057fec59f9148e3ff96c0c5cd6d78daecf",
+    "stripeReviewedSourceDigest": "167a988a04baede56ea7214c50a0945a75c89ea847c90148f788d1b859696105",
+    "stripeReviewedEvidenceSha256": "2096978585d3536bc58d682562d5471f6eabf43d348623144bbb7ef2061e1f51",
+    "transplantedFiles": [
+      {
+        "file": "apps/api/.env.example",
+        "sha256": "33a6cea1c8257ccf5996e4c1fa3d285439aaa94313d933ed7f1d77b611614455",
+        "tested": true
+      },
+      {
+        "file": "apps/api/package.json",
+        "sha256": "63753724b034c74e361db6bb7cade5867dd737c5afe09a8b8efc906c6a83fdf8",
+        "tested": true
+      },
+      {
+        "file": "apps/api/src/lib/checkout-safety.ts",
+        "sha256": "a8e4ccbc7fc606ceb4afb9831645bbbf704e6e33b10b4c673551179142be6ad0",
+        "tested": true
+      },
+      {
+        "file": "apps/api/src/lib/env.ts",
+        "sha256": "f191565986fcc6b8751ad3c3e0884e48af5d04b552d0742445d901995c0279ab",
+        "tested": true
+      },
+      {
+        "file": "apps/api/src/lib/payment-policy.ts",
+        "sha256": "fa2c005646d92735ba6c6b853ca6a252f58f81108ce69f535b637ab17124fd17",
+        "tested": true
+      },
+      {
+        "file": "apps/api/src/lib/services.ts",
+        "sha256": "6a36136ad0a1ee099e1e750a320266411ec5c462810f61ff6eddf75d825102d1",
+        "tested": true
+      },
+      {
+        "file": "apps/api/src/lib/stripe-payment-profile.ts",
+        "sha256": "6026625af2fe61f0b26256ef5449c7f3f95f6606ab7740ab25c55b0a85ce081c",
+        "tested": true
+      },
+      {
+        "file": "apps/api/src/lib/stripe-test-config.ts",
+        "sha256": "4d012c770b9d84bec07e81773b42acfe1d763da6019860c5f47b564c28fe4764",
+        "tested": true
+      },
+      {
+        "file": "apps/api/src/lib/stripe-webhooks.ts",
+        "sha256": "f3f914835a5df353a6786a770c29f23baf24d3daf498054e5b2b51312757f73b",
+        "tested": true
+      },
+      {
+        "file": "apps/api/src/routes/orders.ts",
+        "sha256": "7e368b6390db4eae4bd1ba0af579a2ecbd5e2a9cdd43af21edb29b16c0f48398",
+        "tested": true
+      },
+      {
+        "file": "apps/api/test/checkout-safety.cases.ts",
+        "sha256": "ad3406c2a79e41a33b18405626e8ab82a1a5997721e9b74ecba6713e1d954366",
+        "tested": true
+      },
+      {
+        "file": "apps/api/test/durable-payments.cases.ts",
+        "sha256": "625d67c903c0382591d57b3d3363852de211854e7e6458296cbf191499f3848b",
+        "tested": true
+      },
+      {
+        "file": "apps/api/test/payment-safety.cases.ts",
+        "sha256": "e6ca6ed0ab8958a269c55a62d9113388e5284aafd1bed0cc43729411ce831e72",
+        "tested": true
+      },
+      {
+        "file": "apps/api/test/stripe-safety-postgres.ts",
+        "sha256": "dda25edf966aae2fcb7730d7899c8bc368cdefa796634d3655679b2bd89dca42",
+        "tested": true
+      },
+      {
+        "file": "apps/api/test/stripe-test-safety.cases.ts",
+        "sha256": "37493fad51f47894af61011753faed3ba4519f26542e652f80afebd6a418ecf7",
+        "tested": true
+      },
+      {
+        "file": "apps/api/test/stripe-test-safety.test.ts",
+        "sha256": "8e1f1c26a54fb2f9b43f07fb3380d2c238e75a291173cc0ce767f6a085b438e3",
+        "tested": true
+      },
+      {
+        "file": "scripts/mvp-real-backend-runner.mjs",
+        "sha256": "1dcc46970887306eb4ddf43a947145b226b998af275f927cb0bdb24e96c017af",
+        "tested": true
+      }
+    ],
+    "runnerResolution": "Keep Phase 3 API-port/26-browser checks and append reviewed Stripe PostgreSQL block only; no historical documentation copied"
+  },
+  "checks": {
+    "gate": "PASS",
+    "browser": {
+      "passed": 26,
+      "failed": 0,
+      "skipped": 0
+    },
+    "apiAdapter": 34,
+    "securityConcurrency": {
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0
+    },
+    "stripePostgres": {
+      "status": "PASS",
+      "passed": 12,
+      "originalPassed": 8,
+      "p1Passed": 4,
+      "p1Proofs": [
+        {
+          "configuration": "wrong digest",
+          "status": "PASS",
+          "beforeSha256": "66dd12f0908b2eebde87ebd02369f0751a9c42990d7000e03b4063b183ca86f5",
+          "afterSha256": "66dd12f0908b2eebde87ebd02369f0751a9c42990d7000e03b4063b183ca86f5",
+          "newOrders": 0,
+          "stockChanges": 0,
+          "newPendingRefunds": 0,
+          "newTransferOperations": 0,
+          "changedExistingOperations": 0,
+          "newReconciliationHolds": 0,
+          "providerRequestDelta": 0,
+          "apiStatuses": [
+            503,
+            503,
+            503
+          ]
+        },
+        {
+          "configuration": "missing publishable key",
+          "status": "PASS",
+          "beforeSha256": "66dd12f0908b2eebde87ebd02369f0751a9c42990d7000e03b4063b183ca86f5",
+          "afterSha256": "66dd12f0908b2eebde87ebd02369f0751a9c42990d7000e03b4063b183ca86f5",
+          "newOrders": 0,
+          "stockChanges": 0,
+          "newPendingRefunds": 0,
+          "newTransferOperations": 0,
+          "changedExistingOperations": 0,
+          "newReconciliationHolds": 0,
+          "providerRequestDelta": 0,
+          "apiStatuses": [
+            503,
+            503,
+            503
+          ]
+        },
+        {
+          "configuration": "mismatched account",
+          "status": "PASS",
+          "beforeSha256": "66dd12f0908b2eebde87ebd02369f0751a9c42990d7000e03b4063b183ca86f5",
+          "afterSha256": "66dd12f0908b2eebde87ebd02369f0751a9c42990d7000e03b4063b183ca86f5",
+          "newOrders": 0,
+          "stockChanges": 0,
+          "newPendingRefunds": 0,
+          "newTransferOperations": 0,
+          "changedExistingOperations": 0,
+          "newReconciliationHolds": 0,
+          "providerRequestDelta": 0,
+          "apiStatuses": [
+            503,
+            503,
+            503
+          ]
+        },
+        {
+          "configuration": "changed webhook secret",
+          "status": "PASS",
+          "beforeSha256": "66dd12f0908b2eebde87ebd02369f0751a9c42990d7000e03b4063b183ca86f5",
+          "afterSha256": "66dd12f0908b2eebde87ebd02369f0751a9c42990d7000e03b4063b183ca86f5",
+          "newOrders": 0,
+          "stockChanges": 0,
+          "newPendingRefunds": 0,
+          "newTransferOperations": 0,
+          "changedExistingOperations": 0,
+          "newReconciliationHolds": 0,
+          "providerRequestDelta": 0,
+          "apiStatuses": [
+            503,
+            503,
+            503
+          ]
+        }
+      ],
+      "failed": 0,
+      "skipped": 0,
+      "checks": [
+        "live configuration denied before order creation or stock/provider changes",
+        "real same-key checkout persists private card profile and reserves once",
+        "changed same-key request conflicts without a new intent",
+        "lost response retry preserves key request intent and allocation",
+        "unlinked legacy recovery retains original v1 body key and header behavior",
+        "linked legacy processing remains uncertain with reservation preserved",
+        "signed method mismatch rolls back and duplicate card success settles once",
+        "stale unlinked legacy attempt cannot create a replacement",
+        "P1 zero mutation and zero Stripe requests: wrong digest",
+        "P1 zero mutation and zero Stripe requests: missing publishable key",
+        "P1 zero mutation and zero Stripe requests: mismatched account",
+        "P1 zero mutation and zero Stripe requests: changed webhook secret"
+      ],
+      "realApi": true,
+      "realPostgres": true,
+      "apiRole": "vb_app",
+      "apiErrors": 0,
+      "externalAttempts": 0,
+      "realProviderCalls": 0,
+      "syntheticProviderRequests": 12,
+      "activationEnvironment": false,
+      "fixtureActivationOnly": true,
+      "apiVersion": "2026-10-28.endive"
+    },
+    "stripeSafety": {
+      "existing": 49,
+      "newP1": 9,
+      "passed": 58,
+      "failed": 0
+    },
+    "backend": {
+      "outerPassed": 642,
+      "failed": 0
+    },
+    "frontend": {
+      "passed": 74,
+      "failed": 0,
+      "skipped": 0
+    },
+    "typecheck": "API/web/shared PASS",
+    "build": "PASS",
+    "missingPrerequisite": "expected failure verified",
+    "offline": [
+      {
+        "label": "backend-offline",
+        "exitCode": 0,
+        "log": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/validation-1794320912285/backend-offline.log"
+      },
+      {
+        "label": "api-typecheck",
+        "exitCode": 0,
+        "log": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/validation-1794320912285/api-typecheck.log"
+      },
+      {
+        "label": "web-typecheck",
+        "exitCode": 0,
+        "log": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/validation-1794320912285/web-typecheck.log"
+      },
+      {
+        "label": "shared-typecheck",
+        "exitCode": 0,
+        "log": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/validation-1794320912285/shared-typecheck.log"
+      },
+      {
+        "label": "web-unit-contract",
+        "exitCode": 0,
+        "log": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/validation-1794320912285/web-unit-contract.log"
+      }
+    ],
+    "apiErrors": 0,
+    "externalAttempts": 0,
+    "realProviderCalls": 0,
+    "activationEnvironment": false
+  },
+  "preservation": {
+    "status": "PASS",
+    "protectedWorktrees": 25,
+    "protectedFiles": 8560,
+    "checks": [
+      {
+        "worktree": "voxbazaar",
+        "head": "33ace43bf957d9eb081e60037fbdc34e2cddd744",
+        "sourceFiles": 284,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "checkout-unified",
+        "head": "de52f03605f92d9d5edd7b09cb2e4ab2e2af1ab4",
+        "sourceFiles": 373,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "payment-monitoring-m3",
+        "head": "3d58a2ec1973e21980158bd4f0e3e59c1287db65",
+        "sourceFiles": 386,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "phase16-checkout-reliability",
+        "head": "de52f03605f92d9d5edd7b09cb2e4ab2e2af1ab4",
+        "sourceFiles": 367,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "shipping-preparation",
+        "head": "3d58a2ec1973e21980158bd4f0e3e59c1287db65",
+        "sourceFiles": 396,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-api-security-port",
+        "head": "f3688a9198ae5c10f68ca9d5a4bad706323c1375",
+        "sourceFiles": 319,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-backend-security-p0",
+        "head": "c507087d10738ec1d851e041f942cbbcb8945680",
+        "sourceFiles": 204,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-db-step0-verifier",
+        "head": "c2273abde4d4f00d177cdf7134c620724ebd49fe",
+        "sourceFiles": 352,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-docs-team-workflow",
+        "head": "c8aa51b115253b0df9b737e31f50d864407a3ed6",
+        "sourceFiles": 321,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-hosted-executor",
+        "head": "c91d05395488ee3ab96f40083412e0019f1c8d4f",
+        "sourceFiles": 342,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-integration",
+        "head": "c7131583a528510a7117cd280142a8870f45eb4c",
+        "sourceFiles": 271,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-m3-integration",
+        "head": "31b316d526f01654b16798fdeff7137b5082e87b",
+        "sourceFiles": 387,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-mvp-browser-acceptance",
+        "head": "60bd7231614c9616ce1abbd07a11f9ab19ee83fb",
+        "sourceFiles": 416,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-mvp-integration",
+        "head": "cdcbd0057fec59f9148e3ff96c0c5cd6d78daecf",
+        "sourceFiles": 412,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-p0-checkout-safety",
+        "head": "de52f03605f92d9d5edd7b09cb2e4ab2e2af1ab4",
+        "sourceFiles": 351,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-pg17-compatibility",
+        "head": "af1fd8864bffba22af48dec4834f7184fb6a55da",
+        "sourceFiles": 337,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-policy-activation",
+        "head": "84aaf09782c0bd5e5658ddfdc4c70e3b121d95c3",
+        "sourceFiles": 344,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-policy-proposal",
+        "head": "161908f22b753ec03b6a6bbe5bdb894767c58fe4",
+        "sourceFiles": 343,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-publish-bootstrap",
+        "head": "fd3d2fcf63aa9966202f232daafb8410e2578964",
+        "sourceFiles": 317,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-r2-integrity",
+        "head": "c31a83e8a6577e71201dba9f413c608b95430053",
+        "sourceFiles": 329,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-stripe-test-safety",
+        "head": "cdcbd0057fec59f9148e3ff96c0c5cd6d78daecf",
+        "sourceFiles": 420,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-ui-prepush-hardening",
+        "head": "d2393c4bcc8921896ca4cbda852a5caf4eb8ee7d",
+        "sourceFiles": 226,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-unified-checkout",
+        "head": "3d58a2ec1973e21980158bd4f0e3e59c1287db65",
+        "sourceFiles": 373,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-visitor-hero",
+        "head": "2c47caecdc2d7b8c51582d3d7d0d5f73382bb0c0",
+        "sourceFiles": 345,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      },
+      {
+        "worktree": "voxbazaar-visitor-preview",
+        "head": "de52f03605f92d9d5edd7b09cb2e4ab2e2af1ab4",
+        "sourceFiles": 345,
+        "headUnchanged": true,
+        "statusUnchanged": true,
+        "filesUnchanged": true
+      }
+    ],
+    "phase3Evidence": [
+      {
+        "file": "docs/MVP_PHASE3_BROWSER_ACCEPTANCE.md",
+        "sha256": "e02bb5ed8761fe34b4931dd30d9d5e8fa234bcd8fff5ee9371ae0ccb1196e684",
+        "unchanged": true
+      },
+      {
+        "file": "docs/MVP_PHASE3_BROWSER_EVIDENCE.json",
+        "sha256": "72550bf55485be2aa36af046eeb7080abf53e91045de49f39d7286272c1d5c34",
+        "unchanged": true
+      },
+      {
+        "file": "docs/evidence/MVP_PHASE3_SOURCE.json",
+        "sha256": "bb0f7191c5da86168e40c3455ce01a87184745ba2871fac0dd5d2531e256c621",
+        "unchanged": true
+      }
+    ],
+    "testedSnapshot": "1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2",
+    "testedSourceFiles": 421,
+    "postgres": {
+      "deadlocks": 0,
+      "unexpectedErrors": 0,
+      "expectedSecurityProbeErrors": 10,
+      "categories": [
+        {
+          "pattern": "products_stock_nonnegative",
+          "count": 1
+        },
+        {
+          "pattern": "permission denied for table products",
+          "count": 1
+        },
+        {
+          "pattern": "permission denied for table audit_log",
+          "count": 1
+        },
+        {
+          "pattern": "reviews_vendor_order_id_product_id_key",
+          "count": 7
+        }
+      ]
+    }
+  },
+  "artifacts": [
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/manifest.json",
+      "sha256": "a0527a5a5c0981508b254247e18a4381a29a1b1942d747a982a35e4a4eccdfcb"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/gate-result.json",
+      "sha256": "4c3b8caaf298089901f8b9c8ed696c9100c7375f4e1e45d98e1576e7cd2e0b4d"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/clean-dependencies.json",
+      "sha256": "4c03c9c80c3484fba006e6b876a832bca8bf88099b6c6f475814a2486e00754b"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/dependency-resolution.json",
+      "sha256": "87eb8ea4e3c00167a0d7d97d2813b1a113f162db8cbbd8a7a85efbd83aa99142"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/mvp-native-950c3bb1-f143-4ef9-a5a8-4738c446f439/results.json",
+      "sha256": "60aa2aa54acb1899217be37453322115ed98bba64e13a670a3020e07e961bd71"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/mvp-native-950c3bb1-f143-4ef9-a5a8-4738c446f439/source.json",
+      "sha256": "a059ab5960725d7467c33f288f37db6771a1cd5db61f7851809d89455692e55c"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/mvp-native-950c3bb1-f143-4ef9-a5a8-4738c446f439/api-result.json",
+      "sha256": "bbda9ad0b364568d54236e7e20ebdf7f51d75f43250278697dc68ac16e08b3ca"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/mvp-native-950c3bb1-f143-4ef9-a5a8-4738c446f439/fixture.log",
+      "sha256": "3feb3fa41bb9c8c785e0727d8046c362cd2c0a5152d1e4bf07d46953d3ed73ce"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/mvp-native-950c3bb1-f143-4ef9-a5a8-4738c446f439/acceptance-result.json",
+      "sha256": "e95fedb5a29d344a6378441c67908e9c66df2e2197a87461145f1bad05d91c77"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/mvp-native-950c3bb1-f143-4ef9-a5a8-4738c446f439/workflow-result.json",
+      "sha256": "d4fc9a3149a16b7ac0d7c7912eab711f74562f169614a9672e9f681e6b82f0b6"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/mvp-native-950c3bb1-f143-4ef9-a5a8-4738c446f439/browser-result.json",
+      "sha256": "5311865942af11360a2d3aec5f851d6ef04d551a3e1bb48609c2dbccd80b76a1"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/mvp-native-950c3bb1-f143-4ef9-a5a8-4738c446f439/browser-http-evidence.json",
+      "sha256": "6951556b960644c5a57696a6cdad68c15c5ca3f74a500448a2236c2c70c3a543"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/mvp-native-950c3bb1-f143-4ef9-a5a8-4738c446f439/real-browser-workflows.log",
+      "sha256": "4228b141a70dc97ba81b9d270b8f948d0ebf4b3a063d869bd77edfb9cd92dc0f"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/mvp-native-950c3bb1-f143-4ef9-a5a8-4738c446f439/security-result.json",
+      "sha256": "e190b63bdea282fa544dc6399c3769178011def90a02edf799a386e755bdf298"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/mvp-native-950c3bb1-f143-4ef9-a5a8-4738c446f439/stripe-safety-postgres-result.json",
+      "sha256": "4cc46cfce549fcea7d27acddeabeb291b2eca8ee8cf6294df46dac0b4dbecb13"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/mvp-native-950c3bb1-f143-4ef9-a5a8-4738c446f439/stripe-safety-postgres.log",
+      "sha256": "0cb504c9dbd7d561fde8c4071457a82384b3fd7279b6dc75b79ccd4ca1f96480"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/mvp-native-950c3bb1-f143-4ef9-a5a8-4738c446f439/web-build.log",
+      "sha256": "39578d1ca30ca6f4d04e427d15cb01048b8ce42a20e995a6e7492f313c71b915"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/mvp-native-950c3bb1-f143-4ef9-a5a8-4738c446f439/postgres.log",
+      "sha256": "75def09f54797627b4c7358e920977bdadabe78f0798d6a9d795655d40dc45c2"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/mvp-native-950c3bb1-f143-4ef9-a5a8-4738c446f439/negative-prerequisite.log",
+      "sha256": "e404f7f0d1c93e4e30740f3a3ac18b3db1e0a111f4a237eb56a667842b0e25d2"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/validation-1794320912285/results.json",
+      "sha256": "1eb14660b2510ee33f04ea5fb8e18a3d3ceb8eb9042e3f10a6dd0f8050e7c739"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/validation-1794320912285/backend-offline.log",
+      "sha256": "1716585a776f6c67fe2819fda8eddf547309a7dedefd90c7a617f31279b7c35e"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/validation-1794320912285/api-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/validation-1794320912285/web-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/validation-1794320912285/shared-typecheck.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "tmp/mvp-snapshots/1615d81e46d22628294533eae7b9a19939bd70194876ee8a651f42abef3d25e2/source/tmp/validation-1794320912285/web-unit-contract.log",
+      "sha256": "5482cb10b86e40384578e3c9aed461b7466b5f0706cc032407322fdf2f72674b"
+    },
+    {
+      "file": "tmp/focused/p1-first.log",
+      "sha256": "da07d3438a3f45f458656db7ff3213f1be0ebd82ff4aa632d4479b9d629a8c51"
+    },
+    {
+      "file": "tmp/protected-before.json",
+      "sha256": "62ec5a50a287c39fd8a6cfb0bc5536702cd8bae5acd18bd66b1ee7cd26507342"
+    },
+    {
+      "file": "tmp/preservation-and-postgres.json",
+      "sha256": "4edc1995b96093a824fd749bc6109a3764630899287f65c898bf19b1201305b0"
+    },
+    {
+      "file": "tmp/transplant-provenance.json",
+      "sha256": "f64f08f1439ecf450cb0e5636ded7ac7bca7797cf3cd2c2b4bb43911127b6c32"
+    },
+    {
+      "file": "tmp/STRIPE_P1_COMBINED.patch",
+      "sha256": "efb0f4b4ae142ee8cf98b6bb363940165352d30ea21459a031bd7ca388bbd1da"
+    }
+  ],
+  "priorRuns": [
+    {
+      "snapshot": "9b2dd41315f38ef508302610f2462858fee0a0f698f19829208a28acb6eeab3a",
+      "status": "FAIL",
+      "failure": "stripe-safety-postgres",
+      "evidence": "tmp/mvp-snapshots/9b2dd41315f38ef508302610f2462858fee0a0f698f19829208a28acb6eeab3a/source/tmp/mvp-native-7cefaec4-a53b-4547-be82-5746c6566248",
+      "clusterStopped": true,
+      "sha256": "3ceb3cd13bf706b166306d077dbca0dd21ffa8c8fbe8bb89ae04ccce919329b6"
+    }
+  ],
+  "publicationPrivacy": {
+    "status": "PASS",
+    "repositoryRelativeManifest": true,
+    "newDocumentsNoWindowsUsernamesOrAbsolutePrivatePaths": true,
+    "inheritedPhase3EvidenceUnchanged": true,
+    "rawMachineSpecificLogsRemainIgnored": true
+  }
+}

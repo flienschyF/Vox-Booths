@@ -7,11 +7,14 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { backendDtos, backendRoutes, missingFields } from '../support/contract.mjs'
+const checkoutSafety = JSON.parse(readFileSync(new URL('./checkout-safety.additive.json', import.meta.url), 'utf8'))
 import { FIXTURE_PASSWORD, startFixtureApi } from '../support/fixture-api/server.mjs'
 
+const authSessions = JSON.parse(readFileSync(new URL('./auth-sessions.additive.json', import.meta.url), 'utf8'))
 const SRC = fileURLToPath(new URL('../../src/', import.meta.url))
 const source = (p) => readFileSync(join(SRC, p), 'utf8')
-const routeMatchers = backendRoutes.routes.map((r) => { const [method, path] = r.split(' '); return { route: r, method, re: new RegExp('^' + path.replace(/:[^/]+/g, '[^/]+') + '$') } })
+const staffMfa = JSON.parse(readFileSync(new URL('./staff-mfa.additive.json', import.meta.url), 'utf8'))
+const routeMatchers = [...backendRoutes.routes, ...checkoutSafety.routes, ...staffMfa.routes].map((r) => { const [method, path] = r.split(' '); return { route: r, method, re: new RegExp('^' + path.replace(/:[^/]+/g, '[^/]+') + '$') } })
 const matchRoute = (method, path) => routeMatchers.find((r) => r.method === method && r.re.test(path))
 
 /** Every API call the web client makes: http.<verb>('path' + id) or `template/${id}`, plus the client's own refresh. */
@@ -22,7 +25,8 @@ function clientCalls() {
     const path = (m[2] ?? m[3]).replace(/\$\{[^}]+\}/g, 'x') + (m[4] ? 'x' : '')
     calls.push(`${method} ${path}`)
   }
-  if (source('api/client.js').includes("'/api/auth/refresh'")) calls.push('POST /api/auth/refresh')
+  for (const m of text.matchAll(/authenticate\(\s*'(\/api\/auth\/(?:login|register))'/g)) calls.push('POST ' + m[1])
+  for (const action of ['refresh', 'logout']) if (source('api/client.js').includes("'/api/auth/" + action + "'")) calls.push('POST /api/auth/' + action)
   return [...new Set(calls)]
 }
 
@@ -36,7 +40,8 @@ describe('web client ↔ backend routes (contract)', () => {
   test('backend routes the web never calls are the known server-only ones', () => {
     const used = new Set(clientCalls().map((c) => { const [m, p] = c.split(' '); return matchRoute(m, p)?.route }))
     const unused = backendRoutes.routes.filter((r) => !used.has(r))
-    assert.deepEqual(unused.sort(), ['GET /api/health', 'GET /uploads/:name', 'POST /api/webhooks/stripe'], 'a new backend route may need UI support')
+    // The reset-request route remains a uniform 503 until approved mail delivery exists; no web control should call it.
+    assert.deepEqual(unused.sort(), ['GET /api/health', 'GET /uploads/:name', 'POST /api/auth/password-reset', 'POST /api/webhooks/stripe'], 'a new backend route may need UI support')
   })
 })
 
@@ -52,7 +57,7 @@ describe('error codes handled by the web (contract)', () => {
   for (const c of ['PAYMENTS_NOT_CONFIGURED', 'PAYMENT_SAFETY_DISABLED']) if (source('lib/apiErrors.ts').includes(`${c}:`)) handled.add(c)
 
   test('every error code the web reacts to is one the backend can return', () => {
-    const unknown = [...handled].filter((c) => !backendRoutes.errorCodes[c] && !backendDtos.clientOnlyCodes.includes(c))
+    const unknown = [...handled].filter((c) => !backendRoutes.errorCodes[c] && !checkoutSafety.errorCodes[c] && !authSessions.errorCodes[c] && !authSessions.clientOnlyCodes.includes(c) && !backendDtos.clientOnlyCodes.includes(c) && !checkoutSafety.clientOnlyCodes.includes(c))
     assert.deepEqual(unknown, [])
     assert.ok(handled.has('PRODUCT_CHANGED') && handled.has('REFUND_REQUIRES_RECONCILIATION'), 'scan found the known handlers')
   })

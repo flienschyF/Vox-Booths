@@ -7,6 +7,7 @@
 // versions, validation, payments switched off) but it does NOT enforce authorization like the API. Who may do what must
 // also be verified against the real backend: see tests/integration.
 import http from 'node:http'
+import { createHash } from 'node:crypto'
 import { handle3b, reset3b, openReports3b } from './admin-data.mjs'
 // Synthetic catalog owned by the tests (regenerate with snapshot-catalog.mjs); the API's seed is never imported here.
 import catalog from './catalog.json' with { type: 'json' }
@@ -19,6 +20,8 @@ const PRODUCTS = SEED_PRODUCTS.map((p) => ({ videoUrl: '', dimensions: '', moder
 
 // ---- Synthetic accounts. The password is a fixture string accepted for every account below; it is not a credential. ----
 export const FIXTURE_PASSWORD = 'fixture-only-Passw0rd'
+// Synthetic staff MFA enrollment values (routes/mfa.ts); none of them is a real credential.
+export const ENROLLMENT_FIXTURE = { token: 'fixture-setup-token-not-a-secret', secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', code: '123456', email: 'new.staff@example.com' }
 const account = (id, fullName, role, extra = {}) => ({ id, fullName, role, staffRole: null, shopId: null, status: 'active', ...extra })
 const ACCOUNTS = {
   'buyer.a@example.com': account('usr_fx_buyer_a', 'Avery Buyer', 'buyer'),
@@ -57,6 +60,9 @@ function products(q) {
   if (q.get('category')) list = list.filter((p) => p.category === q.get('category'))
   if (q.get('state')) list = list.filter((p) => p.shop.state === q.get('state'))
   for (const t of (q.get('tags') || '').split(',').filter(Boolean)) list = list.filter((p) => t === 'pickup' ? p.shop.pickup : t === 'free-shipping' ? p.freeShipping : t === 'in-stock' ? p.stock !== 0 : t === 'on-sale' ? p.salePriceCents != null : t === 'personalized' ? !!p.personalization : p.tags.includes(t))
+  const min = q.get('minPriceCents'), max = q.get('maxPriceCents')
+  if (min) list = list.filter((p) => p.fromPriceCents >= Number(min))
+  if (max) list = list.filter((p) => p.fromPriceCents <= Number(max))
   const sort = q.get('sort') || 'newest'
   list.sort((a, b) => sort === 'price-asc' ? a.fromPriceCents - b.fromPriceCents : sort === 'price-desc' ? b.fromPriceCents - a.fromPriceCents : b.createdAt.localeCompare(a.createdAt))
   const limit = Math.min(60, Math.max(1, Number(q.get('limit')) || 24)), page = Math.max(1, Number(q.get('page')) || 1)
@@ -121,10 +127,17 @@ export function startFixtureApi({ port = 4000 } = {}) {
   const access = new Map(), refresh = new Map(), requests = []
   const stats = { refresh: 0, refreshReuse: 0, refreshRejected: 0, logins: 0, logouts: 0 }
   let seq = 0
+  // H3 contracts (routes/admin.ts, routes/seller.ts on feature/h3-*): verification digests, staff enrollment tokens, conflicts.
+  let digestVersions, conflictNext, verificationStatus, verifiedOnSubmit, enrollSeq, mfaEnrollment
   const reset = (s = 'seed') => {
     scenario = s; sellerEdits = null; versions = {}; noVersion = false; lastProductBody = null; orderEdits = {}; shopEdit = null; shippingEdit = null
     payoutOverride = null; adminShopEdits = {}; adminProductEdits = {}; failNext = []; reset3b(s)
+    digestVersions = {}; conflictNext = null; verificationStatus = 'verified'; verifiedOnSubmit = false; enrollSeq = 0; mfaEnrollment = { begun: false, confirmed: false, wrong: 0 }
   }
+  // Synthetic stand-in for verification_digest(data): changes whenever the submission changes (changeVerification).
+  const digestOf = (shopId) => createHash('sha256').update(`fixture-verification:${shopId}:${digestVersions[shopId] || 0}`).digest('hex')
+  const takeConflict = () => { const c = conflictNext; conflictNext = null; return c }
+  const CONFLICT_MESSAGES = { IS_SELLER: 'Seller accounts cannot be staff. Use a separate staff email.', LAST_SUPER_ADMIN: 'Keep at least one active Super Admin.' }
   reset(); role = null
 
   const versionOf = (p) => versions[p.id] || p.updatedAt || p.createdAt
@@ -153,12 +166,17 @@ export function startFixtureApi({ port = 4000 } = {}) {
     shp_indigooak: { status: 'suspended', statusReason: 'Sample: repeated late shipments' },
     shp_steelcity: { status: 'rejected', statusReason: 'Sample: items not handmade' },
   }
-  const adminSellers = () => SHOPS.map((sh) => {
+  const verificationOf = (sh) => { const o = scenario === 'busy' ? BUSY_SHOPS[sh.id] || {} : {}; return o.verification || { status: 'verified', businessType: 'individual', legalName: sh.name + ' owner (sample)', phone: '(555) 010-0000', city: sh.city, state: sh.state } }
+  // Like GET /api/admin/sellers: a submitted verification carries its approval digest, for reviewers (sellers:review) only.
+  const adminSellers = (viewer) => SHOPS.map((sh) => {
     const o = scenario === 'busy' ? BUSY_SHOPS[sh.id] || {} : {}, e = adminShopEdits[sh.id] || {}
-    const verification = o.verification || { status: 'verified', businessType: 'individual', legalName: sh.name + ' owner (sample)', phone: '(555) 010-0000', city: sh.city, state: sh.state }
+    const verification = verificationOf(sh)
     const status = e.status || o.status || 'approved'
+    const reviewer = ['super_admin', 'moderator'].includes(viewer?.staffRole)
+    const detail = status === 'approved' && verification.status === 'submitted' ? { ...verification, status: 'verified' } : verification
     return { ...publicShop(sh), ownerId: sh.ownerId, status, statusReason: e.statusReason ?? o.statusReason ?? '', featured: e.featured ?? !!sh.featured, createdAt: '2026-10-01T00:00:00Z',
-      owner: { fullName: sh.name + ' owner', email: sh.slug + '@example.com' }, verificationDetail: status === 'approved' && verification.status === 'submitted' ? { ...verification, status: 'verified' } : verification, payoutStatus: o.payoutStatus || 'active' }
+      owner: { fullName: sh.name + ' owner', email: sh.slug + '@example.com' },
+      verificationDetail: reviewer ? { ...detail, digest: detail.status === 'submitted' ? digestOf(sh.id) : null } : detail, payoutStatus: o.payoutStatus || 'active' }
   })
   const adminProducts = () => {
     const extra = scenario === 'busy' ? [{ ...PRODUCTS[4], id: 'prd_sample_draft', slug: 'sample-draft', title: 'Sample draft listing', status: 'draft' }] : []
@@ -233,7 +251,7 @@ export function startFixtureApi({ port = 4000 } = {}) {
     if (key === 'GET /api/auth/me') return user ? send(ok(user)) : unauthenticated()
     if (key === 'POST /api/auth/password-reset') return send(ok({ sent: true }))
     // Signed-in areas answer 401 without a valid access token, so the client's refresh-and-retry path runs.
-    if (!user && (/^\/api\/(seller|admin)\//.test(path) || key === 'GET /api/orders' || key === 'GET /api/messages/threads')) return unauthenticated()
+    if (!user && !path.startsWith('/api/admin/mfa/') && (/^\/api\/(seller|admin)\//.test(path) || key === 'GET /api/orders' || key === 'GET /api/messages/threads')) return unauthenticated()
 
     // ---- Buyer orders ----
     if (key === 'GET /api/orders') return send(ok(BUYER_ORDERS.filter((o) => o.buyerId === user.id).map(stripKey)))
@@ -261,7 +279,14 @@ export function startFixtureApi({ port = 4000 } = {}) {
     const am = path.match(/^\/api\/admin\/(sellers|products)\/([^/]+)$/)
     if (am && req.method === 'PATCH') {
       if (am[1] === 'sellers') {
-        if (body.featured !== undefined) adminShopEdits[am[2]] = { ...(adminShopEdits[am[2]] || {}), featured: !!body.featured }
+        // S3: only an absent field means unchanged; a present featured must be true/false, a present status a listed value.
+        if (body.featured !== undefined && typeof body.featured !== 'boolean') return send(invalid([{ field: 'featured', message: 'Must be true or false' }]))
+        if (body.status !== undefined && !['approved', 'rejected', 'suspended', 'pending'].includes(body.status)) return send(invalid([{ field: 'status', message: 'Invalid status' }]))
+        // review_shop: approving a submitted verification needs the digest the reviewer saw, else 409 (VBX_STALE).
+        const shop = shopOf(am[2])
+        if (body.status === 'approved' && shop && verificationOf(shop).status === 'submitted' && !(adminShopEdits[am[2]]?.status === 'approved') && body.verificationDigest !== digestOf(am[2]))
+          return send(err(409, 'CONFLICT', 'The verification changed since it was shown. Reload and review it again.'))
+        if (body.featured != null) adminShopEdits[am[2]] = { ...(adminShopEdits[am[2]] || {}), featured: body.featured }
         if (body.status) {
           if (!['approved', 'rejected', 'suspended', 'pending'].includes(body.status)) return send(invalid([{ field: 'status', message: 'Invalid status' }]))
           if (['rejected', 'suspended'].includes(body.status) && !String(body.reason || '').trim()) return send(invalid([{ field: 'reason', message: 'Give a reason the seller will see' }]))
@@ -273,6 +298,61 @@ export function startFixtureApi({ port = 4000 } = {}) {
       if (body.status === 'removed' && !String(body.reason || '').trim()) return send(invalid([{ field: 'reason', message: 'Give a reason the seller will see' }]))
       adminProductEdits[am[2]] = { status: body.status, moderationReason: String(body.reason || '') }
       return send(ok(adminProducts().find((p) => p.id === am[2]) || {}))
+    }
+
+    // ---- Staff MFA enrollment (rules mirror routes/mfa.ts: body-only token, no-store, 5 wrong codes per token) ----
+    if (path.startsWith('/api/admin/mfa/') && req.method === 'POST') {
+      const reply = (r) => send(r, { 'Cache-Control': 'no-store' }), E = ENROLLMENT_FIXTURE
+      const badToken = () => reply(err(400, 'INVALID_TOKEN', 'This enrollment token is invalid, expired or already used. Ask your Super Admin for a new one.'))
+      if (url.search) return reply(err(400, 'TOKEN_IN_URL', 'Send the enrollment token in the request body, never in the URL.'))
+      if (path === '/api/admin/mfa/begin') {
+        if (body.token !== E.token || mfaEnrollment.begun) return badToken()
+        mfaEnrollment.begun = true
+        return reply([201, { data: { secret: E.secret, otpauthUri: `otpauth://totp/VoxBazaar:${E.email}?secret=${E.secret}&issuer=VoxBazaar&algorithm=SHA1&digits=6&period=30` }, meta: {} }])
+      }
+      if (path === '/api/admin/mfa/confirm') {
+        if (!/^[0-9]{6}$/.test(String(body.code))) return reply(invalid([{ field: 'code', message: 'Enter the 6-digit code from your authenticator app' }]))
+        if (mfaEnrollment.wrong >= 5) return reply(err(429, 'RATE_LIMITED', 'Too many attempts. Please wait 15 minutes and try again.'))
+        if (body.token !== E.token || !mfaEnrollment.begun || mfaEnrollment.confirmed) return badToken()
+        if (body.code !== E.code) { mfaEnrollment.wrong++; return reply(invalid([{ field: 'code', message: 'That code is not valid. Check your authenticator app and try again.' }])) }
+        mfaEnrollment.confirmed = true
+        return reply([201, { data: { enrolled: true }, meta: {} }])
+      }
+    }
+
+    // ---- Staff accounts (rules mirror routes/admin.ts on feature/h3-*; enrollment tokens are synthetic) ----
+    const reasonOk = (r) => { const n = Array.from(String(r ?? '').trim()).length; return n >= 5 && n <= 500 }
+    const conflict = (reason, field) => send(err(409, 'ACCOUNT_CONFLICT', reason === 'ACCOUNT_DISABLED' ? 'This account is disabled. Re-enable it in Users before giving it staff access.' : CONFLICT_MESSAGES[reason],
+      [{ field, message: CONFLICT_MESSAGES[reason] || 'This account is disabled.', reason }]))
+    if (key === 'POST /api/admin/staff') {
+      const e = String(body.email || '').trim().toLowerCase(), existing = ACCOUNTS[e], details = []
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) details.push({ field: 'email', message: 'Enter a valid email' })
+      if (!['super_admin', 'support', 'moderator'].includes(body.staffRole)) details.push({ field: 'staffRole', message: 'Choose a role' })
+      if (existing?.role === 'seller') details.push({ field: 'email', message: 'This email belongs to a seller. Use a separate staff email.' })
+      if (existing && !reasonOk(body.reason)) details.push({ field: 'reason', message: 'A valid reason (5–500 characters) is required.' })
+      if (!existing && !String(body.fullName || '').trim()) details.push({ field: 'fullName', message: 'Enter a name' })
+      if (!existing && !(String(body.password || '').length >= 8)) details.push({ field: 'password', message: 'Temporary password: 8+ characters with a letter and a number' })
+      if (details.length) return send(invalid(details))
+      if (existing && existing.status !== 'active') return conflict('ACCOUNT_DISABLED', 'email')
+      const c = takeConflict(); if (c) return conflict(c, c === 'IS_SELLER' ? 'email' : 'staffRole')
+      const token = `fixture-enrollment-token-${++enrollSeq}-not-a-secret`
+      const dto = existing ? { ...userDto(e), role: 'admin', staffRole: body.staffRole } : { id: 'usr_fx_new_' + enrollSeq, email: e, fullName: String(body.fullName).trim(), role: 'admin', staffRole: body.staffRole, shopId: null, status: 'active' }
+      return send([201, { data: { ...dto, enrollmentToken: token }, meta: {} }], { 'Cache-Control': 'no-store' })
+    }
+    const um = path.match(/^\/api\/admin\/users\/([^/]+)$/)
+    if (um && req.method === 'PATCH') {
+      if (!reasonOk(body.reason)) return send(invalid([{ field: 'reason', message: 'A valid reason (5–500 characters) is required.' }]))
+      const [email, a] = Object.entries(ACCOUNTS).find(([, x]) => x.id === um[1]) || []
+      if (!a) return send(err(404, 'NOT_FOUND', 'User not found'))
+      if (body.staffRole && a.status !== 'active') return conflict('ACCOUNT_DISABLED', 'staffRole')
+      const c = takeConflict(); if (c) return send(err(409, 'ACCOUNT_CONFLICT', 'This account change is not allowed.', [{ field: body.staffRole !== undefined ? 'staffRole' : 'status', message: 'This account change is not allowed.', reason: c }]))
+      return send(ok({ ...userDto(email), ...(body.status ? { status: body.status } : {}), ...(body.staffRole !== undefined ? { staffRole: body.staffRole } : {}) }))
+    }
+    if (key === 'PUT /api/seller/verification') {
+      // submit_verification refuses once the details are verified (VBX_ALREADY_VERIFIED → 409).
+      if (verifiedOnSubmit) { verificationStatus = 'verified'; return send(err(409, 'CONFLICT', 'Your details are already verified. Contact support to change verified details.')) }
+      verificationStatus = 'submitted'
+      return send(ok({ status: 'submitted', submittedAt: new Date().toISOString(), businessType: body.businessType, legalName: body.legalName, businessName: body.businessName || '', phone: body.phone, city: body.city, state: body.state, homeBased: !!body.homeBased }))
     }
 
     // ---- My Shop Dashboard writes (rules mirror routes/seller.ts at 95cfbf4) ----
@@ -356,10 +436,10 @@ export function startFixtureApi({ port = 4000 } = {}) {
       'GET /api/seller/orders': () => sellerOrders(),
       'GET /api/seller/shipping': () => currentShipping(),
       'GET /api/seller/payouts': () => payouts(),
-      'GET /api/seller/verification': () => ({ status: 'verified', businessType: 'individual', homeBased: true, submittedAt: '2026-10-01T00:00:00Z' }),
+      'GET /api/seller/verification': () => (verificationStatus === 'not_started' ? { status: 'not_started' } : { status: verificationStatus, businessType: 'individual', homeBased: true, submittedAt: '2026-10-01T00:00:00Z' }),
       'GET /api/seller/reviews': () => [],
       'GET /api/admin/stats': () => adminStats(user),
-      'GET /api/admin/sellers': () => adminSellers(),
+      'GET /api/admin/sellers': () => adminSellers(user),
       'GET /api/admin/products': () => adminProducts(),
       'GET /api/admin/users': () => Object.entries(ACCOUNTS).map(([email]) => ({ ...userDto(email), shopName: null, orderCount: BUYER_ORDERS.filter((o) => o.email === email).length, createdAt: '2026-10-01T00:00:00Z' })),
       'GET /api/admin/categories': () => cats().map((c, i) => ({ ...c, position: i })),
@@ -371,16 +451,17 @@ export function startFixtureApi({ port = 4000 } = {}) {
   }
 
   const servers = []
-  const listening = Promise.all(['127.0.0.1', '::1'].map((host) => new Promise((resolve, reject) => {
+  let listeningPort = port
+  const listening = Promise.all((port === 0 ? ['127.0.0.1'] : ['127.0.0.1', '::1']).map((host) => new Promise((resolve, reject) => {
     const s = http.createServer(handler)
     s.once('error', (e) => (host === '::1' && e.code === 'EADDRNOTAVAIL' ? resolve() : reject(e)))
-    s.listen(port, host, () => { servers.push(s); resolve() })
+    s.listen(port, host, () => { listeningPort = s.address().port; servers.push(s); resolve() })
   })))
 
   // In-process controls for the tests (nothing here is reachable over HTTP).
   return {
     ready: listening,
-    url: `http://localhost:${port}`,
+    get url() { return port === 0 ? `http://127.0.0.1:${listeningPort}` : `http://localhost:${port}` },
     close: () => Promise.all(servers.map((s) => new Promise((r) => { s.closeAllConnections?.(); s.close(r) }))),
     reset: (s) => { reset(s); role = null; access.clear(); refresh.clear(); requests.length = 0; for (const k in stats) stats[k] = 0 },
     setRole: (r) => { role = r || null },
@@ -389,6 +470,13 @@ export function startFixtureApi({ port = 4000 } = {}) {
     sell: (id) => { const list = sellerList(); sellerEdits = list.map((x) => (x.id === id ? { ...x, stock: Math.max(0, (x.stock ?? 1) - 1) } : x)); bump(id); return sellerEdits.find((x) => x.id === id) },
     product: (id) => { const p = sellerList().find((x) => x.id === id); return p && withVersion(p) },
     setNoVersion: (on) => { noVersion = !!on },
+    /** H3: the seller resubmits, so the digest a reviewer already loaded becomes stale. */
+    changeVerification: (shopId) => { digestVersions[shopId] = (digestVersions[shopId] || 0) + 1 },
+    digestOf: (shopId) => digestOf(shopId),
+    /** H3: the next staff promotion fails with 409 ACCOUNT_CONFLICT and details[].reason. */
+    conflictNext: (reason) => { conflictNext = reason },
+    /** H3: seller verification page state; verifiedOnSubmit makes the next submission hit "already verified". */
+    setVerification: (status, { verifiedOnSubmit: v = false } = {}) => { verificationStatus = status; verifiedOnSubmit = v },
     setPayout: (s) => { payoutOverride = s || null },
     lastProductBody: () => lastProductBody,
     expireAccessTokens: () => { for (const a of access.values()) a.expired = true },

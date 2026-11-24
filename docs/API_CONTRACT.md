@@ -1,5 +1,17 @@
 # VoxBazaar Frontend ↔ API Contract
 
+## Unified checkout recovery addition
+
+`POST /api/orders?recover=1` accepts the unchanged checkout body and `Idempotency-Key` header. It uses the same buyer/email scope, request fingerprint and advisory transaction lock as normal order creation. A matching existing order is replayed before a fresh quote is evaluated; **no matching order means no new order, payment attempt or stock reservation**. Successful responses keep `{ order, accessKey, payment }` and the existing status behavior.
+
+Recovery without a key returns `400 CHECKOUT_RECOVERY_KEY_REQUIRED`. An unknown key or buyer scope returns `409 CHECKOUT_RECOVERY_NOT_FOUND`; a matching scoped key with different content returns `409 IDEMPOTENCY_KEY_REUSED`. Existing expiry, reconciliation, rate-limit and payment-configuration errors still apply. A missing key is never treated as permission to create an order in recovery mode.
+
+The web exposes recovery when the fresh bag quote reports unavailable items. Buyers re-enter the original contact/address details; pickup-only buyers select that original address mode. Prices from an incomplete quote are hidden. No contact/address information or payment client secret is newly persisted. Recovery uses the same stored key and does not rotate it. Ordinary checkout continues to validate inventory before creating a new order.
+
+`SECURE_CONTEXT_REQUIRED` is client-only: checkout submission, existing-order payment resume, Stripe.js loading and payment confirmation require HTTPS/localhost plus Web Crypto. This check precedes sensitive requests. Non-sensitive bag lifecycle identifiers use `localId`, including its HTTP LAN fallback; payment idempotency keys use `secureRandomUUID` only. Shared storage/Web Locks and the prior generation/retry guarantees remain required.
+
+Expiry selection excludes both `reconciliationRequired` and `refundReconciliationRequired` rows. Database-team index proposals must account for both flags and the existing durable retry ordering; no migration or index is added by this change. See `CHECKOUT_UNIFIED_IMPLEMENTATION.md` for current evidence; earlier phase reports are historical.
+
 The frontend never calls `fetch` or `localStorage` from UI components. Every screen calls `api.*` from `src/api/index.js`:
 
 - `VITE_API_URL` set → `src/api/http.js` (real backend over HTTPS)
@@ -35,7 +47,7 @@ Both implementations must behave identically. When the backend changes a rule, c
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/api/categories` | with `productCount` |
-| GET | `/api/products` | query: `q, category, state, tags (comma list: personalized, made-to-order, free-shipping, pickup, on-sale, vintage, in-stock), sort (newest, price-asc, price-desc), page, limit`. Only published products of approved shops. |
+| GET | `/api/products` | query: `q, category, state, tags (comma list: personalized, made-to-order, free-shipping, pickup, on-sale, vintage, in-stock), sort (newest, price-asc, price-desc), page, limit, minPriceCents, maxPriceCents` (optional integers 0–10000000, inclusive, compared with `fromPriceCents`; 422 `VALIDATION_ERROR` on a bad value or min > max). Only published products of approved shops. |
 | GET | `/api/products/:slug` | → `{ product, shop, more, similar }` |
 | GET | `/api/shops` | query: `state, founding, q` |
 | GET | `/api/shops/:slug` | → `{ shop, products }`. Shop exposes **city and state only**, never a street address. |
@@ -134,6 +146,22 @@ Paths, request fields, response DTOs, and success/error envelopes remain unchang
 
 The existing no-charge `payment: { mode: 'none' }` DTO is available only when the server explicitly enables `ALLOW_UNPAID_TEST_ORDERS=true`, `NODE_ENV` is `development` or `test`, and both Stripe values are empty. Requests cannot enable this mode. It is unavailable in staging/production.
 
+## Checkout safety (additive)
+
+- **Optional `Idempotency-Key` request header** on `POST /api/orders`: 32–128 letters, digits, `-` or `_` (send a new random UUID per checkout attempt and reuse it only for retries of that attempt). A retry with the same key and the same request content returns the original `{ order, accessKey, payment }` instead of a second order and stock hold. The key is scoped to the signed-in buyer, or to the guest email. Errors: `422` (invalid key, `details[0].field = "Idempotency-Key"`), `409 IDEMPOTENCY_KEY_REUSED` (same key, different content), `409 CHECKOUT_EXPIRED` (the reservation for that key has ended; start a new checkout with a new key). Requests without the header behave as before.
+- **Rate limit:** `POST /api/orders` returns `429 RATE_LIMITED` in the standard error envelope when a client address or buyer exceeds the configured limit (defaults: 30 and 10 per 10 minutes).
+- **Reservation expiry:** an unpaid Stripe checkout holds stock for `CHECKOUT_RESERVATION_MINUTES` (default 60). An operator job then cancels the PaymentIntent at Stripe and releases the stock; the order's `payment.status` becomes `failed` and its shop orders `cancelled`, the same as a Stripe cancellation. A payment that succeeded or is still processing is never released. If Stripe definitively rejects the PaymentIntent request, checkout returns `502 PAYMENT_PROVIDER_ERROR` and releases the stock at once.
+- **DTO:** unchanged. Server-only checkout fields (key hash, request fingerprint, reservation expiry, release reason) are never returned.
+
+### Checkout reliability (Phase 1.6, additive)
+
+- `POST /api/orders/:id/payment` resumes an **existing** order. JSON body: `{ "key": "<existing order access key>" }`; a signed-in buyer who owns the order may omit `key`. Other users, including staff without the order key, receive `403 FORBIDDEN`. The normal payment-safety configuration gate and checkout rate limits apply. Success is `200` with the same `{ data: { order, accessKey, payment } }` envelope as order creation; no order or stock hold is created.
+- Original `POST /api/orders` request fields and its `201` response remain unchanged. Replays and resume share one payment recovery implementation. Open verified intents return the existing `{ mode: 'stripe', clientSecret }`. A provider intent in `processing`, `succeeded`, or `requires_capture` returns `{ mode: 'stripe', status: 'processing' }` without a confirmation secret while awaiting its signed webhook. An already paid Stripe order returns `{ mode: 'stripe' }` without a secret. The public order's payment status remains webhook-authoritative; a Stripe response alone does not mark an order paid.
+- Unlinked-intent creation/replay is allowed only less than 23 hours after the order's original `created_at` (with at most one minute of future clock skew tolerated). Invalid, substantially future or older creation times require reconciliation. Checkout retries, resume, and expiry all apply this bound and never reset it. A linked intent can still be retrieved by its verified ID after that window.
+- `409 PAYMENT_RECONCILIATION_REQUIRED` takes priority over paid/failed/expiry presentation. `409 CHECKOUT_EXPIRED` is reserved for a definitively ended checkout with confirmed inventory release. Provider identity/amount/currency/mode mismatches also require reconciliation; they do not permit another payment confirmation.
+- Expiry workers persist a two-minute claim and retry scheduling in the existing `orders.payment` JSON. Retry backoff is 1/2/5/15 minutes; payments still processing are deferred 15 minutes. Candidates are ordered by last evaluation time (original creation time for unattempted rows), with stable creation/ID ties. Malformed reservation timestamps are quarantined for review instead of breaking the candidate query. Internal claim/scheduling fields are removed from public DTOs.
+- Browser recovery uses the existing order ID/access-key URL and this resume endpoint. Payment client secrets are kept in memory. New checkout keys and explicit expiry restarts require writable shared localStorage and Web Locks. Session storage may recover an existing shared key when localStorage is unavailable, but may not originate a new key. `CHECKOUT_STORAGE_UNAVAILABLE` and `CHECKOUT_BROWSER_UNSUPPORTED` are client-only errors; no order POST is sent for those failures.
+
 Seller order mutations return `409 PAYMENT_NOT_CONFIRMED` until the parent order has `payment.status: 'paid'`. This applies to fulfillment, tracking edits, cancellation, and repeated/no-op updates. The parent and vendor order are locked together before checking payment or changing state. Authorized paid-order responses and tracking/transition validation retain their existing contract.
 
 Replaying a seller order status keeps the existing successful order DTO and does not create another transfer operation, cancellation refund, stock release or status notification. Completion inserts a durable transfer operation atomically with the transition; replays may resume only that existing operation through the guarded recovery path described below. Previously completed legacy orders are not automatically paid.
@@ -164,7 +192,7 @@ Paths, request fields and success DTOs are unchanged. Two error responses are ad
   | Receive transfers | yes | no | no | no |
 
   A transfer already queued for a shop that is later suspended is held (not sent or failed) and resumes if the shop is approved again.
-- `POST /api/seller/payouts/onboarding` follows the same configuration rule as checkout. With both Stripe secrets set and payment safety activated it returns `{ url }` as before. In explicit local no-charge test mode (`NODE_ENV` development/test, `ALLOW_UNPAID_TEST_ORDERS=true`, both Stripe values empty) it returns `{ url: null }` as before. Any other configuration returns 503 `PAYMENTS_NOT_CONFIGURED` (or `PAYMENT_SAFETY_DISABLED`) and never marks the payout account active.
+- `POST /api/seller/payouts/onboarding` follows the same configuration rule as checkout. With both Stripe secrets set, payment safety and Connect safety separately activated, and the Connect journal/grants verified, it returns `{ url }` as before. In explicit local no-charge test mode (`NODE_ENV` development/test, `ALLOW_UNPAID_TEST_ORDERS=true`, both Stripe values empty) it returns `{ url: null }` as before. Any other configuration returns 503 `PAYMENTS_NOT_CONFIGURED` (or `PAYMENT_SAFETY_DISABLED`) and never marks the payout account active.
 
 ## Refunds and seller cancellation
 
@@ -196,3 +224,43 @@ The API refuses to start with unsafe configuration. Only an explicit `NODE_ENV=d
 - `JWT_SECRET` is required when deployed (at least 32 random characters, not a placeholder). Local environments may use the built-in development secret.
 - `CORS_ORIGINS` must list exact origins. `*` and `null` are rejected everywhere because the API allows credentials. Deployed origins must use HTTPS; with no value, no cross-origin caller is allowed.
 - Deployed refresh cookies must be `Secure` (default `SameSite=None`). `SameSite=None` always requires `COOKIE_SECURE=true`. Invalid values are errors, not silent fallbacks.
+
+
+## Connect onboarding safety (Phase 2 remediation, disabled by default)
+
+`POST /api/seller/payouts/onboarding` remains seller-only and returns `201 { data: { url } }`.
+The seller's authenticated shop determines the account; client-supplied account/shop IDs are ignored.
+
+Real Stripe onboarding additionally requires `CONNECT_ONBOARDING_SAFETY_ENABLED=true`, a verified Test Mode bundle,
+the reviewed Connect journal schema and exact restricted-role privileges. The default is **false**; a valid Stripe
+configuration alone no longer enables Connect onboarding. Explicit local no-charge simulation still returns `{ url: null }`
+under its existing restrictions. Clients cannot enable either mode.
+
+| HTTP | Error code | Client action |
+| --- | --- | --- |
+| 503 | `CONNECT_ONBOARDING_SAFETY_DISABLED` | Activation is pending; do not loop retries. |
+| 503 | `CONNECT_ONBOARDING_SCHEMA_REQUIRED` | Database readiness requires operator verification; no account request is sent. |
+| 503 | `STRIPE_TEST_CONFIGURATION_REQUIRED` | Local configuration/request initialization was refused before provider dispatch. |
+| 409 | `CONNECT_SETUP_IN_PROGRESS` | Another fenced attempt owns the lease; wait and retry the same endpoint. |
+| 409 | `CONNECT_RETRY_LATER` | Durable backoff is active; wait before retrying. |
+| 409 | `CONNECT_RECONCILIATION_REQUIRED` | Setup is unresolved or needs operator review. Never supply a new key or replacement account ID. |
+| 429 | `CONNECT_RATE_LIMITED` | Wait at least one minute. Each API instance allows 30 authenticated seller/shop requests per minute. |
+| 502 | `CONNECT_ACCOUNT_UNAVAILABLE` | Platform/account status could not be verified; retry later. |
+| 502 | `CONNECT_LINK_UNAVAILABLE` | The returned account link failed validation; retry setup for the same bound account. |
+
+The existing payment/authorization/provider error envelopes remain unchanged, including `PAYMENT_PROVIDER_ERROR`.
+An uncertainty response does not mean an account was not created. Retrying first searches the attested platform for
+immutable shop/operation metadata. A complete, timestamp-filtered search may permit replay only of the original frozen
+parameters and identical stored key within 23 hours of the immutable first dispatch intent. No/incomplete/ambiguous evidence outside that
+window requires operator reconciliation; a new operation/key is never an automatic fallback. A verified existing account
+can still be adopted after the replay window. Provider retry prohibition and parameter-change requirements force review.
+
+Post-claim local refusals return `409 CONNECT_RECONCILIATION_REQUIRED` and record the internal `not_sent` outcome; they do not expose transport diagnostics.
+
+`not_sent` describes only the latest account-creation dispatch refusal; it does not erase earlier uncertain attempts.
+Journal fields, keys, response hashes and provider error bodies are private and never added to this API's DTO.
+Fresh single-use onboarding links always refer to the immutable established account. A declined link request does not
+authorize another account creation. Multi-instance/global rate limits remain an activation dependency.
+### Connect dispatch and manual review invariants
+
+The claim timestamp is not the dispatch timestamp. An explicitly recorded never-dispatched operation may make its first account request using its original frozen parameters and key after a long preflight outage. Immediately before account POST, a committed restricted-role transaction records dispatch intent using the database clock. A crash after that boundary is uncertain even if fetch did not run. The 23-hour replay window never resets; absent or legacy telemetry cannot prove no dispatch. A review retry policy is sticky and requires separately owner-authorized recovery, including when the account is already bound. Ordinary retries cannot clear it.

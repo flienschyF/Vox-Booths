@@ -1,0 +1,6 @@
+{
+  "note": "Hand-reviewed Phase 1/1.6 additions in feature/checkout-reliability-phase16 at base de52f03605f92d9d5edd7b09cb2e4ab2e2af1ab4. This is an uncommitted contract overlay; see docs/PHASE_1_6_CHECKOUT.md and its evidence for source hashes and validation.",
+  "routes": ["POST /api/orders/:id/payment"],
+  "clientOnlyCodes": ["CHECKOUT_STORAGE_UNAVAILABLE", "CHECKOUT_BROWSER_UNSUPPORTED", "SECURE_CONTEXT_REQUIRED"],
+  "errorCodes": { "CHECKOUT_EXPIRED": [409], "IDEMPOTENCY_KEY_REUSED": [409], "RATE_LIMITED": [429], "CHECKOUT_RECOVERY_KEY_REQUIRED": [400], "CHECKOUT_RECOVERY_NOT_FOUND": [409] }
+}
