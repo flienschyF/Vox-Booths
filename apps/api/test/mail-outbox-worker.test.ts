@@ -16,7 +16,7 @@ class FakeOutbox {
   rows: Row[] = []
   now = 1_800_000_000_000
   calls: { fn: string; args: unknown[] }[] = []
-  role = { role: 'vb_mailer', session: 'vb_mailer', elevated: false, permitted: true, direct: false }
+  role = { role: 'vb_mailer', session: 'vb_mailer', elevated: false, permitted: true, direct: false, columns: false }
   claimTokens: string[] = []
   add(template = 'password_reset', payload: any = { token: token() }, to = EMAIL) {
     const id = this.rows.length + 1
@@ -53,10 +53,16 @@ class FakeOutbox {
     const self = this
     const sql: any = async (strings: TemplateStringsArray, ...values: unknown[]) => {
       const text = strings.join('?').replace(/\s+/g, ' ').trim()
-      if (text.startsWith('select current_user as role')) return [self.role]
-      if (/^select id, to_email, template, payload, claim_token from claim_outbox\(\?::integer\)$/.test(text)) { self.calls.push({ fn: 'claim', args: values }); return self.claim(values[0] as number) }
-      if (/^select complete_outbox\(\?::bigint, \?\) as ok$/.test(text)) { self.calls.push({ fn: 'complete', args: values }); return [{ ok: self.complete(values[0], values[1]) }] }
-      if (/^select fail_outbox\(\?::bigint, \?, \?\)$/.test(text)) { self.calls.push({ fn: 'fail', args: values }); self.fail(values[0], values[1], values[2]); return [{}] }
+      if (text.startsWith('select current_user as role')) {
+        // F2/F3: the role check names the functions and the table by schema, and checks column grants too.
+        for (const part of ["'voxbazaar.claim_outbox(integer)'", "'voxbazaar.complete_outbox(bigint, text)'", "'voxbazaar.fail_outbox(bigint, text, text)'",
+          "has_table_privilege(current_user, 'voxbazaar.mail_outbox'", "has_any_column_privilege(current_user, 'voxbazaar.mail_outbox', 'SELECT, INSERT, UPDATE, REFERENCES')"])
+          if (!text.includes(part)) throw new Error('Role check is missing ' + part)
+        return [self.role]
+      }
+      if (/^select id, to_email, template, payload, claim_token from voxbazaar\.claim_outbox\(\?::integer\)$/.test(text)) { self.calls.push({ fn: 'claim', args: values }); return self.claim(values[0] as number) }
+      if (/^select voxbazaar\.complete_outbox\(\?::bigint, \?\) as ok$/.test(text)) { self.calls.push({ fn: 'complete', args: values }); return [{ ok: self.complete(values[0], values[1]) }] }
+      if (/^select voxbazaar\.fail_outbox\(\?::bigint, \?, \?\)$/.test(text)) { self.calls.push({ fn: 'fail', args: values }); self.fail(values[0], values[1], values[2]); return [{}] }
       throw new Error('Unexpected SQL in mail worker: ' + text)
     }
     sql.begin = async () => { throw new Error('The mail worker must not open transactions') }
@@ -68,7 +74,8 @@ class FakeOutbox {
 }
 
 interface Sent { body: any; headers: Record<string, string> }
-const provider = (statuses: (number | 'network' | 'hang')[]) => {
+type Answer = number | 'network' | 'hang' | { status: number; body: string }
+const provider = (statuses: Answer[]) => {
   const sent: Sent[] = []
   let i = 0
   const fetchImpl = (async (_url: string, init: any) => {
@@ -76,13 +83,14 @@ const provider = (statuses: (number | 'network' | 'hang')[]) => {
     if (s === 'network') throw new Error(`connect failed while sending to ${EMAIL}`)
     if (s === 'hang') return new Promise((_r, reject) => init.signal.addEventListener('abort', () => reject(new Error('aborted'))))
     sent.push({ body: JSON.parse(init.body), headers: init.headers })
+    if (typeof s === 'object') return new Response(s.body, { status: s.status })
     return new Response(`provider echoed ${EMAIL}`, { status: s })
   }) as unknown as typeof fetch
   return { fetchImpl, sent }
 }
 
 const ENV = { NODE_ENV: 'production', RESEND_API_KEY: API_KEY, MAIL_FROM: 'VoxBazaar <mail@staging.example.test>', WEB_URL: 'https://staging.example.test' }
-const run = async (outbox: FakeOutbox, statuses: (number | 'network' | 'hang')[], args = ['--run', '--batch=10'], env: Record<string, string | undefined> = ENV) => {
+const run = async (outbox: FakeOutbox, statuses: Answer[], args = ['--run', '--batch=10'], env: Record<string, string | undefined> = ENV) => {
   const lines: Record<string, unknown>[] = []
   const p = provider(statuses)
   const client = outbox.client()
@@ -166,6 +174,36 @@ describe('failures and retries', () => {
     expect(later.sent).toHaveLength(2)
     expect(outbox.row(a).attempts).toBe(2)
   })
+  test('409 invalid_idempotent_request is a rejection: fail_outbox with provider_rejected_409_idempotency, body never logged', async () => {
+    const outbox = new FakeOutbox(); const id = outbox.add()
+    const body = JSON.stringify({ name: 'invalid_idempotent_request', message: `Key reused with a different payload for ${EMAIL}`, statusCode: 409 })
+    const { code, lines } = await run(outbox, [{ status: 409, body }])
+    expect(code).toBe(0)
+    expect(outbox.row(id)).toMatchObject({ lastError: 'provider_rejected_409_idempotency', claimedAt: null, attempts: 1 })
+    expect(lines).toContainEqual({ event: 'mail_outbox_failed', outboxId: String(id), code: 'provider_rejected_409_idempotency', providerStatus: 409 })
+    expect(JSON.stringify(lines)).not.toContain('Key reused')
+    expectRedacted(outbox, lines)
+  })
+  test.each([
+    ['concurrent_idempotent_requests', JSON.stringify({ name: 'concurrent_idempotent_requests', message: `in progress for ${EMAIL}` })],
+    ['another 409 name', JSON.stringify({ name: 'conflict', message: 'in progress' })],
+    ['a non-JSON 409 body', `provider echoed ${EMAIL} in progress`],
+  ])('409 with %s stays deferred: no fail_outbox, offered again after the lease', async (_name, body) => {
+    const outbox = new FakeOutbox(); const id = outbox.add()
+    const { code, lines } = await run(outbox, [{ status: 409, body }])
+    expect(code).toBe(2)
+    expect(outbox.calls.some((c) => c.fn === 'fail')).toBe(false)
+    expect(outbox.row(id).lastError).toBeNull()
+    expect(lines.at(-1)).toMatchObject({ status: 'degraded', deferred: 1, stoppedBy: 'provider_unavailable' })
+    expect(JSON.stringify(lines)).not.toContain('in progress')
+    expectRedacted(outbox, lines)
+  })
+  test('sendResendEmail returns only a category and status for 409s, never the body', async () => {
+    const send = (body: string) => sendResendEmail({ from: 'a@example.test', to: EMAIL, subject: 's', html: '<p>x</p>' }, { apiKey: API_KEY, fetchImpl: provider([{ status: 409, body }]).fetchImpl })
+    expect(await send(JSON.stringify({ name: 'invalid_idempotent_request', message: EMAIL }))).toEqual({ kind: 'rejected', status: 409, reason: 'idempotency' })
+    expect(await send(JSON.stringify({ name: 'concurrent_idempotent_requests', message: EMAIL }))).toEqual({ kind: 'retry', status: 409, reason: 'provider' })
+    expect(await send('x'.repeat(10_000))).toEqual({ kind: 'retry', status: 409, reason: 'provider' })
+  })
   test('a provider timeout is handled: the send is aborted and the mail is deferred, not failed', async () => {
     const r = await sendResendEmail({ from: 'a@example.test', to: EMAIL, subject: 's', html: '<p>x</p>' }, { apiKey: API_KEY, timeoutMs: 20, fetchImpl: provider(['hang']).fetchImpl })
     expect(r).toEqual({ kind: 'retry', status: null, reason: 'timeout' })
@@ -239,6 +277,7 @@ describe('role and configuration', () => {
     ['an elevated membership', { elevated: true }],
     ['missing function grants', { permitted: false }],
     ['direct table privileges', { direct: true }],
+    ['a column privilege on mail_outbox', { columns: true }],
   ])('the worker refuses %s and claims nothing', async (_name, change) => {
     const outbox = new FakeOutbox(); outbox.add()
     Object.assign(outbox.role, change)

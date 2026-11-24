@@ -14,13 +14,15 @@ export interface ResendOptions {
 }
 /**
  * sent: accepted (2xx).
- * rejected: the provider refused this message (4xx other than 401, 403, 409 and 429); retrying the same message won't help.
+ * rejected: the provider refused this message (4xx other than 401, 403, 409 and 429), or a 409 named
+ *   invalid_idempotent_request (the key was already used with a different payload); retrying the same message won't help.
  * unauthorized: 401/403, a configuration problem that affects every message.
- * retry: timeout, network error, 409 (idempotent request still in progress), 429 or 5xx. The outcome may be unknown.
+ * retry: timeout, network error, 409 concurrent_idempotent_requests (same key still in progress) or any other 409, 429
+ *   or 5xx. The outcome may be unknown.
  */
 export type ResendResult =
   | { kind: 'sent'; status: number }
-  | { kind: 'rejected'; status: number }
+  | { kind: 'rejected'; status: number; reason?: 'idempotency' }
   | { kind: 'unauthorized'; status: number }
   | { kind: 'retry'; status: number | null; reason: 'timeout' | 'network' | 'provider' }
 
@@ -36,10 +38,25 @@ export async function sendResendEmail(message: ResendMessage, options: ResendOpt
   } catch {
     return { kind: 'retry', status: null, reason: controller.signal.aborted ? 'timeout' : 'network' }
   } finally { clearTimeout(timer) }
-  // The body is never read into a log; drain it so the connection can be reused.
+  // Only a 409's error "name" is read (to tell an idempotency misuse from a request still in progress). No body is ever
+  // returned or logged; other bodies are drained so the connection can be reused.
+  if (res.status === 409) {
+    const name = await errorName(res)
+    if (name === 'invalid_idempotent_request') return { kind: 'rejected', status: 409, reason: 'idempotency' }
+    return { kind: 'retry', status: 409, reason: 'provider' }
+  }
   try { await res.body?.cancel() } catch { /* ignore */ }
   if (res.ok) return { kind: 'sent', status: res.status }
   if (res.status === 401 || res.status === 403) return { kind: 'unauthorized', status: res.status }
-  if (res.status === 409 || res.status === 429 || res.status >= 500) return { kind: 'retry', status: res.status, reason: 'provider' }
+  if (res.status === 429 || res.status >= 500) return { kind: 'retry', status: res.status, reason: 'provider' }
   return { kind: 'rejected', status: res.status }
+}
+
+/** The error "name" of a Resend error body, or null. Reads at most 4 KB; never throws; the body itself goes nowhere. */
+async function errorName(res: Response): Promise<string | null> {
+  try {
+    const text = (await res.text()).slice(0, 4096)
+    const name = (JSON.parse(text) as { name?: unknown })?.name
+    return typeof name === 'string' && /^[a-z_]{1,64}$/.test(name) ? name : null
+  } catch { return null }
 }

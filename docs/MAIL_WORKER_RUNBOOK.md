@@ -28,7 +28,8 @@ voxbazaar.fail_outbox(p_id bigint, p_claim_token text, p_error text) RETURNS voi
 | --- | --- | --- |
 | 2xx | `complete_outbox` | Sent. If the lease expired meanwhile, it's logged as `mail_outbox_ack_stale` and the mail is offered again. |
 | 4xx (not 401, 403, 409 or 429) | `fail_outbox(id, token, 'provider_rejected_<status>')` | Released at once and retried on the next run. Dead after 5 attempts. |
-| Timeout (10 s), network error, 409, 429, 5xx | Nothing; **the batch stops** | The claimed mails keep their leases and are offered again after 5 minutes. That's the backoff: `fail_outbox` would release them at once. |
+| 409 with error name `invalid_idempotent_request` (the key was used with a different payload) | `fail_outbox(id, token, 'provider_rejected_409_idempotency')` | As other rejections. Only the error name is read from the body; the body is never logged. |
+| Timeout (10 s), network error, 409 `concurrent_idempotent_requests` or any other 409, 429, 5xx | Nothing; **the batch stops** | The claimed mails keep their leases and are offered again after 5 minutes. That's the backoff: `fail_outbox` would release them at once. |
 | 401 / 403 | Nothing; the batch stops; exit 1 | The mails keep their leases and are offered again after 5 minutes; the attempt was already counted at claim (0009), so a key problem lasting about 25 minutes or more uses up attempts. Fix the key quickly. |
 | Unknown template or malformed payload | `fail_outbox(…, 'unknown_template' / 'invalid_payload')` | Never sent |
 
@@ -50,7 +51,9 @@ After connecting, the worker refuses to run unless all of the following hold:
 - `current_user` and `session_user` are `vb_mailer`;
 - it has no elevated membership (superuser, `vb_owner`, `vb_migrator`, `vb_app` or `postgres`);
 - it may execute the three functions;
-- it has **no** direct privilege on `mail_outbox`.
+- it has **no** table privilege and **no** column privilege (`SELECT`, `INSERT`, `UPDATE`, `REFERENCES`) on `voxbazaar.mail_outbox`.
+
+The functions are always called by their schema-qualified names (`voxbazaar.claim_outbox`, `voxbazaar.complete_outbox`, `voxbazaar.fail_outbox`), so the search path can't redirect them.
 
 ## Running it
 
@@ -73,7 +76,7 @@ The tests in `apps/api/test/mail-outbox-worker.test.ts` use a fake database and 
 
 1. **Disposable PG17** (Windows tooling) or a local replica, after 0009, with `roles.sql` creating `vb_mailer` with its own random password:
    1. Queue a reset with `select voxbazaar.request_password_reset('<synthetic @example.test user>')` as the operator.
-   2. Run the worker with `MAIL_WORKER_DATABASE_URL` for `vb_mailer` and a **fake provider**: a local HTTP stub, or `RESEND_API_KEY` empty for the "mail off" path.
+   2. Run the worker with `MAIL_WORKER_DATABASE_URL` for `vb_mailer` and a **fake provider** injected through `fetchImpl` (the `main()` dependency used by the tests), or `RESEND_API_KEY` empty for the "mail off" path. `RESEND_ENDPOINT` is a fixed constant, so the worker can't be pointed at another URL: the stub must be passed in code by a small harness that calls `main()` with the real database client.
    3. Check by counts only:
       - the row has `sent_at` set and an empty payload;
       - the attempt count;
