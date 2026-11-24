@@ -20,6 +20,7 @@ voxbazaar.fail_outbox(p_id bigint, p_claim_token text, p_error text) RETURNS voi
   - links older than 1 hour are never sent;
   - the limit is clamped to 1–50.
 - Delivery is at least once. A mail whose send finished after its lease expired is offered again. The worker sends `Idempotency-Key: vb-mail-outbox-<id>` so the provider can de-duplicate that retry (Resend's de-duplication window **(verify)**).
+- The idempotency key is `vb-mail-outbox-<id>`. Resend keeps it for 24 hours and requires an identical payload for the same key, so don't change `MAIL_FROM` or `WEB_URL` while mail is still pending.
 
 ## Behaviour
 
@@ -28,7 +29,7 @@ voxbazaar.fail_outbox(p_id bigint, p_claim_token text, p_error text) RETURNS voi
 | 2xx | `complete_outbox` | Sent. If the lease expired meanwhile, it's logged as `mail_outbox_ack_stale` and the mail is offered again. |
 | 4xx (not 401, 403, 409 or 429) | `fail_outbox(id, token, 'provider_rejected_<status>')` | Released at once and retried on the next run. Dead after 5 attempts. |
 | Timeout (10 s), network error, 409, 429, 5xx | Nothing; **the batch stops** | The claimed mails keep their leases and are offered again after 5 minutes. That's the backoff: `fail_outbox` would release them at once. |
-| 401 / 403 | Nothing; the batch stops; exit 1 | A key problem. The mails aren't failed, so they don't use up attempts. |
+| 401 / 403 | Nothing; the batch stops; exit 1 | The mails keep their leases and are offered again after 5 minutes; the attempt was already counted at claim (0009), so a key problem lasting about 25 minutes or more uses up attempts. Fix the key quickly. |
 | Unknown template or malformed payload | `fail_outbox(…, 'unknown_template' / 'invalid_payload')` | Never sent |
 
 - No new send starts more than 4 minutes after the claim, so acknowledgements land inside the lease.
