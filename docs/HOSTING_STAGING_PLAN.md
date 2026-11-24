@@ -44,6 +44,7 @@ Statements about providers' plans, prices, limits and behaviour are marked **(ve
 | --- | --- | --- |
 | `NODE_ENV` | Config | `production` (anything except `development`/`test` counts as deployed and turns on all the checks below). Staging uses `production` too. |
 | `PORT` | Config | The port the host injects (default 4000) |
+| `API_HOST` | Config | **Required outside local** (#94): for example `0.0.0.0` in a container behind the host's edge. Without it the API refuses to start (§2.3). |
 | `DATABASE_URL` | **Secret** | `vb_app` through the Session Pooler (`aws-0-us-east-1.pooler.supabase.com:5432`). Password 16+ random characters, percent-encoded. Must differ from `MIGRATION_DATABASE_URL`. |
 | `DATABASE_SCHEMA` | Config | `voxbazaar` |
 | `DATABASE_POOL_MAX` | Config | `4` per instance (keep the total under the pooler's limit **(verify)**) |
@@ -52,6 +53,7 @@ Statements about providers' plans, prices, limits and behaviour are marked **(ve
 | `DATABASE_SSL_MODE` | Config | Empty (= `verify-full` outside local loopback) |
 | `DATABASE_SSL_CA_FILE` | Config (file) | Absolute path to the Supabase root CA PEM shipped in the image or mounted. It's a public certificate, not a secret. |
 | `MIGRATION_DATABASE_URL` | **Secret** | **Never set on the API service.** Only in the operator or CI migration environment (§4). |
+| `MAIL_WORKER_DATABASE_URL` | **Secret** | Mail worker only (#93): the `vb_mailer` login, separate from the API and migration URLs. **Never set on the API service.** |
 | `PUBLIC_API_URL` | Config | The API's public https URL |
 | `WEB_URL` | Config | The staging web URL (used in mail links) |
 | `CORS_ORIGINS` | Config | Exact https origins of the web app, no `*`, no path (§2.5) |
@@ -91,7 +93,9 @@ Per-IP rate limits use the connection address and ignore `X-Forwarded-For` while
 - Until the hop count is verified, keep `TRUSTED_PROXY_HOPS=0`. Raise `CHECKOUT_RATE_LIMIT_PER_IP` (every buyer may share a proxy address) and rely on `CHECKOUT_RATE_LIMIT_PER_IDENTITY`.
 
 ### 2.3 Binding to localhost in local mode
-On `main`, `Bun.serve({ port })` sets no `hostname`, so the API listens on **all interfaces** **(verify** Bun's default**)**. In local mode it should bind to `127.0.0.1`/`::1`, so a development API with a dev JWT secret isn't reachable from the LAN. In containers it binds `0.0.0.0` behind the host's edge. **This is a small backend PR** (task B1 in §8). It's an addition, not an API contract change.
+**Done in #94.** Without a hostname, Bun answered on every interface, even in local mode (confirmed on a development machine). Since #94:
+- `NODE_ENV=development`/`test`: the API listens on `127.0.0.1` and `::1` only, and refuses a non-loopback `API_HOST`;
+- anywhere else: `API_HOST` is **required** and used as given (for example `0.0.0.0` in a container behind the host's edge).
 
 ### 2.4 Health checks and caching
 - **Health:** `GET /api/health` runs `select 1` and returns `{ ok: true }`. It is the host's readiness and liveness check. It fails when the database is unreachable, so the host should restart or alert, not route traffic. Check every 30 s and restart after 3 failures **(verify** host options**)**. A separate shallow liveness route isn't on `main`. Add one only if the database health check causes restart loops during a database incident.
@@ -115,10 +119,14 @@ All jobs are explicit operator commands on `main` (`--run`). Neither the API nor
 | **Monitor payments** | `bun --no-env-file src/jobs/monitor-payments.ts --run` | Every **1 min** (runbook: "initial schedule every minute") | `vb_app` only: the job refuses migration credentials and checks that `current_user` is `vb_app` with no elevated membership. Database only, no provider calls. | Unresolved payments aren't escalated. The runbook pages after **3 missed runs**. The job is behind `PAYMENT_MONITOR_ENABLED`. |
 | **Seller transfer recovery** | `bun src/jobs/recover-transfers.ts --run` | Every **15 min** | `vb_app`; looks up Stripe transfers in TEST mode | Transfers with an uncertain outcome stay pending, so sellers aren't paid until it runs. It never sends a transfer twice (outbox and idempotency). |
 | Refund recovery (also on `main`) | `bun src/jobs/recover-refunds.ts --run` | Every **15 min** | `vb_app` | Uncertain refunds stay pending. It never refunds twice. |
-| **Mail outbox worker** | **Not on `main` yet:** only a test helper (`apps/api/test/helpers/auth-operator-steps.ts`) calls `claim_outbox`/`complete_outbox`. Needs backend task B2 (§8). | Continuous or every **1 min**; claims a batch with `claim_outbox` and acknowledges it with `complete_outbox` | **`vb_mailer`**: its own login and credential, with no other membership (0009 refuses otherwise) | Password-reset and transactional mails queue up and aren't sent. **0011 can't be applied** without a delivered canary reset mail (§4). |
+| **Mail outbox worker** | `bun --no-env-file src/jobs/mail-outbox-worker.ts --run` (**#93, merged**; runbook `docs/MAIL_WORKER_RUNBOOK.md`) | `--run` **every 1 min** | **`vb_mailer`** only (`MAIL_WORKER_DATABASE_URL`): its own login and credential, with no other membership (0009 refuses otherwise). The worker refuses any other role. | Password-reset mails queue up and aren't sent (links expire after 1 hour). **0011 can't be applied** without a delivered canary reset mail (§4). |
 | **Connect recovery** | **No scheduled job on `main`.** `connect-onboarding.ts` reconciles an uncertain account operation when the seller retries onboarding. A periodic sweep over `connect_account_operations` (0012) is backend task B3. | Every **15 min** once built | `vb_app` | Without the sweep, a seller whose onboarding response was lost stays "in progress" until they retry. It never creates a duplicate account. The job is behind `CONNECT_ONBOARDING_SAFETY_ENABLED`. |
 
 Every job logs one redacted summary line per run (counts and ids only). A missing summary for 3 expected runs alerts the owner on call (§7).
+
+**Rules for every job (DB team review, Maxwel), including the future Connect sweep (B3):**
+- **Runs never overlap.** The scheduler starts a run only after the previous run of that job has ended: concurrency 1, or skip a tick while a run is still going. A run that is still going at the next tick is reported, not doubled.
+- **No database transaction stays open across a provider call** (Stripe, Resend). Claims and state changes are committed before the call; the result is recorded in a new, short statement or transaction afterwards. The mail worker follows this: each 0009 function runs on its own in autocommit.
 
 ## 4. Database connection
 
@@ -130,13 +138,16 @@ Every job logs one redacted summary line per run (counts and ids only). A missin
   - None of them is a superuser or has `BYPASSRLS`.
   - The API service **never** holds `vb_migrator`, `vb_owner` or `postgres` credentials, and the migration credential lives only in the operator's or CI's secret store.
 - **Connection:** the Supabase **Session Pooler** on port 5432 (`DATABASE_CONNECTION_MODE=session`), with TLS `verify-full` against the **Supabase root CA** (`DATABASE_SSL_CA_FILE`). Transaction pooling (6543) is refused by the code.
-- **Migrations are staged.** Follow `docs/database/migrations/OPERATOR_STEPS_0008_0013.md`; it is the reference and isn't copied here. In short:
+- **Migrations are staged.** Follow `docs/database/migrations/OPERATOR_STEPS_0008_0013.md` and, for the Supabase development project, the DB team's `docs/database/migrations/SUPABASE_DEV_ROLLOUT.md` (to be added by the DB team; it isn't on `main` yet). They are the reference and aren't copied here. In short:
   1. Apply 0001 → 0009.
-  2. Operator step A: the first **Super Admin enrolled with a confirmed second factor (MFA)**, and every active staff account with one.
-  3. Operator step B: a **canary password-reset mail** delivered by the `vb_mailer` worker within 24 hours. This needs a **verified sender domain** and the worker (task B2).
-  4. Apply 0010 → 0013.
+  2. Operator step A, **through the operator procedure** (§2A of the operator steps): the first **Super Admin enrolled with a confirmed second factor (MFA)**, and every active staff account with one.
+  3. Operator step B: a **canary password-reset mail** delivered by the `vb_mailer` worker (#93) within 24 hours. This needs a **verified sender domain**.
+  4. Apply 0010 → 0013, and 0014 once it is reviewed and merged.
+  5. Run the DB team's checks **H8 and H9 within 24 hours** of the apply, as defined in `SUPABASE_DEV_ROLLOUT.md`.
 
   The hosted executor doesn't support `--to` yet (task D2). Each hosted step needs the owner's written approval. The development ADMIN/TEMP trust policy **expires 2026-12-06**.
+- **Role passwords** (`vb_app`, `vb_mailer`, `vb_migrator`) are set with psql's `\password <role>` **after `SET log_statement = 'none'`** in that session, so the password never appears in a statement log. Never `ALTER ROLE … PASSWORD '…'` as plain SQL, and never through a dashboard query that is saved or logged.
+- **Pooler risk for custom roles:** the Supabase Session Pooler has to authenticate our own roles (`vb_app.<project>`, `vb_mailer.<project>`, `vb_migrator.<project>`). This is a known risk area for custom roles **(verify** with the DB team on the development project before relying on it**)**. If it fails, the fallback is a direct connection for that role, with the same TLS and CA rules.
 - **0010 signs every user out once.** It ends all sessions created by the old API (`ls_rt_…`). Announce it to staff and testers. On an empty staging database it has no effect.
 - **Tax rates saved in settings:** `getSettings` replaces the whole `fallbackTaxRates` map if a `settings` row exists, for example after staff save tax rates in Marketplace Admin settings. In that case, the **AK/DE/MT/NH zeros from #91 must be added to the saved table too**. On a fresh staging database there is no such row, and the defaults apply.
 
@@ -218,7 +229,7 @@ Every job logs one redacted summary line per run (counts and ids only). A missin
 | # | When | Who | Task |
 | --- | --- | --- | --- |
 | 1 | Tue 24 Nov | Owner | Decide the API host, domain and Vercel plan; open accounts; start DNS verification for the sender subdomain (it can take time to propagate **(verify)**) |
-| 2 | Tue 24 – Wed 25 | Backend | **B1:** bind to localhost in local mode (§2.3). **B2:** the mail outbox worker as `vb_mailer` (claim, send through Resend, complete; redacted logs; tests; isolated credential). Both are small PRs with tests. |
+| 2 | Tue 24 – Wed 25 | Backend | **Done:** **B1** bind to localhost in local mode (#94, merged; staging and production must set `API_HOST`). **B2** the mail outbox worker as `vb_mailer` (#93, merged). |
 | 3 | Wed 25 | DB team | **D1:** bootstrap on the Supabase development project (`roles.sql` with `postgres` as the recorded operator, verify `extensions.sql`) with owner approval. **D2:** `--to` for the hosted executor, with tests. |
 | 4 | Wed 25 | Owner | Create the Stripe TEST bundle and Connect test mode. Put the keys straight into the staging secret stores. Create the staging test-mode webhook endpoint at `/api/webhooks/stripe`. |
 | 5 | Fri 27 | Backend | Deploy the API to staging (secrets per §2.1, `TRUSTED_PROXY_HOPS=0` at first). Deploy web to Vercel staging with the `API_URL` rewrite. Check `/api/health`, CORS and cookies, and that `/api/*` isn't cached. |
@@ -231,7 +242,7 @@ Every job logs one redacted summary line per run (counts and ids only). A missin
 
 **Risks to the date:**
 - DNS verification of the sender domain gates the canary mail (step 7) and therefore 0010–0013.
-- B2 (the mail worker) doesn't exist yet.
+- The mail worker (#93) hasn't run against a real database yet (runbook: disposable cluster first, then staging with approval).
 - Each hosted step needs the owner's approval on the day.
 
 The API on `main` expects the functions from 0008–0013 (for example `staff_mfa_confirm_v2` in 0013). So staging isn't fully usable until 0013 is applied. If the sender domain isn't verified by Saturday, move the smoke test (step 10) to the day after 0013 lands. Steps 1–6 can still finish on time.
