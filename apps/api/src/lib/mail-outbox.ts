@@ -2,7 +2,7 @@
 //   claim_outbox(p_limit integer) RETURNS TABLE (id bigint, to_email text, template text, payload jsonb, claim_token text)
 //   complete_outbox(p_id bigint, p_claim_token text) RETURNS boolean
 //   fail_outbox(p_id bigint, p_claim_token text, p_error text) RETURNS void
-// No table is read or written directly. Each call runs on its own in autocommit, so a claim is committed (and its
+// The functions are always called by their schema-qualified names (voxbazaar.*). No table is read or written directly. Each call runs on its own in autocommit, so a claim is committed (and its
 // 5-minute lease starts) before any mail is sent.
 //
 // Logs carry the event, the outbox id and the provider status only: never the recipient, subject, body, reset token,
@@ -89,8 +89,8 @@ export async function runMailBatch(opts: {
       else { report.staleAck++; opts.log({ event: 'mail_outbox_ack_stale', outboxId: mail.id, providerStatus: result.status }) }
       continue
     }
-    if (result.kind === 'rejected') { await failMail(opts, report, mail, `provider_rejected_${result.status}`, result.status); continue }
-    // Unauthorized (a key problem) or unavailable (timeout, network, 409, 429, 5xx): stop this batch. This mail and the
+    if (result.kind === 'rejected') { await failMail(opts, report, mail, `provider_rejected_${result.status}${result.reason === 'idempotency' ? '_idempotency' : ''}`, result.status); continue }
+    // Unauthorized (a key problem) or unavailable (timeout, network, a 409 other than invalid_idempotent_request, 429, 5xx): stop this batch. This mail and the
     // rest of the batch keep their leases and are offered again when the leases expire (5 minutes): that is the backoff.
     // fail_outbox is not called for them, because it would release them at once (0009 has no retry delay).
     report.deferred += mails.length - i
@@ -113,31 +113,32 @@ async function failMail(opts: { store: MailOutboxStore; log: Log }, report: Batc
 // ---------- Database side (Bun SQL; autocommit, no transactions) ----------
 type Sql = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<any[]>
 
-/** Refuses any session that is not exactly vb_mailer with only the 0009 grants. */
+/** Refuses any session that is not exactly vb_mailer with only the 0009 grants (no table or column privilege on mail_outbox). */
 export async function assertMailWorkerRole(sql: Sql) {
   const [r] = await sql`select current_user as role, session_user as session,
     exists(select 1 from pg_roles r where (r.rolsuper or r.rolbypassrls or r.rolcreaterole or r.rolcreatedb or r.rolreplication
       or r.rolname in ('vb_owner','vb_migrator','vb_app','postgres')) and pg_has_role(current_user, r.oid, 'MEMBER')) as elevated,
-    has_function_privilege(current_user, 'claim_outbox(integer)', 'EXECUTE')
-      and has_function_privilege(current_user, 'complete_outbox(bigint, text)', 'EXECUTE')
-      and has_function_privilege(current_user, 'fail_outbox(bigint, text, text)', 'EXECUTE') as permitted,
-    has_table_privilege(current_user, 'mail_outbox', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE') as direct`
-  if (!r || r.role !== 'vb_mailer' || r.session !== 'vb_mailer' || r.elevated || !r.permitted || r.direct)
+    has_function_privilege(current_user, 'voxbazaar.claim_outbox(integer)', 'EXECUTE')
+      and has_function_privilege(current_user, 'voxbazaar.complete_outbox(bigint, text)', 'EXECUTE')
+      and has_function_privilege(current_user, 'voxbazaar.fail_outbox(bigint, text, text)', 'EXECUTE') as permitted,
+    has_table_privilege(current_user, 'voxbazaar.mail_outbox', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE') as direct,
+    has_any_column_privilege(current_user, 'voxbazaar.mail_outbox', 'SELECT, INSERT, UPDATE, REFERENCES') as columns`
+  if (!r || r.role !== 'vb_mailer' || r.session !== 'vb_mailer' || r.elevated || !r.permitted || r.direct || r.columns)
     throw new Error('Mail worker connected role or privileges are unsafe')
 }
 
 export function createMailOutboxStore(sql: Sql): MailOutboxStore {
   return {
     async claim(limit) {
-      const rows = await sql`select id, to_email, template, payload, claim_token from claim_outbox(${limit}::integer)`
+      const rows = await sql`select id, to_email, template, payload, claim_token from voxbazaar.claim_outbox(${limit}::integer)`
       return rows.map((r: any) => ({ id: String(r.id), toEmail: String(r.to_email), template: String(r.template), payload: r.payload, claimToken: String(r.claim_token) }))
     },
     async complete(id, claimToken) {
-      const [r] = await sql`select complete_outbox(${id}::bigint, ${claimToken}) as ok`
+      const [r] = await sql`select voxbazaar.complete_outbox(${id}::bigint, ${claimToken}) as ok`
       return r?.ok === true
     },
     async fail(id, claimToken, errorCode) {
-      await sql`select fail_outbox(${id}::bigint, ${claimToken}, ${errorCode})`
+      await sql`select voxbazaar.fail_outbox(${id}::bigint, ${claimToken}, ${errorCode})`
     },
   }
 }
