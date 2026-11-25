@@ -150,6 +150,15 @@ The existing no-charge `payment: { mode: 'none' }` DTO is available only when th
 
 - **Optional `Idempotency-Key` request header** on `POST /api/orders`: 32–128 letters, digits, `-` or `_` (send a new random UUID per checkout attempt and reuse it only for retries of that attempt). A retry with the same key and the same request content returns the original `{ order, accessKey, payment }` instead of a second order and stock hold. The key is scoped to the signed-in buyer, or to the guest email. Errors: `422` (invalid key, `details[0].field = "Idempotency-Key"`), `409 IDEMPOTENCY_KEY_REUSED` (same key, different content), `409 CHECKOUT_EXPIRED` (the reservation for that key has ended; start a new checkout with a new key). Requests without the header behave as before.
 - **Rate limit:** `POST /api/orders` returns `429 RATE_LIMITED` in the standard error envelope when a client address or buyer exceeds the configured limit (defaults: 30 and 10 per 10 minutes).
+- **Public input routes** also return `429 RATE_LIMITED` in the standard error envelope, with a `Retry-After` header (whole seconds; exposed to allowed CORS origins). Each request counts per client address and, when signed in, per account:
+
+  | Route | Window | Per address | Per account |
+  | --- | --- | --- | --- |
+  | `POST /api/messages` | 10 min | 20 | 10 |
+  | `POST /api/messages/threads/:id` | 10 min | 60 | 30 |
+  | `POST /api/reports` | 1 hour | 20 | 10 |
+  | `POST /api/media` | 10 min | 120 | 60 |
+  | `POST /api/checkout/quote` | 10 min | 120 | 60 |
 - **Reservation expiry:** an unpaid Stripe checkout holds stock for `CHECKOUT_RESERVATION_MINUTES` (default 60). An operator job then cancels the PaymentIntent at Stripe and releases the stock; the order's `payment.status` becomes `failed` and its shop orders `cancelled`, the same as a Stripe cancellation. A payment that succeeded or is still processing is never released. If Stripe definitively rejects the PaymentIntent request, checkout returns `502 PAYMENT_PROVIDER_ERROR` and releases the stock at once.
 - **DTO:** unchanged. Server-only checkout fields (key hash, request fingerprint, reservation expiry, release reason) are never returned.
 

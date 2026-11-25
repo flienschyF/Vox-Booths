@@ -46,7 +46,7 @@ export async function handle(req: Request, server?: { requestIP(r: Request): { a
   } catch (e: any) {
     if (e instanceof URIError) return json(400, { error: { code: 'BAD_ENCODING', message: 'Invalid request encoding' } }, cors)
     if (e instanceof SyntaxError) return json(400, { error: { code: 'BAD_JSON', message: 'Invalid JSON body' } }, cors)
-    if (e instanceof ApiError) return json(e.status, { error: { code: e.code, message: e.message, ...(e.details ? { details: e.details } : {}) } }, cors)
+    if (e instanceof ApiError) return json(e.status, { error: { code: e.code, message: e.message, ...(e.details ? { details: e.details } : {}) } }, { ...cors, ...(e.headers || {}) })
     logUnhandledError(req.method, url.pathname, e)
     const shared = sharedDatabaseError(e)
     if (shared) return json(shared.status, { error: { code: shared.code, message: shared.message } }, cors)
