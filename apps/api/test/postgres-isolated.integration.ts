@@ -372,7 +372,7 @@ async function main() {
     await operatorStepsBetween0009And0010({migrator,app,mailer})
   })
   if(!schemaReady)return
-  schemaReady=await check('Apply the remaining committed migrations 0010-0013 in manifest order',async()=>{
+  schemaReady=await check('Apply the remaining committed migrations 0010-0014 in manifest order',async()=>{
     await runner([])
     assert.deepEqual([...await app`select name from schema_migrations order by id`].map(r=>r.name),migrations.map(m=>m.name))
   })
@@ -428,7 +428,7 @@ async function main() {
     assert.equal((await app`select id from schema_migrations`).length,migrations.length)
   })
 
-  await check('Rollback 0013 -> 0008 restores the exact post-0007 schema; staged re-apply reproduces 0013 (separate fresh database)',async()=>{
+  await check('Rollback 0014 -> 0008 restores the exact post-0007 schema; staged re-apply reproduces 0014 (separate fresh database)',async()=>{
     const db=c.database+'_rollback'
     await admin.unsafe('CREATE DATABASE '+sqlName(db))
     const owner=rawClient(c.adminUser,c.adminPassword,db),mail=rawClient('vb_mailer',mailerPassword,db)
@@ -447,7 +447,7 @@ async function main() {
     await operatorStepsBetween0009And0010({migrator:rMigrator,app:rApp,mailer:mail})
     await executeMigrations(migrationDriver(rMigrator),migrations)
     const after0013=await fingerprint()
-    assert.deepEqual(await rollback0013To(rMigrator),['0013_staff_mfa_lock_and_row_validation','0012_connect_account_operations',
+    assert.deepEqual(await rollback0013To(rMigrator),['0014_audit_log_email_privacy','0013_staff_mfa_lock_and_row_validation','0012_connect_account_operations',
       '0011_password_reset_cutover','0010_revoke_direct_auth_writes','0009_session_lineage_auth_hardening','0008_staff_identity_additive'])
     assert.equal((await owner`select max(id) as last from voxbazaar.schema_migrations`)[0].last,'0007')
     assert.equal(await fingerprint(),after0007)
@@ -455,6 +455,43 @@ async function main() {
     await operatorStepsBetween0009And0010({migrator:rMigrator,app:rApp,mailer:mail})
     assert.deepEqual(await executeMigrations(migrationDriver(rMigrator),migrations),migrations.slice(9).map(m=>m.name))
     assert.equal(await fingerprint(),after0013)
+  })
+  // 0014 (PR #93 review): the "gave up" audit row names the outbox row and a masked address; outbox_health is for vb_mailer.
+  await check('0014: every audit_log address is masked (trigger and earlier rows); outbox gave-up rows name the outbox; outbox_health is vb_mailer only',async()=>{
+    const db=c.database+'_rollback'
+    const owner=rawClient(c.adminUser,c.adminPassword,db),mail=rawClient('vb_mailer',mailerPassword,db),rApp=rawClient('vb_app',c.appPassword,db)
+    const [sa]=await owner`select email from voxbazaar.users where staff_role='super_admin' and status='active' order by id limit 1`
+    assert.ok(sa?.email)
+    await owner`select voxbazaar.request_password_reset(${sa.email})`
+    const [queued]=await owner`select max(id) as id from voxbazaar.mail_outbox where sent_at is null and dead_at is null`
+    for(let i=0;i<5;i++){
+      const claimed=[...await mail`select id, claim_token from voxbazaar.claim_outbox(50)`]
+      const mine=claimed.find(r=>String(r.id)===String(queued.id));assert.ok(mine,'queued mail offered on attempt '+(i+1))
+      for(const r of claimed)await mail`select voxbazaar.fail_outbox(${r.id}, ${r.claim_token}, 'provider_rejected_422')`
+    }
+    const [row]=await owner`select dead_at is not null as dead, payload = '{}'::jsonb as cleared, attempts from voxbazaar.mail_outbox where id=${queued.id}`
+    assert.deepEqual({dead:row.dead,cleared:row.cleared,attempts:row.attempts},{dead:true,cleared:true,attempts:5})
+    const audits=[...await owner`select action from voxbazaar.audit_log where action like 'Mail gave up%' order by id`].map(r=>String(r.action))
+    assert.ok(audits.includes('Mail gave up after 5 attempts (password_reset): outbox '+queued.id+' to '+sa.email[0]+'***@'+String(sa.email).split('@')[1]![0]+'***'),JSON.stringify(audits))
+    for(const a of audits)assert.ok(!a.includes(String(sa.email))&&!/@[^*\s]{2}/.test(a),'full address in audit row')   // masked: '@' + 1 character + '***'
+    const [h]=await mail`select * from voxbazaar.outbox_health()`
+    assert.ok(h.dead_24h>=1&&h.sent_24h>=1&&Number.isInteger(h.pending)&&Number.isInteger(h.oldest_pending_seconds),JSON.stringify(h))
+    await assert.rejects(()=>rApp`select * from voxbazaar.outbox_health()`,/permission denied/)
+    const [masks]=await owner`select voxbazaar.mask_email('jane.doe@example.com') as a, voxbazaar.mask_email('nobody') as b, voxbazaar.mask_email('@x.test') as c, voxbazaar.mask_email(null) as d`
+    assert.deepEqual({...masks},{a:'j***@e***',b:'***',c:'***',d:'***'})
+    await assert.rejects(()=>rApp`select voxbazaar.mask_email('a@b.c')`,/permission denied/)
+    // Owner decision 2026-11-24: every address in audit_log is masked, whoever writes it (here vb_app, as the API does).
+    const [u]=await owner`select id, email from voxbazaar.users where email like '%@%' order by id limit 1`
+    await rApp`insert into audit_log(actor,action) values (${u.email}, ${'Refund note for buyer jane.doe+x@mail.example.com and '+u.email})`
+    const [row2]=await owner`select actor, action from voxbazaar.audit_log order by id desc limit 1`
+    assert.equal(row2.actor,u.email[0]+'***@'+String(u.email).split('@')[1]![0]+'*** ('+u.id+')')
+    assert.equal(row2.action,'Refund note for buyer j***@m*** and '+u.email[0]+'***@'+String(u.email).split('@')[1]![0]+'***')
+    // Rows written before 0014 (for example the operator-step audit rows) were rewritten by the migration, in both databases.
+    const full="[A-Za-z0-9._%+-]@[A-Za-z0-9][A-Za-z0-9-]*[.][A-Za-z0-9]"
+    for(const client of [owner,rawClient(c.adminUser,c.adminPassword,c.database)]){
+      const [n]=await client`select count(*)::int as n, (select count(*)::int from voxbazaar.audit_log) as total from voxbazaar.audit_log where actor ~ ${full} or action ~ ${full}`
+      assert.equal(n.n,0,'full address left in audit_log');assert.ok(n.total>0)
+    }
   })
   await permissionChecks()
   await r2IntegrityChecks({admin, databasePrefix:c.database, migrations:baseMigrations, check,
@@ -793,6 +830,13 @@ async function main() {
         values(${o.id+'-2'},${o.id},${id('shop_b')},${app.json([{productId:id('product_b'),title:'Second shop',quantity:1,unitCents:1000,lineCents:1000}])},'ship',
         ${app.json([1,2])},1000,0,0,50,950,'awaiting_shipment',${app.json([])})`}),/VBX_ORDER_TOTAL_MISMATCH/)
     assert.equal((await app`select id from orders where id ~ ${'^bad_[a-z]+_'+suffix+'$'}`).length,0)
+  })
+  await check('0014: after the real API tests, audit_log holds no full email address (staff, seller and buyer actions)',async()=>{
+    const owner=rawClient(c.adminUser,c.adminPassword,c.database), full="[A-Za-z0-9._%+-]@[A-Za-z0-9][A-Za-z0-9-]*[.][A-Za-z0-9]"
+    const [n]=await owner`select count(*)::int as n from voxbazaar.audit_log where actor ~ ${full} or action ~ ${full}`
+    assert.equal(n.n,0,'full address left in audit_log')
+    const [a]=await owner`select count(*)::int as masked_actors from voxbazaar.audit_log where actor like '%***@%'`
+    assert.ok(a.masked_actors>0,'expected staff/seller actions with masked actors')
   })
   await check('0005-0007: trigger functions are owned by vb_owner, pin search_path, and are not executable by PUBLIC or vb_app',async()=>{
     const rows=await target`select p.proname,pg_get_userbyid(p.proowner) as owner,p.prosecdef as definer,p.proconfig as config,

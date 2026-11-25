@@ -63,5 +63,10 @@
     "id": "0013",
     "name": "0013_staff_mfa_lock_and_row_validation.sql",
     "sha256": "d1853cd2cc46afe36d0d57e11911f8e86b280744f6f39624df53e606e5743ad9"
+  },
+  {
+    "id": "0014",
+    "name": "0014_audit_log_email_privacy.sql",
+    "sha256": "555aa38f250d3f24dd83c464d8b19df26e9d059962cff812ae1fc2bfd410dce0"
   }
 ]

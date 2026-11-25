@@ -53,6 +53,12 @@ ALTER ROLE vb_app SET statement_timeout = '3s';
 ALTER ROLE vb_app SET lock_timeout = '3s';
 ALTER ROLE vb_app SET idle_in_transaction_session_timeout = '10s';
 ALTER ROLE vb_migrator SET idle_in_transaction_session_timeout = '90s';
+-- Mail worker (PR #93 review F4, owner decision 2026-11-25): the same pinned search_path and short limits. The worker
+-- calls the outbox functions in autocommit; claim_outbox's expiry updates can wait on a row a second worker holds.
+ALTER ROLE vb_mailer SET search_path = pg_catalog, voxbazaar, pg_temp;
+ALTER ROLE vb_mailer SET statement_timeout = '5s';
+ALTER ROLE vb_mailer SET lock_timeout = '3s';
+ALTER ROLE vb_mailer SET idle_in_transaction_session_timeout = '10s';
 COMMIT;
 -- HOSTED COMPATIBILITY REVIEW (not authorization to execute):
 -- Supabase managed services rely on PUBLIC CONNECT/TEMP and public-schema USAGE. Leave them intact.
