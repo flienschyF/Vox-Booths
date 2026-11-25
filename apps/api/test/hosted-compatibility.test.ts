@@ -163,7 +163,7 @@ describe('offline hosted entrypoint and preserved local execution guards', () =>
     expect(code).toBe(0);expect(error).toBe('')
     const plan=JSON.parse(output)
     expect(plan.status).toBe('BLOCKED');expect(plan.executionAuthorized).toBe(false)
-    expect(plan.databaseContacted).toBe(false);expect(plan.migrations).toHaveLength(13)   // 7 -> 13: migrations PR 0008-0013
+    expect(plan.databaseContacted).toBe(false);expect(plan.migrations).toHaveLength(14)   // 7 -> 13: migrations PR 0008-0013; 14: 0014 (PR #93 review)
     expect(output).not.toContain('NEVER_CONNECT')
   })
   test('hosted flags cannot bypass the existing local migration native enrollment', async () => {
@@ -192,6 +192,9 @@ test('temporary schema is last in startup, bootstrap defaults and migration tran
   const bootstrap=await readFile(new URL('../db/bootstrap/roles.sql',import.meta.url),'utf8')
   expect(bootstrap).toContain('ALTER ROLE vb_app SET search_path = pg_catalog, voxbazaar, pg_temp;')
   expect(bootstrap).toContain('ALTER ROLE vb_migrator SET search_path = pg_catalog, voxbazaar, pg_temp;')
+  expect(bootstrap).toContain('ALTER ROLE vb_mailer SET search_path = pg_catalog, voxbazaar, pg_temp;')
+  // PR #93 review F4: the mail worker role has its own short limits, like vb_app.
+  for (const s of ["statement_timeout = '5s'","lock_timeout = '3s'","idle_in_transaction_session_timeout = '10s'"]) expect(bootstrap).toContain('ALTER ROLE vb_mailer SET '+s+';')
   const fake=fakeMigrationClient()
   await executeMigrations(migrationDriver(fake.client),await loadMigrations())
   expect(fake.events).toContain('set local search_path = pg_catalog, voxbazaar, pg_temp')
