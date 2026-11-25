@@ -1,0 +1,34 @@
+# Local API against the Supabase development database
+
+The Supabase dev project is already migrated (0001–0014) by the DB team. This setup only **connects** to it as `vb_app`. It never runs migrations, seeds or any other writes outside normal API requests.
+
+## Setup
+
+1. Copy `apps/api/.env.supabase.example` to `apps/api/.env.supabase`. The copy is git-ignored by `.env.*`.
+2. Fill in the real values from the password manager. Never paste them into chats, issues or logs.
+3. Download the Supabase root CA (PEM). Keep it outside the repo, and set `DATABASE_SSL_CA_FILE` to its absolute path.
+4. Run `corepack pnpm dev:supabase`. This starts:
+   - the API with only `.env.supabase` loaded (`bun --env-file`; `apps/api/.env` is ignored), bound to `127.0.0.1`/`::1`;
+   - the web app on :3000, which proxies `/api` to `http://localhost:4000`.
+
+## Required variables
+
+| Variable | Value | Enforced by |
+| --- | --- | --- |
+| `NODE_ENV` | `development` | Loopback-only listener (`listen.ts`); dev JWT and cookie defaults (`env.ts`) |
+| `DATABASE_URL` | `vb_app.<ref>` on the Session Pooler, port 5432, password percent-encoded | `database-config.ts`: the `vb_app` role is required; 6543 is refused; only `sslmode` is allowed as a parameter |
+| `DATABASE_CONNECTION_MODE` | `session` | `database-config.ts` |
+| `DATABASE_SCHEMA` | `voxbazaar` | `database-config.ts` (`public` is refused for hosted databases) |
+| `DATABASE_SSL_MODE` | `verify-full` (also the default for non-loopback hosts) | `database-config.ts` |
+| `DATABASE_SSL_CA_FILE` | Absolute path to the Supabase root CA | `database-client.ts`: required for Supabase hosts |
+| Password | At least 16 random characters | `database-client.ts` |
+| `MIGRATION_DATABASE_URL`, `MAIL_WORKER_DATABASE_URL` | Empty | Separation of roles |
+| `NODE_TLS_REJECT_UNAUTHORIZED` | Unset (never `0`) | `database-client.ts` |
+
+Optional variables:
+
+- `JWT_SECRET`: recommended, because sessions are stored in a shared database.
+- `PORT`, `CORS_ORIGINS`, `WEB_URL`, `PUBLIC_API_URL`: the defaults work as they are.
+
+Payments, mail, media and the payment monitor stay disabled.
+

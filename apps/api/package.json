@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun --watch src/index.ts",
+    "dev:supabase": "bun --watch --env-file=.env.supabase src/index.ts",
     "start": "bun src/index.ts",
     "db:migrate": "bun db/migrate.ts",
     "db:seed": "bun db/seed.ts",
