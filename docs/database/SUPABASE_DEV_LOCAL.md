@@ -32,3 +32,13 @@ Optional variables:
 
 Payments, mail, media and the payment monitor stay disabled.
 
+
+## Signing in and first data (after H9)
+
+Sign in to Marketplace Admin with the Super Admin created in H7 (password + authenticator code).
+
+Then, through the normal UI and API only (as `vb_app`):
+
+1. **Categories.** In Marketplace Admin → Categories, add Home & Living, Kitchen & Dining, Jewelry & Accessories, and Art & Decor.
+2. **Settings and tax rates.** No rows are needed; the built-in defaults apply. Change them later in Marketplace Admin → Settings if needed.
+3. **Optional test content.** Open a shop through Open Your Shop, approve it in Marketplace Admin, then add listings in My Shop Dashboard.
