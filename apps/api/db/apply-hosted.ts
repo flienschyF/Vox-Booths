@@ -1,16 +1,21 @@
 // HOSTED EXECUTOR for the single pinned Supabase development project (voxbazaar-development-us-east-1).
 // Applies the reviewed versioned migrations through the existing driver. It refuses, before connecting, unless:
-//   1. --apply, --confirm-reviewed-migrations, --target-review-file and --review-digest are all supplied exactly once;
+//   1. --apply, --confirm-reviewed-migrations, --target-review-file and --review-digest are all supplied exactly once
+//      (--evidence-file and --to are optional, at most once);
 //   2. the private review file matches the committed identity pin (name, SHA-256 of the reference, pooler host);
 //   3. --review-digest equals the digest db:plan:hosted prints for that file and the current migration manifest;
 //   4. the committed development-only ADMIN/TEMP trust policy record is APPROVED, current and for this project;
 //   5. the migration connection is vb_migrator.<ref> over the pinned Session pooler, port 5432, TLS verify-full.
 // After connecting it verifies identity read-only, then the driver checks live privileges against the policy.
+// Staged apply (G3, owner decision 2026-11-25): --to <id> stops after that migration, with the same rules as the local
+// runners (migration-plan.ts): it can only stop early, the manifest, checksum and review digest are unchanged (the digest
+// covers the full manifest), and a database whose history is already past <id> is refused. Used for 0001 -> 0009, the
+// operator steps (OPERATOR_STEPS_0008_0013.md), then a second run without --to.
 // Output never includes URLs, hosts, passwords, the plain project reference or provider error text.
 import { readFile, writeFile, lstat } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import type { SQL } from 'bun'
-import { loadMigrations, executeMigrations, pendingMigrations, type Migration } from './migration-plan'
+import { loadMigrations, executeMigrations, pendingMigrations, parseStopAt, type Migration, type MigrationReceipt } from './migration-plan'
 import { migrationDriver, type ReservedConnection } from './migration-driver'
 import { HOSTED_IDENTITY_PIN, prepareHostedMigrationPlan, reviewHostedMigrationConnection, validateHostedTargetReview,
   type HostedIdentityPin, type HostedTargetReview } from './hosted-migration-plan'
@@ -37,7 +42,7 @@ export interface HostedApplyDeps {
   connect?: (config: DatabaseConfig, e: DatabaseEnvironment) => SQL | Promise<SQL>
   now?: () => Date
 }
-export interface HostedApplyArgs { targetFile: string; reviewDigest: string; evidenceFile?: string }
+export interface HostedApplyArgs { targetFile: string; reviewDigest: string; evidenceFile?: string; to?: string }
 export interface HostedApplyEvidence {
   format: 'voxbazaar-hosted-apply-evidence-v1'
   result: 'APPLIED' | 'NO_PENDING'
@@ -47,7 +52,12 @@ export interface HostedApplyEvidence {
   reviewDigest: string
   serverVersionNum: number
   migrationsApplied: string[]
+  /** The ordered history equals the manifest up to and including historyThrough (all of it without --to). */
   historyMatchesManifest: true
+  historyThrough: string
+  /** --to only: the migration the run stopped after, and the manifest ids still pending (null / [] for a full run). */
+  stoppedAfter: string | null
+  pendingAfterStop: string[]
   trustPolicyExpiresAt: string
 }
 
@@ -58,7 +68,7 @@ export function parseHostedApplyArgs(args: string[]): HostedApplyArgs {
     if (seen.has(arg)) refuse('ARGUMENTS')
     seen.add(arg)
     if (arg === '--apply' || arg === '--confirm-reviewed-migrations') continue
-    if (['--target-review-file', '--review-digest', '--evidence-file'].includes(arg)) {
+    if (['--target-review-file', '--review-digest', '--evidence-file', '--to'].includes(arg)) {
       const value = args[i + 1]
       if (!value || value.startsWith('--')) refuse('ARGUMENTS')
       values[arg] = value!; i++; continue
@@ -66,8 +76,9 @@ export function parseHostedApplyArgs(args: string[]): HostedApplyArgs {
     refuse('ARGUMENTS')
   }
   if (!seen.has('--apply') || !seen.has('--confirm-reviewed-migrations') || !values['--target-review-file'] ||
-      !/^[a-f0-9]{64}$/.test(values['--review-digest'] || '')) refuse('ARGUMENTS')
-  return { targetFile: values['--target-review-file']!, reviewDigest: values['--review-digest']!, evidenceFile: values['--evidence-file'] }
+      !/^[a-f0-9]{64}$/.test(values['--review-digest'] || '') || ('--to' in values && !/^\d{4}$/.test(values['--to']!))) refuse('ARGUMENTS')
+  return { targetFile: values['--target-review-file']!, reviewDigest: values['--review-digest']!, evidenceFile: values['--evidence-file'],
+    ...('--to' in values ? { to: values['--to'] } : {}) }
 }
 
 async function readTarget(path: string, pin: HostedIdentityPin): Promise<HostedTargetReview> {
@@ -76,6 +87,15 @@ async function readTarget(path: string, pin: HostedIdentityPin): Promise<HostedT
     if (Buffer.byteLength(text) > 16384) throw new Error()
     return validateHostedTargetReview(JSON.parse(text), pin)
   } catch { return refuse('TARGET_REVIEW') }
+}
+
+/**
+ * After the apply: the history read back must be exactly the manifest's first `stopAt` migrations (ids, names and
+ * checksums), so nothing past the stop point and nothing unknown was recorded.
+ */
+export function historyMatchesStopPoint(migrations: Migration[], receipts: MigrationReceipt[], stopAt: number) {
+  try { return receipts.length === stopAt && pendingMigrations(migrations, receipts).length === migrations.length - stopAt }
+  catch { return false }
 }
 
 /** Read-only identity checks on the open connection, before the driver runs. */
@@ -120,6 +140,8 @@ export async function applyHosted(parsed: HostedApplyArgs, e: DatabaseEnvironmen
   let migrations: Migration[]
   try { migrations = await loadMigrations() } catch { return refuse('DIGEST_MISMATCH', ['manifest-invalid']) }
   if (prepareHostedMigrationPlan(migrations, target, pin).reviewDigest !== parsed.reviewDigest) refuse('DIGEST_MISMATCH')
+  let stopAt: number
+  try { stopAt = parseStopAt(migrations, parsed.to) } catch { return refuse('ARGUMENTS', ['to-not-in-manifest']) }
   let policy: ActiveTrustPolicy
   try {
     policy = assertActiveTrustPolicy(deps.trustPolicy ?? await readTrustPolicyRecord(),
@@ -137,8 +159,12 @@ export async function applyHosted(parsed: HostedApplyArgs, e: DatabaseEnvironmen
   try {
     const identity = await verifyHostedIdentity(client)
     let applied: string[]
-    try { applied = await executeMigrations(migrationDriver(client, { hostedPrivilegeGate: hostedPrivilegeGate(policy) }), migrations) }
-    catch (error) { if (error instanceof HostedApplyRefusal) throw error; return refuse('MIGRATION') }
+    try { applied = await executeMigrations(migrationDriver(client, { hostedPrivilegeGate: hostedPrivilegeGate(policy) }), migrations, { to: parsed.to }) }
+    catch (error: any) {
+      if (error instanceof HostedApplyRefusal) throw error
+      // Fixed vocabulary only; the driver's message is never forwarded.
+      return refuse('MIGRATION', String(error?.message).includes('already past --to') ? ['history-past-to'] : [])
+    }
     // vb_migrator is NOINHERIT and holds no direct privileges; like the driver, read history as vb_owner,
     // here inside a READ ONLY transaction so verification can never write.
     let history: any[]
@@ -150,11 +176,13 @@ export async function applyHosted(parsed: HostedApplyArgs, e: DatabaseEnvironmen
       })
     } catch { return refuse('VERIFICATION') }
     const receipts = history.map(({ id, name, sha256 }: any) => ({ id, name, sha256 }))
-    if (receipts.length !== migrations.length || pendingMigrations(migrations, receipts).length) refuse('VERIFICATION')
+    if (!historyMatchesStopPoint(migrations, receipts, stopAt)) refuse('VERIFICATION')
     return {
       format: 'voxbazaar-hosted-apply-evidence-v1', result: applied.length ? 'APPLIED' : 'NO_PENDING', observedAt: now().toISOString(),
       projectName: pin.projectName, projectRefSha256: pin.projectRefSha256, reviewDigest: parsed.reviewDigest,
-      serverVersionNum: identity.serverVersionNum, migrationsApplied: applied, historyMatchesManifest: true, trustPolicyExpiresAt: policy.expiresAt,
+      serverVersionNum: identity.serverVersionNum, migrationsApplied: applied, historyMatchesManifest: true,
+      historyThrough: migrations[stopAt - 1]!.id, stoppedAfter: stopAt < migrations.length ? migrations[stopAt - 1]!.id : null,
+      pendingAfterStop: migrations.slice(stopAt).map(m => m.id), trustPolicyExpiresAt: policy.expiresAt,
     }
   } finally {
     try { await client.close({ timeout: 5 }) } catch { /* the session is discarded either way */ }
@@ -196,7 +224,8 @@ export async function main(args = process.argv.slice(2), e: DatabaseEnvironment 
 if (import.meta.main) {
   try {
     const evidence = await main()
-    console.log(JSON.stringify({ result: evidence.result, migrationsApplied: evidence.migrationsApplied, serverVersionNum: evidence.serverVersionNum }))
+    console.log(JSON.stringify({ result: evidence.result, migrationsApplied: evidence.migrationsApplied, historyThrough: evidence.historyThrough,
+      stoppedAfter: evidence.stoppedAfter, pendingAfterStop: evidence.pendingAfterStop, serverVersionNum: evidence.serverVersionNum }))
   } catch (error) {
     const category = error instanceof HostedApplyRefusal ? error.category : 'ARGUMENTS'
     console.error('Hosted migration refused or failed [' + category + ']. Nothing is retried. Inspect migration history read-only before any further attempt.')
