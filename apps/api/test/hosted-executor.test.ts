@@ -9,7 +9,7 @@ import { HOSTED_IDENTITY_PIN, prepareHostedMigrationPlan, projectRefSha256, type
 import { assertActiveTrustPolicy, assessHostedPrivileges, expectedMemberships, readTrustPolicyRecord, MAX_APPROVAL_DAYS,
   POLICY_APPROVERS, parseUtcSecond,
   type ActiveTrustPolicy, type HostedPrivilegeFacts } from '../db/hosted-trust-policy'
-import { applyHosted, main as applyMain, parseHostedApplyArgs, hostedPrivilegeGate, verifyHostedIdentity, HostedApplyRefusal } from '../db/apply-hosted'
+import { applyHosted, main as applyMain, parseHostedApplyArgs, hostedPrivilegeGate, verifyHostedIdentity, historyMatchesStopPoint, HostedApplyRefusal } from '../db/apply-hosted'
 import { fakeMigrationClient } from './helpers/migration-client'
 
 const REF = 'abcdefghijklmnopqrst', SECRET = 'synthetic-unit-only-DO_NOT_ECHO'
@@ -309,4 +309,79 @@ describe('secret-safe output', () => {
       { pin, trustPolicy: approved, connect: async () => { throw new Error('FATAL ' + sessionEnv.MIGRATION_DATABASE_URL) }, now: () => NOW }))
     expect(e.category).toBe('CONNECTION'); expect(e.message).not.toContain(SECRET); expect(e.message).not.toContain('postgres://')
   }))
+})
+
+// G3 (owner decision 2026-11-25): staged hosted apply with --to, the same rules as the local runners.
+describe('hosted executor --to (staged apply)', () => {
+  const identityRow = { role: 'vb_migrator', login: 'vb_migrator', database: 'postgres', version: 170011, schema_owner: 'vb_owner', api_role_access: false }
+  /** The offline migration model plus the read-only identity row, the hosted privilege facts and the verification read. */
+  function hostedFake() {
+    const fake = fakeMigrationClient(); fake.state.fault = 'runtime-temp'   // hosted: vb_app inherits TEMP from PUBLIC
+    const client: any = async (strings: TemplateStringsArray) => {
+      if (strings.join('?').includes('server_version_num')) return [identityRow]
+      throw new Error('Unmodelled hosted query')
+    }
+    client.reserve = async () => {
+      const connection: any = await (fake.client as any).reserve()
+      if (!connection.hostedFacts) {
+        const unsafe = connection.unsafe
+        connection.unsafe = async (text: string) => text.includes('pg_auth_members') ? expectedMemberships(policy)
+          : text.includes('public_temp') ? [{ public_temp: true, app_direct_temp: false }] : unsafe(text)
+        connection.hostedFacts = true
+      }
+      return connection
+    }
+    client.begin = async (fn: any) => { const tx: any = async () => structuredClone(fake.receipts); tx.unsafe = async () => []; return fn(tx) }
+    client.close = async () => {}
+    return { fake, client }
+  }
+  const run = (file: string, digest: string, client: any, extra: string[] = []) =>
+    applyHosted(parseHostedApplyArgs(args(file, digest, extra)), sessionEnv, { pin, trustPolicy: approved, connect: async () => client, now: () => NOW })
+
+  test('parses --to once, four digits only', () => {
+    expect(parseHostedApplyArgs(args('t.json', 'b'.repeat(64), ['--to', '0009'])).to).toBe('0009')
+    expect('to' in parseHostedApplyArgs(args('t.json', 'b'.repeat(64)))).toBe(false)
+    for (const extra of [['--to'], ['--to', '9'], ['--to', '0009x'], ['--to', '0009', '--to', '0010'], ['--to', '--evidence-file', 'e.json']])
+      expect(() => parseHostedApplyArgs(args('t.json', 'b'.repeat(64), extra))).toThrow(HostedApplyRefusal)
+  })
+  test('an id that is not in the manifest is refused before connecting', () => withTarget(async (_d, file, digest) => {
+    const e = await refusal(() => applyHosted(parseHostedApplyArgs(args(file, digest, ['--to', '9999'])), sessionEnv,
+      { pin, trustPolicy: approved, connect: async () => { throw new Error('connect must not be called') }, now: () => NOW }))
+    expect(e.category).toBe('ARGUMENTS'); expect(e.details).toEqual(['to-not-in-manifest'])
+  }))
+  test('the review digest is the same with and without --to (it covers the full manifest)', () => withTarget(async (_d, file, digest) => {
+    const { client } = hostedFake()
+    const evidence = await run(file, digest, client, ['--to', '0009'])
+    expect(evidence.reviewDigest).toBe(digest)
+  }))
+  test('0001 -> 0009, then the rest; the second run applies only what is pending', () => withTarget(async (_d, file, digest) => {
+    const migrations = await loadMigrations(), ids = migrations.map(m => m.id), { fake, client } = hostedFake()
+    const first = await run(file, digest, client, ['--to', '0009'])
+    expect(first).toMatchObject({ result: 'APPLIED', historyThrough: '0009', stoppedAfter: '0009', pendingAfterStop: ids.slice(9), historyMatchesManifest: true })
+    expect(first.migrationsApplied).toEqual(migrations.slice(0, 9).map(m => m.name))
+    expect(fake.receipts.map(r => r.id)).toEqual(ids.slice(0, 9))
+    const again = await run(file, digest, client, ['--to', '0009'])
+    expect(again).toMatchObject({ result: 'NO_PENDING', migrationsApplied: [], historyThrough: '0009', stoppedAfter: '0009' })
+    const rest = await run(file, digest, client)
+    expect(rest).toMatchObject({ result: 'APPLIED', historyThrough: ids.at(-1), stoppedAfter: null, pendingAfterStop: [] })
+    expect(rest.migrationsApplied).toEqual(migrations.slice(9).map(m => m.name))
+    expect(fake.receipts.map(r => r.id)).toEqual(ids)
+  }))
+  test('a history already past --to is refused; nothing is applied or rolled back', () => withTarget(async (_d, file, digest) => {
+    const { fake, client } = hostedFake()
+    await run(file, digest, client, ['--to', '0009'])
+    const before = structuredClone(fake.receipts), executed = fake.executed.length
+    const e = await refusal(() => run(file, digest, client, ['--to', '0005']))
+    expect(e.category).toBe('MIGRATION'); expect(e.details).toEqual(['history-past-to'])
+    expect(fake.receipts).toEqual(before); expect(fake.executed.length).toBe(executed)
+  }))
+  test('verification accepts exactly the manifest prefix through the stop point', async () => {
+    const migrations = await loadMigrations(), receipt = (m: any) => ({ id: m.id, name: m.name, sha256: m.sha256 })
+    const nine = migrations.slice(0, 9).map(receipt)
+    expect(historyMatchesStopPoint(migrations, nine, 9)).toBe(true)
+    expect(historyMatchesStopPoint(migrations, nine, migrations.length)).toBe(false)              // a full run must see every receipt
+    expect(historyMatchesStopPoint(migrations, migrations.slice(0, 10).map(receipt), 9)).toBe(false) // past the stop point
+    expect(historyMatchesStopPoint(migrations, nine.map((r, i) => i === 3 ? { ...r, sha256: 'f'.repeat(64) } : r), 9)).toBe(false)
+    expect(historyMatchesStopPoint(migrations, [...nine.slice(0, 8), receipt(migrations[9])], 9)).toBe(false)
+  })
 })
