@@ -73,6 +73,21 @@ function AccountMenu() {
 function MenuSheet({ open, onClose, categories, returnFocus }: { open: boolean; onClose: () => void; categories: Category[]; returnFocus: () => void }) {
   const { user, logout } = useSession()
   const panel = useRef<HTMLDivElement>(null)
+  // Open/close animation: `mounted` keeps the sheet in the page while it slides out,
+  // `shown` drives the slide/fade classes. Reduced motion closes instantly.
+  const [mounted, setMounted] = useState(open)
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    if (open) {
+      setMounted(true)
+      let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setShown(true)) })
+      return () => cancelAnimationFrame(frame)
+    }
+    setShown(false)
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const timer = window.setTimeout(() => setMounted(false), reduce ? 0 : 200)
+    return () => window.clearTimeout(timer)
+  }, [open])
   useEffect(() => {
     if (!open) return
     const prev = document.body.style.overflow
@@ -88,14 +103,15 @@ function MenuSheet({ open, onClose, categories, returnFocus }: { open: boolean; 
     document.addEventListener('keydown', onKey)
     return () => { document.body.style.overflow = prev; document.removeEventListener('keydown', onKey) }
   }, [open, onClose, returnFocus])
-  if (!open) return null
+  if (!open && !mounted) return null
   const ws = workspaceLink(user)
   const link = 'flex min-h-12 items-center rounded-lg px-3 text-[15px] font-medium text-ink no-underline hover:bg-[#EEF3FD] hover:text-vb-link'
   const heading = 'px-3 pb-1 pt-4 text-[11px] font-bold uppercase tracking-[.12em] text-muted'
-  return <div className="fixed inset-0 z-50 lg:hidden">
-    <button type="button" aria-label="Close menu" tabIndex={-1} className="btn-reset absolute inset-0 bg-[#0B1730]/45" onClick={() => { onClose(); returnFocus() }} />
+  const motion = 'duration-(--vb-duration-base) ease-vb motion-reduce:transition-none '
+  return <div className={'fixed inset-0 z-50 lg:hidden' + (open ? '' : ' pointer-events-none')} aria-hidden={open ? undefined : true}>
+    <button type="button" aria-label="Close menu" tabIndex={-1} className={'btn-reset absolute inset-0 bg-[#0B1730]/45 transition-opacity ' + motion + (shown ? 'opacity-100' : 'opacity-0')} onClick={() => { onClose(); returnFocus() }} />
     <div ref={panel} role="dialog" aria-modal="true" aria-label="Menu"
-      className="absolute inset-y-0 right-0 flex w-[min(360px,88vw)] flex-col overflow-y-auto bg-white pb-[env(safe-area-inset-bottom)] shadow-[-12px_0_32px_rgba(16,36,72,.18)]">
+      className={'absolute inset-y-0 right-0 flex w-[min(360px,88vw)] flex-col overflow-y-auto bg-white pb-[env(safe-area-inset-bottom)] shadow-[-12px_0_32px_rgba(16,36,72,.18)] transition-transform ' + motion + (shown ? 'translate-x-0' : 'translate-x-full')}>
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
         <span className="text-sm font-semibold text-muted">{user ? `Hi, ${user.fullName.split(' ')[0]}` : 'Welcome to VoxBazaar'}</span>
         <button type="button" aria-label="Close menu" className="btn-reset grid size-11 place-items-center rounded-lg text-ink hover:bg-[#EEF3FD]" onClick={() => { onClose(); returnFocus() }}><X size={22} /></button>
