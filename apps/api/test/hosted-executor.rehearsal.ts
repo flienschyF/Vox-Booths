@@ -4,7 +4,11 @@
 //
 // What is imitated: a bootstrap superuser named supabase_admin; a non-superuser CREATEROLE `postgres` operator that owns
 // the `postgres` database; anon/authenticated/service_role/authenticator; PUBLIC CONNECT/TEMP left intact; Supabase-style
-// default ACLs for objects `postgres` creates in public; and a PostgREST-style ddl_command_end event trigger.
+// default ACLs for objects `postgres` creates in public; a PostgREST-style ddl_command_end event trigger; and pgcrypto in a
+// provider-owned "extensions" schema that `postgres` may grant on.
+// Flow (docs/database/migrations/SUPABASE_DEV_ROLLOUT.md, as run on 2026-11-25): bootstrap (H3) and logins (H4), the
+// staged apply --to 0009 (H6), operator steps A and B with synthetic values (H7, H8), the full apply 0010 -> end (H9),
+// then vb_migrator NOLOGIN and the final checks.
 // What is NOT imitated: Supavisor, TLS hostname verification, provider-managed roles beyond these, network.
 import { SQL } from 'bun'
 import { spawnSync } from 'node:child_process'
@@ -20,6 +24,7 @@ import { assertActiveTrustPolicy, assessHostedPrivileges, HOSTED_FACTS_SQL } fro
 import { applyHosted, main as applyMain, HostedApplyRefusal, parseHostedApplyArgs } from '../db/apply-hosted'
 import { loadDatabaseConfig } from '../src/lib/database-config'
 import { createDatabaseClient } from '../src/lib/database-client'
+import { operatorStepsBetween0009And0010 } from './helpers/auth-operator-steps'
 
 if (!import.meta.main || !process.argv.includes('--run')) {
   console.log('Local-only hosted executor rehearsal. Set VBX_PG17_BIN and pass --run. It creates and destroys its own cluster.')
@@ -31,7 +36,7 @@ const exe = (name: string) => join(bin!, process.platform === 'win32' ? name + '
 
 const run = randomBytes(4).toString('hex')
 const pw = () => 'Vb7!' + randomBytes(24).toString('base64url')
-const secrets = { superuser: pw(), operator: pw(), migrator: pw(), app: pw() }
+const secrets = { superuser: pw(), operator: pw(), migrator: pw(), app: pw(), mailer: pw() }
 const redact = (s: unknown) => { let t = String(s); for (const v of Object.values(secrets)) t = t.split(v).join('[REDACTED]'); return t.slice(0, 600) }
 const results: { name: string; status: 'PASS' | 'FAIL'; detail?: string }[] = []
 async function check(name: string, fn: () => Promise<void>) {
@@ -99,6 +104,10 @@ try {
     await su.unsafe('ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role')
     await su.unsafe(`CREATE FUNCTION public.pgrst_ddl_watch() RETURNS event_trigger LANGUAGE plpgsql AS $w$ BEGIN PERFORM pg_notify('pgrst', 'reload schema'); END $w$`)
     await su.unsafe('CREATE EVENT TRIGGER pgrst_ddl_watch ON ddl_command_end EXECUTE FUNCTION public.pgrst_ddl_watch()')
+    // Supabase ships pgcrypto in a provider-owned "extensions" schema; postgres may grant USAGE on it.
+    await su.unsafe('CREATE SCHEMA extensions')
+    await su.unsafe('CREATE EXTENSION pgcrypto SCHEMA extensions')
+    await su.unsafe('GRANT USAGE ON SCHEMA extensions TO postgres WITH GRANT OPTION')
     const [t] = await su.unsafe(HOSTED_FACTS_SQL.temp.replace("r.rolname = 'vb_app'", "r.rolname = 'postgres'"))
     assert.equal(t.public_temp, true)
   })
@@ -112,6 +121,12 @@ try {
     const op = client('postgres', secrets.operator)
     await op.unsafe(`ALTER ROLE vb_migrator PASSWORD '${secrets.migrator}'`)
     await op.unsafe(`ALTER ROLE vb_app PASSWORD '${secrets.app}'`)
+    await op.unsafe(`ALTER ROLE vb_mailer PASSWORD '${secrets.mailer}'`)
+    // H3 on Supabase: vb_owner had no USAGE on "extensions", so the operator granted it (bootstrap/extensions.sql).
+    const [e] = await op`select has_schema_privilege('vb_owner', 'extensions', 'USAGE') as usage`
+    if (!e.usage) await op.unsafe('GRANT USAGE ON SCHEMA extensions TO vb_owner')
+    const [after] = await op`select has_schema_privilege('vb_owner', 'extensions', 'USAGE') as usage`
+    assert.equal(after.usage, true)
   })
 
   const policy = assertActiveTrustPolicy(approved, pin, now)
@@ -162,39 +177,83 @@ try {
     await expectRefusal('IDENTITY', 'not-vb_migrator', { trustPolicy: approved, connect: asOperator })
     assert.equal(await historyExists(), false)
   })
-  const evidenceFile = join(dir, 'evidence.json')
-  await check('With an active synthetic approval the executor applies 0001-0007 and records secret-free evidence', async () => {
-    const evidence = await applyMain([...['--apply', '--confirm-reviewed-migrations', '--target-review-file', targetFile, '--review-digest', digest], '--evidence-file', evidenceFile],
-      hostedEnv, { pin, trustPolicy: approved, connect: localMigrator(), now: () => now })
-    const migrations = await loadMigrations()
-    assert.equal(evidence.result, 'APPLIED'); assert.deepEqual(evidence.migrationsApplied, migrations.map(m => m.name))
+  const migrationsAll = await loadMigrations()
+  const upTo = (id: string) => migrationsAll.filter(m => m.id <= id)
+  const history = async () => [...await su`select id, name, sha256 from voxbazaar.schema_migrations order by id`].map(({ id, name, sha256 }: any) => ({ id, name, sha256 }))
+  const args = (extra: string[] = []) => ['--apply', '--confirm-reviewed-migrations', '--target-review-file', targetFile, '--review-digest', digest, ...extra]
+  const deps = () => ({ pin, trustPolicy: approved, connect: localMigrator(), now: () => now })
+  const secretFree = (file: string) => { const text = readFileSync(file, 'utf8'); for (const v of [...Object.values(secrets), REF, 'postgres://', '127.0.0.1']) assert(!text.includes(v), 'evidence leaked a sensitive value') }
+
+  await check('H6: --to 0009 applies exactly 0001-0009, records the stop point and secret-free evidence', async () => {
+    const file = join(dir, 'evidence-h6.json')
+    const evidence = await applyMain(args(['--to', '0009', '--evidence-file', file]), hostedEnv, deps())
+    assert.equal(evidence.result, 'APPLIED')
+    assert.deepEqual(evidence.migrationsApplied, upTo('0009').map(m => m.name))
+    assert.equal(evidence.historyThrough, '0009'); assert.equal(evidence.stoppedAfter, '0009')
+    assert.deepEqual(evidence.pendingAfterStop, migrationsAll.filter(m => m.id > '0009').map(m => m.id))
     assert(evidence.serverVersionNum >= 170000 && evidence.serverVersionNum < 180000)
-    const text = readFileSync(evidenceFile, 'utf8')
-    for (const s of [...Object.values(secrets), REF, 'postgres://', '127.0.0.1']) assert(!text.includes(s), 'evidence leaked a sensitive value')
-    const history = await su`select id, name, sha256 from voxbazaar.schema_migrations order by id`
-    assert.deepEqual([...history].map(({ id, name, sha256 }: any) => ({ id, name, sha256 })), migrations.map(({ id, name, sha256 }) => ({ id, name, sha256 })))
+    secretFree(file)
+    assert.deepEqual(await history(), upTo('0009').map(({ id, name, sha256 }) => ({ id, name, sha256 })))
   })
-  await check('A rerun is a checksum-verified no-op', async () => {
-    const evidence = await applyHosted(parsed, hostedEnv, { pin, trustPolicy: approved, connect: localMigrator(), now: () => now })
+  await check('H6 check: vb_mailer may claim mail, vb_app cannot write migration history', async () => {
+    const [r] = await su`select has_function_privilege('vb_mailer', 'voxbazaar.claim_outbox(integer)', 'EXECUTE') as mailer_claim,
+      has_table_privilege('vb_app', 'voxbazaar.schema_migrations', 'INSERT') as app_history`
+    assert.deepEqual({ ...r }, { mailer_claim: true, app_history: false })
+  })
+  await check('A rerun with --to 0009 is a checksum-verified no-op', async () => {
+    const evidence = await applyHosted(parseHostedApplyArgs(args(['--to', '0009'])), hostedEnv, deps())
+    assert.equal(evidence.result, 'NO_PENDING'); assert.deepEqual(evidence.migrationsApplied, []); assert.equal(evidence.stoppedAfter, '0009')
+  })
+  await check('--to an earlier migration than the history is refused (history-past-to) and changes nothing', async () => {
+    try { await applyHosted(parseHostedApplyArgs(args(['--to', '0007'])), hostedEnv, deps()); throw new Error('Expected refusal MIGRATION history-past-to') }
+    catch (e) { assert(e instanceof HostedApplyRefusal, redact(e)); assert.equal(e.category, 'MIGRATION'); assert(e.details.includes('history-past-to'), e.details.join(',')) }
+    assert.equal((await history()).length, 9)
+  })
+  await check('Without operator steps A and B the full apply is refused at 0010 and the history stays at 0009', async () => {
+    try { await applyHosted(parsed, hostedEnv, deps()); throw new Error('Expected refusal MIGRATION') }
+    catch (e) { assert(e instanceof HostedApplyRefusal, redact(e)); assert.equal(e.category, 'MIGRATION') }
+    assert.deepEqual((await history()).map(h => h.id), upTo('0009').map(m => m.id))
+  })
+  await check('H7/H8: operator steps A (Super Admin with a confirmed second factor) and B (canary sent by vb_mailer), synthetic', async () => {
+    const r = await operatorStepsBetween0009And0010({ migrator: client('vb_migrator', secrets.migrator), app: client('vb_app', secrets.app), mailer: client('vb_mailer', secrets.mailer) }, run)
+    assert(r.superAdminId && r.canaryMailId)
+    const [c] = await su`select (select count(*)::int from voxbazaar.users u join voxbazaar.staff_mfa m on m.user_id = u.id and m.confirmed_at is not null
+        where u.staff_role = 'super_admin' and u.status = 'active') as admins,
+      (select count(*)::int from voxbazaar.mail_outbox where template = 'password_reset' and sent_at > now() - interval '24 hours') as sent`
+    assert.deepEqual({ ...c }, { admins: 1, sent: 1 })
+  })
+  const evidenceFile = join(dir, 'evidence-h9.json')
+  await check('H9: the full apply (no --to) applies the rest of the manifest with the same digest', async () => {
+    const evidence = await applyMain(args(['--evidence-file', evidenceFile]), hostedEnv, deps())
+    assert.equal(evidence.result, 'APPLIED')
+    assert.deepEqual(evidence.migrationsApplied, migrationsAll.filter(m => m.id > '0009').map(m => m.name))
+    assert.equal(evidence.historyThrough, migrationsAll.at(-1)!.id); assert.equal(evidence.stoppedAfter, null); assert.deepEqual(evidence.pendingAfterStop, [])
+    secretFree(evidenceFile)
+    assert.deepEqual(await history(), migrationsAll.map(({ id, name, sha256 }) => ({ id, name, sha256 })))
+  })
+  await check('A full rerun is a checksum-verified no-op', async () => {
+    const evidence = await applyHosted(parsed, hostedEnv, deps())
     assert.equal(evidence.result, 'NO_PENDING'); assert.deepEqual(evidence.migrationsApplied, [])
   })
   await check('Post-migration: every voxbazaar relation is vb_owner-owned, RLS stays off, and API roles have no access', async () => {
-    const rows = await su`select c.relname, pg_get_userbyid(c.relowner) as owner, c.relrowsecurity as rls, c.relacl::text as acl
+    const rows = await su`select c.relname, c.relkind, pg_get_userbyid(c.relowner) as owner, c.relrowsecurity as rls, c.relacl::text as acl
       from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'voxbazaar' and c.relkind in ('r','S')`
-    assert.equal(rows.length, 23)
+    assert.equal(rows.filter((r: any) => r.relkind === 'r').length, 27)   // H9 check on 2026-11-25: 27 tables after 0014
     for (const r of rows) { assert.equal(r.owner, 'vb_owner'); assert.equal(r.rls, false); assert(!/\b(anon|authenticated|service_role|authenticator)=/.test(r.acl || ''), r.relname) }
     const [api] = await su`select bool_or(has_schema_privilege(r.oid, 'voxbazaar', 'USAGE') or has_schema_privilege(r.oid, 'voxbazaar', 'CREATE')) as any_access
       from pg_roles r where r.rolname in ('anon','authenticated','service_role','authenticator')`
     assert.equal(api.any_access, false)
   })
-  await check('Post-migration: vb_app keeps the reviewed runtime matrix and inherits TEMP only from PUBLIC', async () => {
-    const [p] = await su`select has_table_privilege('vb_app','voxbazaar.orders','SELECT') as orders_select, has_table_privilege('vb_app','voxbazaar.orders','INSERT') as orders_insert,
-      has_table_privilege('vb_app','voxbazaar.order_items','UPDATE') as items_update, has_table_privilege('vb_app','voxbazaar.order_status_history','INSERT') as history_insert,
-      has_table_privilege('vb_app','voxbazaar.refunds','UPDATE') as refunds_update, has_schema_privilege('vb_app','voxbazaar','CREATE') as schema_create,
-      has_database_privilege('vb_app','postgres','CREATE') as db_create, has_database_privilege('vb_app','postgres','TEMP') as temp,
-      exists(select 1 from pg_proc f join pg_namespace n on n.oid = f.pronamespace where n.nspname = 'voxbazaar' and has_function_privilege('vb_app', f.oid, 'EXECUTE')) as fn_exec`
-    assert.deepEqual({ ...p }, { orders_select: true, orders_insert: true, items_update: false, history_insert: false, refunds_update: false,
-      schema_create: false, db_create: false, temp: true, fn_exec: false })
+  await check('Post-migration (H9 checks): no PUBLIC EXECUTE, no full address in audit_log, vb_app cannot read tokens or set roles', async () => {
+    const [p] = await su`select
+      (select count(*)::int from pg_proc f join pg_namespace n on n.oid = f.pronamespace where n.nspname = 'voxbazaar' and has_function_privilege('public', f.oid, 'EXECUTE')) as public_execute,
+      (select count(*)::int from voxbazaar.audit_log where actor ~ '[A-Za-z0-9._%+-]@[A-Za-z0-9][A-Za-z0-9-]*[.][A-Za-z0-9]'
+         or action ~ '[A-Za-z0-9._%+-]@[A-Za-z0-9][A-Za-z0-9-]*[.][A-Za-z0-9]') as audit_full_addresses,
+      has_table_privilege('vb_app','voxbazaar.refresh_tokens','SELECT') as app_reads_tokens, has_column_privilege('vb_app','voxbazaar.users','role','INSERT') as app_sets_role,
+      has_table_privilege('vb_app','voxbazaar.schema_migrations','INSERT') as app_history, has_schema_privilege('vb_app','voxbazaar','CREATE') as schema_create,
+      has_database_privilege('vb_app','postgres','CREATE') as db_create, has_database_privilege('vb_app','postgres','TEMP') as temp`
+    assert.deepEqual({ ...p }, { public_execute: 0, audit_full_addresses: 0, app_reads_tokens: false, app_sets_role: false, app_history: false,
+      schema_create: false, db_create: false, temp: true })
   })
   await check('Post-migration: the membership shape is unchanged and the DDL event trigger was present throughout', async () => {
     const memberships = [...await su.unsafe(HOSTED_FACTS_SQL.memberships)].map((m: any) => ({ ...m }))
@@ -202,6 +261,15 @@ try {
     assert.deepEqual(assessHostedPrivileges({ migrator_owner: true, app_owner: false, app_migrator: false, app_memberships: false, app_ddl: false,
       app_other_ddl: false, app_db_ddl: false, app_temp: true, public_temp: t.public_temp, app_direct_temp: t.app_direct_temp, memberships }, policy).violations, [])
     assert.equal((await su`select count(*)::int as n from pg_event_trigger where evtname = 'pgrst_ddl_watch' and evtenabled = 'O'`)[0].n, 1)
+  })
+  await check('After H9: ALTER ROLE vb_migrator NOLOGIN as the postgres operator; vb_migrator can no longer connect', async () => {
+    await client('postgres', secrets.operator).unsafe('ALTER ROLE vb_migrator NOLOGIN')
+    const [r] = await su`select rolcanlogin from pg_roles where rolname = 'vb_migrator'`
+    assert.equal(r.rolcanlogin, false)
+    const c = new SQL({ hostname: '127.0.0.1', port, username: 'vb_migrator', password: secrets.migrator, database: 'postgres', tls: false, max: 1, connectionTimeout: 5 })
+    try { await c`select 1`; throw new Error('vb_migrator still logged in') }
+    catch (e: any) { assert(!/still logged in/.test(String(e?.message)), 'vb_migrator still logged in') }
+    finally { await c.close({ timeout: 2 }).catch(() => {}) }
   })
   await check('The runtime role can log in and sees the private search_path', async () => {
     const app = client('vb_app', secrets.app)

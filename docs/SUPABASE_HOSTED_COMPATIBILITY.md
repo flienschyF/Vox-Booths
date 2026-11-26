@@ -125,7 +125,7 @@ Afterwards it re-reads the history in a READ ONLY transaction and requires it to
 
 **What it deliberately does not do:** bootstrap roles, set passwords, enable SSL enforcement, seed, retry, or run against any other project. The local migrate and seed commands and their PG16 and PG17 enrollment checks are unchanged.
 
-**Local rehearsal** (`test/hosted-executor.rehearsal.ts`, PostgreSQL 17.11, throwaway cluster) imitates the relevant Supabase setup: a `supabase_admin` bootstrap superuser, a non-superuser CREATEROLE `postgres` operator, the API roles, PUBLIC TEMP, default ACLs and a PostgREST-style DDL event trigger. It runs the real `roles.sql` and the real executor with a synthetic approval. It does not imitate Supavisor, TLS hostname verification or provider-managed roles beyond these.
+**Local rehearsal** (`test/hosted-executor.rehearsal.ts`, PostgreSQL 17.11, throwaway cluster) imitates the relevant Supabase setup: a `supabase_admin` bootstrap superuser, a non-superuser CREATEROLE `postgres` operator, the API roles, PUBLIC TEMP, default ACLs and a PostgREST-style DDL event trigger. It runs the real `roles.sql` and the real executor with a synthetic approval, in the staged order used on the development project (2026-11-25): bootstrap and logins, `--to 0009`, operator steps A and B with synthetic values, the full apply, then `vb_migrator` NOLOGIN and the H9 checks. It also shows that `--to` behind the history is refused and that 0010 refuses without the operator steps. It does not imitate Supavisor, TLS hostname verification or provider-managed roles beyond these.
 
 ### Separate approvals required before any hosted write
 
