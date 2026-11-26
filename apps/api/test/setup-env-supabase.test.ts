@@ -52,7 +52,7 @@ describe('setup:supabase rendered file', () => {
   test('Bun loads the written values literally (spaces in paths, $ and % in the URL)', async () => {
     const file = join(dir, 'fake.env')
     writeFileSync(file, renderEnv(template, buildValues(base, 'j'.repeat(64))))
-    const p = Bun.spawnSync([process.execPath, '--env-file=' + file, '-e', 'console.log(JSON.stringify([process.env.DATABASE_URL, process.env.DATABASE_SSL_CA_FILE, process.env.JWT_SECRET]))'], { cwd: dir })
+    const p = Bun.spawnSync([process.execPath, '--env-file=' + file, '-e', 'console.log(JSON.stringify([process.env.DATABASE_URL, process.env.DATABASE_SSL_CA_FILE, process.env.JWT_SECRET]))'], { cwd: dir, env: { PATH: process.env.PATH ?? '' } })
     expect(JSON.parse(p.stdout.toString())).toEqual([buildDatabaseUrl(base), ca, 'j'.repeat(64)])
   })
   test('generates a random JWT secret of 64 characters', () => {

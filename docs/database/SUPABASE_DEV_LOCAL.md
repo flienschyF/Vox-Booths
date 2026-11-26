@@ -24,6 +24,8 @@ Run `corepack pnpm --filter @voxbazaar/api setup:supabase` in a real terminal.
 
 If the file already exists, the script asks before overwriting it. It never prints a value; it prints only `OK` or `FAILED: <check>`, for example `FAILED: ca-file-exists`.
 
+Variables already set in your shell take precedence over the file (Bun does not override them). Before running `dev:supabase`, make sure `DATABASE_URL` and the other `DATABASE_*` variables are not set in your shell.
+
 ## Required variables
 
 | Variable | Value | Enforced by |
