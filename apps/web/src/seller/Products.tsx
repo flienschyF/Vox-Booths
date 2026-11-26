@@ -225,7 +225,7 @@ function ProductForm({ initial, onReload }: { initial: Form; onReload: () => voi
         <Panel title="Photos & video" className="order-2 lg:order-none" action={<span className="text-sm text-muted">{f.images.length} of 8 photos</span>}>
           <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0 sm:grid-cols-4">
             {f.images.map((src, i) => <li key={src + i} className="relative aspect-square overflow-hidden rounded-xl border border-line bg-photo">
-              <img src={src} alt={`Photo ${i + 1}${i === 0 ? ', main photo' : ''}`} className="size-full object-cover" />
+              <Media src={src} alt={`Photo ${i + 1}${i === 0 ? ', main photo' : ''}`} className="size-full" />
               {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-bold text-[#123E8C]">Main</span>}
               <div className="absolute inset-x-1.5 bottom-1.5 flex justify-end gap-1">
                 {i > 0 && <button type="button" onClick={() => set('images', [src, ...f.images.filter((_, j) => j !== i)])} aria-label={`Make photo ${i + 1} the main photo`} className="btn-reset grid size-9 place-items-center rounded-full bg-white/95 text-ink shadow-sm hover:text-vb-link"><Star size={15} /></button>}

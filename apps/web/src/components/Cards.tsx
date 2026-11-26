@@ -1,5 +1,5 @@
 'use client'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, Bookmark, Store } from 'lucide-react'
 import { useSaved } from '../state/saved'
 import { formatCents } from '../lib/format'
@@ -8,11 +8,30 @@ import { Stars, VerifiedBadge } from './Reviews'
 
 const stockOf = (p: any) => (p.variants?.options?.some((o: any) => o.stock != null) ? p.variants.options.reduce((a: number, o: any) => a + (o.stock ?? 0), 0) : p.stock)
 
-export function Media({ src, alt, className = '', eager = false }: { src?: string | null; alt: string; className?: string; eager?: boolean }) {
+/**
+ * Every photo goes through this: the wrapper keeps the size its parent gives it (so nothing jumps
+ * while the file loads), below-the-fold photos load lazily, and a missing or broken file shows the
+ * VoxBazaar placeholder instead of the browser's broken-image icon. `alt=""` marks a decorative
+ * photo (e.g. next to its own title); the placeholder is then hidden from screen readers too.
+ * `eager` is for the one or two photos at the top of the page: they load first, with high priority.
+ * `fallback` replaces the placeholder, e.g. a shop's initial when its logo is missing.
+ */
+export function Media({ src, alt, className = '', eager = false, fallback }: { src?: string | null; alt: string; className?: string; eager?: boolean; fallback?: ReactNode }) {
   const [failed, setFailed] = useState(false)
+  const img = useRef<HTMLImageElement>(null)
+  // A server-rendered <img> can fail before React hydrates and attaches onError, which would leave
+  // the broken-image icon on screen. Check the element once mounted (and again when src changes).
+  useEffect(() => {
+    setFailed(false)
+    const el = img.current
+    if (!el?.complete) return
+    let live = true
+    el.decode().catch(() => { if (live) setFailed(true) })
+    return () => { live = false }
+  }, [src])
   return <div className={'vb-media ' + className}>{!failed && src
-    ? <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setFailed(true)} />
-    : <div className="vb-photo-fallback" role="img" aria-label={alt}><Store size={28} /><span>VoxBazaar</span></div>}</div>
+    ? <img ref={img} src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} decoding="async" onError={() => setFailed(true)} />
+    : fallback ?? <div className="vb-photo-fallback" {...(alt ? { role: 'img', 'aria-label': alt } : { 'aria-hidden': true })}><Store size={28} aria-hidden="true" /><span>VoxBazaar</span></div>}</div>
 }
 
 /** One badge per card, most important first. */

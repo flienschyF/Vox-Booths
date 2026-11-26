@@ -359,3 +359,13 @@ img.vb-bpv-avatar,.vb-detail-shop img,.vb-commerce-cart-row img{color:transparen
 .vb-bar-row b{text-align:right}
 .vb-bar-track{height:12px;background:#eef2f8;border-radius:6px;overflow:hidden}
 .vb-bar-fill{height:100%;background:var(--vb-blue);border-radius:6px}
+
+/* ---------- Photos (Media): one placeholder that fits any frame ---------- */
+/* The frame sizes itself from its parent, never from the photo, so pages don't jump while photos load. */
+.vb-media{container-type:inline-size}
+.vb-media img{color:transparent;font-size:0}
+.vb-photo-fallback svg{width:min(28px,36cqi);height:auto;flex:none}
+@container (max-width:110px){.vb-photo-fallback span{display:none}}
+/* Fixed thumbnails in the bag and checkout summary (they were bare <img>s with no fallback). */
+.vb-commerce-cart-row>.vb-media{width:96px;height:96px;border-radius:11px}
+@media(max-width:600px){.vb-commerce-cart-row>.vb-media{width:72px;height:72px}}
