@@ -5,32 +5,11 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { buildValues, renderEnv, SetupCheckError } from './supabase-env'
+import { readHidden } from './read-hidden'
 
 const root = join(import.meta.dir, '..')
 const TEMPLATE = join(root, '.env.supabase.example')
 const TARGET = join(root, '.env.supabase')
-
-function readHidden(prompt: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const stdin = process.stdin
-    process.stdout.write(prompt)
-    stdin.setRawMode(true); stdin.resume(); stdin.setEncoding('utf8')
-    let value = ''
-    const done = (err?: Error) => {
-      stdin.setRawMode(false); stdin.pause(); stdin.off('data', onData); process.stdout.write('\n')
-      err ? reject(err) : resolve(value)
-    }
-    const onData = (chunk: string) => {
-      for (const ch of chunk) {
-        if (ch === '\r' || ch === '\n') return done()
-        if (ch === '\u0003') return done(new SetupCheckError('cancelled'))
-        if (ch === '\u007f' || ch === '\b') value = value.slice(0, -1)
-        else if (ch >= ' ') value += ch
-      }
-    }
-    stdin.on('data', onData)
-  })
-}
 
 async function main() {
   if (!process.stdin.isTTY) throw new SetupCheckError('interactive-terminal')
@@ -44,7 +23,7 @@ async function main() {
     const poolerHost = await ask('Session pooler host (e.g. aws-0-<region>.pooler.supabase.com): ')
     const caFile = await ask('Absolute path to the Supabase CA file: ')
     rl.pause()
-    const password = await readHidden('vb_app password (hidden): ')
+    const password = await readHidden('vb_app password (hidden): ', process.stdin, process.stdout)
     const values = buildValues({ projectRef, poolerHost, password, caFile })
     writeFileSync(TARGET, renderEnv(readFileSync(TEMPLATE, 'utf8'), values), { mode: 0o600 })
   } finally { rl.close() }
