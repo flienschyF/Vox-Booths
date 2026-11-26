@@ -4,7 +4,8 @@ import { env } from './env'
 /** `reason` is an optional machine-readable cause for clients (additive to the `{ field, message }` contract). */
 export type ErrorDetail = { field: string; message: string; reason?: string }
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string, public details?: ErrorDetail[]) { super(message) }
+  /** `headers` are added to the error response (for example Retry-After on a 429). */
+  constructor(public status: number, public code: string, message: string, public details?: ErrorDetail[], public headers?: Record<string, string>) { super(message) }
 }
 export const fail = (status: number, code: string, message: string, details?: ErrorDetail[]): never => { throw new ApiError(status, code, message, details) }
 export const invalid = (details: { field: string; message: string }[]): never => fail(422, 'VALIDATION_ERROR', 'Please check the highlighted fields.', details)
@@ -71,7 +72,7 @@ export function requireCookieOrigin(ctx: Ctx) {
 export function corsHeaders(origin: string | null): Record<string, string> {
   const allowed = origin && env.corsOrigins.includes(origin)
   return allowed
-    ? { 'Access-Control-Allow-Origin': origin!, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, Idempotency-Key', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', Vary: 'Origin' }
+    ? { 'Access-Control-Allow-Origin': origin!, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, Idempotency-Key', 'Access-Control-Expose-Headers': 'Retry-After', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', Vary: 'Origin' }
     : {}
 }
 

@@ -38,7 +38,7 @@ describe('SQL-aware migration policy: PR 47 security regressions', () => {
     ['options after body', 'CREATE FUNCTION voxbazaar.probe() RETURNS integer AS $$SELECT 1$$ LANGUAGE sql SECURITY DEFINER SET search_path TO pg_catalog, voxbazaar, pg_temp;'],
     ['comment-separated legitimate pin', fn(ok, 'LANGUAGE plpgsql SECURITY/**/DEFINER SET search_path = pg_catalog,/* trusted */voxbazaar,pg_temp')],
   ])('%s remains supported', (_name, sql) => expect(() => assertMigrationPolicy('review.sql', sql)).not.toThrow())
-  test('all checksummed migrations remain supported', async () => expect(await loadMigrations()).toHaveLength(13))   // 7 -> 13: migrations PR 0008-0013
+  test('all checksummed migrations remain supported', async () => expect(await loadMigrations()).toHaveLength(14))   // 7 -> 13: migrations PR 0008-0013; 14: 0014 (PR #93 review)
 })
 describe('SQL policy v2 (auth plan proposal): UPDATE ... SET in bodies and row-returning functions', () => {
   const g = (body: string, returns = 'void', options = 'LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, voxbazaar, pg_temp') =>
@@ -79,8 +79,27 @@ describe('Migrations 0008-0013 (official since the migrations PR; previously can
     const migrations = await loadMigrations()
     expect(migrations.slice(7).map(m => m.name)).toEqual(['0008_staff_identity_additive.sql', '0009_session_lineage_auth_hardening.sql',
       '0010_revoke_direct_auth_writes.sql', '0011_password_reset_cutover.sql', '0012_connect_account_operations.sql',
-      '0013_staff_mfa_lock_and_row_validation.sql'])
+      '0013_staff_mfa_lock_and_row_validation.sql', '0014_audit_log_email_privacy.sql'])
     for (const m of migrations) expect(() => assertMigrationPolicy(m.name, m.sql)).not.toThrow()
+  })
+})
+describe('0014 audit_log email privacy (PR #93 review; owner decision 2026-11-24: every address in audit_log)', () => {
+  test('masks every audit row through one trigger, rewrites earlier rows, and adds outbox_health for vb_mailer only', async () => {
+    const sql = (await loadMigrations()).find(m => m.id === '0014')!.sql
+    const code = sql.split('\n').filter(l => !l.trimStart().startsWith('--')).join('\n')
+    expect(code.match(/CREATE (?:OR REPLACE )?FUNCTION voxbazaar\.\w+/g)).toEqual(['CREATE FUNCTION voxbazaar.mask_email',
+      'CREATE FUNCTION voxbazaar.mask_emails', 'CREATE FUNCTION voxbazaar.audit_log_mask_emails',
+      'CREATE OR REPLACE FUNCTION voxbazaar.claim_outbox', 'CREATE OR REPLACE FUNCTION voxbazaar.fail_outbox', 'CREATE FUNCTION voxbazaar.outbox_health'])
+    // One BEFORE INSERT OR UPDATE trigger covers every writer (SQL functions and the API); the UPDATE re-fires it for old rows.
+    expect(code).toContain('CREATE TRIGGER audit_log_mask_emails BEFORE INSERT OR UPDATE OF actor, action ON voxbazaar.audit_log')
+    expect(code).toContain("UPDATE voxbazaar.audit_log SET actor = actor, action = action WHERE strpos(actor, '@') > 0 OR strpos(action, '@') > 0;")
+    // The outbox "gave up" rows name the outbox row and a masked address.
+    expect(code).not.toMatch(/\) to ' \|\| \w+\.to_email/)
+    expect(code.match(/'\): outbox ' \|\| \w+\.id \|\| ' to ' \|\| voxbazaar\.mask_email\(\w+\.to_email\)/g)).toHaveLength(2)
+    expect(code.match(/GRANT [^;]*;/g)).toEqual(['GRANT EXECUTE ON FUNCTION voxbazaar.outbox_health() TO vb_mailer;'])
+    expect(code.match(/REVOKE [^;]*;/g)).toEqual(['REVOKE ALL ON FUNCTION voxbazaar.mask_email(text) FROM PUBLIC;',
+      'REVOKE ALL ON FUNCTION voxbazaar.mask_emails(text) FROM PUBLIC;', 'REVOKE ALL ON FUNCTION voxbazaar.audit_log_mask_emails() FROM PUBLIC;',
+      'REVOKE ALL ON FUNCTION voxbazaar.outbox_health() FROM PUBLIC;'])
   })
 })
 describe('SQL policy v3 (AI cross-session review of revision 5, finding F4)', () => {

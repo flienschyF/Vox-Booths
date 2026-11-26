@@ -3,8 +3,12 @@ export type DatabaseEnvironment = Record<string, string | undefined>
 export interface DatabaseConfig {
   url: string; schema: 'public' | 'voxbazaar'; max: number; idleTimeout: number
   connectionTimeout: number; tls: 'disable' | 'verify-full'; caFile?: string
-  mode: 'direct' | 'session'; hostname: string; purpose: 'runtime' | 'migration'
+  mode: 'direct' | 'session'; hostname: string; purpose: DatabasePurpose
 }
+/** runtime = the API and its jobs (vb_app); migration = the migration runner (vb_migrator); mailer = the mail outbox worker (vb_mailer). */
+export type DatabasePurpose = 'runtime' | 'migration' | 'mailer'
+const SETTING: Record<DatabasePurpose, string> = { runtime: 'DATABASE_URL', migration: 'MIGRATION_DATABASE_URL', mailer: 'MAIL_WORKER_DATABASE_URL' }
+const ROLE: Record<DatabasePurpose, string> = { runtime: 'vb_app', migration: 'vb_migrator', mailer: 'vb_mailer' }
 export const isLocalEnvironment = (value: string | undefined) => value === 'development' || value === 'test'
 export const isLoopback = (host: string) => ['localhost', '127.0.0.1', '[::1]'].includes(host.toLowerCase())
 const invalid = (setting: string): never => { throw new Error('Unsafe database configuration: ' + setting) }
@@ -31,9 +35,9 @@ export function parseDatabaseUrl(value: string, setting = 'DATABASE_URL'): URL {
   if (url.searchParams.getAll('sslmode').length > 1) return invalid(setting + ' has duplicate sslmode')
   return url
 }
-export function loadDatabaseConfig(e: DatabaseEnvironment, purpose: 'runtime' | 'migration' = 'runtime'): DatabaseConfig {
+export function loadDatabaseConfig(e: DatabaseEnvironment, purpose: DatabasePurpose = 'runtime'): DatabaseConfig {
   const local = isLocalEnvironment(e.NODE_ENV)
-  const setting = purpose === 'migration' ? 'MIGRATION_DATABASE_URL' : 'DATABASE_URL'
+  const setting = SETTING[purpose]
   const value = e[setting]?.trim() || (local && purpose === 'runtime' ? 'postgres://postgres:postgres@localhost:5432/voxbazaar' : '')
   if (!value) return invalid(setting + ' is required')
   const url = parseDatabaseUrl(value, setting), loopback = isLoopback(url.hostname)
@@ -46,15 +50,18 @@ export function loadDatabaseConfig(e: DatabaseEnvironment, purpose: 'runtime' | 
   if (url.searchParams.has('sslmode') && url.searchParams.get('sslmode') !== tls) return invalid('conflicting TLS configuration')
   if (e.DATABASE_SSL_CA_FILE && tls === 'disable') return invalid('DATABASE_SSL_CA_FILE requires TLS')
   const username = decodeURIComponent(url.username)
-  if (!local || !loopback || purpose === 'migration') {
-    const role = purpose === 'migration' ? 'vb_migrator' : 'vb_app'
+  // The legacy local default (any role on local loopback) applies to the API runtime only. The migration runner and the
+  // mail worker always need their dedicated role, so a vb_app or vb_migrator URL can never start the mail worker.
+  if (!local || !loopback || purpose !== 'runtime') {
+    const role = ROLE[purpose]
     if (!new RegExp('^' + role + '(\\.[a-zA-Z0-9_-]+)?$').test(username)) return invalid(setting + ' must use the dedicated ' + role + ' role')
   }
   if (purpose === 'runtime' && e.MIGRATION_DATABASE_URL?.trim() === value) return invalid('runtime and migration URLs must be separate')
+  if (purpose === 'mailer' && [e.DATABASE_URL, e.MIGRATION_DATABASE_URL].some((other) => other?.trim() === value)) return invalid('the mail worker URL must be separate from the API and migration URLs')
   url.search = ''
   return {
     url: url.toString(), schema, tls: tls as DatabaseConfig['tls'], hostname: url.hostname, mode: mode as DatabaseConfig['mode'], purpose,
-    max: purpose === 'migration' ? 1 : integer(e.DATABASE_POOL_MAX, 4, 20, 'DATABASE_POOL_MAX'),
+    max: purpose === 'runtime' ? integer(e.DATABASE_POOL_MAX, 4, 20, 'DATABASE_POOL_MAX') : 1,
     idleTimeout: integer(e.DATABASE_IDLE_TIMEOUT_SECONDS, 30, 300, 'DATABASE_IDLE_TIMEOUT_SECONDS'),
     connectionTimeout: integer(e.DATABASE_CONNECT_TIMEOUT_SECONDS, 10, 60, 'DATABASE_CONNECT_TIMEOUT_SECONDS'),
     caFile: e.DATABASE_SSL_CA_FILE || undefined,

@@ -10,6 +10,7 @@ import { CARD_PAYMENT_PROFILE } from '../lib/stripe-payment-profile'
 import { assertShopAccess } from '../lib/shop-policy'
 import { adjustStock } from '../lib/inventory'
 import { createRateLimiter } from '../lib/rate-limit'
+import { limitPublicRoute } from '../lib/public-limits'
 import {
   INTERNAL_PAYMENT_KEYS, advisoryLockId, checkoutFingerprint, checkoutIdempotencyKey, checkoutKeyHash,
   resumeCheckoutPayment, reservationMinutes,
@@ -84,7 +85,10 @@ async function canSeeOrder(ctx: Ctx, o: any) {
 }
 
 export function orderRoutes(r: Router) {
-  r.post('/api/checkout/quote', async (ctx) => buildQuote(ctx.body || {}))
+  r.post('/api/checkout/quote', async (ctx) => {
+    limitPublicRoute(ctx, 'quote', (await currentUser(ctx))?.id ?? null)
+    return buildQuote(ctx.body || {})
+  })
 
   r.post('/api/orders', async (ctx) => {
     const paymentMode = checkoutPaymentMode()
@@ -208,8 +212,9 @@ export function orderRoutes(r: Router) {
 
   // ---------- Messages ----------
   r.post('/api/messages', async (ctx) => {
-    const { shopId, productId = null, body, email } = ctx.body || {}
     const u = await currentUser(ctx)
+    limitPublicRoute(ctx, 'messageStart', u?.id ?? null)
+    const { shopId, productId = null, body, email } = ctx.body || {}
     const text = String(body || '').trim()
     if (!text) invalid([{ field: 'body', message: 'Write a message' }])
     if (text.length > 2000) invalid([{ field: 'body', message: 'Keep messages under 2,000 characters' }])
@@ -240,6 +245,7 @@ export function orderRoutes(r: Router) {
 
   r.post('/api/messages/threads/:id', async (ctx) => {
     const u = await requireUser(ctx)
+    limitPublicRoute(ctx, 'messageReply', u.id)
     const [t] = await sql`select t.*, s.name as shop_name, ou.email as owner_email, s.status as shop_status from threads t join shops s on s.id = t.shop_id join users ou on ou.id = s.owner_id where t.id = ${ctx.params.id}`
     if (!t) notFound('Conversation')
     const isSeller = u.role === 'seller' && t.shop_id === u.shopId

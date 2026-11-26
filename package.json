@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "turbo run dev --filter=!@voxbazaar/mobile",
+    "dev:supabase": "pnpm --parallel --filter @voxbazaar/api --filter @voxbazaar/web run dev:supabase",
     "dev:mobile": "pnpm --filter @voxbazaar/mobile dev",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
