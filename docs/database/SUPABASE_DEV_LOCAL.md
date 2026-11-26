@@ -52,8 +52,27 @@ Payments, mail, media and the payment monitor stay disabled.
 
 Sign in to Marketplace Admin with the Super Admin created in H7 (password + authenticator code).
 
-Then, through the normal UI and API only (as `vb_app`):
+### Demo data in one step
 
-1. **Categories.** In Marketplace Admin → Categories, add Home & Living, Kitchen & Dining, Jewelry & Accessories, and Art & Decor.
-2. **Settings and tax rates.** No rows are needed; the built-in defaults apply. Change them later in Marketplace Admin → Settings if needed.
+With `dev:supabase` already running, in a second terminal:
+
+```
+corepack pnpm --filter @voxbazaar/api demo:populate
+```
+
+It refuses to run against anything but the local API on loopback, asks for the Super Admin email, password and authenticator code (hidden, never stored), and then, through the normal API routes only:
+
+1. adds the four categories, skipping any that already exist;
+2. creates `demo-seller@example.com` with an Open Your Shop application (city and state only) and approves it as the Super Admin;
+3. adds 6 published listings across the categories, each with a generated placeholder photo, because the API requires at least one;
+4. creates `demo-buyer@example.com`.
+
+Re-running it is safe: it skips whatever is already there. It prints counts, then the two demo logins once. Those random passwords are printed only at that moment and are written nowhere, so copy them. On a re-run it cannot sign in as an existing demo seller, so it asks for that account's password and skips the listings if you leave it empty.
+
+No orders are created: place one yourself in the browser.
+
+### Doing it by hand instead
+
+1. **Categories.** In Marketplace Admin -> Categories, add Home & Living, Kitchen & Dining, Jewelry & Accessories, and Art & Decor.
+2. **Settings and tax rates.** No rows are needed; the built-in defaults apply. Change them later in Marketplace Admin -> Settings if needed.
 3. **Optional test content.** Open a shop through Open Your Shop, approve it in Marketplace Admin, then add listings in My Shop Dashboard.
