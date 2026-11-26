@@ -111,3 +111,17 @@
   .vbx-chip[aria-pressed="true"] { background: var(--color-vb-wash); border-color: var(--color-vb-blue); color: #114BAB; }
   .vbx-chip:disabled { opacity: .45; cursor: not-allowed; text-decoration: line-through; }
 }
+
+/* Shared dialog entrance: the backdrop fades in and the box grows from 0.97 to 1.
+   Use .vb-dialog-backdrop on the full-screen layer and .vb-dialog on the box.
+   The legacy .vb-modal-backdrop / .vb-modal (dashboard modals) get the same motion.
+   With reduced motion the dialog appears instantly. */
+@keyframes vb-dialog-fade { from { opacity: 0 } }
+@keyframes vb-dialog-grow { from { transform: scale(0.97) } }
+@layer components {
+  .vb-dialog-backdrop, .vb-modal-backdrop { animation: vb-dialog-fade var(--vb-duration-base) var(--vb-ease) both; }
+  .vb-dialog, .vb-modal { animation: vb-dialog-grow var(--vb-duration-base) var(--vb-ease) both; }
+  @media (prefers-reduced-motion: reduce) {
+    .vb-dialog-backdrop, .vb-modal-backdrop, .vb-dialog, .vb-modal { animation: none; }
+  }
+}
