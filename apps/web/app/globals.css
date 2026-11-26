@@ -115,13 +115,26 @@
 /* Shared dialog entrance: the backdrop fades in and the box grows from 0.97 to 1.
    Use .vb-dialog-backdrop on the full-screen layer and .vb-dialog on the box.
    The legacy .vb-modal-backdrop / .vb-modal (dashboard modals) get the same motion.
-   With reduced motion the dialog appears instantly. */
+   With reduced motion the dialog appears instantly (see the reduced-motion block below). */
 @keyframes vb-dialog-fade { from { opacity: 0 } }
 @keyframes vb-dialog-grow { from { transform: scale(0.97) } }
 @layer components {
   .vb-dialog-backdrop, .vb-modal-backdrop { animation: vb-dialog-fade var(--vb-duration-base) var(--vb-ease) both; }
   .vb-dialog, .vb-modal { animation: vb-dialog-grow var(--vb-duration-base) var(--vb-ease) both; }
-  @media (prefers-reduced-motion: reduce) {
-    .vb-dialog-backdrop, .vb-modal-backdrop, .vb-dialog, .vb-modal { animation: none; }
+}
+
+/* Reduced motion: the single place for these rules (previously spread over index.css,
+   app.css, dashboard.css, personalizedBooth.css and voxBazaarUX.css).
+   Unlayered, so it wins over every legacy and utility rule. The motion tokens are 0ms
+   here, so transitions and one-off animations finish instantly; looping animations
+   (skeleton pulse) stop. The loading spinner keeps turning slowly so it never looks frozen. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    scroll-behavior: auto;
+    transition-duration: var(--vb-duration-fast);
+    animation-duration: var(--vb-duration-fast);
+    animation-iteration-count: 1;
   }
+  .vb-spinner { animation-duration: 2.4s; animation-iteration-count: infinite; }
 }
