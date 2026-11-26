@@ -11,6 +11,19 @@ The Supabase dev project is already migrated (0001–0014) by the DB team. This 
    - the API with only `.env.supabase` loaded (`bun --env-file`; `apps/api/.env` is ignored), bound to `127.0.0.1`/`::1`;
    - the web app on :3000, which proxies `/api` to `http://localhost:4000`.
 
+## Filling in .env.supabase with the setup script
+
+Run `corepack pnpm --filter @voxbazaar/api setup:supabase` in a real terminal.
+
+1. The script asks for the project ref, the Session pooler host and the absolute path to the Supabase CA file.
+2. It reads the `vb_app` password with echo off.
+3. It generates `JWT_SECRET` itself.
+4. It builds `DATABASE_URL` (`vb_app.<ref>`, port 5432, percent-encoded password, no query parameters).
+5. It checks the result with the API's own `loadDatabaseConfig` and connection-safety rules.
+6. It writes `apps/api/.env.supabase` (mode 600) by copying the structure of `.env.supabase.example`.
+
+If the file already exists, the script asks before overwriting it. It never prints a value; it prints only `OK` or `FAILED: <check>`, for example `FAILED: ca-file-exists`.
+
 ## Required variables
 
 | Variable | Value | Enforced by |
