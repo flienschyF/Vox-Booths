@@ -27,3 +27,7 @@ test('no makers in a state: state name, Open Your Shop and Shop All, on Home and
   assert.match(src('views/Home.tsx'), /<NoLocalMakers compact state=\{state\} \/>/)
   assert.doesNotMatch(src('views/Home.tsx'), /Are you one\?/)
 })
+test('Marketplace Admin Sellers and Listings say so when there is nothing at all yet', () => {
+  assert.match(src('admin/Sellers.tsx'), /\{!list\.length \? <EmptyState compact className="mt-3" icon=\{Store\} title="No sellers yet"/)
+  assert.match(src('admin/Listings.tsx'), /\{!list\.length \? <EmptyState compact className="mt-3" icon=\{Package\} title="No listings yet"/)
+})
