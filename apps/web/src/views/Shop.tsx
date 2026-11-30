@@ -28,7 +28,7 @@ export function readableAccent(hex: string | null | undefined) {
 const memberSince = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : null)
 
 export function ShopPage({ slug, initial }: { slug: string; initial?: any }) {
-  const res = useResource<any>(() => (initial ? Promise.resolve(initial) : api.catalog.shop(slug)), [slug])
+  const res = useResource<any>(() => api.catalog.shop(slug), [slug], { initial })
   return <Async resource={res} errorTitle="This shop isn’t available">{(d: any) => <ShopView key={d.shop.id} {...d} />}</Async>
 }
 

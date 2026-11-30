@@ -7,7 +7,6 @@ import { useResource } from '../lib/useResource'
 import { Media, ProductCard, ProductGrid, ShopCard } from '../components/Cards'
 import { SectionHeading } from '../components/Layout'
 import { href, navigate } from '../lib/router'
-import stitch from '../data/stitchImages.json'
 
 // The hero photo is 2:1 and is cropped (object-fit: cover) into a taller frame: 4:3 on phones, 16:9 on
 // tablets, 5:4 beside the copy from lg. Its height decides how many pixels are needed, so `sizes` gives
@@ -98,7 +97,7 @@ export function Home() {
         </li>)}
         <li className="w-[40%] shrink-0 snap-start sm:w-[28%] md:w-auto">
           <a className="group block no-underline" href={href('/products?tags=personalized')}>
-            <div className="aspect-[4/3] overflow-hidden rounded-xl bg-photo"><Media src={stitch.desktopDetail?.[10]} alt="" className="size-full transition-transform duration-(--vb-duration-slow) ease-vb group-hover:scale-[1.03] motion-reduce:transition-none" /></div>
+            <div className="aspect-[4/3] overflow-hidden rounded-xl bg-photo"><Media src={null} alt="" className="size-full transition-transform duration-(--vb-duration-slow) ease-vb group-hover:scale-[1.03] motion-reduce:transition-none" /></div>
             <b className="mt-2.5 block text-[14px] font-semibold text-ink group-hover:text-vb-link group-hover:underline">Personalized Gifts</b>
             <small className="block text-xs text-muted">Names, initials and dates</small>
           </a>

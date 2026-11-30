@@ -93,9 +93,9 @@ export function CheckoutPage() {
   const errs = fieldErrors(status.error)
   useEffect(() => { if (user) setForm((f) => ({ ...f, email: f.email || user.email, fullName: f.fullName || user.fullName })) }, [user])
 
-  if (!cart.ready || !sessionReady) return <div className="vb-container vb-page"><LoadingBlock label="Preparing checkout…" /></div>
+  if (!cart.ready || !sessionReady) return <div className="vb-container vb-page min-h-screen"><LoadingBlock label="Preparing checkout…" /></div>
   if (!cart.items.length) return <div className="vb-container vb-page"><EmptyState title="Your bag is empty" body="Add something you love, then come back to check out." action={<a className="vb-button" href={href('/products')}>Shop All</a>} /></div>
-  if (loading && !quote) return <div className="vb-container vb-page"><LoadingBlock label="Preparing checkout…" /></div>
+  if (loading && !quote) return <div className="vb-container vb-page min-h-screen"><LoadingBlock label="Preparing checkout…" /></div>
   if (error) return <div className="vb-container vb-page"><ErrorState error={error} /></div>
   const recoveryOnly = quote.errors.length > 0
   // A reservation may have consumed the final item before its response was lost. Keep the form accessible;
@@ -256,7 +256,7 @@ export function OrderPage({ id, params }: { id: string; params: URLSearchParams 
     }
   }, [id, key, payRequested, res.data?.id, res.data?.payment?.status, res.data?.payment?.reconciliationRequired])
   const placed = params.get('placed') === '1'
-  if (res.loading && !res.data) return <div className="vb-container vb-page"><LoadingBlock label="Loading your order…" /></div>
+  if (res.loading && !res.data) return <div className="vb-container vb-page min-h-screen"><LoadingBlock label="Loading your order…" /></div>
   if (res.error) return <div className="vb-container vb-page"><ErrorState error={res.error} title={res.error.status === 403 ? 'Sign in to see this order' : undefined} /></div>
   const o = res.data
   const state = checkoutState(o.payment)
