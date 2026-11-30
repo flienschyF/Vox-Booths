@@ -4,7 +4,7 @@ import { describe, expect, test } from 'bun:test'
 import { randomBytes } from 'node:crypto'
 import { rootCertificates } from 'node:tls'
 import { loadDatabaseConfig } from '../src/lib/database-config'
-import { assertConnectionSafety, createDatabaseClient, databaseOptions, isSupabaseHost, readCaCertificates } from '../src/lib/database-client'
+import { assertConnectionSafety, createDatabaseClient, databaseOptions, decodeCaFromEnvironment, isSupabaseHost, readCaCertificates, resolveCaCertificates } from '../src/lib/database-client'
 import { isObviousWeakSecret } from '../src/lib/credential-strength'
 import { loadEnv } from '../src/lib/env'
 
@@ -133,5 +133,63 @@ describe('CA certificate file validation', () => {
     const text = message(() => readCaCertificates(ABSOLUTE_CA, () => contents))
     expect(text).toContain('PEM CA certificates')
     expect(text).not.toContain('DO_NOT_ECHO'); expect(text).not.toContain('BEGIN')
+  })
+})
+
+// DATABASE_SSL_CA_B64 exists for hosts that provide environment variables but no writable file
+// (Railway). A file path keeps working unchanged for local development.
+describe('CA certificates from DATABASE_SSL_CA_B64', () => {
+  const b64 = (text: string) => Buffer.from(text, 'utf8').toString('base64')
+
+  test('a base64 PEM bundle is decoded and accepted', () => {
+    expect(decodeCaFromEnvironment(b64(CA_PEM))).toBe(CA_PEM)
+  })
+  test('several certificates survive the round trip, and whitespace in the pasted value is tolerated', () => {
+    const bundle = CA_PEM + '\n' + rootCertificates[1]!
+    const wrapped = b64(bundle).replace(/(.{40})/g, '$1\n')
+    expect(decodeCaFromEnvironment(' \n' + wrapped + '\n ')).toBe(bundle)
+  })
+  test('it is validated exactly as strictly as a file: a private key is refused', () => {
+    const text = message(() => decodeCaFromEnvironment(b64(CA_PEM + '\n-----BEGIN PRIVATE KEY-----\nDO_NOT_ECHO\n-----END PRIVATE KEY-----')))
+    expect(text).toContain('PEM CA certificates')
+    expect(text).not.toContain('DO_NOT_ECHO'); expect(text).not.toContain('BEGIN')
+  })
+  test.each([['pasted PEM instead of base64', CA_PEM], ['a quoted value', '"QUJD"'], ['empty', '   ']])
+    ('%s is refused as not base64, without echoing it', (_, value) => {
+    const text = message(() => decodeCaFromEnvironment(value))
+    expect(text).toContain('must be base64')
+    expect(text).not.toContain('BEGIN'); expect(text).not.toContain('QUJD')
+  })
+  test('base64 of something that is not a certificate is refused without its contents', () => {
+    const text = message(() => decodeCaFromEnvironment(b64('DO_NOT_ECHO not a certificate')))
+    expect(text).toContain('PEM CA certificates')
+    expect(text).not.toContain('DO_NOT_ECHO')
+  })
+
+  test('the environment bundle is used, and takes precedence over a configured file', () => {
+    const e = { ...supabase, DATABASE_SSL_CA_FILE: ABSOLUTE_CA, DATABASE_SSL_CA_B64: b64(CA_PEM) }
+    // The path in ABSOLUTE_CA does not exist, so reading the file would have thrown instead.
+    expect(resolveCaCertificates(loadDatabaseConfig(e), e)).toBe(CA_PEM)
+  })
+  test('without the variable, the configured file is still read', () => {
+    const e = { ...supabase, DATABASE_SSL_CA_FILE: ABSOLUTE_CA }
+    expect(() => resolveCaCertificates(loadDatabaseConfig(e), e)).toThrow('cannot be read')
+  })
+  test('a Supabase host is satisfied by the variable alone, with no file configured', () => {
+    const config = loadDatabaseConfig(supabase)
+    expect(config.caFile).toBeUndefined()
+    expect(() => assertConnectionSafety(config, { ...supabase, DATABASE_SSL_CA_B64: b64(CA_PEM) })).not.toThrow()
+    expect(message(() => assertConnectionSafety(config, supabase))).toContain('DATABASE_SSL_CA_B64')
+  })
+  test('the driver pins an environment-provided bundle even though no file is configured', () => {
+    const config = loadDatabaseConfig(supabase)
+    expect(databaseOptions(config, CA_PEM).tls).toMatchObject({ rejectUnauthorized: true, serverName: 'aws-0-us-east-2.pooler.supabase.com', ca: CA_PEM })
+  })
+  test('the variable is refused when TLS is disabled, so it can never imply verification that is off', () => {
+    const local = { NODE_ENV: 'development', DATABASE_URL: 'postgres://postgres:postgres@localhost:5432/voxbazaar' }
+    const config = loadDatabaseConfig(local)
+    expect(config.tls).toBe('disable')
+    expect(message(() => assertConnectionSafety(config, { ...local, DATABASE_SSL_CA_B64: b64(CA_PEM) }))).toContain('requires TLS')
+    expect(resolveCaCertificates(config, { ...local, DATABASE_SSL_CA_B64: b64(CA_PEM) })).toBeUndefined()
   })
 })
