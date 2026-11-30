@@ -4,6 +4,7 @@
 import stitch from './stitchImages.json' with { type: 'json' }
 
 const img = (key, n) => stitch[key]?.[n] || ''
+// Shop logos and covers live in apps/web/public/images/shops and are served by the web app (same-origin paths).
 
 export const US_STATES = {
   VA: 'Virginia', MD: 'Maryland', DC: 'Washington, DC', NC: 'North Carolina', PA: 'Pennsylvania',
@@ -26,36 +27,36 @@ const shop = (s) => ({
 export const SHOPS = [
   shop({ id: 'shp_blueridge', slug: 'blue-ridge-clayworks', ownerId: 'usr_seller_blueridge', name: 'Blue Ridge Clayworks', tagline: 'Wheel-thrown stoneware for everyday rituals.',
     story: 'Every cup, bowl and vase is thrown on the wheel and glazed by hand in a small studio in the Blue Ridge Mountains. Glazes are mixed in small batches, so no two pieces are quite the same.',
-    category: 'Ceramics', city: 'Asheville', state: 'NC', brandColor: '#2F5D8C', logo: img('desktopHome', 16), cover: img('desktopHome', 17), founding: true, instagram: 'https://instagram.com/',
+    category: 'Ceramics', city: 'Asheville', state: 'NC', brandColor: '#2F5D8C', logo: '/images/shops/logo-blue-ridge-clayworks.svg', cover: '/images/shops/cover-blue-ridge-clayworks.webp', founding: true, instagram: 'https://instagram.com/',
     shipping: { flatRateCents: 600, freeOverCents: 7500, pickup: true, processingDays: [2, 4] } }),
   shop({ id: 'shp_greenmtn', slug: 'green-mountain-woodshop', ownerId: 'usr_seller_greenmtn', name: 'Green Mountain Woodshop', tagline: 'Hardwood goods, carved and finished by hand.',
     story: 'Serving pieces, trays and utensils carved from North American hardwoods and finished with food-safe oil. Engraving is done in-house.',
-    category: 'Woodwork', city: 'Burlington', state: 'VT', brandColor: '#3F6B45', logo: img('desktopHome', 18), cover: img('desktopHome', 19), founding: true,
+    category: 'Woodwork', city: 'Burlington', state: 'VT', brandColor: '#3F6B45', logo: '/images/shops/logo-green-mountain-woodshop.svg', cover: '/images/shops/cover-green-mountain-woodshop.webp', founding: true,
     shipping: { flatRateCents: 900, freeOverCents: 10000, pickup: false, processingDays: [3, 6] },
     policies: { returns: 'Returns within 30 days. Personalized and engraved pieces are final sale.' } }),
   shop({ id: 'shp_loom', slug: 'loom-and-thread', ownerId: 'usr_seller_loom', name: 'Loom & Thread', tagline: 'Hand-dyed and handwoven textiles.',
     story: 'Table linens, throws and cushions woven on a floor loom and dyed with natural indigo in a home studio outside Baltimore.',
-    category: 'Textiles', city: 'Baltimore', state: 'MD', brandColor: '#3B4A7A', logo: img('desktopHome', 14), cover: img('desktopHome', 15),
+    category: 'Textiles', city: 'Baltimore', state: 'MD', brandColor: '#3B4A7A', logo: '/images/shops/logo-loom-and-thread.svg', cover: '/images/shops/cover-loom-and-thread.webp',
     shipping: { flatRateCents: 700, freeOverCents: 9000, pickup: false, processingDays: [3, 5] } }),
   shop({ id: 'shp_shenandoah', slug: 'shenandoah-basket-co', ownerId: 'usr_seller_shenandoah', name: 'Shenandoah Basket Co.', tagline: 'Woven baskets and home goods from the Valley.',
     story: 'Baskets, trays and totes woven by hand from natural fibers in Harrisonburg, Virginia. Local pickup is available at the studio by appointment.',
-    category: 'Basketry', city: 'Harrisonburg', state: 'VA', brandColor: '#8A5A2B', logo: img('desktopBooths', 2), cover: img('desktopBooths', 3), founding: true,
+    category: 'Basketry', city: 'Harrisonburg', state: 'VA', brandColor: '#8A5A2B', logo: '/images/shops/logo-shenandoah-basket-co.svg', cover: '/images/shops/cover-shenandoah-basket-co.webp', founding: true,
     shipping: { flatRateCents: 650, freeOverCents: 6000, pickup: true, processingDays: [1, 3] } }),
   shop({ id: 'shp_indigooak', slug: 'indigo-and-oak', ownerId: 'usr_seller_indigooak', name: 'Indigo & Oak Dye Studio', tagline: 'Resist-dyed cotton, made in small runs.',
     story: 'Napkins, scarves and table linens resist-dyed by hand with natural indigo in a Richmond row-house studio.',
-    category: 'Hand-dyed textiles', city: 'Richmond', state: 'VA', brandColor: '#2E4E7E', logo: img('desktopBooths', 4), cover: img('desktopBooths', 5),
+    category: 'Hand-dyed textiles', city: 'Richmond', state: 'VA', brandColor: '#2E4E7E', logo: '/images/shops/logo-indigo-and-oak.svg', cover: '/images/shops/cover-indigo-and-oak.webp',
     shipping: { flatRateCents: 450, freeOverCents: 5000, pickup: true, processingDays: [2, 3] } }),
   shop({ id: 'shp_potomacglass', slug: 'potomac-glassworks', ownerId: 'usr_seller_potomacglass', name: 'Potomac Glassworks', tagline: 'Hand-blown glass for the table and home.',
     story: 'Candle holders and drinkware blown and finished by hand in Alexandria, Virginia. Every piece is inspected and double-boxed for shipping.',
-    category: 'Glass', city: 'Alexandria', state: 'VA', brandColor: '#2E6E6A', logo: img('desktopBooths', 6), cover: img('desktopBooths', 7), founding: true,
+    category: 'Glass', city: 'Alexandria', state: 'VA', brandColor: '#2E6E6A', logo: '/images/shops/logo-potomac-glassworks.svg', cover: img('desktopBooths', 7), founding: true,
     shipping: { flatRateCents: 800, freeOverCents: 8000, pickup: true, processingDays: [2, 5] } }),
   shop({ id: 'shp_steelcity', slug: 'steel-city-metalworks', ownerId: 'usr_seller_steelcity', name: 'Steel City Metalworks', tagline: 'Hammered brass, made to last.',
     story: 'Small-batch brass pieces hammered and finished by hand in Pittsburgh, from pour-over stands to everyday earrings.',
-    category: 'Metalwork', city: 'Pittsburgh', state: 'PA', brandColor: '#9A6B1F', logo: img('desktopBooths', 0), cover: img('desktopBooths', 1),
+    category: 'Metalwork', city: 'Pittsburgh', state: 'PA', brandColor: '#9A6B1F', logo: '/images/shops/logo-steel-city-metalworks.svg', cover: img('desktopBooths', 1),
     shipping: { flatRateCents: 550, freeOverCents: 6000, pickup: false, processingDays: [2, 4] } }),
   shop({ id: 'shp_lonestar', slug: 'lone-star-leather', ownerId: 'usr_seller_lonestar', name: 'Lone Star Leather', tagline: 'Full-grain leather, stitched by hand.',
     story: 'Wallets, card holders and key fobs cut, stitched and burnished by hand in Austin. Most pieces can be monogrammed.',
-    category: 'Leather goods', city: 'Austin', state: 'TX', brandColor: '#7E4426', logo: img('desktopHome', 7), cover: img('desktopBooths', 8),
+    category: 'Leather goods', city: 'Austin', state: 'TX', brandColor: '#7E4426', logo: '/images/shops/logo-lone-star-leather.svg', cover: img('desktopBooths', 8),
     shipping: { flatRateCents: 500, freeOverCents: 5000, pickup: true, processingDays: [2, 4] },
     policies: { returns: 'Returns within 30 days. Monogrammed items are final sale.' } }),
 ]

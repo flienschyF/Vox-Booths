@@ -17,8 +17,8 @@
    "city": "Asheville",
    "state": "NC",
    "brandColor": "#2F5D8C",
-   "logo": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
-   "cover": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "logo": "/images/shops/logo-blue-ridge-clayworks.svg",
+   "cover": "/images/shops/cover-blue-ridge-clayworks.webp",
    "shipping": {
     "flatRateCents": 600,
     "freeOverCents": 7500,
@@ -48,8 +48,8 @@
    "city": "Burlington",
    "state": "VT",
    "brandColor": "#3F6B45",
-   "logo": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
-   "cover": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "logo": "/images/shops/logo-green-mountain-woodshop.svg",
+   "cover": "/images/shops/cover-green-mountain-woodshop.webp",
    "shipping": {
     "flatRateCents": 900,
     "freeOverCents": 10000,
@@ -79,8 +79,8 @@
    "city": "Baltimore",
    "state": "MD",
    "brandColor": "#3B4A7A",
-   "logo": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
-   "cover": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "logo": "/images/shops/logo-loom-and-thread.svg",
+   "cover": "/images/shops/cover-loom-and-thread.webp",
    "shipping": {
     "flatRateCents": 700,
     "freeOverCents": 9000,
@@ -110,8 +110,8 @@
    "city": "Harrisonburg",
    "state": "VA",
    "brandColor": "#8A5A2B",
-   "logo": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
-   "cover": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "logo": "/images/shops/logo-shenandoah-basket-co.svg",
+   "cover": "/images/shops/cover-shenandoah-basket-co.webp",
    "shipping": {
     "flatRateCents": 650,
     "freeOverCents": 6000,
@@ -141,8 +141,8 @@
    "city": "Richmond",
    "state": "VA",
    "brandColor": "#2E4E7E",
-   "logo": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
-   "cover": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "logo": "/images/shops/logo-indigo-and-oak.svg",
+   "cover": "/images/shops/cover-indigo-and-oak.webp",
    "shipping": {
     "flatRateCents": 450,
     "freeOverCents": 5000,
@@ -172,7 +172,7 @@
    "city": "Alexandria",
    "state": "VA",
    "brandColor": "#2E6E6A",
-   "logo": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "logo": "/images/shops/logo-potomac-glassworks.svg",
    "cover": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
    "shipping": {
     "flatRateCents": 800,
@@ -203,7 +203,7 @@
    "city": "Pittsburgh",
    "state": "PA",
    "brandColor": "#9A6B1F",
-   "logo": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "logo": "/images/shops/logo-steel-city-metalworks.svg",
    "cover": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
    "shipping": {
     "flatRateCents": 550,
@@ -234,7 +234,7 @@
    "city": "Austin",
    "state": "TX",
    "brandColor": "#7E4426",
-   "logo": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
+   "logo": "/images/shops/logo-lone-star-leather.svg",
    "cover": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%204%203%22%3E%3Crect%20width%3D%224%22%20height%3D%223%22%20fill%3D%22%23E6EBF2%22%2F%3E%3C%2Fsvg%3E",
    "shipping": {
     "flatRateCents": 500,

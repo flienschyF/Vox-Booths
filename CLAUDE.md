@@ -2,7 +2,8 @@
 
 US multi-vendor marketplace for independent makers ("Your Business. Your Booth. Your Marketplace."). Product owner: Voxlumedia.
 Requirements: `docs/VoxBazaar Recommendations.pdf` and `docs/VoxBazaar-Project-brief  (1).md` (two spaces before `(1)`).
-Out of scope: Semiramis Bazaar and physical event management.
+Out of scope: Semiramis Bazaar.
+Event Bazaar: approved by Voxlumedia on 2026-11-30, see `docs/proposals/EVENT_BAZAAR.md`.
 
 ## Repo
 

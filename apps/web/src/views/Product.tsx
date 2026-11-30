@@ -53,7 +53,7 @@ function Gallery({ media, title }: { media: MediaItem[]; title: string }) {
     <div className={'hidden gap-3 lg:grid ' + (media.length > 1 ? 'grid-cols-[64px_minmax(0,1fr)]' : '')}>
       {media.length > 1 && <div className="flex flex-col gap-2">{media.map((m, i) => <button key={i} type="button" onClick={() => setIndex(i)} aria-label={`Show ${m.type} ${i + 1}`} aria-pressed={i === index}
         className={'btn-reset size-16 overflow-hidden rounded-lg border-2 bg-photo ' + (i === index ? 'border-ink' : 'border-transparent hover:border-outline')}>
-        {m.type === 'video' ? <span className="grid size-full place-items-center bg-ink text-[11px] font-bold text-white">Video</span> : <img src={m.src} alt="" className="size-full object-cover" />}
+        {m.type === 'video' ? <span className="grid size-full place-items-center bg-ink text-[11px] font-bold text-white">Video</span> : <Media src={m.src} alt="" className="size-full" />}
       </button>)}</div>}
       <div className="relative aspect-square overflow-hidden rounded-2xl bg-photo">
         {slide(current || { type: 'image', src: '' }, index, true)}
@@ -105,7 +105,7 @@ function ProductView({ product: p, shop, more = [], similar = [], reviews = [] }
 
       <div className="min-w-0">
         <a className="group inline-flex items-center gap-3 no-underline" href={href('/shop/' + shop.slug)}>
-          {shop.logo ? <img src={shop.logo} alt="" className="size-10 rounded-full object-cover" /> : <span className="grid size-10 place-items-center rounded-full bg-vb-wash font-bold text-vb-link">{shop.name[0]}</span>}
+          <Media src={shop.logo} alt="" className="size-10 shrink-0 rounded-full" fallback={<span aria-hidden="true" className="grid size-full place-items-center bg-vb-wash font-bold text-vb-link">{shop.name[0]}</span>} />
           <span><b className="block text-[15px] text-ink group-hover:text-vb-link group-hover:underline">{shop.name}</b><small className="flex items-center gap-1 text-xs text-muted"><MapPin size={12} aria-hidden="true" /> {shop.city}, {shop.state}{shop.founding ? ' · Founding Maker' : ''}</small></span>
         </a>
         <div className="mt-2 flex flex-wrap items-center gap-3 [&_.vb-stars]:m-0">{shop.verified && <VerifiedBadge />}{shop.ratingCount > 0 && <span className="text-xs text-muted">Shop rating <Stars value={shop.ratingAvg} count={shop.ratingCount} size={12} /></span>}</div>
@@ -178,7 +178,7 @@ function ProductView({ product: p, shop, more = [], similar = [], reviews = [] }
       <section className="rounded-2xl border border-line bg-white p-5 md:p-6" aria-labelledby="meet-maker">
         <p className="m-0 mb-3 text-[11px] font-bold uppercase tracking-[.13em] text-vb-blue">Meet the maker</p>
         <div className="flex items-center gap-3">
-          {shop.logo ? <img src={shop.logo} alt="" className="size-14 rounded-full object-cover" /> : <span className="grid size-14 place-items-center rounded-full bg-vb-wash text-lg font-bold text-vb-link">{shop.name[0]}</span>}
+          <Media src={shop.logo} alt="" className="size-14 shrink-0 rounded-full" fallback={<span aria-hidden="true" className="grid size-full place-items-center bg-vb-wash text-lg font-bold text-vb-link">{shop.name[0]}</span>} />
           <div><h2 id="meet-maker" className="m-0 font-display text-[22px] leading-tight">{shop.name}</h2><small className="text-[13px] text-muted">{shop.city}, {shop.state}</small></div>
         </div>
         {shop.story && <p className="m-0 mt-4 text-[15px] leading-relaxed text-[#33465F]">{shop.story}</p>}

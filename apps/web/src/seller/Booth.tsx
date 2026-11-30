@@ -56,7 +56,7 @@ function BoothForm({ shop }: { shop: any }) {
   const imagePicker = (k: 'logo' | 'cover', label: string, shape: string) => <div className="flex flex-col gap-1.5">
     <span className="text-sm font-semibold text-ink">{label}</span>
     <div className="flex items-center gap-3">
-      <div className={'shrink-0 overflow-hidden border border-line bg-photo ' + shape}>{f[k] ? <img src={f[k]} alt={`Current ${label.toLowerCase()}`} className="size-full object-cover" /> : <span className="grid size-full place-items-center text-muted"><ImagePlus size={20} aria-hidden="true" /></span>}</div>
+      <div className={'shrink-0 overflow-hidden border border-line bg-photo ' + shape}><Media src={f[k]} alt={`Current ${label.toLowerCase()}`} className="size-full" fallback={<span className="grid size-full place-items-center text-muted"><ImagePlus size={20} aria-hidden="true" /></span>} /></div>
       <label className="vbx-btn-outline cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue"><Upload size={15} aria-hidden="true" /> {uploading === k ? 'Uploading…' : f[k] ? 'Replace' : 'Upload'}
         <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={!!uploading} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) upload(file, k) }} /></label>
     </div>
@@ -139,7 +139,7 @@ function BoothForm({ shop }: { shop: any }) {
           <div className="overflow-hidden rounded-xl border border-line" aria-hidden="true">
             <div className="relative aspect-[3/1] bg-photo"><Media src={f.cover} alt="" className="size-full" /><div className="absolute inset-x-0 bottom-0 h-1" style={{ background: accent }} /></div>
             <div className="px-4 pb-4">
-              <div className="relative -mt-7 size-14 overflow-hidden rounded-xl border-[3px] border-white bg-white shadow">{f.logo ? <img src={f.logo} alt="" className="size-full object-cover" /> : <span className="grid size-full place-items-center font-display text-xl font-semibold text-white" style={{ background: accent }}>{(f.name || 'V')[0]}</span>}</div>
+              <div className="relative -mt-7 size-14 overflow-hidden rounded-xl border-[3px] border-white bg-white shadow"><Media src={f.logo} alt="" className="size-full" fallback={<span aria-hidden="true" className="grid size-full place-items-center font-display text-xl font-semibold text-white" style={{ background: accent }}>{(f.name || 'V')[0]}</span>} /></div>
               <p className="m-0 mt-2 flex items-center gap-1 text-[10px] font-bold uppercase tracking-[.13em]" style={{ color: accent }}><Store size={11} /> {shop.founding ? 'Founding Maker' : 'Independent maker'}</p>
               <p className="m-0 font-display text-[22px] font-semibold leading-tight text-ink">{f.name || 'Your shop name'}</p>
               <p className="m-0 mt-1 text-[13px] text-[#33465F]">{f.tagline || 'Your tagline'}</p>
