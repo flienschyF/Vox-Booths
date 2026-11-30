@@ -360,11 +360,4 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .vx-auth-page *,
-  .vx-auth-page *::before,
-  .vx-auth-page *::after {
-    transition: none !important;
-    animation: none !important;
-  }
-}
+

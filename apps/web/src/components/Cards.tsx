@@ -65,7 +65,7 @@ export function ProductCard({ product: p, showShop = true, eager = false }: { pr
   const badge = badgeFor(p)
   return <article className="group relative flex h-full flex-col rounded-xl has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-4 has-[a:focus-visible]:outline-vb-blue">
     <div className="relative aspect-square overflow-hidden rounded-xl bg-photo">
-      <Media src={p.images?.[0]} alt="" eager={eager} className="size-full transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
+      <Media src={p.images?.[0]} alt="" eager={eager} className="size-full transition-transform duration-(--vb-duration-slow) ease-vb group-hover:scale-[1.03] motion-reduce:transition-none" />
       {badge && <span className={'absolute left-2 top-2 rounded-full px-2.5 py-1 text-[11px] font-bold leading-none shadow-sm ' + (badge.tone === 'warn' ? 'bg-warn-wash text-warn' : 'bg-white/95 text-[#123E8C]')}>{badge.label}</span>}
     </div>
     <button type="button" onClick={() => saved.toggle(p.slug)} aria-pressed={isSaved} aria-label={isSaved ? `Remove ${p.title} from saved items` : `Save ${p.title}`}

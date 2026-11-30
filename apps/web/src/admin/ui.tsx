@@ -81,8 +81,8 @@ export function SidePanel({ title, subtitle, onClose, children, footer }: { titl
 
 export function ConfirmDialog({ title, children, onClose, actions }: { title: ReactNode; children?: ReactNode; onClose: () => void; actions: ReactNode }) {
   const ref = useDialog(onClose)
-  return <div className="fixed inset-0 z-[60] grid place-items-center bg-[#0B1730]/45 p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-    <section ref={ref} role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-[0_20px_50px_rgba(16,36,72,.25)]">
+  return <div className="vb-dialog-backdrop fixed inset-0 z-[60] grid place-items-center bg-[#0B1730]/45 p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <section ref={ref} role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" className="vb-dialog max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-[0_20px_50px_rgba(16,36,72,.25)]">
       <h2 id="confirm-title" className="m-0 font-sans text-lg font-bold tracking-normal text-ink">{title}</h2>
       <div className="mt-2 text-sm leading-relaxed text-muted">{children}</div>
       <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{actions}</div>
