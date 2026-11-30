@@ -29,10 +29,10 @@ export function useQuote(destination: { state?: string; zip?: string } = {}) {
 export function CartPage() {
   const cart = useCart()
   const { quote, error, loading } = useQuote()
-  if (!cart.ready) return <div className="vb-container vb-page"><LoadingBlock label="Loading your bag…" /></div>
+  if (!cart.ready) return <div className="vb-container vb-page min-h-screen"><LoadingBlock label="Loading your bag…" /></div>
   if (!cart.items.length) return <div className="vb-container vb-page vb-commerce-page"><PageIntro title="Your bag" />
     <EmptyState icon={ShoppingBag} title="Your bag is empty" body="Discover handmade goods from independent makers." action={<a className="vb-button" href={href('/products')}>Shop All <ArrowRight size={17} /></a>} /></div>
-  if (loading && !quote) return <div className="vb-container vb-page"><LoadingBlock label="Updating your bag…" /></div>
+  if (loading && !quote) return <div className="vb-container vb-page min-h-screen"><LoadingBlock label="Updating your bag…" /></div>
   if (error) return <div className="vb-container vb-page"><ErrorState error={error} onRetry={() => location.reload()} /></div>
 
   const problems: Record<string, string> = Object.fromEntries((quote?.errors || []).map((e: any) => [e.productId, e.message]))
