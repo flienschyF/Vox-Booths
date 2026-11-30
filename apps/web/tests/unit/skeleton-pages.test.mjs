@@ -13,3 +13,6 @@ test('Shop All loads with the product grid skeleton; product page with the detai
   assert.doesNotMatch(src('views/Products.tsx'), /animate-pulse/)
   assert.match(src('views/Product.tsx'), /<Async resource=\{res\} skeleton="detail"/)
 })
+test('My Orders loads with the list skeleton', () => {
+  assert.match(src('views/Account.tsx'), /<Async resource=\{res\} skeleton=\{\{ variant: 'list', count: 3 \}\}>\{\(orders\)/)
+})
