@@ -12,7 +12,7 @@
 .vb-bpv-fields label span[aria-hidden]{color:#d65836}
 .vb-bpv-fields input:not([type="color"]):not([type="checkbox"]),.vb-bpv-fields textarea{width:100%;border:1px solid #cbd5e1;color:#142033;background:white;border-radius:9px;padding:11px 12px;font:inherit;font-size:13px;font-weight:450;min-height:44px;line-height:1.6}
 .vb-bpv-fields textarea{resize:vertical}
-.vb-bpv-fields input:focus-visible,.vb-bpv-fields textarea:focus-visible,.vb-bpv-form button:focus-visible,.vb-bpv-filters button:focus-visible{outline:3px solid #a1c1ff;outline-offset:2px}
+.vb-bpv-fields input:focus-visible,.vb-bpv-fields textarea:focus-visible,.vb-bpv-form button:focus-visible,.vb-bpv-filters button:focus-visible{outline:2px solid var(--vb-blue);outline-offset:2px}
 .vb-bpv-fields label>small,.vb-bpv-hint{font-size:11px;line-height:1.6;color:#6b7b8e;font-weight:450}
 .vb-bpv-color{display:flex;align-items:center;gap:10px}
 .vb-bpv-color input{border:0;padding:0;background:none;width:44px;height:37px;cursor:pointer}
@@ -90,4 +90,4 @@
 @media(max-width:1050px){.vb-bpv-editor-grid{grid-template-columns:1fr}.vb-bpv-editor-aside{max-width:620px}.vb-bpv-public-layout{grid-template-columns:minmax(0,1fr) 245px;gap:18px}.vb-bpv-public-brand{gap:12px}}
 @media(max-width:760px){.vb-bpv-public-layout{grid-template-columns:1fr}.vb-bpv-public-sidebar{grid-template-columns:repeat(2,minmax(0,1fr))}.vb-bpv-public-brand{align-items:flex-start}.vb-bpv-public-actions{padding-top:0}}
 @media(max-width:560px){.vb-bpv-fields{padding:18px}.vb-bpv-tabs{padding:10px;gap:2px}.vb-bpv-tabs button{padding:10px 8px;font-size:11px}.vb-bpv-banner{height:165px;border-radius:13px}.vb-bpv-public-brand{padding:0 1px 19px;gap:8px}.vb-bpv-public-brand>.vb-bpv-avatar{width:80px;height:80px;border-radius:15px;font-size:33px}.vb-bpv-headline{padding-top:35px;min-width:0;width:calc(100% - 95px)}.vb-bpv-headline h1{font-size:27px}.vb-bpv-public-actions{width:100%;padding-top:8px}.vb-bpv-public-actions a{flex:1;justify-content:center}.vb-bpv-public-sidebar{grid-template-columns:1fr}.vb-bpv-section-head h2{font-size:23px}}
-@media(prefers-reduced-motion:reduce){.vb-bpv-editor *, .vb-bpv-public *{scroll-behavior:auto;transition:none}}
+

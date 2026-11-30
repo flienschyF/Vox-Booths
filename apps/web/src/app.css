@@ -5,7 +5,7 @@
 .vb-app-loading{display:flex;align-items:center;justify-content:center;gap:12px;min-height:40vh;color:var(--vb-muted);font-size:14px}
 .vb-spinner{width:22px;height:22px;border-radius:50%;border:3px solid #dbe5f7;border-top-color:var(--vb-blue);animation:vb-spin .8s linear infinite}
 @keyframes vb-spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.vb-spinner{animation-duration:2.4s}}
+
 .vb-field-error{display:block;color:#B42318;font-size:12px;font-weight:600;margin-top:2px}
 .vb-form-error,.vb-form-success{display:flex;align-items:center;gap:9px;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.5;margin:0 0 16px}
 .vb-form-error{background:#FEF3F2;color:#912018;border:1px solid #FECDCA}

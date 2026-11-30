@@ -1,0 +1,35 @@
+# Staging deployment of the buyer storefront, My Shop Dashboard and Marketplace Admin.
+# The API is deployed separately on Railway; see docs/STAGING_DEPLOY_NETLIFY_RAILWAY.md.
+# No host, project ref or secret belongs in this file: every environment-specific value is set in the
+# Netlify UI. In particular API_URL (the Railway URL) is an environment variable, never committed.
+
+[build]
+  base = "apps/web"
+  command = "pnpm build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # pnpm workspace linking is already handled by the repo root .npmrc (node-linker=hoisted), so
+  # PNPM_FLAGS="--shamefully-hoist" is not needed here. Do not add both.
+
+# Netlify provides this plugin for Next.js sites; it runs the App Router, including the
+# /api/* and /uploads/* rewrites from apps/web/next.config.mjs, in a Netlify function.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+
+# The browser only ever calls this site's own origin. apps/web/next.config.mjs rewrites
+# /api/:path* and /uploads/:path* to ${API_URL}, so the refresh-token cookie stays first-party
+# and the Railway URL is configured, not committed.
+
+# API responses must never be cached by the CDN or the browser: they are per-session.
+[[headers]]
+  for = "/api/*"
+  [headers.values]
+    Cache-Control = "no-store, max-age=0, must-revalidate"
+
+# Uploaded media is immutable: its name is content-addressed by the API.
+[[headers]]
+  for = "/uploads/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

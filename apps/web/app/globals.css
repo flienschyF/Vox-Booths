@@ -38,6 +38,28 @@
   --color-danger: #B42335;
   --color-danger-wash: #FCE8EB;
   --color-star: #B7791F;
+
+  /* Motion: one easing for the whole app (Tailwind utility: ease-vb). */
+  --ease-vb: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Shared motion tokens. Maximum duration is 0.3s.
+   Not applied to components yet; see docs/motion-audit-before.md.
+   Usage: transition: color var(--vb-duration-fast) var(--vb-ease); */
+:root {
+  --vb-ease: cubic-bezier(0.2, 0, 0, 1);
+  --vb-duration-fast: 120ms;   /* colour, border, background on hover/focus */
+  --vb-duration-base: 200ms;   /* small movement: menus, sidebar, collapse */
+  --vb-duration-slow: 300ms;   /* largest allowed: image zoom, dialog enter */
+}
+
+/* With reduced motion, every token duration becomes 0 so movement stops instantly. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --vb-duration-fast: 0ms;
+    --vb-duration-base: 0ms;
+    --vb-duration-slow: 0ms;
+  }
 }
 
 /* Shared page width: 1280px max with a 16 / 24 / 32px gutter. */
@@ -88,4 +110,31 @@
   }
   .vbx-chip[aria-pressed="true"] { background: var(--color-vb-wash); border-color: var(--color-vb-blue); color: #114BAB; }
   .vbx-chip:disabled { opacity: .45; cursor: not-allowed; text-decoration: line-through; }
+}
+
+/* Shared dialog entrance: the backdrop fades in and the box grows from 0.97 to 1.
+   Use .vb-dialog-backdrop on the full-screen layer and .vb-dialog on the box.
+   The legacy .vb-modal-backdrop / .vb-modal (dashboard modals) get the same motion.
+   With reduced motion the dialog appears instantly (see the reduced-motion block below). */
+@keyframes vb-dialog-fade { from { opacity: 0 } }
+@keyframes vb-dialog-grow { from { transform: scale(0.97) } }
+@layer components {
+  .vb-dialog-backdrop, .vb-modal-backdrop { animation: vb-dialog-fade var(--vb-duration-base) var(--vb-ease) both; }
+  .vb-dialog, .vb-modal { animation: vb-dialog-grow var(--vb-duration-base) var(--vb-ease) both; }
+}
+
+/* Reduced motion: the single place for these rules (previously spread over index.css,
+   app.css, dashboard.css, personalizedBooth.css and voxBazaarUX.css).
+   Unlayered, so it wins over every legacy and utility rule. The motion tokens are 0ms
+   here, so transitions and one-off animations finish instantly; looping animations
+   (skeleton pulse) stop. The loading spinner keeps turning slowly so it never looks frozen. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    scroll-behavior: auto;
+    transition-duration: var(--vb-duration-fast);
+    animation-duration: var(--vb-duration-fast);
+    animation-iteration-count: 1;
+  }
+  .vb-spinner { animation-duration: 2.4s; animation-iteration-count: infinite; }
 }

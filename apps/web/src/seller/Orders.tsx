@@ -150,8 +150,8 @@ function CancelDialog({ id, onKeep, onCancel }: { id: string; onKeep: () => void
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [onKeep])
-  return <div className="fixed inset-0 z-50 grid place-items-center bg-[#0B1730]/45 p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onKeep() }}>
-    <section role="alertdialog" aria-modal="true" aria-labelledby={`cancel-${id}`} aria-describedby={`cancel-${id}-d`} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-[0_20px_50px_rgba(16,36,72,.25)]">
+  return <div className="vb-dialog-backdrop fixed inset-0 z-50 grid place-items-center bg-[#0B1730]/45 p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onKeep() }}>
+    <section role="alertdialog" aria-modal="true" aria-labelledby={`cancel-${id}`} aria-describedby={`cancel-${id}-d`} className="vb-dialog w-full max-w-md rounded-2xl bg-white p-5 shadow-[0_20px_50px_rgba(16,36,72,.25)]">
       <h2 id={`cancel-${id}`} className="m-0 font-sans text-lg font-bold tracking-normal text-ink">Cancel order {id}?</h2>
       <p id={`cancel-${id}-d`} className="m-0 mt-2 text-sm leading-relaxed text-muted">The buyer is refunded in full and notified by email, and the items go back into your stock. If the refund can’t be confirmed, the order stays open. This can’t be undone.</p>
       <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
