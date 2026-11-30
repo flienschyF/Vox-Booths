@@ -74,14 +74,34 @@ export const EMPTY_CTA = {
   meetTheMakers: { label: 'Meet the Makers', href: '/makers' },
   myShopDashboard: { label: 'My Shop Dashboard', href: '/studio' },
   marketplaceAdmin: { label: 'Marketplace Admin', href: '/admin' },
+  dashboardProducts: { label: 'Go to Products', href: '/studio/products' },
 } as const
 
+type Cta = { label: string; href: string }
+
 /**
- * Title, one short sentence and one clear next step. Give `cta` (a link, usually from EMPTY_CTA) or,
- * when the next step is a button such as "Clear filters", `action`.
+ * Title, one short sentence and one clear next step.
+ * - `cta`: the main link (usually from EMPTY_CTA); `secondary`: an optional second, outlined link.
+ * - `action`: extra controls, e.g. a "Clear filters" or "Copy booth link" button.
+ * - `compact`: the smaller tinted box used inside dashboard panels and page sections (same look as before).
  */
-export function EmptyState({ icon: Icon = Search, title, body, cta, action }: { icon?: ComponentType<any>; title: ReactNode; body?: ReactNode; cta?: { label: string; href: string }; action?: ReactNode }) {
-  return <div className="vb-message"><Icon size={34} /><h2>{title}</h2>{body && <p>{body}</p>}{cta ? <a className="vb-button" href={href(cta.href)}>{cta.label}</a> : action}</div>
+export function EmptyState({ icon: Icon = Search, title, body, cta, secondary, action, compact = false, className = '' }: { icon?: ComponentType<any>; title: ReactNode; body?: ReactNode; cta?: Cta; secondary?: Cta; action?: ReactNode; compact?: boolean; className?: string }) {
+  if (compact) return <div className={'rounded-xl bg-canvas px-4 py-8 text-center ' + className}>
+    <Icon size={26} aria-hidden="true" className="mx-auto text-vb-blue" />
+    <p className="m-0 mt-2 font-semibold text-ink">{title}</p>
+    {body && <p className="m-0 mt-1 text-sm text-muted">{body}</p>}
+    {(cta || secondary || action) && <div className="mt-4 flex flex-wrap justify-center gap-2">
+      {cta && <a className="vbx-btn" href={href(cta.href)}>{cta.label}</a>}
+      {secondary && <a className="vbx-btn-outline" href={href(secondary.href)}>{secondary.label}</a>}
+      {action}
+    </div>}
+  </div>
+  return <div className={'vb-message ' + className}><Icon size={34} /><h2>{title}</h2>{body && <p>{body}</p>}
+    {cta || secondary ? <div className="flex flex-wrap justify-center gap-2.5">
+      {cta && <a className="vb-button" href={href(cta.href)}>{cta.label}</a>}
+      {secondary && <a className="vb-outline-button" href={href(secondary.href)}>{secondary.label}</a>}
+      {action}
+    </div> : action}</div>
 }
 
 type SkeletonOption = SkeletonVariant | { variant?: SkeletonVariant; count?: number; className?: string; plain?: boolean }
