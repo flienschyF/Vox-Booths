@@ -5,6 +5,7 @@ import { US_STATES } from '@voxbazaar/shared'
 import { api } from '../api'
 import { useResource } from '../lib/useResource'
 import { ErrorState } from '../components/ui'
+import { NoLocalMakers } from './Shop'
 import { Media, ProductCard, ProductGrid, ShopCard } from '../components/Cards'
 import { SectionHeading } from '../components/Layout'
 import { href, navigate } from '../lib/router'
@@ -142,7 +143,7 @@ export function Home() {
         </div>
         {local.loading ? <CardSkeletons count={3} className="md:grid-cols-3 lg:grid-cols-3" /> : (local.data || []).length
           ? <ShopRow shops={(local.data || []).slice(0, 3)} />
-          : <p className="m-0 rounded-xl bg-canvas p-5 text-[15px] text-muted">No makers in {(US_STATES as Record<string, string>)[state]} yet. <a className="font-semibold text-vb-link underline" href={href('/sell')}>Are you one? Open your shop.</a></p>}
+          : <NoLocalMakers compact state={state} />}
       </div>
     </Section>
 
