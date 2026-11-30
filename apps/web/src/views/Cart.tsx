@@ -43,10 +43,10 @@ export function CartPage() {
     {quote.errors.length > 0 && <div className="vb-form-error" role="alert"><AlertCircle size={17} /> Some items need your attention before checkout.</div>}
     <div className="vb-commerce-columns">
       <div className="vb-bag-groups">
-        {quote.shops.map((g: any) => <section className="vb-commerce-card vb-bag-group" key={g.shopId}>
+        {quote.shops.map((g: any, gi: number) => <section className="vb-commerce-card vb-bag-group" key={g.shopId}>
           <header className="vb-bag-shop"><a href={href('/shop/' + g.shop.slug)}><b>{g.shop.name}</b></a><span><MapPin size={13} /> {g.shop.city}, {g.shop.state} · Ready in {processingLabel(g.processingDays)}</span></header>
-          {g.items.map((l: any) => { const k = keyOf(l); return <div className="vb-commerce-cart-row" key={k}>
-            <Media src={l.image} alt="" />
+          {g.items.map((l: any, li: number) => { const k = keyOf(l); return <div className="vb-commerce-cart-row" key={k}>
+            <Media src={l.image} alt="" eager={gi === 0 && li < 3} />
             <div>
               <a href={href('/product/' + l.slug)}><strong>{l.title}</strong></a>
               <p>{[l.variant && `${l.variantName}: ${l.variant}`, l.personalization && `Personalization: “${l.personalization}”`, `${formatCents(l.unitCents)} each`].filter(Boolean).join(' · ')}</p>
