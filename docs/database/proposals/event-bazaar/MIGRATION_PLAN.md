@@ -39,8 +39,8 @@ fixed `search_path`).
 - `E1_event_organizers_and_events.sql.draft.txt`, `E2_event_applications_and_booths.sql.draft.txt`: pass `migration-sql-policy.ts`.
 - `tests/run-local.sh.draft.txt` + `tests/verify-event-bazaar.ts.draft.txt`: disposable cluster, replica 0001–0014 through
   `build-local-replica.sh`, both drafts applied as `vb_migrator` under `SET LOCAL ROLE vb_owner`, 70 checks as `vb_app`.
-- Result in the sandbox: **70/70 PASS on PostgreSQL 16.15**. The PostgreSQL 17.11 run is done by the DB team in WSL before
-  the migration PR opens.
+- **70/70 PASS on PostgreSQL 17.11** (DB team WSL, commit 511b8be, 2026-11-30; evidence in the private store, SHA-256
+  98a95b769377afd76ccfaab442d4bb5c1ba44b71cf28ae79592592d19167442a). Also 70/70 on PostgreSQL 16.15 in the sandbox.
 
 ## 3. Privileges (`vb_app`, following 0004)
 
