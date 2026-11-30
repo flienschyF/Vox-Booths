@@ -287,7 +287,6 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 .vb-bpv-fields .vb-upload-inline>.vb-outline-button{display:inline-flex}
 .vb-upload-inline img[src=""]{display:none}
 label:has(> input.vb-sr-only),.vb-image-add,.vb-upload-inline .vb-outline-button{position:relative;overflow:hidden}
-.vb-dash-thumbnail .vb-photo-fallback span{display:none}
 .vb-dash-project-row>span{min-width:0;flex:1}
 .vb-dash-project-row b{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .vb-dash-form .vb-image-add span,.vb-dash-form .vb-image-tile span{color:var(--vb-link)}
@@ -298,7 +297,7 @@ label:has(> input.vb-sr-only),.vb-image-add,.vb-upload-inline .vb-outline-button
 .vb-bpv-primary:hover{filter:brightness(.92)}
 .vb-bpv-secondary{background:#fff;border-color:var(--vb-border);color:var(--vb-text)}
 .vb-bpv-secondary:hover{border-color:var(--vb-blue);color:var(--vb-link)}
-img.vb-bpv-avatar,.vb-detail-shop img,.vb-commerce-cart-row img{color:transparent;font-size:0;background:#e8eef7}
+img.vb-bpv-avatar,.vb-detail-shop img{color:transparent;font-size:0;background:#e8eef7}
 
 /* ---------- v3: trust, reviews, admin tools ---------- */
 .vb-stars{display:inline-flex;align-items:center;gap:2px;color:#B7791F;vertical-align:middle}
@@ -359,3 +358,16 @@ img.vb-bpv-avatar,.vb-detail-shop img,.vb-commerce-cart-row img{color:transparen
 .vb-bar-row b{text-align:right}
 .vb-bar-track{height:12px;background:#eef2f8;border-radius:6px;overflow:hidden}
 .vb-bar-fill{height:100%;background:var(--vb-blue);border-radius:6px}
+
+/* ---------- Photos (Media) ----------
+   One frame for every photo: it takes its size from the parent, never from the file, so nothing
+   moves while photos load. Empty, loading and broken all read as the same warm photo tone (--color-photo);
+   a missing photo shows one quiet image mark, scaled to the frame. Photos fade in once decoded. */
+.vb-media{container-type:inline-size;background:var(--color-photo)}
+.vb-media img{color:transparent;font-size:0;transition:opacity .25s ease-out}
+.vb-media img[data-loading]{opacity:0}
+.vb-photo-fallback svg{width:clamp(14px,22cqi,32px);height:auto}
+@media (prefers-reduced-motion:reduce){.vb-media img{transition:none}}
+/* Bag and checkout thumbnails: same 12px corner as product cards. */
+.vb-commerce-cart-row>.vb-media{width:96px;height:96px;border-radius:12px}
+@media(max-width:600px){.vb-commerce-cart-row>.vb-media{width:72px;height:72px}}

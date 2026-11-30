@@ -4,6 +4,7 @@ import { ArrowLeft, CheckCircle2, CreditCard, Lock, MapPin, ShieldCheck, Star, T
 import { US_STATES, checkoutState } from '@voxbazaar/shared'
 import { api } from '../api'
 import { config } from '../config'
+import { Media } from '../components/Cards'
 import { PageIntro } from '../components/Layout'
 import { EmptyState, ErrorState, FieldError, FormAlert, LoadingBlock, statusLabel } from '../components/ui'
 import { CHECKOUT_ERRORS, CHECKOUT_RESUME_ERRORS, explainError } from '../lib/apiErrors'
@@ -278,7 +279,7 @@ export function OrderPage({ id, params }: { id: string; params: URLSearchParams 
       {o.vendorOrders.map((v: any) => <article className="vb-commerce-card" key={v.id}>
         <div className="vb-commerce-row between"><div><span className="vb-eyebrow">{v.id}</span><h2><a href={href('/shop/' + v.shop.slug)}>{v.shop.name}</a></h2></div><span className="vb-commerce-status">{review ? 'Payment review' : statusLabel(v.status)}</span></div>
         {v.items.map((l: any) => <div key={l.productId + (l.variant || '') + (l.personalization || '')}>
-          <div className="vb-commerce-cart-row"><img src={l.image} alt="" /><div><strong>{l.title}</strong><p>{[l.variant, l.personalization && `“${l.personalization}”`, `Qty ${l.quantity}`].filter(Boolean).join(' · ')}</p></div><b>{formatCents(l.lineCents)}</b></div>
+          <div className="vb-commerce-cart-row"><Media src={l.image} alt="" /><div><strong>{l.title}</strong><p>{[l.variant, l.personalization && `“${l.personalization}”`, `Qty ${l.quantity}`].filter(Boolean).join(' · ')}</p></div><b>{formatCents(l.lineCents)}</b></div>
           {['delivered', 'picked_up'].includes(v.status) && (v.reviewedProductIds?.includes(l.productId)
             ? <p className="vb-commerce-muted"><Star size={14} fill="currentColor" /> Thanks for reviewing this item.</p>
             : <ReviewForm order={o} vo={v} item={l} accessKey={key} onDone={res.reload} />)}
