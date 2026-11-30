@@ -1,37 +1,87 @@
 'use client'
 import type { ComponentType, ReactNode } from 'react'
+import { usePathname } from 'next/navigation'
 import { AlertCircle, LockKeyhole, LogIn, RefreshCw, Search, WifiOff } from 'lucide-react'
 import { formatCents } from '../lib/format'
-import { navigate } from '../lib/router'
+import { href, navigate } from '../lib/router'
 import type { Resource } from '../lib/useResource'
 import { describeError, isStaffReauth, SIGN_IN_AGAIN, STAFF_REAUTH_MESSAGE, staffSignInPath } from '../lib/errorDisplay'
 
 // Read at click time (not during render) so no Suspense boundary is needed for search params.
 const signInAgain = () => navigate(staffSignInPath(typeof window === 'undefined' ? null : window.location.pathname + window.location.search))
 
+/** Older grid skeleton, still used by a few pages. New code uses <Skeleton variant="grid" />. */
 export function LoadingGrid({ count = 8 }: { count?: number }) {
   return <div className="vb-skeleton-grid" aria-label="Loading" aria-live="polite">{Array.from({ length: count }, (_, i) => <div className="vb-skeleton" key={i}><div /><span /><small /></div>)}</div>
 }
 
+/** Small spinner for short actions (saving, checking). Pages that are loading content use <Skeleton />. */
 export function LoadingBlock({ label = 'Loading…' }: { label?: string }) {
   return <div className="vb-app-loading" role="status" aria-live="polite"><span className="vb-spinner" aria-hidden="true" />{label}</div>
 }
 
-export function ErrorState({ error, onRetry, title }: { error: any; onRetry?: () => void; title?: string }) {
-  const view = describeError(error, title)
+// Same bone colour and pulse as the existing card skeletons; the pulse stops when "reduce motion" is on.
+const bone = 'rounded bg-[#E6E8EC]'
+const pulse = 'animate-pulse motion-reduce:animate-none'
+
+export type SkeletonVariant = 'grid' | 'list' | 'detail'
+
+/**
+ * One loading placeholder for whole pages and sections, in three shapes:
+ * - `grid`: product cards (same grid as ProductGrid; pass column classes in `className`, e.g. "md:grid-cols-4")
+ * - `list`: rows of a list or table (orders, listings, users)
+ * - `detail`: a product page (gallery + title, price and buttons)
+ */
+export function Skeleton({ variant = 'grid', count, className = '', label = 'Loading…' }: { variant?: SkeletonVariant; count?: number; className?: string; label?: string }) {
+  const status = <span className="sr-only">{label}</span>
+  if (variant === 'list') return <div role="status" aria-live="polite" className={'overflow-hidden rounded-2xl border border-line bg-white ' + className}>{status}
+    <ul aria-hidden="true" className={'m-0 list-none p-0 ' + pulse}>{Array.from({ length: count ?? 5 }, (_, i) => <li key={i} className="flex min-h-16 items-center gap-3 border-b border-line px-4 py-3 last:border-0">
+      <div className={'size-10 shrink-0 rounded-lg bg-[#E6E8EC]'} />
+      <div className="min-w-0 flex-1"><div className={'h-3 w-3/5 ' + bone} /><div className={'mt-2 h-3 w-2/5 ' + bone} /></div>
+      <div className={'hidden h-3 w-16 sm:block ' + bone} />
+    </li>)}</ul></div>
+  if (variant === 'detail') return <div role="status" aria-live="polite" className={className}>{status}
+    <div aria-hidden="true" className={'grid gap-6 md:grid-cols-2 md:gap-10 ' + pulse}>
+      <div className="aspect-square rounded-2xl bg-[#E6E8EC]" />
+      <div><div className={'h-3 w-1/4 ' + bone} /><div className={'mt-4 h-7 w-4/5 ' + bone} /><div className={'mt-3 h-7 w-1/2 ' + bone} />
+        <div className={'mt-6 h-5 w-1/4 ' + bone} />
+        <div className={'mt-6 h-3 w-full ' + bone} /><div className={'mt-2 h-3 w-11/12 ' + bone} /><div className={'mt-2 h-3 w-3/4 ' + bone} />
+        <div className="mt-8 h-12 w-full rounded-xl bg-[#E6E8EC]" /></div>
+    </div></div>
+  return <div role="status" aria-live="polite">{status}
+    <ul aria-hidden="true" className={'m-0 grid list-none grid-cols-2 gap-x-3 gap-y-7 p-0 sm:gap-x-4 md:grid-cols-3 lg:grid-cols-4 ' + pulse + ' ' + className}>{Array.from({ length: count ?? 8 }, (_, i) => <li key={i}>
+      <div className="aspect-square rounded-xl bg-[#E6E8EC]" /><div className={'mt-3 h-3 w-4/5 ' + bone} /><div className={'mt-2 h-3 w-1/3 ' + bone} />
+    </li>)}</ul></div>
+}
+
+export function ErrorState({ error, onRetry, title }: { error: any; onRetry?: () => void; /** Shown only when the thing is missing (404). */ title?: string }) {
+  const view = describeError(error, title, usePathname())
   const Icon = view.kind === 'offline' ? WifiOff : view.kind === 'not-found' ? Search : view.kind === 'staff-reauth' || view.kind === 'forbidden' ? LockKeyhole : AlertCircle
   return <div className="vb-message" role="alert">
     <Icon size={35} />
     <h2>{view.title}</h2>
     <p>{view.message}</p>
     {view.action === 'sign-in' ? <button type="button" className="vb-button" onClick={signInAgain}><LogIn size={17} /> {SIGN_IN_AGAIN}</button>
-      : view.action === 'browse' ? <a className="vb-button" href="/products">Browse the marketplace</a>
+      : view.action === 'back' ? <a className="vb-button" href={href(view.back.href)}>{view.back.label}</a>
       : view.action === 'retry' && onRetry && <button className="vb-button" onClick={onRetry}><RefreshCw size={17} /> Try again</button>}
   </div>
 }
 
-export function EmptyState({ icon: Icon = Search, title, body, action }: { icon?: ComponentType<any>; title: ReactNode; body?: ReactNode; action?: ReactNode }) {
-  return <div className="vb-message"><Icon size={34} /><h2>{title}</h2>{body && <p>{body}</p>}{action}</div>
+/** Calls to action for empty states, using the official UI terms (CLAUDE.md). */
+export const EMPTY_CTA = {
+  shopAll: { label: 'Shop All', href: '/products' },
+  openYourShop: { label: 'Open Your Shop', href: '/sell' },
+  meetTheMakers: { label: 'Meet the Makers', href: '/makers' },
+  myShopDashboard: { label: 'My Shop Dashboard', href: '/studio' },
+  marketplaceAdmin: { label: 'Marketplace Admin', href: '/admin' },
+} as const
+
+/**
+ * Title, one short sentence and one clear next step. Give `cta` (a link, usually from EMPTY_CTA) or,
+ * when the next step is a button such as "Clear filters", `action`.
+ */
+export function EmptyState({ icon: Icon = Search, title, body, cta, action }: { icon?: ComponentType<any>; title: ReactNode; body?: ReactNode; cta?: { label: string; href: string }; action?: ReactNode }) {
+  return <div className="vb-message"><Icon size={34} /><h2>{title}</h2>{body && <p>{body}</p>}{cta ? <a className="vb-button" href={href(cta.href)}>{cta.label}</a> : action}</div>
 }
 
 /** Renders loading / error / content for a useResource() result. */

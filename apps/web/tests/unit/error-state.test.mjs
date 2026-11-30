@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
+const errorDisplay = await import('../../src/lib/errorDisplay.ts')
 const { describeError, staffSignInPath, STAFF_REAUTH_TITLE, STAFF_REAUTH_MESSAGE, FORBIDDEN_TITLE } = await import('../../src/lib/errorDisplay.ts')
 const { adminUserChangeError, adminUserChangeSignInPath } = await import('../../src/lib/adminUserChange.js')
 const { request, beginAuthentication, acceptAuthentication } = await import('../../src/api/client.js')
@@ -69,7 +70,32 @@ describe('error card wording (unit)', () => {
     assert.equal(adminUserChangeError({ status: 401, code: 'STAFF_REAUTH' }).message, STAFF_REAUTH_MESSAGE)
     assert.equal(adminUserChangeSignInPath, staffSignInPath('/admin/users'))
     const ui = readFileSync(new URL('../../src/components/ui.tsx', import.meta.url), 'utf8')
-    assert.match(ui, /describeError\(error, title\)/)
+    assert.match(ui, /describeError\(error, title, usePathname\(\)\)/)
     assert.match(ui, /isStaffReauth\(error\)\) return <div className="vb-form-error" role="alert">\{STAFF_REAUTH_MESSAGE\} <button type="button" onClick=\{signInAgain\}>\{SIGN_IN_AGAIN\}<\/button>/)
+  })
+})
+
+describe('error card fixes from the states audit (unit)', () => {
+  const { backLinkFor, CLIENT_FALLBACK_MESSAGE } = errorDisplay
+  test('"Something went wrong" is not repeated as the message', () => {
+    for (const e of [{ status: 500, message: CLIENT_FALLBACK_MESSAGE }, { status: 502 }, {}]) {
+      const v = describeError(e)
+      assert.equal(v.title, 'Something went wrong')
+      assert.doesNotMatch(v.message, /something went wrong/i)
+    }
+    assert.equal(describeError({ status: 500, message: 'Payments are not configured.' }).message, 'Payments are not configured.')
+  })
+  test('a page title like "This item isn’t available" is used only for a real 404', () => {
+    assert.equal(describeError({ status: 404, code: 'NOT_FOUND' }, 'This item isn’t available').title, 'This item isn’t available')
+    for (const e of [{ status: 500, message: CLIENT_FALLBACK_MESSAGE }, { status: 0, code: 'NETWORK_ERROR', message: 'offline' }]) assert.notEqual(describeError(e, 'This item isn’t available').title, 'This item isn’t available')
+  })
+  test('404 inside Marketplace Admin / My Shop Dashboard goes back to that dashboard', () => {
+    assert.deepEqual(describeError({ status: 404 }, undefined, '/admin/sellers').back, { label: 'Back to Marketplace Admin', href: '/admin' })
+    assert.deepEqual(backLinkFor('/studio/products/p1'), { label: 'Back to My Shop Dashboard', href: '/studio' })
+    for (const p of ['/product/x', '/', null, '/administrator', '/studios']) assert.deepEqual(backLinkFor(p), { label: 'Browse the marketplace', href: '/products' })
+  })
+  test('Home shows one error card when the catalog cannot load', () => {
+    const home = readFileSync(new URL('../../src/views/Home.tsx', import.meta.url), 'utf8')
+    assert.match(home, /loadError \? <Section><ErrorState error=\{loadError\} onRetry=\{retryFailed\} \/><\/Section>/)
   })
 })

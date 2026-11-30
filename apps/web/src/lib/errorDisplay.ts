@@ -16,18 +16,34 @@ export const isStaffReauth = (error: ApiLikeError) => error?.status === 401 && e
 /** The existing sign-in page; it asks for the Authenticator code for staff accounts, then returns to `current`. */
 export const staffSignInPath = (current?: string | null) => '/login?next=' + encodeURIComponent(current || '/admin')
 
+/** The API client's fallback text; showing it under the "Something went wrong" title would say the same thing twice. */
+export const CLIENT_FALLBACK_MESSAGE = 'Something went wrong. Please try again.'
+const RETRY_MESSAGE = 'We couldn’t load this right now. Please try again in a moment.'
+
+/** Where a "not found" card sends people back to: the dashboard they are in, otherwise the marketplace. */
+export function backLinkFor(pathname?: string | null): { label: string; href: string } {
+  if (pathname === '/admin' || pathname?.startsWith('/admin/')) return { label: 'Back to Marketplace Admin', href: '/admin' }
+  if (pathname === '/studio' || pathname?.startsWith('/studio/')) return { label: 'Back to My Shop Dashboard', href: '/studio' }
+  return { label: 'Browse the marketplace', href: '/products' }
+}
+
 export type ErrorView =
   | { kind: 'staff-reauth'; title: string; message: string; action: 'sign-in' }
   | { kind: 'forbidden'; title: string; message: string; action: null }
   | { kind: 'offline'; title: string; message: string; action: 'retry' }
-  | { kind: 'not-found'; title: string; message: string; action: 'browse' }
+  | { kind: 'not-found'; title: string; message: string; action: 'back'; back: { label: string; href: string } }
   | { kind: 'generic'; title: string; message: string; action: 'retry' }
 
-export function describeError(error: ApiLikeError, title?: string): ErrorView {
-  const message = error?.message || 'Please try again in a moment.'
+/**
+ * `notFoundTitle` replaces the title only when the thing really is missing (404), e.g. "This item isn’t available".
+ * A server or network failure keeps its own title, so a page never says an item is gone when the API is down.
+ */
+export function describeError(error: ApiLikeError, notFoundTitle?: string, pathname?: string | null): ErrorView {
+  const raw = error?.message
+  const message = !raw || raw === CLIENT_FALLBACK_MESSAGE ? RETRY_MESSAGE : raw
   if (isStaffReauth(error)) return { kind: 'staff-reauth', title: STAFF_REAUTH_TITLE, message: STAFF_REAUTH_MESSAGE, action: 'sign-in' }
   if (error?.status === 403) return { kind: 'forbidden', title: FORBIDDEN_TITLE, message, action: null }
-  if (error?.code === 'NETWORK_ERROR') return { kind: 'offline', title: title || 'You appear to be offline', message, action: 'retry' }
-  if (error?.status === 404) return { kind: 'not-found', title: title || 'We couldn’t find that', message, action: 'browse' }
-  return { kind: 'generic', title: title || 'Something went wrong', message, action: 'retry' }
+  if (error?.code === 'NETWORK_ERROR') return { kind: 'offline', title: 'You appear to be offline', message, action: 'retry' }
+  if (error?.status === 404) return { kind: 'not-found', title: notFoundTitle || 'We couldn’t find that', message, action: 'back', back: backLinkFor(pathname) }
+  return { kind: 'generic', title: 'Something went wrong', message, action: 'retry' }
 }

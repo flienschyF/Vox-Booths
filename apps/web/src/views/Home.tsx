@@ -4,6 +4,7 @@ import { ArrowRight, BadgeCheck, MapPin, PenLine, Search, ShieldCheck, Store, Tr
 import { US_STATES } from '@voxbazaar/shared'
 import { api } from '../api'
 import { useResource } from '../lib/useResource'
+import { ErrorState } from '../components/ui'
 import { Media, ProductCard, ProductGrid, ShopCard } from '../components/Cards'
 import { SectionHeading } from '../components/Layout'
 import { href, navigate } from '../lib/router'
@@ -39,6 +40,9 @@ export function Home() {
   const banner = home.data?.banner
   const local = useResource<any[]>(() => api.catalog.shops({ state }), [state])
   const featured: any[] = home.data?.featuredProducts || []
+  // If the catalog can't load, show one error card (with Try again) instead of skeletons that never finish.
+  const loadError = categories.error || home.error || (fresh.error && !featured.length ? fresh.error : null)
+  const retryFailed = () => { for (const r of [categories, fresh, personal, home]) if (r.error) r.reload() }
 
   return <>
     {banner?.enabled && banner.title && <div className="vb-home-banner"><div className="vb-container"><b>{banner.title}</b>{banner.body && <span>{banner.body}</span>}{banner.linkUrl && <a href={banner.linkUrl}>{banner.linkText || 'Learn more'} <ArrowRight size={15} /></a>}</div></div>}
@@ -78,6 +82,7 @@ export function Home() {
       </ul>
     </div>
 
+    {loadError ? <Section><ErrorState error={loadError} onRetry={retryFailed} /></Section> : <>
     <Section>
       <SectionHeading eyebrow="Shop by category" title="Find your kind of handmade" link="/products" linkText="Shop All" />
       {/* Render after load: tiles inserted before a snapped tile make the browser scroll the row to it. */}
@@ -118,6 +123,7 @@ export function Home() {
       <SectionHeading eyebrow="Meet the Makers" title="Every maker has a story." body="Meet the people behind the products and discover the creativity behind every shop." link="/makers" linkText="All makers" />
       {home.loading ? <CardSkeletons count={3} className="md:grid-cols-3 lg:grid-cols-3" /> : <ShopRow shops={(home.data?.featuredShops || []).slice(0, 3)} />}
     </Section>
+    </>}
 
     <Section className="pt-0 md:pt-0">
       <div className="rounded-2xl border border-line bg-white p-5 md:p-8">
