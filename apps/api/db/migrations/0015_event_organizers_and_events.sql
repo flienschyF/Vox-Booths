@@ -1,8 +1,10 @@
--- DRAFT (not a migration yet). Event Bazaar E1: organizers and events. Number assigned when the migration PR opens
--- (docs/database/migrations/NUMBERING.md). Design: docs/proposals/EVENT_BAZAAR.md section 3, DB review on PR #108,
--- owner decisions of 2026-11-30 (docs/database/proposals/event-bazaar/MIGRATION_PLAN.md section 2).
--- Additive only. Every write needs a transaction-local actor (vbx.actor, vbx.actor_type) set by the API; organizer and
--- tenant actions must name the acting user's id as vbx.actor. History rows are written only by the triggers below.
+-- 0015 Event Bazaar, part 1: organizers and events (design: docs/proposals/EVENT_BAZAAR.md section 3; DB review on PR #108;
+-- owner decisions and confirmations of 2026-11-30 in docs/database/proposals/event-bazaar/MIGRATION_PLAN.md section 2).
+-- Number assigned when this PR opened (docs/database/migrations/NUMBERING.md). Additive only.
+-- Actors: every write needs vbx.actor and vbx.actor_type, set ONLY by the API from the authenticated session, per
+-- transaction (set_config(..., true)), never from request input. The database checks that the actor exists, is active and
+-- holds the role for the action (event_actor_valid), and that organizer and tenant actions name the row's own user.
+-- History rows are written only by the triggers below.
 
 CREATE TABLE voxbazaar.event_organizers (
   id            text PRIMARY KEY CHECK (left(id, 4) = 'org_' AND length(id) BETWEEN 8 AND 64),
@@ -85,6 +87,21 @@ CREATE TABLE voxbazaar.event_status_history (
 );
 CREATE INDEX event_status_history_idx ON voxbazaar.event_status_history (event_id, id);
 
+-- The acting identity: organizer and tenant actors are active members; staff actors are active Marketplace Admin staff;
+-- system actors are named jobs ("system:<name>").
+CREATE FUNCTION voxbazaar.event_actor_valid(kind text, who text)
+  RETURNS boolean LANGUAGE sql
+  SET search_path = pg_catalog, voxbazaar, pg_temp
+AS $fn$
+  SELECT CASE
+    WHEN kind IN ('organizer', 'tenant') THEN EXISTS (SELECT 1 FROM voxbazaar.users u WHERE u.id = who AND u.status = 'active')
+    WHEN kind = 'staff' THEN EXISTS (SELECT 1 FROM voxbazaar.users u
+      WHERE u.id = who AND u.status = 'active' AND u.role = 'admin' AND u.staff_role IS NOT NULL)
+    WHEN kind = 'system' THEN who ~ '^system:[a-z0-9_-]{1,40}$'
+    ELSE false
+  END
+$fn$;
+
 -- Organizer applications: a member applies (actor_type organizer, actor = their own user id); Marketplace Admin
 -- (actor_type staff) approves, rejects or suspends with a reason; a rejected member may apply again (rejected -> pending).
 CREATE FUNCTION voxbazaar.event_organizers_guard()
@@ -98,6 +115,9 @@ DECLARE
 BEGIN
   IF who IS NULL OR kind IS NULL OR kind NOT IN ('organizer', 'staff', 'system') THEN
     RAISE EXCEPTION 'VBX_ACTOR_REQUIRED: event organizer writes need vbx.actor and vbx.actor_type' USING ERRCODE = '23514';
+  END IF;
+  IF NOT voxbazaar.event_actor_valid(kind, who) THEN
+    RAISE EXCEPTION 'VBX_ACTOR_NOT_AUTHORIZED: % is not an active % for this action', who, kind USING ERRCODE = '42501';
   END IF;
   IF kind = 'organizer' AND who <> NEW.user_id THEN
     RAISE EXCEPTION 'VBX_NOT_YOURS: organizer % is not the acting user', NEW.id USING ERRCODE = '42501';
@@ -168,6 +188,9 @@ DECLARE
 BEGIN
   IF who IS NULL OR kind IS NULL OR kind NOT IN ('organizer', 'staff', 'system') THEN
     RAISE EXCEPTION 'VBX_ACTOR_REQUIRED: event writes need vbx.actor and vbx.actor_type' USING ERRCODE = '23514';
+  END IF;
+  IF NOT voxbazaar.event_actor_valid(kind, who) THEN
+    RAISE EXCEPTION 'VBX_ACTOR_NOT_AUTHORIZED: % is not an active % for this action', who, kind USING ERRCODE = '42501';
   END IF;
   IF TG_OP = 'UPDATE' AND OLD.status IN ('cancelled', 'completed') THEN
     RAISE EXCEPTION 'VBX_EVENT_NOT_EDITABLE: event % is %', OLD.id, OLD.status USING ERRCODE = '23514';
@@ -263,3 +286,5 @@ REVOKE ALL ON FUNCTION voxbazaar.event_organizers_guard() FROM PUBLIC;
 REVOKE ALL ON FUNCTION voxbazaar.event_organizers_record_status() FROM PUBLIC;
 REVOKE ALL ON FUNCTION voxbazaar.events_guard() FROM PUBLIC;
 REVOKE ALL ON FUNCTION voxbazaar.events_record_status() FROM PUBLIC;
+REVOKE ALL ON FUNCTION voxbazaar.event_actor_valid(text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION voxbazaar.event_actor_valid(text, text) TO vb_app;

@@ -27,20 +27,23 @@ fixed `search_path`).
 | 5 | Organizers: any active member, approved by Marketplace Admin, no shop needed | `event_organizers_guard`: active member, `pending` on insert, staff decides |
 | 6 | No accept/reject mails in v1 | no `mail_outbox` change |
 
-**Assumptions made in the drafts (please confirm):**
-- Organizer re-application: a rejected organizer may apply again on the **same row** (`rejected → pending`), since `event_organizers` stays one row per member.
-- `published → completed` is refused before `ends_at`, for the organizer too (the decision says "after end time, or organizer"; read as "organizer may mark it done after the end").
-- An accepted application may be cancelled by the tenant (no reason needed) or by the organizer or staff (reason required).
-- A booth always belongs to an application (`application_id NOT NULL`); there are no unassigned booth rows in v1.
-- Organizer and tenant actions must name the acting user's id in `vbx.actor`; the guards compare it with the row's user, so a mix-up in the API is refused by the database too.
+**Confirmed by the owner (2026-11-30, 17:08):** organizer re-application on the same row (`rejected → pending`);
+`completed` refused before `ends_at` for everyone (stopping early = `cancelled` with a reason); a tenant cancels an accepted
+application without a reason, organizer and staff need one, booths released and recorded; every booth belongs to an
+application in v1 (an empty booth map is later); `vbx.actor` for organizer and tenant actions, **on condition that only the
+API sets it, from the authenticated session, per transaction (`set_config(..., true)`), never from request input, and the
+database checks that the actor exists and holds the role**: implemented as `voxbazaar.event_actor_valid(kind, who)`
+(organizer/tenant: an active member; staff: an active `admin` with a `staff_role`; system: a named job `system:<name>`),
+called by every guard.
 
-## 2a. Drafts and local test (2026-11-30)
+## 2a. Migrations and verification
 
-- `E1_event_organizers_and_events.sql.draft.txt`, `E2_event_applications_and_booths.sql.draft.txt`: pass `migration-sql-policy.ts`.
-- `tests/run-local.sh.draft.txt` + `tests/verify-event-bazaar.ts.draft.txt`: disposable cluster, replica 0001–0014 through
-  `build-local-replica.sh`, both drafts applied as `vb_migrator` under `SET LOCAL ROLE vb_owner`, 70 checks as `vb_app`.
-- **70/70 PASS on PostgreSQL 17.11** (DB team WSL, commit 511b8be, 2026-11-30; evidence in the private store, SHA-256
-  98a95b769377afd76ccfaab442d4bb5c1ba44b71cf28ae79592592d19167442a). Also 70/70 on PostgreSQL 16.15 in the sandbox.
+- **0015** `0015_event_organizers_and_events.sql`, **0016** `0016_event_applications_and_booths.sql` (numbers assigned when
+  the migration PR opened), manifest entries, reverse scripts `docs/database/rollback/0016…`, `0015…` (refused while event
+  data exists).
+- Real-database checks: `apps/api/test/event-bazaar.integration.ts`, run by `docs/database/audit/tools/verify-event-bazaar.sh`
+  (disposable cluster, all migrations through `build-local-replica.sh`, checks as `vb_app`). 75 checks.
+- History: the E1/E2 drafts passed 70/70 on PostgreSQL 17.11 (WSL, commit 511b8be) and 16.15 before numbering.
 
 ## 3. Privileges (`vb_app`, following 0004)
 

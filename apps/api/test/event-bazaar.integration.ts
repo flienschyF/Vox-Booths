@@ -1,8 +1,7 @@
-// DRAFT local verification of the Event Bazaar E1/E2 drafts (docs/database/proposals/event-bazaar). Runs ONLY against the
-// disposable cluster that run-local.sh.draft.txt creates (it checks cluster_name = 'vbx-event-draft'). Fixtures are written
-// as the local bootstrap superuser; everything under test runs as vb_app with a transaction-local actor, as the API will.
-// Usage (from apps/api, after materializing this file as verify-event-bazaar.ts in a temporary directory):
-//   VBX_EV_PORT=<port> VBX_EV_SOCKET=<dir> VBX_EV_APP_PASSWORD=<pw> bun verify-event-bazaar.ts
+// Event Bazaar migrations 0015-0016: real-database checks. Runs ONLY against the disposable cluster that
+// docs/database/audit/tools/verify-event-bazaar.sh creates (it checks cluster_name = 'vbx-event-verify'). Fixtures are
+// written as the local bootstrap superuser; everything under test runs as vb_app with a transaction-local actor, as the API
+// will. Not discovered by `bun test`.
 import { SQL } from 'bun'
 
 const port = Number(process.env.VBX_EV_PORT), socket = process.env.VBX_EV_SOCKET!, appPw = process.env.VBX_EV_APP_PASSWORD!
@@ -32,7 +31,7 @@ const hist = async (table: string, col: string, id: string) =>
   [...await su.unsafe(`select from_status, to_status, actor, actor_type, reason from voxbazaar.${table} where ${col} = $1 order by id`, [id])]
 
 const [{ cluster }] = await su`select current_setting('cluster_name') as cluster`
-if (cluster !== 'vbx-event-draft') throw new Error('not the disposable event-draft cluster; refusing')
+if (cluster !== 'vbx-event-verify') throw new Error('not the disposable event-verify cluster; refusing')
 const [{ v }] = await su`select current_setting('server_version_num')::int as v`
 console.log('server_version_num ' + v)
 
@@ -44,7 +43,8 @@ for (const [id, email] of [['usr_org1', 'org1@example.test'], ['usr_org2', 'org2
 await su`update voxbazaar.users set status = 'disabled' where id = 'usr_off'`
 await su`insert into voxbazaar.shops (id, slug, owner_id, name, city, state) values ('shp_ten1', 'ten1-shop', 'usr_ten1', 'Ten One', 'Pittsburgh', 'PA')`
 await su`update voxbazaar.users set role = 'seller', shop_id = 'shp_ten1' where id = 'usr_ten1'`
-const STAFF = 'usr_staff_x'
+// The synthetic Super Admin that build-local-replica.sh's operator step A created.
+const [{ id: STAFF }] = await su`select id from voxbazaar.users where staff_role = 'super_admin' and status = 'active' order by id limit 1`
 const future = (days: number) => new Date(Date.now() + days * 86400e3).toISOString()
 
 // ---------- E1: organizers ----------
@@ -52,11 +52,15 @@ const orgIns = (id: string, user: string) => (tx: any) =>
   tx`insert into voxbazaar.event_organizers (id, user_id, public_name, contact_email, city, state) values (${id}, ${user}, 'Market Folks', ${user + '@example.test'}, 'Pittsburgh', 'PA')`
 await expectErr('organizer apply without actor is refused', 'VBX_ACTOR_REQUIRED', () => act(null, null, orgIns('org_one1', 'usr_org1')))
 await expectErr('organizer apply for another user is refused', 'VBX_NOT_YOURS', () => act('usr_org2', 'organizer', orgIns('org_one1', 'usr_org1')))
-await expectErr('disabled member cannot apply', 'VBX_INVALID_APPLICATION', () => act('usr_off', 'organizer', orgIns('org_off1', 'usr_off')))
+await expectErr('disabled member cannot apply', 'VBX_ACTOR_NOT_AUTHORIZED', () => act('usr_off', 'organizer', orgIns('org_off1', 'usr_off')))
+// Actors must exist, be active and hold the role (owner condition 2026-11-30).
+await expectErr('unknown member as organizer is refused', 'VBX_ACTOR_NOT_AUTHORIZED', () => act('usr_ghost', 'organizer', orgIns('org_gho1', 'usr_ghost')))
+await expectErr('a member posing as staff is refused', 'VBX_ACTOR_NOT_AUTHORIZED', () => act('usr_ten2', 'staff', orgIns('org_one1', 'usr_org1')))
 await expectOk('member applies as organizer', () => act('usr_org1', 'organizer', orgIns('org_one1', 'usr_org1')))
 await expectErr('vb_app cannot insert status directly', 'permission denied', () => act('usr_org2', 'organizer', (tx: any) =>
   tx`insert into voxbazaar.event_organizers (id, user_id, public_name, contact_email, city, state, status) values ('org_two2', 'usr_org2', 'X Y', 'a@b.c', 'Erie', 'PA', 'approved')`))
 await expectErr('organizer cannot approve itself', 'VBX_INVALID_TRANSITION', () => act('usr_org1', 'organizer', (tx: any) => tx`update voxbazaar.event_organizers set status = 'approved' where id = 'org_one1'`))
+await expectErr('a member cannot approve as staff', 'VBX_ACTOR_NOT_AUTHORIZED', () => act('usr_ten2', 'staff', (tx: any) => tx`update voxbazaar.event_organizers set status = 'approved' where id = 'org_one1'`))
 await expectOk('staff approves organizer', () => act(STAFF, 'staff', (tx: any) => tx`update voxbazaar.event_organizers set status = 'approved' where id = 'org_one1'`))
 { const h = await hist('event_organizer_status_history', 'organizer_id', 'org_one1')
   JSON.stringify(h.map(r => [r.from_status, r.to_status, r.actor_type])) === JSON.stringify([[null, 'pending', 'organizer'], ['pending', 'approved', 'staff']])
@@ -93,7 +97,8 @@ await expectErr('organizer cannot unpublish (staff only)', 'VBX_INVALID_TRANSITI
 await expectErr('staff unpublish needs a reason', 'VBX_REASON_REQUIRED', () => act(STAFF, 'staff', (tx: any) => tx`update voxbazaar.events set status = 'draft' where id = 'evt_one1'`))
 await expectOk('staff unpublishes with a reason', () => act(STAFF, 'staff', (tx: any) => tx`update voxbazaar.events set status = 'draft', status_reason = 'Address is not the venue' where id = 'evt_one1'`))
 await expectOk('organizer republishes', () => act('usr_org1', 'organizer', (tx: any) => tx`update voxbazaar.events set status = 'published' where id = 'evt_one1'`))
-await expectErr('completed only after the end', 'VBX_EVENT_NOT_ENDED', () => act('sys:job', 'system', (tx: any) => tx`update voxbazaar.events set status = 'completed' where id = 'evt_one1'`))
+await expectErr('system actor must be a named job', 'VBX_ACTOR_NOT_AUTHORIZED', () => act('cron', 'system', (tx: any) => tx`update voxbazaar.events set status = 'completed' where id = 'evt_one1'`))
+await expectErr('completed only after the end', 'VBX_EVENT_NOT_ENDED', () => act('system:event-completer', 'system', (tx: any) => tx`update voxbazaar.events set status = 'completed' where id = 'evt_one1'`))
 await expectErr('vb_app cannot move an event to another organizer', 'permission denied', () => act(STAFF, 'staff', (tx: any) => tx`update voxbazaar.events set organizer_id = 'org_two2' where id = 'evt_one1'`))
 await expectErr('vb_app cannot write event history', 'permission denied', () => act(STAFF, 'staff', (tx: any) =>
   tx`insert into voxbazaar.event_status_history (event_id, to_status, actor, actor_type) values ('evt_one1', 'cancelled', 'x', 'staff')`))
@@ -109,6 +114,7 @@ await expectErr('applying while applications are closed is refused', 'VBX_APPLIC
 await expectOk('organizer opens applications', () => act('usr_org1', 'organizer', (tx: any) => tx`update voxbazaar.events set applications_open = true where id = 'evt_one1'`))
 await expectErr('tenant cannot apply for someone else', 'VBX_NOT_YOURS', () => act('usr_ten2', 'tenant', appIns('eta_t1a1', 'usr_ten1')))
 await expectErr('shop must belong to the applicant', 'VBX_NOT_YOURS', () => act('usr_ten2', 'tenant', appIns('eta_t2x1', 'usr_ten2', 'evt_one1', 'shp_ten1')))
+await expectErr('disabled member cannot apply as tenant', 'VBX_ACTOR_NOT_AUTHORIZED', () => act('usr_off', 'tenant', appIns('eta_off1', 'usr_off')))
 await expectOk('tenant applies with own shop', () => act('usr_ten1', 'tenant', appIns('eta_t1a1', 'usr_ten1', 'evt_one1', 'shp_ten1')))
 await expectErr('second active application is refused', '23505', () => act('usr_ten1', 'tenant', appIns('eta_t1a2', 'usr_ten1')))
 await expectOk('tenant withdraws', () => act('usr_ten1', 'tenant', (tx: any) => tx`update voxbazaar.event_tenant_applications set status = 'withdrawn' where id = 'eta_t1a1'`))
@@ -181,7 +187,7 @@ await expectErr('cancelled event is terminal', 'VBX_EVENT_NOT_EDITABLE', () => a
     (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'voxbazaar' and c.relname like 'event%' and c.relkind = 'r'
        and has_table_privilege('vb_app', c.oid, 'DELETE')) as app_delete,
     (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'voxbazaar' and c.relname like 'event%' and c.relkind = 'r') as tables`
-  p.public_execute === 0 && p.others_read === 0 && p.app_delete === 0 && p.tables === 8
+  p.public_execute === 0 && p.others_read === 0 && p.app_delete === 0 && p.tables === 8 && p.public_execute === 0
     ? ok('8 new tables; no PUBLIC EXECUTE; no access for vb_mailer/anon/authenticated; vb_app has no DELETE') : bad('privileges', JSON.stringify(p)) }
 
 console.log(`RESULT ${failed ? 'FAIL' : 'PASS'} passed=${passed} failed=${failed}`)

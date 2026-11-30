@@ -1,8 +1,9 @@
--- DRAFT (not a migration yet). Event Bazaar E2: tenant applications and booths. Applies after E1. Number assigned when the
--- migration PR opens. Owner decisions of 2026-11-30: a tenant may apply again with a NEW row after rejection or withdrawal;
--- at most one active (pending or accepted) application and at most 3 applications per tenant per event; capacity is a
--- hard limit on accepted applications and on assigned booths, checked under a lock on the event row (like stock);
--- cancelling an event, or an accepted application, releases its booths in the same transaction. No mails in v1.
+-- 0016 Event Bazaar, part 2: tenant applications and booths. Applies after 0015 (same design, decisions and actor rules).
+-- A tenant may apply again with a NEW row after rejection or withdrawal; at most one active (pending or accepted)
+-- application and at most 3 applications per tenant per event. Capacity is a hard limit on accepted applications and on
+-- assigned booths, checked under a lock on the event row (like stock). A tenant may cancel an accepted application
+-- without a reason (organizer and staff need one). Cancelling an event, or an accepted application, releases its booths in
+-- the same transaction. Every booth belongs to an application (an empty booth map is a later feature). No mails in v1.
 
 CREATE TABLE voxbazaar.event_tenant_applications (
   id                text PRIMARY KEY CHECK (left(id, 4) = 'eta_' AND length(id) BETWEEN 8 AND 64),
@@ -85,6 +86,9 @@ DECLARE
 BEGIN
   IF who IS NULL OR kind IS NULL OR kind NOT IN ('tenant', 'organizer', 'staff', 'system') THEN
     RAISE EXCEPTION 'VBX_ACTOR_REQUIRED: application writes need vbx.actor and vbx.actor_type' USING ERRCODE = '23514';
+  END IF;
+  IF NOT voxbazaar.event_actor_valid(kind, who) THEN
+    RAISE EXCEPTION 'VBX_ACTOR_NOT_AUTHORIZED: % is not an active % for this action', who, kind USING ERRCODE = '42501';
   END IF;
   -- Lock the event row: accepting under capacity and applying while open are decided one at a time per event.
   SELECT e.status, e.applications_open, e.applications_close_at, e.starts_at, e.capacity_booths, e.organizer_id
@@ -195,6 +199,9 @@ DECLARE
 BEGIN
   IF who IS NULL OR kind IS NULL OR kind NOT IN ('tenant', 'organizer', 'staff', 'system') THEN
     RAISE EXCEPTION 'VBX_ACTOR_REQUIRED: booth writes need vbx.actor and vbx.actor_type' USING ERRCODE = '23514';
+  END IF;
+  IF NOT voxbazaar.event_actor_valid(kind, who) THEN
+    RAISE EXCEPTION 'VBX_ACTOR_NOT_AUTHORIZED: % is not an active % for this action', who, kind USING ERRCODE = '42501';
   END IF;
   SELECT e.status, e.capacity_booths, e.organizer_id INTO ev FROM voxbazaar.events e WHERE e.id = NEW.event_id FOR UPDATE;
   SELECT o.user_id INTO org_user FROM voxbazaar.event_organizers o WHERE o.id = ev.organizer_id;
