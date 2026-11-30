@@ -16,16 +16,31 @@ manifest SHA-256, rollback draft in `docs/database/rollback/`, and they pass `mi
 no `IMMUTABLE`, none of the refused words in function bodies, `SECURITY DEFINER` only for the history writers, each with a
 fixed `search_path`).
 
-## 2. Decisions needed before SQL (from the review)
+## 2. Owner decisions (2026-11-30) and how the drafts implement them
 
-| # | Question | Blocks |
+| # | Decision | In the drafts |
 | --- | --- | --- |
-| 1 | `events` transitions incl. admin `published→draft`, `draft→cancelled`, `completed` only after `ends_at` | E1 |
-| 2 | Re-applying: `rejected→pending` (organizer), `withdrawn→pending` (tenant) | E1, E2 |
-| 3 | `actor_type` values for organizers and tenants (`organizer`/`tenant` or reuse `buyer`/`seller`) | E1 |
-| 4 | Capacity: hard limit or guidance (proposal open question 2) | E2 |
-| 5 | Who may organize (open question 4): affects only the organizer-application check | E1 |
-| 6 | Accept/reject mails in v1? New `mail_outbox` templates change 0009's allow-list | E2 |
+| 1 | Events: draft→published (organizer); published→draft (admin only, reason); draft/published→cancelled (organizer or admin, reason); published→completed (automatic after end, or organizer); cancelled and completed terminal; cancelling releases all booths | `events_guard` (pairs checked with `vbx.actor_type`), `events_release_booths`; a terminal event refuses every change |
+| 2 | Re-applying as a NEW row after rejection or withdrawal; at most one active (pending/accepted) and at most 3 applications per tenant per event | partial unique index on `(event_id, applicant_user_id) WHERE status IN ('pending','accepted')`; count check in `event_tenant_applications_guard` |
+| 3 | `actor_type` adds `organizer` and `tenant` | history checks = existing values + `organizer`, `tenant`; the actor is mandatory (no `unattributed` fallback) |
+| 4 | Capacity is a hard limit; NULL = unlimited | accepted applications and assigned booths each ≤ `capacity_booths`, counted under `SELECT … FOR UPDATE` on the event row |
+| 5 | Organizers: any active member, approved by Marketplace Admin, no shop needed | `event_organizers_guard`: active member, `pending` on insert, staff decides |
+| 6 | No accept/reject mails in v1 | no `mail_outbox` change |
+
+**Assumptions made in the drafts (please confirm):**
+- Organizer re-application: a rejected organizer may apply again on the **same row** (`rejected → pending`), since `event_organizers` stays one row per member.
+- `published → completed` is refused before `ends_at`, for the organizer too (the decision says "after end time, or organizer"; read as "organizer may mark it done after the end").
+- An accepted application may be cancelled by the tenant (no reason needed) or by the organizer or staff (reason required).
+- A booth always belongs to an application (`application_id NOT NULL`); there are no unassigned booth rows in v1.
+- Organizer and tenant actions must name the acting user's id in `vbx.actor`; the guards compare it with the row's user, so a mix-up in the API is refused by the database too.
+
+## 2a. Drafts and local test (2026-11-30)
+
+- `E1_event_organizers_and_events.sql.draft.txt`, `E2_event_applications_and_booths.sql.draft.txt`: pass `migration-sql-policy.ts`.
+- `tests/run-local.sh.draft.txt` + `tests/verify-event-bazaar.ts.draft.txt`: disposable cluster, replica 0001–0014 through
+  `build-local-replica.sh`, both drafts applied as `vb_migrator` under `SET LOCAL ROLE vb_owner`, 70 checks as `vb_app`.
+- Result in the sandbox: **70/70 PASS on PostgreSQL 16.15**. The PostgreSQL 17.11 run is done by the DB team in WSL before
+  the migration PR opens.
 
 ## 3. Privileges (`vb_app`, following 0004)
 
