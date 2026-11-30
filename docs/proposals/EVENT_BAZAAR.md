@@ -6,7 +6,7 @@
 
 **Scope.** Organizers run physical maker events (markets, fairs, pop-ups). Members apply to become organizers, organizers publish events and take booth applications from tenants, and buyers see what is happening now and what is coming soon. Semiramis Bazaar remains out of scope.
 
-**v1 events are free.** Voxlumedia decided on 2026-11-30 that booth fees are not in v1. No money moves through the Event Bazaar in v1, so there is no payment flow, no Stripe Connect work and no `event_fees` table to build. Fees stay designed as a [later conditional phase](#8-later-phase-booth-fees-not-in-v1).
+**v1 events are free.** The owner decided on 2026-11-30 that booth fees are not in v1. No money moves through the Event Bazaar in v1, so there is no payment flow, no Stripe Connect work and no `event_fees` table to build. Fees stay designed as a [later conditional phase](#8-later-phase-booth-fees-not-in-v1).
 
 **Not in this proposal:** booth fees and any payment (later phase), ticketing for attendees, maps or floor plans drawn to scale, on-site payments, and anything that would place a **seller's home address** in public. A **public** venue's street address is allowed in v1 under the rules in [§3](#venue-and-the-public-venue-confirmation).
 
@@ -84,7 +84,7 @@ Eight tables, additive, in schema `voxbazaar`. Text ids with a prefix, as existi
 
 ### Venue and the public-venue confirmation
 
-Voxlumedia decided on 2026-11-30 that a **public** venue's street address may be shown: a hall, park, community centre or similar. A seller's home address is still never shown anywhere, and that rule is unchanged.
+The owner decided on 2026-11-30 that a **public** venue's street address may be shown: a hall, park, community centre or similar. A seller's home address is still never shown anywhere, and that rule is unchanged.
 
 Two database checks keep the two apart, so the confirmation cannot be skipped by any client:
 
@@ -169,7 +169,7 @@ Every one of these returns **404** for an event the caller does not own, so an o
 
 ## 5. Web pages
 
-Official UI terms from the brief are used as they are, and no new term is invented for an existing concept. The organizer area is **Event Organizer Dashboard** and the public area is **Event Bazaar**. Both are **pending Voxlumedia sign-off** (open question 5): neither appears in the PDF's term list, so they are working names until confirmed. Nothing else in this proposal depends on which names are chosen.
+Official UI terms from the brief are used as they are, and no new term is invented for an existing concept. The organizer area is **Event Organizer Dashboard** and the public area is **Event Bazaar**. Both are **pending Voxlumedia sign-off** (open question 1): neither appears in the PDF's term list, so they are working names until confirmed. Nothing else in this proposal depends on which names are chosen.
 
 | Page | Route | Who |
 | --- | --- | --- |
@@ -188,13 +188,16 @@ Conventions: Tailwind utilities on the existing tokens (`--vb-blue #1B63E0`, `--
 
 ## 6. Decisions and open questions
 
-### Decided by Voxlumedia on 2026-11-30
+### Owner decisions (30 Nov 2026)
+
+Voxlumedia approved the Event Bazaar feature itself. The four points below are the product owner's decisions on how it is built; they are not Voxlumedia approvals.
 
 | # | Decision |
 | --- | --- |
 | 1 | **Booth fees are not in v1.** v1 events are free. Fees stay a later conditional phase ([§8](#8-later-phase-booth-fees-not-in-v1)) |
 | 2 | **Public venue street addresses are allowed**, with the required organizer confirmation and admin unpublishing in [§3](#venue-and-the-public-venue-confirmation). A seller's home address is still never shown anywhere |
 | 3 | **404, not 403**, for an event the caller does not own, so organizer event ids cannot be probed |
+| 4 | **"Event Bazaar" and "Event Organizer Dashboard" are working names**, carried as pending Voxlumedia sign-off (open question 1) rather than treated as settled |
 
 ### Still open
 
@@ -240,7 +243,7 @@ The isolation and venue-privacy tests are not padding: an organizer reading anot
 
 ## 8. Later phase: booth fees (not in v1)
 
-Voxlumedia decided on 2026-11-30 that v1 events are free. This section is kept so the v1 schema does not have to change when fees arrive, and so nobody builds it by accident. **Nothing here is scheduled or approved for implementation.**
+The owner decided on 2026-11-30 that v1 events are free. This section is kept so the v1 schema does not have to change when fees arrive, and so nobody builds it by accident. **Nothing here is scheduled or approved for implementation.**
 
 Preconditions, all of them: the tax questions in [§6](#for-voxlumedia-and-their-tax-advisor-before-any-fee-work) answered by Voxlumedia's tax advisor; a Voxlumedia decision on who sets the amount and what VoxBazaar's cut is; and a refund policy for a cancelled event, a withdrawn tenant and a late withdrawal.
 
