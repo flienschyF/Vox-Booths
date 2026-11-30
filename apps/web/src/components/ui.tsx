@@ -83,9 +83,10 @@ type Cta = { label: string; href: string }
  * Title, one short sentence and one clear next step.
  * - `cta`: the main link (usually from EMPTY_CTA); `secondary`: an optional second, outlined link.
  * - `action`: extra controls, e.g. a "Clear filters" or "Copy booth link" button.
+ * - `children`: anything after the buttons, e.g. a status line.
  * - `compact`: the smaller tinted box used inside dashboard panels and page sections (same look as before).
  */
-export function EmptyState({ icon: Icon = Search, title, body, cta, secondary, action, compact = false, className = '' }: { icon?: ComponentType<any>; title: ReactNode; body?: ReactNode; cta?: Cta; secondary?: Cta; action?: ReactNode; compact?: boolean; className?: string }) {
+export function EmptyState({ icon: Icon = Search, title, body, cta, secondary, action, compact = false, className = '', children }: { icon?: ComponentType<any>; title: ReactNode; body?: ReactNode; cta?: Cta; secondary?: Cta; action?: ReactNode; compact?: boolean; className?: string; children?: ReactNode }) {
   if (compact) return <div className={'rounded-xl bg-canvas px-4 py-8 text-center ' + className}>
     <Icon size={26} aria-hidden="true" className="mx-auto text-vb-blue" />
     <p className="m-0 mt-2 font-semibold text-ink">{title}</p>
@@ -95,13 +96,14 @@ export function EmptyState({ icon: Icon = Search, title, body, cta, secondary, a
       {secondary && <a className="vbx-btn-outline" href={href(secondary.href)}>{secondary.label}</a>}
       {action}
     </div>}
+    {children}
   </div>
   return <div className={'vb-message ' + className}><Icon size={34} /><h2>{title}</h2>{body && <p>{body}</p>}
     {cta || secondary ? <div className="flex flex-wrap justify-center gap-2.5">
       {cta && <a className="vb-button" href={href(cta.href)}>{cta.label}</a>}
       {secondary && <a className="vb-outline-button" href={href(secondary.href)}>{secondary.label}</a>}
       {action}
-    </div> : action}</div>
+    </div> : action}{children}</div>
 }
 
 type SkeletonOption = SkeletonVariant | { variant?: SkeletonVariant; count?: number; className?: string; plain?: boolean }
