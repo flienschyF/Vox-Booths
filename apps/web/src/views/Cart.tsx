@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AlertCircle, ArrowRight, MapPin, Minus, Plus, ShoppingBag, Trash2, Truck } from 'lucide-react'
 import { api } from '../api'
+import { Media } from '../components/Cards'
 import { PageIntro } from '../components/Layout'
 import { EmptyState, ErrorState, LoadingBlock } from '../components/ui'
 import { useCart } from '../state/cart'
@@ -45,7 +46,7 @@ export function CartPage() {
         {quote.shops.map((g: any) => <section className="vb-commerce-card vb-bag-group" key={g.shopId}>
           <header className="vb-bag-shop"><a href={href('/shop/' + g.shop.slug)}><b>{g.shop.name}</b></a><span><MapPin size={13} /> {g.shop.city}, {g.shop.state} · Ready in {processingLabel(g.processingDays)}</span></header>
           {g.items.map((l: any) => { const k = keyOf(l); return <div className="vb-commerce-cart-row" key={k}>
-            <img src={l.image} alt="" />
+            <Media src={l.image} alt="" />
             <div>
               <a href={href('/product/' + l.slug)}><strong>{l.title}</strong></a>
               <p>{[l.variant && `${l.variantName}: ${l.variant}`, l.personalization && `Personalization: “${l.personalization}”`, `${formatCents(l.unitCents)} each`].filter(Boolean).join(' · ')}</p>

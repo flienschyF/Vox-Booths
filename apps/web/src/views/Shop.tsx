@@ -81,7 +81,7 @@ function ShopView({ shop, products = [], reviews = [] }: { shop: any; products?:
 
       <div className="grid gap-x-6 gap-y-4 md:grid-cols-[auto_minmax(0,1fr)] lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-end">
         <div className="relative -mt-10 ml-1 size-20 shrink-0 overflow-hidden rounded-2xl border-4 border-white bg-white shadow-[0_6px_20px_rgba(16,36,72,.14)] md:-mt-14 md:ml-6 md:size-28">
-          {shop.logo ? <img src={shop.logo} alt={`${shop.name} logo`} className="size-full object-cover" /> : <span aria-hidden="true" className="grid size-full place-items-center bg-[var(--booth-accent)] font-display text-3xl font-semibold text-white">{shop.name[0]}</span>}
+          <Media src={shop.logo} alt={`${shop.name} logo`} eager className="size-full" fallback={<span aria-hidden="true" className="grid size-full place-items-center bg-[var(--booth-accent)] font-display text-3xl font-semibold text-white">{shop.name[0]}</span>} />
         </div>
         <div className="min-w-0 md:pt-4">
           <p className={kicker + ' flex items-center gap-1.5 text-[var(--booth-accent)]'}><Store size={13} aria-hidden="true" /> {shop.founding ? 'Founding Maker' : 'Independent maker'}</p>

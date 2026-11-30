@@ -1,6 +1,6 @@
 'use client'
-import { useState, type ReactNode } from 'react'
-import { ArrowUpRight, Bookmark, Store } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowUpRight, Bookmark, ImageIcon } from 'lucide-react'
 import { useSaved } from '../state/saved'
 import { formatCents } from '../lib/format'
 import { href } from '../lib/router'
@@ -8,11 +8,35 @@ import { Stars, VerifiedBadge } from './Reviews'
 
 const stockOf = (p: any) => (p.variants?.options?.some((o: any) => o.stock != null) ? p.variants.options.reduce((a: number, o: any) => a + (o.stock ?? 0), 0) : p.stock)
 
-export function Media({ src, alt, className = '', eager = false }: { src?: string | null; alt: string; className?: string; eager?: boolean }) {
+/**
+ * The one way to show a photo. The frame takes its size from its parent, never from the file, so the
+ * page doesn't move while photos load. Photos below the fold load lazily and fade in once decoded;
+ * `eager` photos (top of the page) load first with high priority and appear without a fade.
+ * A missing or broken file shows a quiet image mark in the photo tone, never the browser's
+ * broken-image icon; `fallback` replaces that mark (a shop's initial for a missing logo).
+ * `alt=""` marks a decorative photo, e.g. one next to its own title: its placeholder is hidden from
+ * screen readers too.
+ */
+export function Media({ src, alt, className = '', eager = false, fallback }: { src?: string | null; alt: string; className?: string; eager?: boolean; fallback?: ReactNode }) {
   const [failed, setFailed] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const img = useRef<HTMLImageElement>(null)
+  useEffect(() => {
+    setFailed(false)
+    const el = img.current
+    if (!el) return
+    // Still downloading: hide it until onLoad so it fades in. (Server-rendered markup starts visible,
+    // so photos show without JavaScript too.)
+    if (!el.complete) { if (!eager) setLoading(true); return }
+    // Already settled before hydration: a failure then never reached onError, so check it here.
+    let live = true
+    el.decode().catch(() => { if (live) setFailed(true) })
+    return () => { live = false }
+  }, [src, eager])
   return <div className={'vb-media ' + className}>{!failed && src
-    ? <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setFailed(true)} />
-    : <div className="vb-photo-fallback" role="img" aria-label={alt}><Store size={28} /><span>VoxBazaar</span></div>}</div>
+    ? <img ref={img} src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} decoding="async"
+        data-loading={loading || undefined} onLoad={() => setLoading(false)} onError={() => { setLoading(false); setFailed(true) }} />
+    : fallback ?? <div className="vb-photo-fallback" {...(alt ? { role: 'img', 'aria-label': alt } : { 'aria-hidden': true })}><ImageIcon strokeWidth={1.5} aria-hidden="true" /></div>}</div>
 }
 
 /** One badge per card, most important first. */
@@ -41,7 +65,7 @@ export function ProductCard({ product: p, showShop = true, eager = false }: { pr
   const badge = badgeFor(p)
   return <article className="group relative flex h-full flex-col rounded-xl has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-4 has-[a:focus-visible]:outline-vb-blue">
     <div className="relative aspect-square overflow-hidden rounded-xl bg-photo">
-      <Media src={p.images?.[0]} alt="" eager={eager} className="size-full transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
+      <Media src={p.images?.[0]} alt="" eager={eager} className="size-full transition-transform duration-(--vb-duration-slow) ease-vb group-hover:scale-[1.03] motion-reduce:transition-none" />
       {badge && <span className={'absolute left-2 top-2 rounded-full px-2.5 py-1 text-[11px] font-bold leading-none shadow-sm ' + (badge.tone === 'warn' ? 'bg-warn-wash text-warn' : 'bg-white/95 text-[#123E8C]')}>{badge.label}</span>}
     </div>
     <button type="button" onClick={() => saved.toggle(p.slug)} aria-pressed={isSaved} aria-label={isSaved ? `Remove ${p.title} from saved items` : `Save ${p.title}`}
