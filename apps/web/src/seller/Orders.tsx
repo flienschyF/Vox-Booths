@@ -35,7 +35,7 @@ export function SellerOrders() {
   return <div className="flex flex-col gap-5">
     <PageHeader title="Orders" description="Your part of each buyer’s order. Ship it or hand it over, add tracking, and keep the buyer updated."
       actions={<a href={href('/studio/shipping')} className="vbx-btn-outline min-h-12"><Settings2 size={16} aria-hidden="true" /> Shipping settings</a>} />
-    <Async resource={res}>{(list) => {
+    <Async resource={res} skeleton="list">{(list) => {
       const counts = Object.fromEntries(FILTERS.map(([k, , t]) => [k, list.filter(t).length]))
       const shown = list.filter(FILTERS.find(([k]) => k === filter)![2])
       return <>

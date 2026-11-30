@@ -23,7 +23,7 @@ const VISIBILITY: Record<string, { label: string; body: string }> = {
 
 export function SellerBooth() {
   const res = useResource<any>(() => api.seller.shop(), [])
-  return <Async resource={res}>{(shop) => <BoothForm shop={shop} />}</Async>
+  return <Async resource={res} skeleton="list">{(shop) => <BoothForm shop={shop} />}</Async>
 }
 
 function BoothForm({ shop }: { shop: any }) {

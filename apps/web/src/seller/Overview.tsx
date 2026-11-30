@@ -32,7 +32,7 @@ const itemsSummary = (items: any[] = []) => {
 
 export function SellerOverview({ params }: { params: URLSearchParams }) {
   const res = useResource<any>(() => api.seller.dashboard(), [])
-  return <Async resource={res}>{(d: any) => <OverviewView d={d} welcome={!!params.get('welcome')} />}</Async>
+  return <Async resource={res} skeleton="list">{(d: any) => <OverviewView d={d} welcome={!!params.get('welcome')} />}</Async>
 }
 
 function OverviewView({ d, welcome }: { d: any; welcome: boolean }) {

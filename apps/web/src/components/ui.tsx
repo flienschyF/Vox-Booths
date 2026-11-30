@@ -32,10 +32,10 @@ export type SkeletonVariant = 'grid' | 'list' | 'detail'
  * - `list`: rows of a list or table (orders, listings, users)
  * - `detail`: a product page (gallery + title, price and buttons)
  */
-export function Skeleton({ variant = 'grid', count, className = '', label = 'Loading…' }: { variant?: SkeletonVariant; count?: number; className?: string; label?: string }) {
+export function Skeleton({ variant = 'grid', count, className = '', label = 'Loading…', plain = false }: { variant?: SkeletonVariant; count?: number; className?: string; label?: string; /** list only: no card border, for use inside a panel that already has one */ plain?: boolean }) {
   const status = <span className="sr-only">{label}</span>
-  if (variant === 'list') return <div role="status" aria-live="polite" className={'overflow-hidden rounded-2xl border border-line bg-white ' + className}>{status}
-    <ul aria-hidden="true" className={'m-0 list-none p-0 ' + pulse}>{Array.from({ length: count ?? 5 }, (_, i) => <li key={i} className="flex min-h-16 items-center gap-3 border-b border-line px-4 py-3 last:border-0">
+  if (variant === 'list') return <div role="status" aria-live="polite" className={(plain ? '' : 'overflow-hidden rounded-2xl border border-line bg-white ') + className}>{status}
+    <ul aria-hidden="true" className={'m-0 list-none p-0 ' + pulse}>{Array.from({ length: count ?? 5 }, (_, i) => <li key={i} className={'flex min-h-16 items-center gap-3 border-b border-line py-3 last:border-0 ' + (plain ? '' : 'px-4')}>
       <div className={'size-10 shrink-0 rounded-lg bg-[#E6E8EC]'} />
       <div className="min-w-0 flex-1"><div className={'h-3 w-3/5 ' + bone} /><div className={'mt-2 h-3 w-2/5 ' + bone} /></div>
       <div className={'hidden h-3 w-16 sm:block ' + bone} />
@@ -84,7 +84,7 @@ export function EmptyState({ icon: Icon = Search, title, body, cta, action }: { 
   return <div className="vb-message"><Icon size={34} /><h2>{title}</h2>{body && <p>{body}</p>}{cta ? <a className="vb-button" href={href(cta.href)}>{cta.label}</a> : action}</div>
 }
 
-type SkeletonOption = SkeletonVariant | { variant?: SkeletonVariant; count?: number; className?: string }
+type SkeletonOption = SkeletonVariant | { variant?: SkeletonVariant; count?: number; className?: string; plain?: boolean }
 
 /**
  * Renders loading / error / content for a useResource() result.

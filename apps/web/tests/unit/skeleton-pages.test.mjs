@@ -16,3 +16,13 @@ test('Shop All loads with the product grid skeleton; product page with the detai
 test('My Orders loads with the list skeleton', () => {
   assert.match(src('views/Account.tsx'), /<Async resource=\{res\} skeleton=\{\{ variant: 'list', count: 3 \}\}>\{\(orders\)/)
 })
+test('My Shop Dashboard and Marketplace Admin load with Skeletons, not the page spinner or plain "Loading…"', () => {
+  const files = ['seller/Orders.tsx', 'seller/Products.tsx', 'seller/Overview.tsx', 'seller/Payouts.tsx', 'seller/Booth.tsx', 'seller/Shipping.tsx', 'seller/Settings.tsx', 'seller/SellerPages.tsx',
+    'admin/Overview.tsx', 'admin/Orders.tsx', 'admin/Sellers.tsx', 'admin/Listings.tsx', 'admin/Reports.tsx', 'admin/Audit.tsx', 'admin/Settings.tsx', 'admin/AdminPages.tsx']
+  for (const f of files) {
+    const code = src(f)
+    assert.doesNotMatch(code, /<Async resource=\{\w+\}>/, f + ' has an Async without a skeleton')
+    assert.doesNotMatch(code, /<p[^>]*>Loading…<\/p>/, f + ' still shows plain "Loading…"')
+  }
+  assert.match(src('admin/Overview.tsx'), /<Skeleton variant="list" count=\{3\} plain \/>/)
+})

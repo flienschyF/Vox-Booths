@@ -31,7 +31,7 @@ export function AdminProducts() {
   return <div className="flex flex-col gap-5">
     <PageHeader overline="Marketplace Admin" title="Listings" description="Remove listings that break the Prohibited Items Policy, or restore them after review. Sellers are emailed the reason." />
     <p ref={noticeRef} tabIndex={-1} role="status" className={'m-0 rounded-xl bg-success-wash px-4 py-3 text-sm font-semibold text-success outline-offset-2 ' + (notice ? '' : 'sr-only')}>{notice}</p>
-    <Async resource={res}>{(list) => {
+    <Async resource={res} skeleton="list">{(list) => {
       const counts = Object.fromEntries(TABS.map(([k]) => [k, k === 'all' ? list.length : list.filter((p) => p.status === k).length]))
       const needle = q.trim().toLowerCase()
       const shown = list.filter((p) => tab === 'all' || p.status === tab).filter((p) => !category || p.category === category)

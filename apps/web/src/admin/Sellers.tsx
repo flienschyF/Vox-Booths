@@ -41,7 +41,7 @@ export function AdminSellers() {
   return <div className="flex flex-col gap-5">
     <PageHeader overline="Marketplace Admin" title="Sellers & verification" description={canReview ? 'Review new booths and their verification details, approve them, or suspend shops that break policy.' : 'View sellers and their verification status. Your role can’t approve or suspend shops.'} />
     <p ref={noticeRef} tabIndex={-1} role="status" className={'m-0 rounded-xl bg-success-wash px-4 py-3 text-sm font-semibold text-success outline-offset-2 ' + (notice ? '' : 'sr-only')}>{notice}</p>
-    <Async resource={res}>{(list) => {
+    <Async resource={res} skeleton="list">{(list) => {
       const counts = Object.fromEntries(TABS.map(([k]) => [k, k === 'all' ? list.length : list.filter((s) => s.status === k).length]))
       const needle = q.trim().toLowerCase()
       const shown = list.filter((s) => tab === 'all' || s.status === tab).filter((s) => !needle || [s.name, s.owner?.email, s.owner?.fullName, s.city, s.category].join(' ').toLowerCase().includes(needle))
