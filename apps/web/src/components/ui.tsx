@@ -84,9 +84,15 @@ export function EmptyState({ icon: Icon = Search, title, body, cta, action }: { 
   return <div className="vb-message"><Icon size={34} /><h2>{title}</h2>{body && <p>{body}</p>}{cta ? <a className="vb-button" href={href(cta.href)}>{cta.label}</a> : action}</div>
 }
 
-/** Renders loading / error / content for a useResource() result. */
-export function Async<T>({ resource, loading, children, errorTitle }: { resource: Resource<T>; loading?: ReactNode; errorTitle?: string; children: (data: T) => ReactNode }): ReactNode {
-  if (resource.loading && !resource.data) return loading || <LoadingBlock />
+type SkeletonOption = SkeletonVariant | { variant?: SkeletonVariant; count?: number; className?: string }
+
+/**
+ * Renders loading / error / content for a useResource() result.
+ * Pages pick the loading shape with `skeleton` ("grid", "list", "detail" or options); `loading` still allows a custom node.
+ * With neither, the small spinner is shown (kept for short, non-page loads).
+ */
+export function Async<T>({ resource, loading, skeleton, children, errorTitle }: { resource: Resource<T>; loading?: ReactNode; skeleton?: SkeletonOption; errorTitle?: string; children: (data: T) => ReactNode }): ReactNode {
+  if (resource.loading && !resource.data) return loading || (skeleton ? <Skeleton {...(typeof skeleton === 'string' ? { variant: skeleton } : skeleton)} /> : <LoadingBlock />)
   if (resource.error) return <ErrorState error={resource.error} onRetry={resource.reload} title={errorTitle} />
   return children(resource.data as T)
 }
