@@ -19,7 +19,7 @@ The browser never calls Railway directly. `apps/web/next.config.mjs` already rew
 
 ## Before you start
 
-One decision is required, because the API reads its database CA from a **file path** and Railway only gives you environment variables. See [§4](#4-the-supabase-ca-on-railway-choose-one) and pick an option before step 1.4. Nothing else blocks you.
+Nothing blocks you. The CA is supplied as a base64 variable, `DATABASE_SSL_CA_B64`; [§4](#4-the-supabase-ca-on-railway) has the one-liner that produces it.
 
 ---
 
@@ -31,7 +31,7 @@ One decision is required, because the API reads its database CA from a **file pa
    - health check `/api/health`, 60 s timeout, restart on failure.
    - no start command, so the image's own `CMD ["bun", "src/index.ts"]` is used.
 3. **Settings → check, do not change:** Root Directory stays **empty** (the repo root is the build context). Builder shows *Dockerfile*.
-4. **Variables.** Add every row in [§3](#3-railway-variables-what-you-must-provide). Use *Raw Editor* to paste them in one go, then fill in the secrets.
+4. **Variables.** Add every row in [§3](#3-railway-variables-what-you-must-provide). Use *Raw Editor* to paste them in one go, then fill in the secrets and the CA from [§4](#4-the-supabase-ca-on-railway).
 5. **Volume for uploaded photos.** Railway → the service → *Volumes* → *New Volume*, mount path exactly:
 
    ```
@@ -72,7 +72,8 @@ Enter these in the Railway dashboard. Secrets are typed by you and never committ
 | `DATABASE_CONNECTION_MODE` | `session` | |
 | `DATABASE_SCHEMA` | `voxbazaar` | `public` is refused for a hosted database |
 | `DATABASE_SSL_MODE` | `verify-full` | |
-| `DATABASE_SSL_CA_FILE` | absolute path from [§4](#4-the-supabase-ca-on-railway-choose-one) | Required for any Supabase host |
+| `DATABASE_SSL_CA_B64` | **the CA bundle**, base64 — see [§4](#4-the-supabase-ca-on-railway) | Required for any Supabase host unless a file path is given. Not secret (a CA is public), but it is long |
+| `DATABASE_SSL_CA_FILE` | **leave unset on Railway** | The file alternative, used for local development. If both are set, `DATABASE_SSL_CA_B64` wins |
 | `MIGRATION_DATABASE_URL` | **leave unset** | The API must never hold the migration login |
 | `MAIL_WORKER_DATABASE_URL` | **leave unset** | Same, for the mail worker login |
 | `JWT_SECRET` | **secret** — 32+ random characters | Generate with `bun -e "console.log(crypto.randomUUID()+crypto.randomUUID())"`. Different from every other environment. A placeholder or a value containing `change-me` is refused |
@@ -99,46 +100,40 @@ Enter these in the Railway dashboard. Secrets are typed by you and never committ
 
 ---
 
-## 4. The Supabase CA on Railway: choose one
+## 4. The Supabase CA on Railway
 
-`apps/api/src/lib/database-client.ts` reads the CA with `readCaCertificates(path)`, which requires an **absolute file path**, rejects anything containing a private key, and requires every PEM block to be a CA certificate. There is no environment-variable path today, so one of these is needed.
+Railway provides environment variables, not files, so the API accepts the CA bundle in **`DATABASE_SSL_CA_B64`**: the certificate file's bytes, base64-encoded. `DATABASE_SSL_CA_FILE` still works and is what local development uses; when both are set, the variable wins.
 
-### Option A — commit the public CA (no code change)
+The bundle is validated identically whichever way it arrives — the same `validateCaText` check — so a private key, a non-CA certificate or anything that is not PEM is refused, and the error names the setting without ever printing the contents.
 
-Supabase's root certificate is a **public** certificate: not a secret, not a project ref, not a host, so committing it does not breach the rule this document opens with.
+### Create the value on Windows
 
-1. Download it from the Supabase dashboard (*Project Settings → Database → SSL Configuration*).
-2. Commit it as `apps/api/certs/supabase-root.crt`. The Dockerfile already copies `apps/api`, so it lands in the image.
-3. Set `DATABASE_SSL_CA_FILE=/app/apps/api/certs/supabase-root.crt`.
+1. Download the certificate from the Supabase dashboard: *Project Settings → Database → SSL Configuration → Download certificate*. It saves as something like `prod-ca-2021.crt`.
+2. In **PowerShell**, from the folder holding that file, encode it and copy the result straight to the clipboard:
 
-Trade-off: the certificate is pinned in git and must be replaced when Supabase rotates it.
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("prod-ca-2021.crt")) | Set-Clipboard
+   ```
 
-### Option B — a base64 variable plus a six-line code change (recommended)
+   To see it instead of copying it, drop `| Set-Clipboard`. It is one long line with no spaces.
 
-Keeps certificates out of the repo and out of the image, and makes rotation a dashboard edit. The proposed change, **not applied in this PR**:
+   Do not use `certutil -encode`: that writes a PEM wrapper with `-----BEGIN CERTIFICATE-----` header lines, which is not what this variable wants.
 
-```ts
-// apps/api/src/lib/database-client.ts
-export function createDatabaseClient(config: DatabaseConfig, e: DatabaseEnvironment = process.env): SQL {
-  assertConnectionSafety(config, e)
-  const inline = e.DATABASE_SSL_CA_B64?.trim()
-  const ca = config.tls === 'disable' ? undefined
-    : inline ? validateCaText(Buffer.from(inline, 'base64').toString('utf8'))
-    : config.caFile ? readCaCertificates(config.caFile)
-    : undefined
-  …
-}
+3. In Railway → the service → *Variables* → *New Variable*:
+   - name `DATABASE_SSL_CA_B64`
+   - value: paste (Ctrl+V). Paste it **unquoted** — Railway stores the value literally, and surrounding quotes become part of it, which is refused with "must be base64".
+4. Leave `DATABASE_SSL_CA_FILE` unset on Railway.
+5. Redeploy. If the certificate is wrong you get a start-up refusal naming `DATABASE_SSL_CA_B64`, not a confusing TLS handshake error later.
+
+To check the value locally before pasting, decode it back and confirm it starts with `-----BEGIN CERTIFICATE-----`:
+
+```powershell
+[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Clipboard))).Split("`n")[0]
 ```
 
-`readCaCertificates` already splits cleanly into "read the file" and "validate the text"; Option B reuses the validation (`validateCaText`) so an environment-provided CA is checked exactly as strictly as a file one — still rejecting private keys and non-CA certificates. `loadDatabaseConfig` would also need to accept `DATABASE_SSL_CA_B64` as satisfying the "Supabase needs a CA" rule in `assertConnectionSafety`.
+### Rotation
 
-Then set `DATABASE_SSL_CA_B64` in Railway to `base64 -w0 supabase-root.crt`, and leave `DATABASE_SSL_CA_FILE` unset.
-
-### Option C — decode to a file at start (not recommended)
-
-A wrapper start command (`sh -c 'echo "$DATABASE_SSL_CA_B64" | base64 -d > /tmp/ca.crt && exec bun src/index.ts'`) needs no API change but replaces the Dockerfile's `CMD`, puts the certificate in a world-readable `/tmp`, and hides a start-up failure behind a shell. Option B is smaller and safer.
-
-**Say which option you want and I will implement it.** Until then the API cannot connect to Supabase from Railway.
+When Supabase rotates its root CA, repeat steps 1–3 and redeploy. Nothing is committed and no image is rebuilt, which is the main reason this is a variable rather than a file in the repo.
 
 ---
 
