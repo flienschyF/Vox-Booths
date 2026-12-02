@@ -17,7 +17,7 @@ type MediaItem = { type: 'image' | 'video'; src: string }
 
 export function ProductPage({ slug, initial }: { slug: string; initial?: any }) {
   const res = useResource<any>(() => api.catalog.product(slug), [slug], { initial })
-  return <div className="vb-shell pb-16 pt-4 md:pt-6"><Async resource={res} errorTitle="This item isn’t available">{(d: any) => <ProductView key={d.product.id} {...d} />}</Async></div>
+  return <div className="vb-shell pb-16 pt-4 md:pt-6"><Async resource={res} skeleton="detail" errorTitle="This item isn’t available">{(d: any) => <ProductView key={d.product.id} {...d} />}</Async></div>
 }
 
 /** Swipe gallery below `lg`; thumbnail rail + main image with zoom from `lg` up. */

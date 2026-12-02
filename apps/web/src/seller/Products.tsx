@@ -36,7 +36,7 @@ export function SellerProducts() {
   return <div className="flex flex-col gap-5">
     <PageHeader title="Products" description="Listings, stock, variations and personalization. Buyers see published products in your booth and in Shop All."
       actions={<a className="vbx-btn" href={href('/studio/products/new')}><Plus size={17} aria-hidden="true" /> Add product</a>} />
-    <Async resource={res}>{(list) => {
+    <Async resource={res} skeleton="list">{(list) => {
       const counts = Object.fromEntries(VIEWS.map(([k, , t]) => [k, list.filter(t).length]))
       const views = VIEWS.filter(([k]) => k !== 'removed' || counts.removed > 0)
       const shown = list.filter(VIEWS.find(([k]) => k === view)![2]).filter((p) => !q || p.title.toLowerCase().includes(q.toLowerCase()))
@@ -138,7 +138,7 @@ const VERSION_CONFLICTS = ['PRODUCT_CHANGED', 'VERSION_MISSING']
 export function SellerProductEditor({ id }: { id?: string }) {
   const res = useResource<any>(() => (id ? api.seller.product(id) : Promise.resolve(null)), [id])
   // Keyed by version too, so loading the latest listing after a conflict starts the form from fresh values.
-  return <Async resource={res}>{(p) => <ProductForm key={(id || 'new') + ':' + (p?.updatedAt || '')} initial={p ? toForm(p) : emptyProduct} onReload={res.reload} />}</Async>
+  return <Async resource={res} skeleton="list">{(p) => <ProductForm key={(id || 'new') + ':' + (p?.updatedAt || '')} initial={p ? toForm(p) : emptyProduct} onReload={res.reload} />}</Async>
 }
 
 function ProductForm({ initial, onReload }: { initial: Form; onReload: () => void }) {

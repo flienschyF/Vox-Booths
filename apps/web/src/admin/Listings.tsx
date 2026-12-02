@@ -3,10 +3,10 @@
 // PATCH /api/admin/products/:id { status: 'removed' | 'published', reason }, as before. The API requires a reason
 // for removal and emails the seller; restoring publishes the listing again.
 import { useRef, useState } from 'react'
-import { ExternalLink, Search } from 'lucide-react'
+import { ExternalLink, Package, Search } from 'lucide-react'
 import { api } from '../api'
 import { useResource, fieldErrors } from '../lib/useResource'
-import { Async, FormAlert, statusLabel } from '../components/ui'
+import { Async, EmptyState, FormAlert, statusLabel } from '../components/ui'
 import { Media } from '../components/Cards'
 import { formatCents, formatDate } from '../lib/format'
 import { href, useRoute } from '../lib/router'
@@ -31,7 +31,7 @@ export function AdminProducts() {
   return <div className="flex flex-col gap-5">
     <PageHeader overline="Marketplace Admin" title="Listings" description="Remove listings that break the Prohibited Items Policy, or restore them after review. Sellers are emailed the reason." />
     <p ref={noticeRef} tabIndex={-1} role="status" className={'m-0 rounded-xl bg-success-wash px-4 py-3 text-sm font-semibold text-success outline-offset-2 ' + (notice ? '' : 'sr-only')}>{notice}</p>
-    <Async resource={res}>{(list) => {
+    <Async resource={res} skeleton="list">{(list) => {
       const counts = Object.fromEntries(TABS.map(([k]) => [k, k === 'all' ? list.length : list.filter((p) => p.status === k).length]))
       const needle = q.trim().toLowerCase()
       const shown = list.filter((p) => tab === 'all' || p.status === tab).filter((p) => !category || p.category === category)
@@ -56,7 +56,7 @@ export function AdminProducts() {
             </div>
           </div>
           <p aria-live="polite" className="m-0 mt-3 text-sm text-muted">{shown.length} of {list.length} listings{list.length >= 500 ? ' (newest 500 shown)' : ''}</p>
-          {shown.length === 0 ? <p className="m-0 mt-3 rounded-xl bg-canvas px-4 py-6 text-center text-sm text-muted">No listings match this view.</p> : <>
+          {!list.length ? <EmptyState compact className="mt-3" icon={Package} title="No listings yet" body="Products appear here as soon as sellers add them in My Shop Dashboard." /> : shown.length === 0 ? <p className="m-0 mt-3 rounded-xl bg-canvas px-4 py-6 text-center text-sm text-muted">No listings match this view.</p> : <>
             <div className="mt-2 hidden overflow-x-auto lg:block">
               <table className="w-full border-collapse text-left text-sm">
                 <caption className="sr-only">Listings</caption>

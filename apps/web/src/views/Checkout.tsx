@@ -6,12 +6,12 @@ import { api } from '../api'
 import { config } from '../config'
 import { Media } from '../components/Cards'
 import { PageIntro } from '../components/Layout'
-import { EmptyState, ErrorState, FieldError, FormAlert, LoadingBlock, statusLabel } from '../components/ui'
+import { ErrorState, FieldError, FormAlert, LoadingBlock, statusLabel } from '../components/ui'
 import { CHECKOUT_ERRORS, CHECKOUT_RESUME_ERRORS, explainError } from '../lib/apiErrors'
 import { StarInput } from '../components/Reviews'
 import { useCart } from '../state/cart'
 import { useSession } from '../state/session'
-import { useQuote } from './Cart'
+import { EmptyBag, useQuote } from './Cart'
 import { useResource, fieldErrors } from '../lib/useResource'
 import { formatCents, formatDate, processingLabel } from '../lib/format'
 import { loadStripe } from '../lib/stripe'
@@ -94,7 +94,7 @@ export function CheckoutPage() {
   useEffect(() => { if (user) setForm((f) => ({ ...f, email: f.email || user.email, fullName: f.fullName || user.fullName })) }, [user])
 
   if (!cart.ready || !sessionReady) return <div className="vb-container vb-page min-h-screen"><LoadingBlock label="Preparing checkout…" /></div>
-  if (!cart.items.length) return <div className="vb-container vb-page"><EmptyState title="Your bag is empty" body="Add something you love, then come back to check out." action={<a className="vb-button" href={href('/products')}>Shop All</a>} /></div>
+  if (!cart.items.length) return <div className="vb-container vb-page"><EmptyBag /></div>
   if (loading && !quote) return <div className="vb-container vb-page min-h-screen"><LoadingBlock label="Preparing checkout…" /></div>
   if (error) return <div className="vb-container vb-page"><ErrorState error={error} /></div>
   const recoveryOnly = quote.errors.length > 0
