@@ -276,10 +276,10 @@ export function OrderPage({ id, params }: { id: string; params: URLSearchParams 
     {!placed && <PageIntro eyebrow="Order" title={`Order ${o.id}`} description={`Placed ${formatDate(o.createdAt)} · ${o.email}`} />}
     <div className="vb-commerce-confirm-number">Order number <strong>{o.id}</strong> · placed {formatDate(o.createdAt)}</div>
     <div className="vb-commerce-order-list">
-      {o.vendorOrders.map((v: any) => <article className="vb-commerce-card" key={v.id}>
+      {o.vendorOrders.map((v: any, vi: number) => <article className="vb-commerce-card" key={v.id}>
         <div className="vb-commerce-row between"><div><span className="vb-eyebrow">{v.id}</span><h2><a href={href('/shop/' + v.shop.slug)}>{v.shop.name}</a></h2></div><span className="vb-commerce-status">{review ? 'Payment review' : statusLabel(v.status)}</span></div>
-        {v.items.map((l: any) => <div key={l.productId + (l.variant || '') + (l.personalization || '')}>
-          <div className="vb-commerce-cart-row"><Media src={l.image} alt="" /><div><strong>{l.title}</strong><p>{[l.variant, l.personalization && `“${l.personalization}”`, `Qty ${l.quantity}`].filter(Boolean).join(' · ')}</p></div><b>{formatCents(l.lineCents)}</b></div>
+        {v.items.map((l: any, li: number) => <div key={l.productId + (l.variant || '') + (l.personalization || '')}>
+          <div className="vb-commerce-cart-row"><Media src={l.image} alt="" eager={vi === 0 && li < 3} /><div><strong>{l.title}</strong><p>{[l.variant, l.personalization && `“${l.personalization}”`, `Qty ${l.quantity}`].filter(Boolean).join(' · ')}</p></div><b>{formatCents(l.lineCents)}</b></div>
           {['delivered', 'picked_up'].includes(v.status) && (v.reviewedProductIds?.includes(l.productId)
             ? <p className="vb-commerce-muted"><Star size={14} fill="currentColor" /> Thanks for reviewing this item.</p>
             : <ReviewForm order={o} vo={v} item={l} accessKey={key} onDone={res.reload} />)}
