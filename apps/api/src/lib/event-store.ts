@@ -71,7 +71,7 @@ export interface EventStore {
   organizerEvents(organizerId: string): Promise<(EventRow & { booth_count: number })[]>
   eventApplications(eventId: string, status: string | null): Promise<(ApplicationRow & { applicant_name: string; applicant_email: string; shop_slug: string | null; shop_name: string | null })[]>
   eventBooths(eventId: string): Promise<(BoothRow & { applicant_name: string })[]>
-  applicationsOfUser(userId: string): Promise<(ApplicationRow & { event_slug: string; event_name: string; event_starts_at: string | Date; booth_code: string | null })[]>
+  applicationsOfUser(userId: string): Promise<(ApplicationRow & { event_slug: string; event_name: string; event_starts_at: string | Date; event_time_zone: string; booth_code: string | null })[]>
 }
 
 const EVENT_COLUMNS = () => sql`e.id, e.organizer_id, e.slug, e.name, e.description, e.starts_at, e.ends_at, e.time_zone,
@@ -196,6 +196,7 @@ export const eventStore: EventStore = {
   applicationsOfUser: async (userId) =>
     await sql`select a.id, a.event_id, a.applicant_user_id, a.shop_id, a.sells_description, a.status, a.status_reason,
       a.created_at, a.decided_at, e.slug as event_slug, e.name as event_name, e.starts_at as event_starts_at,
+      e.time_zone as event_time_zone,
       (select b.booth_code from event_booths b where b.application_id = a.id and b.status = 'assigned') as booth_code
       from event_tenant_applications a join events e on e.id = a.event_id
       where a.applicant_user_id = ${userId} order by a.created_at desc` as any,

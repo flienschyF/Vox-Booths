@@ -416,6 +416,22 @@ describe('GET /api/events/my-applications and PATCH /api/events/my-applications/
     expect((await h.call('GET', '/api/events/my-applications')).status).toBe(401)
   })
 
+  test('each application carries the event\'s own time zone, exactly as the event detail reports it', async () => {
+    const h = harness(seed())
+    // A zone that is not the machine's, so a wrong value cannot pass by coincidence.
+    const event = await publishedEvent(h, 'usr_org1', { timeZone: 'America/Denver' })
+    await applyForBooth(h, event.slug, 'usr_ten1')
+
+    const [application] = (await h.call('GET', '/api/events/my-applications', { as: 'usr_ten1' })).data
+    const detail = (await h.call('GET', `/api/events/${event.slug}`)).data.event
+
+    // Same field name and same format as GET /api/events/:slug, so a client can render eventStartsAt in the
+    // event's local time rather than the viewer's.
+    expect(application.timeZone).toBe('America/Denver')
+    expect(application.timeZone).toBe(detail.timeZone)
+    expect(application.eventStartsAt).toBe(detail.startsAt)
+  })
+
   test('withdrawing is limited to the member\'s own application, and only to withdrawn', async () => {
     const h = harness(seed())
     const event = await publishedEvent(h)

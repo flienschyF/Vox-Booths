@@ -208,9 +208,12 @@ export const organizerApplication = (r: ApplicationRow & { applicant_name?: stri
 })
 
 /** The applicant's own view of their application. */
-export const myApplication = (r: ApplicationRow & { event_slug?: string; event_name?: string; event_starts_at?: string | Date; booth_code?: string | null }) => ({
+export const myApplication = (r: ApplicationRow & { event_slug?: string; event_name?: string; event_starts_at?: string | Date; event_time_zone?: string; booth_code?: string | null }) => ({
   id: r.id, eventId: r.event_id, eventSlug: r.event_slug ?? null, eventName: r.event_name ?? null,
   eventStartsAt: r.event_starts_at ? iso(r.event_starts_at) : null,
+  // The event's own zone, so a client renders eventStartsAt as the event's local time and not the viewer's. Named
+  // `timeZone` to match GET /api/events/:slug exactly, rather than following the eventX prefix of the fields above.
+  timeZone: r.event_time_zone ?? null,
   shopId: r.shop_id, sellsDescription: r.sells_description,
   status: r.status, statusReason: r.status_reason || null,
   boothCode: r.booth_code ?? null, createdAt: iso(r.created_at), decidedAt: iso(r.decided_at),

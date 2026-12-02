@@ -303,7 +303,7 @@ is not a private home. A seller's home address is never stored or shown (rule 7)
 | Method | Path | Notes |
 | --- | --- | --- |
 | POST | `/api/events/:slug/applications` | `{ sellsDescription, shopId? }`. 409 `APPLICATIONS_CLOSED`, 409 `ALREADY_APPLIED`, 409 `APPLICATION_LIMIT`, 422 on a `shopId` the caller does not own |
-| GET | `/api/events/my-applications` | The caller's own applications only, with `eventSlug`, `eventName`, `eventStartsAt` and `boothCode` |
+| GET | `/api/events/my-applications` | The caller's own applications only, with `eventSlug`, `eventName`, `eventStartsAt`, `timeZone` (the event's own zone, the same field and format as `GET /api/events/:slug`) and `boothCode` |
 | PATCH | `/api/events/my-applications/:id` | `{ status: "withdrawn" }` only; anything else is 422. Another member's id is **404** |
 
 A member may hold one open (`pending` or `accepted`) application per event and make at most three attempts per event.

@@ -325,7 +325,7 @@ export function createFakeStore(seed: Partial<FakeState> = {}): FakeStore {
 
     applicationsOfUser: async (userId) => state.applications.filter(a => a.applicant_user_id === userId).map(a => {
       const e = eventOf(a.event_id)!
-      return { ...a, event_slug: e.slug, event_name: e.name, event_starts_at: e.starts_at, booth_code: state.booths.find(b => b.application_id === a.id && b.status === 'assigned')?.booth_code ?? null }
+      return { ...a, event_slug: e.slug, event_name: e.name, event_starts_at: e.starts_at, event_time_zone: e.time_zone, booth_code: state.booths.find(b => b.application_id === a.id && b.status === 'assigned')?.booth_code ?? null }
     }),
   }
 }
