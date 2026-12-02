@@ -9,7 +9,11 @@ import { NoLocalMakers } from './Shop'
 import { Media, ProductCard, ProductGrid, ShopCard } from '../components/Cards'
 import { SectionHeading } from '../components/Layout'
 import { href, navigate } from '../lib/router'
-import stitch from '../data/stitchImages.json'
+
+// The hero photo is 2:1 and is cropped (object-fit: cover) into a taller frame: 4:3 on phones, 16:9 on
+// tablets, 5:4 beside the copy from lg. Its height decides how many pixels are needed, so `sizes` gives
+// the width the photo is drawn at, not the frame's width: 2 x frame height.
+const HERO_SIZES = '(min-width: 1280px) 905px, (min-width: 1024px) calc(78vw - 94px), (min-width: 768px) calc(112.5vw - 54px), calc(150vw - 48px)'
 
 // Homepage order follows Capt's sketch (Recommendations PDF §8): hero with search and the two
 // audience paths, categories, products, makers, local makers, then the seller invitation.
@@ -67,7 +71,9 @@ export function Home() {
         </div>
       </div>
       <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-photo md:aspect-[16/9] lg:aspect-[5/4]">
-        <Media eager src="/images/visitor-hero-artisan.webp" alt="Artisan in her studio with handmade ceramics, candles and wrapped gifts" className="size-full [&_img]:object-[85%_50%]" />
+        <Media eager src="/images/visitor-hero-artisan.webp"
+          srcSet="/images/visitor-hero-artisan-900.webp 900w, /images/visitor-hero-artisan-1400.webp 1400w, /images/visitor-hero-artisan.webp 1774w"
+          sizes={HERO_SIZES} alt="Artisan in her studio with handmade ceramics, candles and wrapped gifts" className="size-full [&_img]:object-[85%_50%]" />
         <div className="absolute bottom-3 left-3 max-w-[16rem] rounded-xl bg-white/95 px-4 py-3 shadow-[0_3px_18px_rgba(0,0,0,.12)]">
           <span className="block text-[10px] font-bold tracking-[.12em] text-vb-link">MEET THE MAKERS</span>
           <b className="mt-1 block text-sm text-ink">Every maker has a story.</b>
@@ -97,7 +103,7 @@ export function Home() {
         </li>)}
         <li className="w-[40%] shrink-0 snap-start sm:w-[28%] md:w-auto">
           <a className="group block no-underline" href={href('/products?tags=personalized')}>
-            <div className="aspect-[4/3] overflow-hidden rounded-xl bg-photo"><Media src={stitch.desktopDetail?.[10]} alt="" className="size-full transition-transform duration-(--vb-duration-slow) ease-vb group-hover:scale-[1.03] motion-reduce:transition-none" /></div>
+            <div className="aspect-[4/3] overflow-hidden rounded-xl bg-photo"><Media src={null} alt="" className="size-full transition-transform duration-(--vb-duration-slow) ease-vb group-hover:scale-[1.03] motion-reduce:transition-none" /></div>
             <b className="mt-2.5 block text-[14px] font-semibold text-ink group-hover:text-vb-link group-hover:underline">Personalized Gifts</b>
             <small className="block text-xs text-muted">Names, initials and dates</small>
           </a>
