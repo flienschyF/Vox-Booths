@@ -101,7 +101,8 @@ export function EmptyState({ icon: Icon = Search, title, body, cta, secondary, a
   return <div className={'vb-message ' + className}><Icon size={34} /><h2>{title}</h2>{body && <p>{body}</p>}
     {cta || secondary ? <div className="flex flex-wrap justify-center gap-2.5">
       {cta && <a className="vb-button" href={href(cta.href)}>{cta.label}</a>}
-      {secondary && <a className="vb-outline-button" href={href(secondary.href)}>{secondary.label}</a>}
+      {/* Same height, padding and type as .vb-button so the two buttons line up. */}
+      {secondary && <a className="vb-outline-button min-h-12 gap-2.5 px-5 py-3 text-sm font-bold leading-[1.35]" href={href(secondary.href)}>{secondary.label}</a>}
       {action}
     </div> : action}{children}</div>
 }
