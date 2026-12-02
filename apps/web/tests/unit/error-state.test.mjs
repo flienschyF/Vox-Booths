@@ -99,3 +99,15 @@ describe('error card fixes from the states audit (unit)', () => {
     assert.match(home, /loadError \? <Section><ErrorState error=\{loadError\} onRetry=\{retryFailed\} \/><\/Section>/)
   })
 })
+
+test('a page’s own title is kept for 403 (order page: "Sign in to see this order") but never hides a staff-session ending', () => {
+  const forbidden = { status: 403, code: 'FORBIDDEN', message: 'You do not have access to this order.' }
+  const v = describeError(forbidden, 'Sign in to see this order')
+  assert.equal(v.title, 'Sign in to see this order')
+  assert.equal(v.message, 'You do not have access to this order.')
+  assert.equal(v.action, null)
+  assert.equal(describeError(forbidden).title, 'You don’t have access to this page')
+  assert.equal(describeError({ status: 401, code: 'STAFF_REAUTH' }, 'Sign in to see this order').title, 'Your admin session has ended')
+  assert.equal(describeError({ status: 500, message: 'x' }, 'Sign in to see this order').title, 'Something went wrong')
+  assert.match(readFileSync(new URL('../../src/views/Checkout.tsx', import.meta.url), 'utf8'), /title=\{res\.error\.status === 403 \? 'Sign in to see this order' : undefined\}/)
+})

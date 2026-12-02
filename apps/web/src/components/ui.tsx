@@ -54,7 +54,7 @@ export function Skeleton({ variant = 'grid', count, className = '', label = 'Loa
     </li>)}</ul></div>
 }
 
-export function ErrorState({ error, onRetry, title }: { error: any; onRetry?: () => void; /** Shown only when the thing is missing (404). */ title?: string }) {
+export function ErrorState({ error, onRetry, title }: { error: any; onRetry?: () => void; /** The page's own title for a missing (404) or forbidden (403) item; other errors keep their own. */ title?: string }) {
   const view = describeError(error, title, usePathname())
   const Icon = view.kind === 'offline' ? WifiOff : view.kind === 'not-found' ? Search : view.kind === 'staff-reauth' || view.kind === 'forbidden' ? LockKeyhole : AlertCircle
   return <div className="vb-message" role="alert">

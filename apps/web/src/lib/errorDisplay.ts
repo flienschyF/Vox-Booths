@@ -35,15 +35,16 @@ export type ErrorView =
   | { kind: 'generic'; title: string; message: string; action: 'retry' }
 
 /**
- * `notFoundTitle` replaces the title only when the thing really is missing (404), e.g. "This item isn’t available".
- * A server or network failure keeps its own title, so a page never says an item is gone when the API is down.
+ * `pageTitle` is the page's own wording for "you can't have this": it replaces the title only for 404 ("This item
+ * isn’t available") and 403 ("Sign in to see this order"). A server or network failure, an ended admin session and
+ * anything else keep their own title, so a page never says an item is gone when the API is down.
  */
-export function describeError(error: ApiLikeError, notFoundTitle?: string, pathname?: string | null): ErrorView {
+export function describeError(error: ApiLikeError, pageTitle?: string, pathname?: string | null): ErrorView {
   const raw = error?.message
   const message = !raw || raw === CLIENT_FALLBACK_MESSAGE ? RETRY_MESSAGE : raw
   if (isStaffReauth(error)) return { kind: 'staff-reauth', title: STAFF_REAUTH_TITLE, message: STAFF_REAUTH_MESSAGE, action: 'sign-in' }
-  if (error?.status === 403) return { kind: 'forbidden', title: FORBIDDEN_TITLE, message, action: null }
+  if (error?.status === 403) return { kind: 'forbidden', title: pageTitle || FORBIDDEN_TITLE, message, action: null }
   if (error?.code === 'NETWORK_ERROR') return { kind: 'offline', title: 'You appear to be offline', message, action: 'retry' }
-  if (error?.status === 404) return { kind: 'not-found', title: notFoundTitle || 'We couldn’t find that', message, action: 'back', back: backLinkFor(pathname) }
+  if (error?.status === 404) return { kind: 'not-found', title: pageTitle || 'We couldn’t find that', message, action: 'back', back: backLinkFor(pathname) }
   return { kind: 'generic', title: 'Something went wrong', message, action: 'retry' }
 }

@@ -44,7 +44,7 @@ Judul + satu kalimat singkat + tombol ajakan yang jelas.
 | Lainnya (500, dst.) | Something went wrong | Try again |
 
 Aturan tambahan:
-- Judul khusus halaman ("This item isn’t available", "This shop isn’t available") hanya dipakai untuk 404 sungguhan. Server atau jaringan yang gagal memakai judul sendiri.
+- Judul khusus halaman ("This item isn’t available", "This shop isn’t available", "Sign in to see this order") dipakai hanya untuk 404 dan 403. Server atau jaringan yang gagal, sesi admin habis, dan error umum memakai judul sendiri.
 - Pesan cadangan klien ("Something went wrong. Please try again.") tidak diulang di bawah judul; diganti "We couldn’t load this right now. Please try again in a moment."
 - Pesan sesi admin habis hanya ada di satu tempat (`STAFF_REAUTH_MESSAGE`): dipakai `ErrorState`, `FormAlert`, dan halaman Users (`adminUserChange.js`).
 
@@ -56,8 +56,8 @@ Aturan tambahan:
 | --- | --- | --- | --- |
 | Home | Sebelum: `CardSkeletons` lokal. Sesudah: **sama** (belum dipindah). | Shop Local Makers: sebelum teks "No makers in … yet. Are you one?…"; sesudah **EmptyState compact** dengan nama negara bagian, Open Your Shop + Shop All | Sebelum: **tidak ada**, bagian kosong tanpa pesan. Sesudah: **satu kartu error + Try again** bila katalog gagal dimuat |
 | Shop All | Skeleton grid sudah ada di kode (inline); sesudah memakai `Skeleton` bersama, tampilan sama | tidak diubah | Sebelum: judul dan isi sama-sama "Something went wrong". Sesudah: isi menjadi "We couldn’t load this right now…" |
-| Produk | Sebelum: spinner. Sesudah: **Skeleton detail** | tidak diubah | Sebelum: "This item isn’t available" walau API mati. Sesudah: judul itu hanya untuk 404; API mati → "Something went wrong" + Try again |
-| Toko (`/shop/…`) | Spinner `Async` (sama; belum dipindah ke Skeleton) | tidak diubah | Sama seperti Produk: "This shop isn’t available" hanya untuk 404 |
+| Produk | Sebelum: spinner. Sesudah: **Skeleton detail** | tidak diubah | Sebelum: "This item isn’t available" walau API mati. Sesudah: judul itu hanya untuk 404/403; API mati → "Something went wrong" + Try again |
+| Toko (`/shop/…`) | Spinner `Async` (sama; belum dipindah ke Skeleton) | tidak diubah | Sama seperti Produk: "This shop isn’t available" hanya untuk 404/403 |
 | Shop Local Makers | `LoadingGrid` (sama) | Sebelum: EmptyState dengan "Open the first shop here". Sesudah: **NoLocalMakers** — Open Your Shop + Shop All | tidak diubah |
 | Bag | "Loading your bag…" (spinner, sama) | Sebelum: tombol Shop All dengan panah. Sesudah: **`EmptyBag`** + `cta` Shop All | tidak diubah |
 | Checkout | spinner (sama) | Sebelum: teks sendiri. Sesudah: **`EmptyBag`** (sama dengan Bag) | tidak diubah |
@@ -97,7 +97,7 @@ Aturan tambahan:
 - 403: judul benar, tanpa Try again;
 - error lain tetap "Something went wrong" + Try again;
 - Users, `FormAlert`, dan `ErrorState` memakai satu pesan;
-- "Something went wrong" tidak diulang di isi; judul khusus halaman hanya untuk 404; tombol 404 kembali ke dashboard yang benar; Home punya kartu error.
+- "Something went wrong" tidak diulang di isi; judul khusus halaman hanya untuk 404/403 (termasuk "Sign in to see this order" di halaman order); tombol 404 kembali ke dashboard yang benar; Home punya kartu error.
 
 Test lain yang ditambahkan: `skeleton-pages.test.mjs` (bentuk skeleton tiap halaman, tidak ada `Async` tanpa skeleton di `seller/` dan `admin/`) dan `empty-states.test.mjs` (istilah resmi, bag/checkout, order kosong, negara bagian kosong, Sellers/Listings).
 
