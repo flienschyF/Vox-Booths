@@ -155,7 +155,7 @@ async function underHeldEventLock(eventId: string, waiting: number, start: () =>
 for (let round = 1; round <= 3; round++) {
   const ev = await openEvent('usr_apio1', { capacityBooths: 1 })
   const a1 = await apply(ev.slug, 'usr_apit1'), a2 = await apply(ev.slug, 'usr_apit2')
-  if (a1.status !== 201 || a2.status !== 201) { bad(`race round ${round}: fixtures`, [brief(a1), brief(a2)]); continue }
+  if (a1.status !== 201 || a2.status !== 201) { bad(`race round ${round}: fixtures`, JSON.stringify([brief(a1), brief(a2)])); continue }
   const accept = (appId: string) => call('PATCH', `/api/organizer/events/${ev.id}/applications/${appId}`, 'usr_apio1', { status: 'accepted' })
   const { seen, results } = await underHeldEventLock(ev.id, 2, () => [accept(a1.data.id), accept(a2.data.id)])
   const statuses = results.map(r => r.status).sort()
@@ -211,7 +211,7 @@ for (let round = 1; round <= 3; round++) {
     ['POST', `/api/organizer/events/${ev.id}/booths`, { boothCode: 'Z9', applicationId: app1.data.id, sellsDescription: 'x' }],
     ['PATCH', `/api/organizer/events/${ev.id}/booths/${booth.data.id}`, { status: 'released' }],
   ]
-  const results = []
+  const results: { m: string; p: string; status: number; code: any }[] = []
   for (const [m, p, b] of probes) results.push({ m, p: p.replace(ev.id, ':event'), ...brief(await call(m, p, 'usr_apio2', b)) })
   check('organizer 2 gets 404 on every route of organizer 1\'s event (8 routes)', results.every(r => r.status === 404), results)
   const list = await call('GET', '/api/organizer/events', 'usr_apio2')
