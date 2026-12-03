@@ -90,7 +90,7 @@ function transactionApi(tx: Tx): EventTransaction {
     event: async (id) => one<EventRow>(await tx`select ${EVENT_COLUMNS()} from events e where e.id = ${id}`) ?? null,
     organizerEvent: async (organizerId, eventId) =>
       one<EventRow>(await tx`select ${EVENT_COLUMNS()} from events e where e.id = ${eventId} and e.organizer_id = ${organizerId}`) ?? null,
-    insertEvent: async (e) => one<EventRow>(await tx`insert into events
+    insertEvent: async (e) => one<EventRow>(await tx`insert into events as e
       (id, organizer_id, slug, name, description, starts_at, ends_at, time_zone, city, state, venue_name, venue_address,
        public_venue_confirmed_at, public_venue_confirmed_by, capacity_booths, applications_close_at)
       values (${uid('evt')}, ${e.organizer_id}, ${e.slug}, ${e.name}, ${e.description}, ${e.starts_at}, ${e.ends_at},
