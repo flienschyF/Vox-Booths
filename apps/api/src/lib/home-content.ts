@@ -8,7 +8,7 @@ type Detail = { field: string; message: string }
 export type HomeHero = Settings['homeHero']
 export type HomeTiles = Settings['homeTiles']
 
-const LIMITS = { title: 90, subtitle: 240, ctaText: 30, ctaUrl: 300 } as const
+const LIMITS = { imageAlt: 140, title: 90, subtitle: 240, ctaText: 30, ctaUrl: 300 } as const
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 const percent = (v: unknown, fallback: number) => (v === undefined ? fallback : Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 100 ? (v as number) : NaN)
 
@@ -31,7 +31,7 @@ export function validateHomeHero(input: unknown, current: HomeHero, rules: Media
   const desktopImage = image(b.desktopImage, known, rules, 'desktopImage', details)
   const mobileImage = image(b.mobileImage, known, rules, 'mobileImage', details)
   const value: HomeHero = {
-    desktopImage, mobileImage,
+    desktopImage, mobileImage, imageAlt: text(b.imageAlt),
     focalX: percent(b.focalX, current.focalX), focalY: percent(b.focalY, current.focalY),
     title: text(b.title), subtitle: text(b.subtitle), ctaText: text(b.ctaText), ctaUrl: text(b.ctaUrl),
     previousDesktopImage: desktopImage !== current.desktopImage && current.desktopImage ? current.desktopImage : current.previousDesktopImage,
@@ -39,10 +39,12 @@ export function validateHomeHero(input: unknown, current: HomeHero, rules: Media
   }
   if (Number.isNaN(value.focalX)) details.push({ field: 'focalX', message: 'Use a whole number from 0 to 100' })
   if (Number.isNaN(value.focalY)) details.push({ field: 'focalY', message: 'Use a whole number from 0 to 100' })
-  for (const key of ['title', 'subtitle', 'ctaText', 'ctaUrl'] as const) {
+  for (const key of ['imageAlt', 'title', 'subtitle', 'ctaText', 'ctaUrl'] as const) {
     if (value[key].length > LIMITS[key]) details.push({ field: key, message: `Keep it under ${LIMITS[key]} characters` })
   }
   if (value.ctaUrl && !/^\/(?!\/)/.test(value.ctaUrl)) details.push({ field: 'ctaUrl', message: 'Use a VoxBazaar path that starts with /, like /products' })
+  if (value.mobileImage && !value.desktopImage) details.push({ field: 'desktopImage', message: 'Add the photo for wide screens first; the phone photo only replaces it on small screens' })
+  if ((value.desktopImage || value.mobileImage) && !value.imageAlt) details.push({ field: 'imageAlt', message: 'Describe the photo for people who can’t see it' })
   if (!value.ctaText !== !value.ctaUrl) details.push({ field: value.ctaText ? 'ctaUrl' : 'ctaText', message: 'Give the button both a text and a link, or leave both empty' })
   return { value, details }
 }

@@ -120,7 +120,7 @@ describe('PATCH /api/admin/products/:id with images', () => {
 })
 
 describe('home page hero and tiles (settings)', () => {
-  const hero = { desktopImage: OWN + 'staff_m_hero.webp', mobileImage: OWN + 'staff_m_hero_phone.webp', focalX: 70, focalY: 40,
+  const hero = { desktopImage: OWN + 'staff_m_hero.webp', mobileImage: OWN + 'staff_m_hero_phone.webp', imageAlt: 'Maker glazing a bowl at a wheel', focalX: 70, focalY: 40,
     title: 'Holiday makers market', subtitle: 'Gifts from makers near you.', ctaText: 'Shop gifts', ctaUrl: '/products?tags=personalized' }
   test('saved, then served on /api/home without the previous photos', async () => {
     expect((await call('PUT', '/api/admin/settings', 'super', { homeHero: hero })).status).toBe(200)
@@ -146,7 +146,7 @@ describe('home page hero and tiles (settings)', () => {
   })
   test.each([
     ['desktopImage', { desktopImage: 'https://evil.example/x.jpg' }], ['mobileImage', { mobileImage: 'data:image/png;base64,AAAA' }],
-    ['focalX', { focalX: 101 }], ['focalY', { focalY: 2.5 }], ['title', { title: 'x'.repeat(91) }],
+    ['desktopImage', { desktopImage: '' }], ['imageAlt', { imageAlt: '' }], ['imageAlt', { imageAlt: 'x'.repeat(141) }], ['focalX', { focalX: 101 }], ['focalY', { focalY: 2.5 }], ['title', { title: 'x'.repeat(91) }],
     ['ctaUrl', { ctaUrl: 'https://evil.example', ctaText: 'Go' }], ['ctaUrl', { ctaUrl: '//evil.example', ctaText: 'Go' }], ['ctaUrl', { ctaUrl: '', ctaText: 'Go' }],
   ])('refuses a bad %s with 422 and writes nothing', async (field, patch) => {
     const res = await call('PUT', '/api/admin/settings', 'super', { homeHero: { ...hero, ...patch } })

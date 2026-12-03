@@ -5,7 +5,7 @@ export const DEFAULT_SETTINGS = {
   foundingQuota: 100,
   homeBanner: { enabled: false, title: '', body: '', linkText: '', linkUrl: '' },
   // Managed in Marketplace Admin → Home page. Empty values mean the web app's built-in defaults.
-  homeHero: { desktopImage: '', mobileImage: '', focalX: 85, focalY: 50, title: '', subtitle: '', ctaText: '', ctaUrl: '', previousDesktopImage: '', previousMobileImage: '' },
+  homeHero: { desktopImage: '', mobileImage: '', imageAlt: '', focalX: 85, focalY: 50, title: '', subtitle: '', ctaText: '', ctaUrl: '', previousDesktopImage: '', previousMobileImage: '' },
   homeTiles: { personalizedGiftsImage: '' },
   featuredShopIds: [] as string[],
   featuredProductIds: [] as string[],
