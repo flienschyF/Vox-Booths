@@ -22,6 +22,9 @@ export const mail = {
   /** admin.ts, PATCH /api/admin/products/:id */
   listingRemoved: (title: string, reason: string): Mail =>
     [`Listing removed: ${title}`, mailLayout('A listing was removed', html`<p>“${title}” was removed: ${reason}. Reply to this email to appeal.</p>`)],
+  /** admin.ts, PATCH /api/admin/products/:id with images */
+  listingPhotosChanged: (title: string, count: number): Mail =>
+    [`Photos updated: ${title}`, mailLayout('Marketplace Admin updated your listing photos', html`<p>The photos of “${title}” were changed by VoxBazaar Marketplace Admin. The listing now has ${String(count)} photo${count === 1 ? '' : 's'}. Reply to this email if you have questions.</p>`)],
   /** admin.ts, POST /api/admin/orders/:id/refunds */
   refundIssued: (vendorOrderId: string, amountCents: number): Mail =>
     [`Refund issued for ${vendorOrderId}`, mailLayout('Refund issued', html`<p>We refunded ${formatCents(amountCents)} to your original payment method. It can take 5–10 business days to appear.</p>`)],

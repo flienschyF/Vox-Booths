@@ -81,6 +81,11 @@ describe('every transactional email', () => {
     expect(mail.listingRemoved('Mug', 'Not handmade')).toEqual(['Listing removed: Mug', layout('A listing was removed', '<p>“Mug” was removed: Not handmade. Reply to this email to appeal.</p>')])
     expectEscaped(mail.listingRemoved(EVIL, EVIL)[1], 2)
   })
+  test('listing photos changed (admin)', () => {
+    expect(mail.listingPhotosChanged('Mug', 2)).toEqual(['Photos updated: Mug', layout('Marketplace Admin updated your listing photos', '<p>The photos of “Mug” were changed by VoxBazaar Marketplace Admin. The listing now has 2 photos. Reply to this email if you have questions.</p>')])
+    expect(mail.listingPhotosChanged('Mug', 1)[1]).toContain('now has 1 photo.')
+    expectEscaped(mail.listingPhotosChanged(EVIL, 0)[1])
+  })
   test('refund issued (admin)', () => {
     expect(mail.refundIssued('VB-1-1', 1250)).toEqual(['Refund issued for VB-1-1', layout('Refund issued', `<p>We refunded ${formatCents(1250)} to your original payment method. It can take 5–10 business days to appear.</p>`)])
   })
@@ -154,5 +159,5 @@ test('no route builds email HTML itself: every send goes through mail-templates'
     expect(source).not.toMatch(/mailLayout\(/)
     for (const line of source.split('\n').filter((l) => l.includes('sendMail('))) { sends++; expect(line).toMatch(/sendMail\([^,]+,\s*\.\.\.mail\.[a-zA-Z]+\(/) }
   }
-  expect(sends).toBe(14)
+  expect(sends).toBe(15)
 })

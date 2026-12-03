@@ -14,6 +14,9 @@ import { mail } from '../lib/mail-templates'
 import { refundVendorOrder } from './seller'
 import { toReview } from './catalog'
 import { mfaRoutes } from './mfa'
+import { validateHomeHero, validateHomeTiles, validateAdminProductImages, validateCategoryImage } from '../lib/home-content'
+
+const mediaRules = () => ({ publicUrl: env.publicUrl, s3PublicBaseUrl: env.s3?.publicBaseUrl, allowlist: env.mediaUrlAllowlist })
 
 const SHOP_STATUSES = ['approved', 'rejected', 'suspended', 'pending']
 const STAFF_ROLES = ['super_admin', 'support', 'moderator']
@@ -124,9 +127,17 @@ export function adminRoutes(r: Router) {
   })
   r.patch('/api/admin/products/:id', async (ctx) => {
     const me = await requirePermission(ctx, 'products:moderate')
-    const { status, reason = '', featured } = ctx.body || {}
+    const { status, reason = '', featured, images } = ctx.body || {}
     const [p] = await sql`select p.*, u.email as owner_email from products p join shops s on s.id = p.shop_id join users u on u.id = s.owner_id where p.id = ${ctx.params.id}`
     if (!p) notFound('Product')
+    let photos: { before: number; after: number } | null = null
+    if (images !== undefined) {
+      const { value, details } = validateAdminProductImages(images, p.images || [], mediaRules())
+      if (details.length) invalid(details)
+      await sql`update products set images = ${value}, updated_at = now() where id = ${p.id}`
+      photos = { before: (p.images || []).length, after: value.length }
+      sendMail(p.owner_email, ...mail.listingPhotosChanged(p.title, value.length))
+    }
     if (featured !== undefined) await sql`update products set featured = ${!!featured} where id = ${p.id}`
     if (status) {
       if (!['published', 'removed'].includes(status)) invalid([{ field: 'status', message: 'Invalid status' }])
@@ -134,7 +145,7 @@ export function adminRoutes(r: Router) {
       await sql`update products set status = ${status}, moderation_reason = ${String(reason)} where id = ${p.id}`
       if (status === 'removed') sendMail(p.owner_email, ...mail.listingRemoved(p.title, reason))
     }
-    await audit(me.email, `Product ${p.title} → ${status || 'updated'}${reason ? ` (${reason})` : ''}`)
+    await audit(me.email, `Product ${p.title} → ${status || 'updated'}${reason ? ` (${reason})` : ''}${photos ? ` · photos ${photos.before} → ${photos.after}` : ''}`)
     const [row] = await sql`select * from products where id = ${p.id}`
     return toProduct(row)
   })
@@ -283,17 +294,21 @@ export function adminRoutes(r: Router) {
     if (!name || !slug) invalid([{ field: 'name', message: 'Enter a category name' }])
     if (/food|edible|snack|bakery/i.test(name)) invalid([{ field: 'name', message: 'Food categories are not accepted at launch (see Prohibited Items).' }])
     if ((await sql`select 1 from categories where slug = ${slug}`).length) invalid([{ field: 'name', message: 'This category already exists' }])
+    const imageProblem = validateCategoryImage(ctx.body?.image, '', mediaRules())
+    if (imageProblem) invalid([imageProblem])
     const [{ n }] = await sql`select coalesce(max(position), -1)::int + 1 as n from categories`
-    await sql`insert into categories (slug, name, image, position) values (${slug}, ${name}, ${String(ctx.body?.image || '')}, ${n})`
+    await sql`insert into categories (slug, name, image, position) values (${slug}, ${name}, ${String(ctx.body?.image || '').trim()}, ${n})`
     await audit(me.email, `Category added: ${name}`)
-    return { slug, name, image: String(ctx.body?.image || ''), position: n, active: true, productCount: 0 }
+    return { slug, name, image: String(ctx.body?.image || '').trim(), position: n, active: true, productCount: 0 }
   })
   r.patch('/api/admin/categories/:slug', async (ctx) => {
     const me = await requirePermission(ctx, 'categories:manage')
     const [c] = await sql`select * from categories where slug = ${ctx.params.slug}`
     if (!c) notFound('Category')
     const b = ctx.body || {}
-    const [row] = await sql`update categories set name = ${b.name !== undefined ? String(b.name).trim() || c.name : c.name}, image = ${b.image ?? c.image},
+    const imageProblem = b.image === undefined ? null : validateCategoryImage(b.image, c.image, mediaRules())
+    if (imageProblem) invalid([imageProblem])
+    const [row] = await sql`update categories set name = ${b.name !== undefined ? String(b.name).trim() || c.name : c.name}, image = ${b.image !== undefined ? String(b.image).trim() : c.image},
       position = ${Number.isInteger(b.position) ? b.position : c.position}, active = ${b.active ?? c.active} where slug = ${c.slug} returning *`
     await audit(me.email, `Category updated: ${row.name}`)
     return { slug: row.slug, name: row.name, image: row.image, position: row.position, active: row.active }
@@ -329,6 +344,11 @@ export function adminRoutes(r: Router) {
     const b = ctx.body || {}, details: any[] = []
     if (b.platformFeeRate !== undefined && !(typeof b.platformFeeRate === 'number' && b.platformFeeRate >= 0 && b.platformFeeRate <= 0.3)) details.push({ field: 'platformFeeRate', message: 'Fee must be between 0% and 30%' })
     if (b.foundingQuota !== undefined && !(Number.isInteger(b.foundingQuota) && b.foundingQuota >= 0)) details.push({ field: 'foundingQuota', message: 'Enter a whole number' })
+    if (b.homeHero !== undefined || b.homeTiles !== undefined) {
+      const current = await getSettings()
+      if (b.homeHero !== undefined) { const r = validateHomeHero(b.homeHero, current.homeHero, mediaRules()); details.push(...r.details); b.homeHero = r.value }
+      if (b.homeTiles !== undefined) { const r = validateHomeTiles(b.homeTiles, current.homeTiles, mediaRules()); details.push(...r.details); b.homeTiles = r.value }
+    }
     if (details.length) invalid(details)
     for (const key of Object.keys(DEFAULT_SETTINGS)) {
       if (b[key] === undefined) continue

@@ -1,6 +1,7 @@
 import { US_STATES } from '@voxbazaar/shared'
 import { Router, notFound, invalid } from '../lib/http'
 import { sql, getSettings } from '../lib/db'
+import { publicHero } from '../lib/home-content'
 import { LISTING_SELECT, SHOP_COLUMNS, toListing, publicShop, toProduct, totalStock, isFreeShipping, fromPrice } from '../lib/catalog'
 import { ok } from '../lib/http'
 
@@ -89,7 +90,7 @@ export function catalogRoutes(r: Router) {
       : (await sql`select ${SHOP_COLUMNS()} from shops s left join verifications v on v.shop_id = s.id where s.status = 'approved' and (s.featured or s.founding) order by s.created_at limit 6`).map(publicShop)
     const featuredProducts = st.featuredProductIds.length
       ? (await sql`${LISTING_SELECT()} where ${LIVE} and p.id in ${sql(st.featuredProductIds)}`).map(toListing) : []
-    return { banner: st.homeBanner, featuredShops, featuredProducts, states: US_STATES }
+    return { banner: st.homeBanner, hero: publicHero(st.homeHero), tiles: st.homeTiles, featuredShops, featuredProducts, states: US_STATES }
   })
 }
 
