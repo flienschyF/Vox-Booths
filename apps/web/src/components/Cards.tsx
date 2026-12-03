@@ -14,11 +14,12 @@ const stockOf = (p: any) => (p.variants?.options?.some((o: any) => o.stock != nu
  * `eager` photos (top of the page) load first with high priority and appear without a fade.
  * A missing or broken file shows a quiet image mark in the photo tone, never the browser's
  * broken-image icon; `fallback` replaces that mark (a shop's initial for a missing logo).
- * `srcSet`/`sizes` pass through to the <img> for files that come in several widths (the home hero).
+ * `srcSet`/`sizes` pass through to the <img> for files that come in several widths (the home hero); `mobileSrc`
+ * swaps in a different photo below 768px.
  * `alt=""` marks a decorative photo, e.g. one next to its own title: its placeholder is hidden from
  * screen readers too.
  */
-export function Media({ src, alt, className = '', eager = false, fallback, srcSet, sizes }: { src?: string | null; alt: string; className?: string; eager?: boolean; fallback?: ReactNode; srcSet?: string; sizes?: string }) {
+export function Media({ src, alt, className = '', eager = false, fallback, srcSet, sizes, mobileSrc }: { src?: string | null; alt: string; className?: string; eager?: boolean; fallback?: ReactNode; srcSet?: string; sizes?: string; mobileSrc?: string }) {
   const [failed, setFailed] = useState(false)
   const [loading, setLoading] = useState(false)
   const img = useRef<HTMLImageElement>(null)
@@ -34,9 +35,11 @@ export function Media({ src, alt, className = '', eager = false, fallback, srcSe
     el.decode().catch(() => { if (live) setFailed(true) })
     return () => { live = false }
   }, [src, eager])
+  // A separate photo for phones (e.g. an admin-set hero crop): <picture> lets the browser pick before downloading.
+  const wrap = (el: ReactNode) => (mobileSrc ? <picture className="contents"><source media="(max-width: 767px)" srcSet={mobileSrc} />{el}</picture> : el)
   return <div className={'vb-media ' + className}>{!failed && src
-    ? <img ref={img} src={src} srcSet={srcSet} sizes={sizes} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} decoding="async"
-        data-loading={loading || undefined} onLoad={() => setLoading(false)} onError={() => { setLoading(false); setFailed(true) }} />
+    ? wrap(<img ref={img} src={src} srcSet={srcSet} sizes={sizes} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} decoding="async"
+        data-loading={loading || undefined} onLoad={() => setLoading(false)} onError={() => { setLoading(false); setFailed(true) }} />)
     : fallback ?? <div className="vb-photo-fallback" {...(alt ? { role: 'img', 'aria-label': alt } : { 'aria-hidden': true })}><ImageIcon strokeWidth={1.5} aria-hidden="true" /></div>}</div>
 }
 

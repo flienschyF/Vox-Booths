@@ -93,6 +93,35 @@ export async function request(method, path, { body, query, auth = true, retry = 
 
 const safeJson = (t) => { try { return JSON.parse(t) } catch { return null } }
 
+/**
+ * POST multipart form data with upload progress. fetch can't report upload progress, XHR can; otherwise this
+ * follows request(): Bearer token, one silent refresh on 401 (not for STAFF_REAUTH) and ApiError on failure.
+ * onProgress receives 0..1.
+ */
+export function upload(path, form, { onProgress, retry = true } = {}) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', config.apiUrl + path)
+    xhr.withCredentials = true
+    xhr.setRequestHeader('Accept', 'application/json')
+    if (accessToken) xhr.setRequestHeader('Authorization', 'Bearer ' + accessToken)
+    if (onProgress) xhr.upload.onprogress = (e) => { if (e.lengthComputable && e.total) onProgress(e.loaded / e.total) }
+    xhr.onerror = () => reject(new ApiError(0, 'NETWORK_ERROR', 'We could not reach VoxBazaar. Check your connection and try again.'))
+    xhr.onload = async () => {
+      const json = xhr.responseText ? safeJson(xhr.responseText) : null
+      if (xhr.status === 401 && retry && json?.error?.code !== 'STAFF_REAUTH' && await refreshSession()) {
+        upload(path, form, { onProgress, retry: false }).then(resolve, reject); return
+      }
+      if (xhr.status < 200 || xhr.status >= 300 || json?.success === false) {
+        const err = json?.error || {}
+        reject(new ApiError(xhr.status, err.code || 'HTTP_' + xhr.status, err.message || 'Something went wrong. Please try again.', err.details)); return
+      }
+      resolve(json?.data ?? null)
+    }
+    xhr.send(form)
+  })
+}
+
 export const http = {
   get: (p, o) => request('GET', p, o).then((r) => r.data),
   list: (p, o) => request('GET', p, o),

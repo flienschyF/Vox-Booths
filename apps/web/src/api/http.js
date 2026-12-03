@@ -1,6 +1,6 @@
 // Remote implementation of the VoxBazaar API contract (see docs/API_CONTRACT.md).
 // The local adapter in ./local implements exactly the same functions.
-import { http, refreshSession, tokenStore, beginAuthentication, acceptAuthentication, logoutSession } from './client'
+import { http, upload, refreshSession, tokenStore, beginAuthentication, acceptAuthentication, logoutSession } from './client'
 import { prepareImageUpload } from '../lib/prepareImageUpload'
 
 const authenticate = async (path, body) => { const ticket = beginAuthentication(); const data = await http.post(path, body, { auth: false }); acceptAuthentication(data, ticket); return data.user }
@@ -74,6 +74,7 @@ export const httpApi = {
     reviewSeller: (id, body) => http.patch('/api/admin/sellers/' + id, body),
     products: (query) => http.get('/api/admin/products', { query }),
     moderateProduct: (id, body) => http.patch('/api/admin/products/' + id, body),
+    setProductPhotos: (id, images) => http.patch('/api/admin/products/' + id, { images }),
     orders: (query) => http.get('/api/admin/orders', { query }),
     refund: (orderId, body) => http.post(`/api/admin/orders/${orderId}/refunds`, body),
     reports: () => http.get('/api/admin/reports'),
@@ -98,6 +99,7 @@ export const httpApi = {
   },
   media: {
     // Photos are resized and stripped of metadata (GPS) in the browser first: see lib/prepareImageUpload.
-    upload: async (file, options) => { const f = new FormData(); f.append('file', await prepareImageUpload(file, options)); return http.post('/api/media', f) },
+    // options: { maxEdge, onProgress(0..1) }. Progress needs XHR; without onProgress the regular fetch client is used.
+    upload: async (file, { onProgress, ...options } = {}) => { const f = new FormData(); f.append('file', await prepareImageUpload(file, options)); return onProgress ? upload('/api/media', f, { onProgress }) : http.post('/api/media', f) },
   },
 }

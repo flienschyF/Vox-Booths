@@ -8,7 +8,7 @@
 // also be verified against the real backend: see tests/integration.
 import http from 'node:http'
 import { createHash } from 'node:crypto'
-import { handle3b, reset3b, openReports3b } from './admin-data.mjs'
+import { handle3b, reset3b, openReports3b, settings3b } from './admin-data.mjs'
 // Synthetic catalog owned by the tests (regenerate with snapshot-catalog.mjs); the API's seed is never imported here.
 import catalog from './catalog.json' with { type: 'json' }
 
@@ -50,9 +50,30 @@ const productCount = (id) => PRODUCTS.filter((p) => p.shopId === id).length
 const publicShop = (s) => { const { ownerId, verification, ...rest } = s; return { ...rest, stateName: stateName(s.state), verified: true, ratingAvg: null, ratingCount: 0, productCount: productCount(s.id), featured: !!s.featured } }
 const summary = (s) => ({ id: s.id, slug: s.slug, name: s.name, city: s.city, state: s.state, logo: s.logo, brandColor: s.brandColor, founding: s.founding, verified: true, pickup: !!s.shipping.pickup, ratingAvg: null, ratingCount: 0 })
 const fromPrice = (p) => { const base = p.salePriceCents ?? p.priceCents; const o = p.variants?.options || []; return o.some((x) => x.priceCents) ? Math.min(...o.map((x) => x.priceCents ?? base)) : base }
-const listing = (p) => { const s = shopOf(p.shopId); return { ...p, processingDays: p.processingDays || null, ratingAvg: null, ratingCount: 0, fromPriceCents: fromPrice(p), hasPriceRange: !!p.variants?.options?.some((o) => o.priceCents),
+// Listing photos changed in Marketplace Admin (PATCH /api/admin/products/:id { images }); shown everywhere, like the API.
+const IMAGE_EDITS = new Map()
+/** The `file` part of a multipart body, as bytes. */
+const filePart = (buf, contentType) => {
+  const boundary = /boundary=(?:"([^"]+)"|([^;]+))/.exec(contentType); if (!boundary) return null
+  const sep = Buffer.from('--' + (boundary[1] || boundary[2]))
+  for (let at = buf.indexOf(sep); at !== -1;) {
+    const next = buf.indexOf(sep, at + sep.length); if (next === -1) break
+    const part = buf.subarray(at + sep.length + 2, next - 2), headEnd = part.indexOf('\r\n\r\n')
+    if (headEnd !== -1 && /name="file"/.test(part.subarray(0, headEnd).toString())) return part.subarray(headEnd + 4)
+    at = next
+  }
+  return null
+}
+const sniff = (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'image/jpeg' : b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'image/png'
+  : b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP' ? 'image/webp' : null
+const publicHero = ({ previousDesktopImage: _d, previousMobileImage: _m, ...hero }) => hero
+// Files uploaded with POST /api/media, served from /uploads/<name> (the web app proxies /uploads to the API).
+const MEDIA = new Map()
+const listing = (p) => { const s = shopOf(p.shopId); return { ...p, ...(IMAGE_EDITS.has(p.id) ? { images: IMAGE_EDITS.get(p.id) } : {}), processingDays: p.processingDays || null, ratingAvg: null, ratingCount: 0, fromPriceCents: fromPrice(p), hasPriceRange: !!p.variants?.options?.some((o) => o.priceCents),
   freeShipping: s.shipping.flatRateCents === 0 || (s.shipping.freeOverCents != null && fromPrice(p) >= s.shipping.freeOverCents), shop: summary(s) } }
-const cats = () => CATEGORIES.map((c) => ({ ...c, active: true, productCount: PRODUCTS.filter((p) => p.category === c.slug).length }))
+// Category changes from Marketplace Admin (PATCH /api/admin/categories/:slug), shown on the public site like the API.
+const CATEGORY_EDITS = new Map()
+const cats = () => CATEGORIES.map((c) => ({ ...c, active: true, ...(CATEGORY_EDITS.get(c.slug) || {}), productCount: PRODUCTS.filter((p) => p.category === c.slug).length }))
 
 function products(q) {
   let list = PRODUCTS.map(listing)
@@ -131,7 +152,7 @@ export function startFixtureApi({ port = 4000 } = {}) {
   let digestVersions, conflictNext, verificationStatus, verifiedOnSubmit, enrollSeq, mfaEnrollment
   const reset = (s = 'seed') => {
     scenario = s; sellerEdits = null; versions = {}; noVersion = false; lastProductBody = null; orderEdits = {}; shopEdit = null; shippingEdit = null
-    payoutOverride = null; adminShopEdits = {}; adminProductEdits = {}; failNext = []; reset3b(s)
+    payoutOverride = null; adminShopEdits = {}; adminProductEdits = {}; failNext = []; reset3b(s); IMAGE_EDITS.clear(); MEDIA.clear(); CATEGORY_EDITS.clear()
     digestVersions = {}; conflictNext = null; verificationStatus = 'verified'; verifiedOnSubmit = false; enrollSeq = 0; mfaEnrollment = { begun: false, confirmed: false, wrong: 0 }
   }
   // Synthetic stand-in for verification_digest(data): changes whenever the submission changes (changeVerification).
@@ -200,7 +221,8 @@ export function startFixtureApi({ port = 4000 } = {}) {
 
   const handler = async (req, res) => {
     const url = new URL(req.url, 'http://fixture'), q = url.searchParams
-    let raw = ''; for await (const c of req) raw += c
+    const chunks = []; for await (const c of req) chunks.push(c)
+    const rawBuf = Buffer.concat(chunks), raw = rawBuf.toString()
     const body = raw && (req.headers['content-type'] || '').includes('json') ? JSON.parse(raw) : {}
     if (url.pathname.startsWith('/api/')) requests.push({ method: req.method, path: url.pathname, query: Object.fromEntries(q), body: raw ? body : undefined })
     const inject = failNext.find((f) => f.method === req.method && url.pathname.startsWith(f.path))
@@ -274,6 +296,36 @@ export function startFixtureApi({ port = 4000 } = {}) {
       return send(err(503, 'PAYMENTS_NOT_CONFIGURED', 'Payments are not configured.'))
     }
 
+    // ---- Categories (admin.ts, categories:manage = Super Admin): name, image (uploads only), active ----
+    const cm = path.match(/^\/api\/admin\/categories\/([^/]+)$/)
+    if (cm && req.method === 'PATCH') {
+      if (!user) return send(err(401, 'UNAUTHENTICATED', 'Please sign in to continue.'))
+      if (user.staffRole !== 'super_admin') return send(err(403, 'FORBIDDEN', 'You do not have permission for this action.'))
+      const c = cats().find((x) => x.slug === cm[1]); if (!c) return send(err(404, 'NOT_FOUND', 'Category not found'))
+      const image = body.image === undefined ? c.image : String(body.image).trim()
+      if (image && image !== c.image && !/^\/uploads\/[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(image)) return send(invalid([{ field: 'image', message: 'Upload the photo to VoxBazaar; links to other sites can’t be used' }]))
+      CATEGORY_EDITS.set(c.slug, { ...(CATEGORY_EDITS.get(c.slug) || {}), image, ...(body.name !== undefined ? { name: String(body.name).trim() || c.name } : {}), ...(body.active !== undefined ? { active: !!body.active } : {}) })
+      const n = cats().find((x) => x.slug === c.slug)
+      return send(ok({ slug: n.slug, name: n.name, image: n.image, position: CATEGORIES.findIndex((x) => x.slug === n.slug), active: n.active }))
+    }
+
+    // ---- Media (routes/misc.ts): type from the file's first bytes, 10 MB images; served at /uploads/<name> ----
+    if (path === '/api/media' && req.method === 'POST') {
+      if (!user) return send(err(401, 'UNAUTHENTICATED', 'Please sign in to continue.'))
+      if (user.role === 'buyer') return send(err(403, 'FORBIDDEN', 'Only sellers and staff can upload media.'))
+      const file = filePart(rawBuf, req.headers['content-type'] || '')
+      const type = file && sniff(file)
+      if (!type || file.length > 10 * 1024 * 1024) return send(invalid([{ field: 'file', message: 'Use a JPG, PNG or WebP image under 10 MB, or an MP4/WebM video under 100 MB' }]))
+      const name = `${user.shopId || 'staff'}_m_${String(MEDIA.size + 1).padStart(16, '0')}.${{ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[type]}`
+      MEDIA.set(name, { type, bytes: file })
+      return send(ok({ url: '/uploads/' + name }))
+    }
+    if (path.startsWith('/uploads/') && req.method === 'GET') {
+      const m = MEDIA.get(path.slice('/uploads/'.length))
+      if (!m) return send(err(404, 'NOT_FOUND', 'File not found'))
+      res.writeHead(200, { 'Content-Type': m.type, 'X-Content-Type-Options': 'nosniff' }); res.end(m.bytes); return
+    }
+
     // ---- Marketplace Admin data (orders, refunds, reports, reviews, audit, settings) ----
     const h3 = handle3b(req.method, url, raw, user?.email || 'anonymous'); if (h3) return send(h3)
     const am = path.match(/^\/api\/admin\/(sellers|products)\/([^/]+)$/)
@@ -296,7 +348,15 @@ export function startFixtureApi({ port = 4000 } = {}) {
       }
       if (body.status && !['published', 'removed'].includes(body.status)) return send(invalid([{ field: 'status', message: 'Invalid status' }]))
       if (body.status === 'removed' && !String(body.reason || '').trim()) return send(invalid([{ field: 'reason', message: 'Give a reason the seller will see' }]))
-      adminProductEdits[am[2]] = { status: body.status, moderationReason: String(body.reason || '') }
+      if (body.images !== undefined) {
+        // Same rules as the API: uploads or the listing's own photos, at most 8, duplicates dropped, may be empty.
+        if (!['super_admin', 'moderator'].includes(user?.staffRole)) return send(err(403, 'FORBIDDEN', 'You do not have permission for this action.'))
+        const own = listing(PRODUCTS.find((x) => x.id === am[2]) || { images: [] }).images || []
+        const next = Array.isArray(body.images) ? [...new Set(body.images.map((u) => String(u).trim()).filter(Boolean))] : null
+        if (!next || next.length > 8 || !next.every((u) => own.includes(u) || /^\/uploads\/[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(u))) return send(invalid([{ field: 'images', message: 'Upload the photos to VoxBazaar; links to other sites can’t be used' }]))
+        IMAGE_EDITS.set(am[2], next)
+      }
+      if (body.status) adminProductEdits[am[2]] = { status: body.status, moderationReason: String(body.reason || '') }
       return send(ok(adminProducts().find((p) => p.id === am[2]) || {}))
     }
 
@@ -426,7 +486,7 @@ export function startFixtureApi({ port = 4000 } = {}) {
     if (key === 'GET /api/products') return send(products(q))
     const routes = {
       'GET /api/categories': () => cats(),
-      'GET /api/home': () => ({ banner: { enabled: false, title: '', body: '', linkText: '', linkUrl: '' }, featuredShops: SHOPS.filter((s) => s.founding).map(publicShop), featuredProducts: [], states: US_STATES }),
+      'GET /api/home': () => ({ banner: { enabled: false, title: '', body: '', linkText: '', linkUrl: '' }, hero: publicHero(settings3b().homeHero), tiles: settings3b().homeTiles, featuredShops: SHOPS.filter((s) => s.founding).map(publicShop), featuredProducts: [], states: US_STATES }),
       'GET /api/shops': () => SHOPS.filter((s) => !q.get('state') || s.state === q.get('state')).map(publicShop),
       'POST /api/checkout/quote': () => quote(body),
       'GET /api/messages/threads': () => [],

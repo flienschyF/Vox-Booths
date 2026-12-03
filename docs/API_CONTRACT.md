@@ -91,7 +91,7 @@ Order is marked paid by the **Stripe webhook** (`payment_intent.succeeded`), not
 | GET | `/api/admin/sellers?status=` | includes owner, verification detail, payout status |
 | PATCH | `/api/admin/sellers/:id` | `{ status: approved\|rejected\|suspended\|pending, reason }` (reason required to reject/suspend) |
 | GET | `/api/admin/products?status=` | |
-| PATCH | `/api/admin/products/:id` | `{ status: published\|removed, reason }` |
+| PATCH | `/api/admin/products/:id` | `{ status: published\|removed, reason }` and/or `{ images: string[] }` (products:moderate; VoxBazaar uploads or the listing's own photos, ≤ 8, may be empty; audited, seller emailed) |
 | GET | `/api/admin/orders` | |
 | POST | `/api/admin/orders/:id/refunds` | `{ vendorOrderId, amountCents, reason }` (≤ refundable amount; Stripe refund) |
 | GET | `/api/admin/reports` · PATCH `/api/admin/reports/:id` | `{ status: resolved\|dismissed, note }` |
@@ -111,7 +111,7 @@ Order is marked paid by the **Stripe webhook** (`payment_intent.succeeded`), not
 | --- | --- | --- |
 | POST | `/api/auth/login`, `/register`, `/refresh`, `/logout` | Send `{ client: 'mobile' }` (and `refreshToken` for refresh/logout) to receive/use the refresh token in the body instead of a cookie |
 | POST | `/api/auth/password-reset/confirm` | `{ token, password }` (token from the email, 1 hour) |
-| GET | `/api/home` | `{ banner, featuredShops, featuredProducts, states }` managed in Admin → Settings |
+| GET | `/api/home` | `{ banner, hero, tiles, featuredShops, featuredProducts, states }`. `hero` = `{ desktopImage, mobileImage, imageAlt, focalX, focalY, title, subtitle, ctaText, ctaUrl }`, `tiles` = `{ personalizedGiftsImage }`; empty strings mean the web app's built-in defaults. Managed in Admin → Home page and Settings |
 | GET | `/api/products/:slug`, `/api/shops/:slug` | now also return `reviews`; products and shop summaries carry `ratingAvg`, `ratingCount`, `verified` |
 | POST | `/api/reviews` | `{ vendorOrderId, productId, rating 1–5, body, key? }` verified purchase only, after delivered/picked up, once per item |
 | GET | `/api/seller/reviews` · POST `/api/seller/reviews/:id/reply` | one public reply per review |
@@ -119,9 +119,9 @@ Order is marked paid by the **Stripe webhook** (`payment_intent.succeeded`), not
 | GET/PATCH | `/api/admin/reviews[/:id]` | `{ status: published\|removed }` |
 | GET/PATCH | `/api/admin/users[/:id]` | `?q=&role=` · `{ status: active\|disabled, staffRole?: super_admin\|support\|moderator\|null }` |
 | POST | `/api/admin/staff` | `{ email, fullName, staffRole, password }` add or promote staff |
-| GET/POST/PATCH | `/api/admin/categories[/:slug]` | `{ name, image, position, active }` (food categories rejected) |
+| GET/POST/PATCH | `/api/admin/categories[/:slug]` | `{ name, image, position, active }` (food categories rejected; `image` must be empty, a VoxBazaar upload or the current value) |
 | GET | `/api/admin/finance?from=&to=` | GMV, fees, payable/pending payouts, refunds, by shop, by month |
-| GET/PUT | `/api/admin/settings` | `{ platformFeeRate, foundingQuota, homeBanner, featuredShopIds, featuredProductIds, fallbackTaxRates }` |
+| GET/PUT | `/api/admin/settings` | `{ platformFeeRate, foundingQuota, homeBanner, homeHero, homeTiles, featuredShopIds, featuredProductIds, fallbackTaxRates }`. `homeHero` photos must be uploads, a phone photo needs a wide one and alt text, `ctaUrl` a same-site path; the server keeps `previousDesktopImage`/`previousMobileImage` for restore |
 | POST | `/api/webhooks/stripe` | Stripe events (signature verified) |
 
 Order responses include `vendorOrders[].reviewedProductIds`. `POST /api/orders` returns `{ order, accessKey, payment: { mode: 'stripe', clientSecret } | { mode: 'none' } }`; guests open `/orders/:id?key=<accessKey>`.

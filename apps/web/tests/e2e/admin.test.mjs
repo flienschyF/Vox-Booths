@@ -15,7 +15,7 @@ const lastBody = (method, path) => api.requests((r) => r.method === method && r.
 
 // From the shared permission matrix (packages/shared PERMISSIONS) and the sidebar's per-item permissions.
 const SECTIONS = {
-  admin: ['Overview', 'Sellers & verification', 'Listings', 'Reports & reviews', 'Categories', 'Orders & refunds', 'Finance', 'Users & staff', 'Settings', 'Audit log'],
+  admin: ['Overview', 'Home page', 'Sellers & verification', 'Listings', 'Reports & reviews', 'Categories', 'Orders & refunds', 'Finance', 'Users & staff', 'Settings', 'Audit log'],
   moderator: ['Overview', 'Sellers & verification', 'Listings', 'Reports & reviews'],
   support: ['Overview', 'Sellers & verification', 'Orders & refunds', 'Users & staff'],
 }
@@ -32,7 +32,8 @@ describe('marketplace admin (mock-backed)', { skip: suite.skip }, () => {
 
   test('pages outside a role explain it and call none of that page’s endpoints', async () => {
     const cases = [['moderator', '/admin/orders', '/api/admin/orders'], ['moderator', '/admin/settings', '/api/admin/settings'], ['moderator', '/admin/audit', '/api/admin/audit'],
-      ['support', '/admin/reports', '/api/admin/reports'], ['support', '/admin/settings', '/api/admin/settings'], ['support', '/admin/audit', '/api/admin/audit']]
+      ['support', '/admin/reports', '/api/admin/reports'], ['support', '/admin/settings', '/api/admin/settings'], ['support', '/admin/audit', '/api/admin/audit'],
+      ['moderator', '/admin/home', '/api/admin/settings'], ['support', '/admin/home', '/api/admin/settings']]
     for (const [role, path, endpoint] of cases) {
       api.clearRequests()
       const { page } = await asRole(role, path)

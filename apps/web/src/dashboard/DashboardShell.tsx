@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { BadgeCheck, ClipboardCheck, CreditCard, DollarSign, ExternalLink, Flag, FolderKanban, LayoutDashboard, ListChecks, LogOut, Menu, MessageCircle, Package, ScrollText, ShieldCheck, SlidersHorizontal, Star, Store, Tags, Truck, UserRound, UserRoundCheck, Users, X } from 'lucide-react'
+import { BadgeCheck, ClipboardCheck, CreditCard, DollarSign, ExternalLink, Flag, FolderKanban, LayoutDashboard, PanelsTopLeft, ListChecks, LogOut, Menu, MessageCircle, Package, ScrollText, ShieldCheck, SlidersHorizontal, Star, Store, Tags, Truck, UserRound, UserRoundCheck, Users, X } from 'lucide-react'
 import { can, STAFF_ROLE_LABEL } from '@voxbazaar/shared'
 import { useSession } from '../state/session'
 import { href, navigate } from '../lib/router'
@@ -29,6 +29,7 @@ const sellerNavigation: NavGroup[] = [
 ]
 export const adminNavigation: NavItem[] = [
   { label: 'Overview', url: '/admin', icon: LayoutDashboard, perm: 'stats:read' },
+  { label: 'Home page', url: '/admin/home', icon: PanelsTopLeft, perm: 'settings:manage' },
   { label: 'Sellers & verification', url: '/admin/sellers', icon: UserRoundCheck, perm: 'sellers:read' },
   { label: 'Orders & refunds', url: '/admin/orders', icon: ClipboardCheck, perm: 'orders:read' },
   { label: 'Listings', url: '/admin/products', icon: Package, perm: 'products:moderate' },
@@ -42,7 +43,7 @@ export const adminNavigation: NavItem[] = [
 
 // Admin sidebar groups; each item still needs its own permission, and empty groups are hidden.
 const ADMIN_GROUPS: [string, string[]][] = [
-  ['Marketplace', ['/admin']],
+  ['Marketplace', ['/admin', '/admin/home']],
   ['Sellers & catalog', ['/admin/sellers', '/admin/products', '/admin/reports', '/admin/categories']],
   ['Orders & money', ['/admin/orders', '/admin/finance']],
   ['Administration', ['/admin/users', '/admin/settings', '/admin/audit']],

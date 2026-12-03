@@ -59,11 +59,15 @@ function build(busy) {
   ]
   const audit = !busy ? [] : Array.from({ length: 140 }, (_, i) => { const [actor, action] = T[i % T.length]; return { id: String(1000 - i), at: ago(1 + i * 6.5), actor, action } })
   const settings = { platformFeeRate: 0.05, foundingQuota: 100, homeBanner: busy ? { enabled: true, title: 'Holiday Market is open', body: 'Gifts from makers near you', linkText: 'Shop gifts', linkUrl: '/products?tags=personalized' } : { enabled: false, title: '', body: '', linkText: '', linkUrl: '' },
-    featuredShopIds: [], featuredProductIds: busy ? ['prd_003', 'prd_014', 'prd_011'] : [], fallbackTaxRates: { VA: 0.06, NC: 0.07 } }
+    featuredShopIds: [], featuredProductIds: busy ? ['prd_003', 'prd_014', 'prd_011'] : [], fallbackTaxRates: { VA: 0.06, NC: 0.07 },
+    homeHero: { desktopImage: '', mobileImage: '', imageAlt: '', focalX: 85, focalY: 50, title: '', subtitle: '', ctaText: '', ctaUrl: '', previousDesktopImage: '', previousMobileImage: '' },
+    homeTiles: { personalizedGiftsImage: '' } }
   return { orders, reports, reviews, audit, settings }
 }
 
 export const reset3b = (scenario) => { state = build(scenario === 'busy') }
+/** Settings the public routes read (GET /api/home: hero and tiles). */
+export const settings3b = () => state.settings
 export const openReports3b = () => state?.reports.filter((r) => r.status === 'open').length ?? 0
 const v422 = (field, message) => [422, { error: { code: 'VALIDATION_ERROR', message: 'Please check the highlighted fields.', details: [{ field, message }] } }]
 const log = (actor, action) => state.audit.unshift({ id: String(Number(state.audit[0]?.id || 1000) + 1), at: new Date().toISOString(), actor, action })
@@ -110,6 +114,19 @@ export function handle3b(method, url, raw, actor) {
     const details = []
     if (b.platformFeeRate !== undefined && !(typeof b.platformFeeRate === 'number' && b.platformFeeRate >= 0 && b.platformFeeRate <= 0.3)) details.push({ field: 'platformFeeRate', message: 'Fee must be between 0% and 30%' })
     if (b.foundingQuota !== undefined && !(Number.isInteger(b.foundingQuota) && b.foundingQuota >= 0)) details.push({ field: 'foundingQuota', message: 'Enter a whole number' })
+    // Home content: same rules as the API's home-content.ts (uploads only, same-site CTA, alt text, previous photo kept).
+    const own = (u, known) => !u || known.includes(u) || /^\/uploads\/[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(u)
+    if (b.homeHero !== undefined) {
+      const cur = state.settings.homeHero, h = { ...cur, ...b.homeHero }, known = [cur.desktopImage, cur.mobileImage, cur.previousDesktopImage, cur.previousMobileImage].filter(Boolean)
+      for (const k of ['desktopImage', 'mobileImage']) if (!own(h[k], known)) details.push({ field: k, message: 'Upload the photo to VoxBazaar; links to other sites can’t be used' })
+      if (h.mobileImage && !h.desktopImage) details.push({ field: 'desktopImage', message: 'Add the photo for wide screens first; the phone photo only replaces it on small screens' })
+      if (h.desktopImage && !String(h.imageAlt || '').trim()) details.push({ field: 'imageAlt', message: 'Describe the photo for people who can’t see it' })
+      if (h.ctaUrl && !/^\/(?!\/)/.test(h.ctaUrl)) details.push({ field: 'ctaUrl', message: 'Use a VoxBazaar path that starts with /, like /products' })
+      if (!h.ctaText !== !h.ctaUrl) details.push({ field: h.ctaText ? 'ctaUrl' : 'ctaText', message: 'Give the button both a text and a link, or leave both empty' })
+      b.homeHero = { ...h, previousDesktopImage: h.desktopImage !== cur.desktopImage && cur.desktopImage ? cur.desktopImage : cur.previousDesktopImage,
+        previousMobileImage: h.mobileImage !== cur.mobileImage && cur.mobileImage ? cur.mobileImage : cur.previousMobileImage }
+    }
+    if (b.homeTiles !== undefined && !own(b.homeTiles?.personalizedGiftsImage, [state.settings.homeTiles.personalizedGiftsImage])) details.push({ field: 'personalizedGiftsImage', message: 'Upload the photo to VoxBazaar; links to other sites can’t be used' })
     if (details.length) return [422, { error: { code: 'VALIDATION_ERROR', message: 'Please check the highlighted fields.', details } }]
     for (const k of Object.keys(state.settings)) if (b[k] !== undefined) state.settings[k] = b[k]
     state.lastSettingsBody = b

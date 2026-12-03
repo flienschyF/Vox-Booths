@@ -1,5 +1,5 @@
 'use client'
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowRight, BadgeCheck, MapPin, PenLine, Search, ShieldCheck, Store, Truck } from 'lucide-react'
 import { US_STATES } from '@voxbazaar/shared'
 import { api } from '../api'
@@ -9,6 +9,7 @@ import { NoLocalMakers } from './Shop'
 import { Media, ProductCard, ProductGrid, ShopCard } from '../components/Cards'
 import { SectionHeading } from '../components/Layout'
 import { href, navigate } from '../lib/router'
+import { resolveHero } from '../lib/homeDefaults'
 
 // The hero photo is 2:1 and is cropped (object-fit: cover) into a taller frame: 4:3 on phones, 16:9 on
 // tablets, 5:4 beside the copy from lg. Its height decides how many pixels are needed, so `sizes` gives
@@ -35,13 +36,15 @@ function ShopRow({ shops }: { shops: any[] }) {
   </ul>
 }
 
-export function Home() {
+/** `initialHome`: GET /api/home as fetched on the server, so the hero (set in Marketplace Admin › Home page) is in the first HTML. */
+export function Home({ initialHome }: { initialHome?: any }) {
   const [q, setQ] = useState('')
   const [state, setState] = useState('VA')
   const categories = useResource<any[]>(() => api.catalog.categories(), [])
   const fresh = useResource<{ items: any[] }>(() => api.catalog.products({ sort: 'newest', limit: 8 }), [])
   const personal = useResource<{ items: any[] }>(() => api.catalog.products({ tags: 'personalized', sort: 'newest', limit: 4 }), [])
-  const home = useResource<any>(() => api.catalog.home(), [])
+  const home = useResource<any>(() => api.catalog.home(), [], { initial: initialHome })
+  const hero = resolveHero(home.data?.hero)
   const banner = home.data?.banner
   const local = useResource<any[]>(() => api.catalog.shops({ state }), [state])
   const featured: any[] = home.data?.featuredProducts || []
@@ -52,12 +55,12 @@ export function Home() {
   return <>
     {banner?.enabled && banner.title && <div className="vb-home-banner"><div className="vb-container"><b>{banner.title}</b>{banner.body && <span>{banner.body}</span>}{banner.linkUrl && <a href={banner.linkUrl}>{banner.linkText || 'Learn more'} <ArrowRight size={15} /></a>}</div></div>}
 
-    {/* Hero: Capt's wording, unchanged. */}
+    {/* Hero: Capt's wording by default; Marketplace Admin › Home page can replace the photo, text and button. */}
     <section className="vb-shell grid items-center gap-8 pb-6 pt-8 md:pt-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14 lg:pb-10 lg:pt-14">
       <div className="min-w-0">
         <p className="m-0 mb-4 text-[11px] font-bold uppercase tracking-[.14em] text-vb-blue">Independent makers across the U.S.</p>
-        <h1 className="m-0 font-display text-[38px] font-semibold leading-[1.08] tracking-[-.025em] text-ink [text-wrap:balance] sm:text-[46px] lg:text-[60px]">Discover something <span className="font-medium text-vb-blue">made different.</span></h1>
-        <p className="m-0 mt-4 max-w-[34rem] text-[16px] leading-relaxed text-muted md:text-[17px]">Shop unique handmade products and support independent makers and small businesses. Every shop is run by the person who makes the goods.</p>
+        <h1 className="m-0 font-display text-[38px] font-semibold leading-[1.08] tracking-[-.025em] text-ink [text-wrap:balance] sm:text-[46px] lg:text-[60px]">{hero.title || <>Discover something <span className="font-medium text-vb-blue">made different.</span></>}</h1>
+        <p className="m-0 mt-4 max-w-[34rem] text-[16px] leading-relaxed text-muted md:text-[17px]">{hero.subtitle}</p>
         <form role="search" onSubmit={(e) => { e.preventDefault(); navigate('/products?q=' + encodeURIComponent(q.trim())) }}
           className="mt-6 flex h-14 max-w-[36rem] items-center gap-2 rounded-2xl border border-outline bg-white pl-4 pr-1.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue md:h-16">
           <Search size={20} aria-hidden="true" className="shrink-0 text-muted" />
@@ -66,14 +69,13 @@ export function Home() {
           <button className="vbx-btn min-h-11 px-4 md:min-h-12 md:px-5" type="submit">Search</button>
         </form>
         <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-          <a href={href('/products')} className="vbx-btn">Shop Products <ArrowRight size={18} aria-hidden="true" /></a>
+          <a href={href(hero.ctaUrl)} className="vbx-btn">{hero.ctaText} <ArrowRight size={18} aria-hidden="true" /></a>
           <a href={href('/sell')} className="inline-flex min-h-12 items-center gap-2 text-[15px] font-semibold text-vb-link no-underline hover:underline">Open Your Shop <ArrowRight size={18} aria-hidden="true" /></a>
         </div>
       </div>
-      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-photo md:aspect-[16/9] lg:aspect-[5/4]">
-        <Media eager src="/images/visitor-hero-artisan.webp"
-          srcSet="/images/visitor-hero-artisan-900.webp 900w, /images/visitor-hero-artisan-1400.webp 1400w, /images/visitor-hero-artisan.webp 1774w"
-          sizes={HERO_SIZES} alt="Artisan in her studio with handmade ceramics, candles and wrapped gifts" className="size-full [&_img]:object-[85%_50%]" />
+      <div style={{ '--vb-focus': hero.objectPosition } as CSSProperties} className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-photo md:aspect-[16/9] lg:aspect-[5/4]">
+        <Media eager src={hero.image} srcSet={hero.srcSet} sizes={hero.srcSet ? HERO_SIZES : undefined} mobileSrc={hero.mobileImage || undefined}
+          alt={hero.imageAlt} className="size-full [&_img]:[object-position:var(--vb-focus)]" />
         <div className="absolute bottom-3 left-3 max-w-[16rem] rounded-xl bg-white/95 px-4 py-3 shadow-[0_3px_18px_rgba(0,0,0,.12)]">
           <span className="block text-[10px] font-bold tracking-[.12em] text-vb-link">MEET THE MAKERS</span>
           <b className="mt-1 block text-sm text-ink">Every maker has a story.</b>
@@ -103,7 +105,7 @@ export function Home() {
         </li>)}
         <li className="w-[40%] shrink-0 snap-start sm:w-[28%] md:w-auto">
           <a className="group block no-underline" href={href('/products?tags=personalized')}>
-            <div className="aspect-[4/3] overflow-hidden rounded-xl bg-photo"><Media src={null} alt="" className="size-full transition-transform duration-(--vb-duration-slow) ease-vb group-hover:scale-[1.03] motion-reduce:transition-none" /></div>
+            <div className="aspect-[4/3] overflow-hidden rounded-xl bg-photo"><Media src={home.data?.tiles?.personalizedGiftsImage || null} alt="" className="size-full transition-transform duration-(--vb-duration-slow) ease-vb group-hover:scale-[1.03] motion-reduce:transition-none" /></div>
             <b className="mt-2.5 block text-[14px] font-semibold text-ink group-hover:text-vb-link group-hover:underline">Personalized Gifts</b>
             <small className="block text-xs text-muted">Names, initials and dates</small>
           </a>
