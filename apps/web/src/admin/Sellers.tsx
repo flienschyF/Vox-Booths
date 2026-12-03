@@ -14,6 +14,7 @@ import { formatDate } from '../lib/format'
 import { href, useRoute } from '../lib/router'
 import { PageHeader, Panel, StatusPill, inputClass, payoutStatusLabel } from '../seller/ui'
 import { ConfirmDialog, SidePanel } from './ui'
+import { ShopImagesPanel } from './ImageEditors'
 
 const TABS: [string, string][] = [['pending', 'Awaiting review'], ['approved', 'Approved'], ['suspended', 'Suspended'], ['rejected', 'Rejected'], ['all', 'All']]
 const SHOP_LABEL: Record<string, string> = { approved: 'Approved', pending: 'Awaiting review', suspended: 'Suspended', rejected: 'Rejected' }
@@ -96,6 +97,7 @@ export function AdminSellers() {
 
 function SellerPanel({ shop: s, canReview, onClose, onDone, onStale }: { shop: any; canReview: boolean; onClose: () => void; onDone: (msg: string) => void; onStale: (msg: string) => void }) {
   const [action, setAction] = useState<Action | null>(null)
+  const [editImages, setEditImages] = useState(false)
   const v = s.verificationDetail || {}
   const verified = ['verified', 'submitted'].includes(v.status)
   const row = (label: string, value: ReactNode) => <div className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-3 py-2 text-sm"><dt className="text-muted">{label}</dt><dd className="m-0 break-words text-ink">{value || '—'}</dd></div>
@@ -123,6 +125,13 @@ function SellerPanel({ shop: s, canReview, onClose, onDone, onStale }: { shop: a
           {row('Payouts', payoutStatusLabel(s.payoutStatus))}
         </dl>
       </section>
+      <section aria-labelledby="sp-images"><div className="flex min-h-11 items-center justify-between gap-2"><h3 id="sp-images" className="m-0 font-sans text-xs font-bold uppercase tracking-[.08em] text-muted">Booth images</h3>
+        {canReview && <button type="button" className="vbx-btn-outline min-h-10" onClick={() => setEditImages(true)}>Change images</button>}</div>
+        <div className="mt-1 flex items-center gap-3">
+          <Media className="size-14 shrink-0 overflow-hidden rounded-lg bg-photo" src={s.logo || null} alt={`${s.name} logo`} />
+          <Media className="aspect-[3/1] min-w-0 flex-1 overflow-hidden rounded-lg bg-photo" src={s.cover || null} alt={`${s.name} cover`} />
+        </div>
+      </section>
       <section aria-labelledby="sp-owner"><h3 id="sp-owner" className="m-0 font-sans text-xs font-bold uppercase tracking-[.08em] text-muted">Account owner</h3>
         <dl className="m-0 mt-1 divide-y divide-line">{row('Name', s.owner?.fullName)}{row('Email', s.owner?.email)}</dl>
       </section>
@@ -138,6 +147,7 @@ function SellerPanel({ shop: s, canReview, onClose, onDone, onStale }: { shop: a
         <p className="m-0 mt-2 text-xs leading-relaxed text-muted">Collected for the INFORM Consumers Act. Street addresses aren’t shown here.</p>
       </section>
     </div>
+    {editImages && <ShopImagesPanel shop={s} onClose={() => setEditImages(false)} onSaved={(msg) => { setEditImages(false); onDone(msg) }} />}
     {action && <ActionDialog action={action} verified={verified} onClose={() => setAction(null)} onDone={onDone}
       onStale={(msg) => { setAction(null); onStale(msg) }} />}
   </SidePanel>
