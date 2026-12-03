@@ -1,7 +1,7 @@
 'use client'
 import { useState, type ReactNode } from 'react'
 import { ArrowRight, BadgeCheck, MapPin, PenLine, Search, ShieldCheck, Store, Truck } from 'lucide-react'
-import { US_STATES } from '@voxbazaar/shared'
+import { US_STATES, siteImage, type SiteImage } from '@voxbazaar/shared'
 import { api } from '../api'
 import { useResource } from '../lib/useResource'
 import { ErrorState } from '../components/ui'
@@ -35,7 +35,7 @@ function ShopRow({ shops }: { shops: any[] }) {
   </ul>
 }
 
-export function Home() {
+export function Home({ initialImages = null }: { initialImages?: Record<string, SiteImage> | null } = {}) {
   const [q, setQ] = useState('')
   const [state, setState] = useState('VA')
   const categories = useResource<any[]>(() => api.catalog.categories(), [])
@@ -45,6 +45,9 @@ export function Home() {
   const banner = home.data?.banner
   const local = useResource<any[]>(() => api.catalog.shops({ state }), [state])
   const featured: any[] = home.data?.featuredProducts || []
+  // Photos managed in Marketplace Admin › Site images. The server-rendered copy is used until /api/home answers.
+  const images: Record<string, SiteImage> | null = home.data?.images ?? initialImages
+  const hero = siteImage(images, 'home.hero'), personalized = siteImage(images, 'home.personalizedGifts'), invite = siteImage(images, 'home.sellerInvite')
   // If the catalog can't load, show one error card (with Try again) instead of skeletons that never finish.
   const loadError = categories.error || home.error || (fresh.error && !featured.length ? fresh.error : null)
   const retryFailed = () => { for (const r of [categories, fresh, personal, home]) if (r.error) r.reload() }
@@ -71,9 +74,7 @@ export function Home() {
         </div>
       </div>
       <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-photo md:aspect-[16/9] lg:aspect-[5/4]">
-        <Media eager src="/images/visitor-hero-artisan.webp"
-          srcSet="/images/visitor-hero-artisan-900.webp 900w, /images/visitor-hero-artisan-1400.webp 1400w, /images/visitor-hero-artisan.webp 1774w"
-          sizes={HERO_SIZES} alt="Artisan in her studio with handmade ceramics, candles and wrapped gifts" className="size-full [&_img]:object-[85%_50%]" />
+        <Media eager src={hero.src} srcSet={hero.srcSet} sizes={HERO_SIZES} alt={hero.alt} className="size-full [&_img]:object-[85%_50%]" />
         <div className="absolute bottom-3 left-3 max-w-[16rem] rounded-xl bg-white/95 px-4 py-3 shadow-[0_3px_18px_rgba(0,0,0,.12)]">
           <span className="block text-[10px] font-bold tracking-[.12em] text-vb-link">MEET THE MAKERS</span>
           <b className="mt-1 block text-sm text-ink">Every maker has a story.</b>
@@ -103,7 +104,7 @@ export function Home() {
         </li>)}
         <li className="w-[40%] shrink-0 snap-start sm:w-[28%] md:w-auto">
           <a className="group block no-underline" href={href('/products?tags=personalized')}>
-            <div className="aspect-[4/3] overflow-hidden rounded-xl bg-photo"><Media src={null} alt="" className="size-full transition-transform duration-(--vb-duration-slow) ease-vb group-hover:scale-[1.03] motion-reduce:transition-none" /></div>
+            <div className="aspect-[4/3] overflow-hidden rounded-xl bg-photo"><Media src={personalized.src} alt={personalized.alt} className="size-full transition-transform duration-(--vb-duration-slow) ease-vb group-hover:scale-[1.03] motion-reduce:transition-none" /></div>
             <b className="mt-2.5 block text-[14px] font-semibold text-ink group-hover:text-vb-link group-hover:underline">Personalized Gifts</b>
             <small className="block text-xs text-muted">Names, initials and dates</small>
           </a>
@@ -164,10 +165,12 @@ export function Home() {
           </ul>
           <a href={href('/sell')} className="vbx-btn mt-6 border-white bg-white text-[#0F2C5E] hover:border-[#E8F0FF] hover:bg-[#E8F0FF]">Start Selling Today <ArrowRight size={17} aria-hidden="true" /></a>
         </div>
-        <div className="hidden rounded-2xl border border-white/15 bg-white/5 p-6 text-center md:block">
-          <Store size={52} strokeWidth={1.2} aria-hidden="true" className="mx-auto text-[#A9C6FF]" />
-          <p className="m-0 mt-3 font-display text-[22px] leading-snug text-white">Your Business. Your Booth.<br />Your Marketplace.</p>
-        </div>
+        {invite.src
+          ? <div className="hidden aspect-[4/3] overflow-hidden rounded-2xl bg-white/5 md:block"><Media src={invite.src} alt={invite.alt} className="size-full" /></div>
+          : <div className="hidden rounded-2xl border border-white/15 bg-white/5 p-6 text-center md:block">
+            <Store size={52} strokeWidth={1.2} aria-hidden="true" className="mx-auto text-[#A9C6FF]" />
+            <p className="m-0 mt-3 font-display text-[22px] leading-snug text-white">Your Business. Your Booth.<br />Your Marketplace.</p>
+          </div>}
       </div>
     </Section>
   </>
