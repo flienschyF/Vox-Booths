@@ -22,6 +22,8 @@ export interface Ctx {
   setCookie: string[]
   /** Set when the response carries a one-time credential: answered with `Cache-Control: no-store`. */
   noStore?: boolean
+  /** Optional Cache-Control for a successful response (for example content that Marketplace Admin can change). */
+  cacheControl?: string
 }
 type Handler = (ctx: Ctx) => Promise<unknown> | unknown
 interface Route { method: string; parts: string[]; handler: Handler }

@@ -127,6 +127,25 @@ Order is marked paid by the **Stripe webhook** (`payment_intent.succeeded`), not
 Order responses include `vendorOrders[].reviewedProductIds`. `POST /api/orders` returns `{ order, accessKey, payment: { mode: 'stripe', clientSecret } | { mode: 'none' } }`; guests open `/orders/:id?key=<accessKey>`.
 
 
+## Admin image management (additive)
+
+Marketplace Admin replaces website images without code changes (Marketplace Admin › Site images, and the photo controls
+on Categories, Listings and Sellers & verification). Files go through `POST /api/media`; these routes save the references.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| POST | `/api/media` | Now also returns `type`, `bytes` and, for images, `width`/`height` read from the file header (additive). |
+| GET | `/api/admin/site-images` | `settings:manage`. Every slot from `packages/shared/src/site-images.ts` with its `image` (or `null` = built-in default). |
+| PUT | `/api/admin/site-images/:key` | `settings:manage`. `{ url, width, height, alt, variants: [{ url, width }] }`; own uploads only, `width ≥ minWidth`, `alt` required where the default has one. Stored in `settings.siteImages`. |
+| DELETE | `/api/admin/site-images/:key` | `settings:manage`. Back to the built-in default. The file is kept. |
+| PUT | `/api/admin/products/:id/images` | `products:moderate`. `{ images: string[1..8], updatedAt }`; 409 `CONFLICT` if the seller changed the listing since. |
+| PUT | `/api/admin/shops/:id/images` | `sellers:review`. `{ logo?, cover? }`; `''` clears one. |
+| PATCH | `/api/admin/categories/:slug` | `image` is now validated: an own upload, `''`, or the current value. |
+| GET | `/api/home` | Adds `images: { [slotKey]: SiteImage }` (replaced slots only). `/api/home` and `/api/categories` send `Cache-Control: no-cache`. |
+
+Uploaded files are never deleted or overwritten: each upload has its own name and is served `immutable`, so a replaced
+image can never be shown from a stale browser or CDN cache, and old references (orders, cached pages) keep working.
+
 ## P0 authorization and privacy rules
 
 Paths, request fields, response DTOs, and success/error envelopes remain unchanged.
