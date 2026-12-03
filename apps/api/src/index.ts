@@ -7,13 +7,14 @@ import { orderRoutes } from './routes/orders'
 import { sellerRoutes } from './routes/seller'
 import { adminRoutes } from './routes/admin'
 import { miscRoutes } from './routes/misc'
+import { siteImageRoutes } from './routes/site-images'
 import { logUnhandledError } from './lib/error-log'
 import { clientIp } from './lib/client-ip'
 import { sharedDatabaseError } from './lib/database-errors'
 import { listenPlan, startApi } from './lib/listen'
 
 export const router = new Router()
-for (const register of [authRoutes, catalogRoutes, orderRoutes, sellerRoutes, adminRoutes, miscRoutes]) register(router)
+for (const register of [authRoutes, catalogRoutes, orderRoutes, sellerRoutes, adminRoutes, siteImageRoutes, miscRoutes]) register(router)
 
 export async function handle(req: Request, server?: { requestIP(r: Request): { address: string } | null }): Promise<Response> {
   const url = new URL(req.url)
@@ -41,6 +42,7 @@ export async function handle(req: Request, server?: { requestIP(r: Request): { a
     for (const c of ctx.setCookie) headers.append('Set-Cookie', c)
     headers.set('Content-Type', 'application/json; charset=utf-8')
     if (ctx.noStore) headers.set('Cache-Control', 'no-store')
+    else if (ctx.cacheControl) headers.set('Cache-Control', ctx.cacheControl)
     const payload = result?.__envelope ? { data: result.data, meta: result.meta } : { data: result }
     return new Response(JSON.stringify(payload), { status: req.method === 'POST' && !url.pathname.startsWith('/api/auth') && !url.pathname.startsWith('/api/checkout') ? 201 : 200, headers })
   } catch (e: any) {

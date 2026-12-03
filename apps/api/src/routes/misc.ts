@@ -5,7 +5,7 @@ import { currentUser, requireUser } from '../lib/auth'
 import { storeFile, UPLOAD_DIR } from '../lib/services'
 import { isSafeMediaName, resolveUploadFile } from '../lib/media-path'
 import { processStripeWebhook } from '../lib/stripe-webhooks'
-import { MEDIA_TYPES, detectMediaType } from '../lib/media-check'
+import { MEDIA_TYPES, detectMediaType, imageDimensions } from '../lib/media-check'
 import { limitPublicRoute } from '../lib/public-limits'
 
 export function miscRoutes(r: Router) {
@@ -36,9 +36,12 @@ export function miscRoutes(r: Router) {
     const type = detectMediaType(new Uint8Array(await f.slice(0, 64).arrayBuffer()))
     if (!type || f.size > MEDIA_TYPES[type].maxBytes)
       invalid([{ field: 'file', message: 'Use a JPG, PNG or WebP image under 10 MB, or an MP4/WebM video under 100 MB' }])
-    const { ext } = MEDIA_TYPES[type!]
+    const { ext, kind } = MEDIA_TYPES[type!]
+    // Images: the pixel size from the file's own header, so Marketplace Admin can check it fits the place it goes.
+    // Additive and informational: an image whose header can't be measured is still stored, as before.
+    const size = kind === 'image' ? imageDimensions(new Uint8Array(await f.slice(0, 512 * 1024).arrayBuffer()), type!) : null
     const url = await storeFile(new File([f], `upload.${ext}`, { type: type! }), `${u.shopId || 'staff'}/${uid('m')}.${ext}`)
-    return { url }
+    return size ? { url, type, bytes: f.size, ...size } : { url, type, bytes: f.size }
   })
 
   r.get('/uploads/:name', async (ctx) => {
