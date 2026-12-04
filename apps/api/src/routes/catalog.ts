@@ -1,7 +1,7 @@
 import { US_STATES } from '@voxbazaar/shared'
 import { Router, notFound, invalid } from '../lib/http'
 import { sql, getSettings } from '../lib/db'
-import { LISTING_SELECT, SHOP_COLUMNS, toListing, publicShop, toProduct, totalStock, isFreeShipping, fromPrice } from '../lib/catalog'
+import { LISTING_SELECT, SHOP_COLUMNS, SHOP_PRODUCT_COUNT, toListing, publicShop, toProduct, totalStock, isFreeShipping, fromPrice } from '../lib/catalog'
 import { ok } from '../lib/http'
 import { getSiteImages } from './site-images'
 
@@ -67,7 +67,7 @@ export function catalogRoutes(r: Router) {
 
   r.get('/api/shops', async (ctx) => {
     const state = ctx.query.get('state'), founding = ctx.query.get('founding'), search = (ctx.query.get('q') || '').trim()
-    const rows = await sql`select ${SHOP_COLUMNS()}, (select count(*) from products p where p.shop_id = s.id and p.status = 'published')::int as product_count
+    const rows = await sql`select ${SHOP_COLUMNS()}, ${SHOP_PRODUCT_COUNT()}
       from shops s left join verifications v on v.shop_id = s.id where s.status = 'approved'
       ${state ? sql`and s.state = ${state}` : sql``} ${founding === 'true' ? sql`and s.founding` : sql``}
       ${search ? sql`and (s.name ilike ${'%' + search + '%'} or s.category ilike ${'%' + search + '%'})` : sql``}
@@ -89,8 +89,8 @@ export function catalogRoutes(r: Router) {
     ctx.cacheControl = 'no-cache'
     const st = await getSettings()
     const featuredShops = st.featuredShopIds.length
-      ? (await sql`select ${SHOP_COLUMNS()} from shops s left join verifications v on v.shop_id = s.id where s.status = 'approved' and s.id in ${sql(st.featuredShopIds)}`).map(publicShop)
-      : (await sql`select ${SHOP_COLUMNS()} from shops s left join verifications v on v.shop_id = s.id where s.status = 'approved' and (s.featured or s.founding) order by s.created_at limit 6`).map(publicShop)
+      ? (await sql`select ${SHOP_COLUMNS()}, ${SHOP_PRODUCT_COUNT()} from shops s left join verifications v on v.shop_id = s.id where s.status = 'approved' and s.id in ${sql(st.featuredShopIds)}`).map(publicShop)
+      : (await sql`select ${SHOP_COLUMNS()}, ${SHOP_PRODUCT_COUNT()} from shops s left join verifications v on v.shop_id = s.id where s.status = 'approved' and (s.featured or s.founding) order by s.created_at limit 6`).map(publicShop)
     const featuredProducts = st.featuredProductIds.length
       ? (await sql`${LISTING_SELECT()} where ${LIVE} and p.id in ${sql(st.featuredProductIds)}`).map(toListing) : []
     return { banner: st.homeBanner, featuredShops, featuredProducts, states: US_STATES, images: await getSiteImages() }

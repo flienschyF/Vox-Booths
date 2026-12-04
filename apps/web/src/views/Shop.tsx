@@ -1,7 +1,7 @@
 'use client'
 import { useMemo, useRef, useState } from 'react'
 import { Camera, Clock3, Globe2, MapPin, MessageCircle, Package, ShieldCheck, Store, Truck } from 'lucide-react'
-import { US_STATES } from '@voxbazaar/shared'
+import { US_STATES, categoryLabel } from '@voxbazaar/shared'
 import { api } from '../api'
 import { useResource } from '../lib/useResource'
 import { Media, ProductCard, ProductGrid, ShopCard } from '../components/Cards'
@@ -91,7 +91,7 @@ function ShopView({ shop, products = [], reviews = [] }: { shop: any; products?:
             {shop.verified && <li><VerifiedBadge /></li>}
             {shop.ratingCount > 0 && <li><a href="#reviews" className="no-underline"><Stars value={shop.ratingAvg} count={shop.ratingCount} size={13} /></a></li>}
             <li className="flex items-center gap-1"><MapPin size={14} aria-hidden="true" /> {shop.city}, {shop.stateName || STATES[shop.state] || shop.state}</li>
-            {shop.category && <li>{shop.category}</li>}
+            {shop.category && <li>{categoryLabel(shop.category)}</li>}
             <li>{products.length} {products.length === 1 ? 'item' : 'items'}</li>
             {since && <li>On VoxBazaar since {since}</li>}
           </ul>
@@ -153,7 +153,7 @@ function ShopView({ shop, products = [], reviews = [] }: { shop: any; products?:
           <p className="m-0 mt-4 max-w-[40rem] whitespace-pre-line text-[16px] leading-relaxed text-[#33465F]">{shop.story || `${shop.name} is an independent maker in ${shop.city}, ${shop.stateName || shop.state}. Use “Message the maker” to ask about their work.`}</p>
           <dl className="m-0 mt-6 grid max-w-[40rem] grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
             <div><dt className="font-semibold text-ink">Based in</dt><dd className="m-0 text-muted">{shop.city}, {shop.stateName || shop.state}</dd></div>
-            {shop.category && <div><dt className="font-semibold text-ink">Makes</dt><dd className="m-0 text-muted">{shop.category}</dd></div>}
+            {shop.category && <div><dt className="font-semibold text-ink">Makes</dt><dd className="m-0 text-muted">{categoryLabel(shop.category)}</dd></div>}
             {since && <div><dt className="font-semibold text-ink">On VoxBazaar since</dt><dd className="m-0 text-muted">{since}</dd></div>}
             {(site || insta) && <div><dt className="font-semibold text-ink">Find them online</dt><dd className="m-0 flex flex-wrap gap-x-3">
               {site && <a className="inline-flex min-h-6 items-center font-semibold text-vb-link underline" href={site} target="_blank" rel="noopener noreferrer">Website</a>}

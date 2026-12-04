@@ -6,7 +6,7 @@ import { api } from '../api'
 import { useResource } from '../lib/useResource'
 import { ErrorState } from '../components/ui'
 import { NoLocalMakers } from './Shop'
-import { Media, ProductCard, ProductGrid, ShopCard } from '../components/Cards'
+import { CategoryTileImage, Media, ProductCard, ProductGrid, ShopCard } from '../components/Cards'
 import { SectionHeading } from '../components/Layout'
 import { href, navigate } from '../lib/router'
 
@@ -97,14 +97,14 @@ export function Home({ initialImages = null }: { initialImages?: Record<string, 
       {categories.data ? <ul className="scroll-row m-0 -mx-4 flex list-none snap-x scroll-px-4 gap-3 px-4 md:mx-0 md:grid md:grid-cols-5 md:gap-4 md:px-0">
         {(categories.data || []).map((c) => <li key={c.slug} className="w-[40%] shrink-0 snap-start sm:w-[28%] md:w-auto">
           <a className="group block no-underline" href={href('/products?category=' + c.slug)}>
-            <div className="aspect-[4/3] overflow-hidden rounded-xl bg-photo"><Media src={c.image} alt="" className="size-full transition-transform duration-(--vb-duration-slow) ease-vb group-hover:scale-[1.03] motion-reduce:transition-none" /></div>
+            <CategoryTileImage name={c.name} image={c.image} />
             <b className="mt-2.5 block text-[14px] font-semibold text-ink group-hover:text-vb-link group-hover:underline">{c.name}</b>
             <small className="block text-xs text-muted">{plural(c.productCount, 'item')}</small>
           </a>
         </li>)}
         <li className="w-[40%] shrink-0 snap-start sm:w-[28%] md:w-auto">
           <a className="group block no-underline" href={href('/products?tags=personalized')}>
-            <div className="aspect-[4/3] overflow-hidden rounded-xl bg-photo"><Media src={personalized.src} alt={personalized.alt} className="size-full transition-transform duration-(--vb-duration-slow) ease-vb group-hover:scale-[1.03] motion-reduce:transition-none" /></div>
+            <CategoryTileImage name="Personalized Gifts" image={personalized.src} />
             <b className="mt-2.5 block text-[14px] font-semibold text-ink group-hover:text-vb-link group-hover:underline">Personalized Gifts</b>
             <small className="block text-xs text-muted">Names, initials and dates</small>
           </a>
