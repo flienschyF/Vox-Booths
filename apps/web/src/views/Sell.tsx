@@ -10,6 +10,7 @@ import { config } from '../config'
 import { href, navigate } from '../lib/router'
 import { US_STATES, cityLooksLikeState, CITY_NOT_STATE_MESSAGE } from '@voxbazaar/shared'
 import { firstStepWithError, sellStepFields } from '../lib/sellSteps'
+import { boothAddress, useSiteOrigin } from '../lib/origin'
 
 const PROMISES = ['Open your booth in minutes.', 'No technical skills required.', 'Your own branded storefront.', 'Sell to customers across the United States.', 'Manage products, orders, and payments from one simple dashboard.']
 // The one plan a seller can choose today. Paid tiers are not listed, with or without a price, until they can be
@@ -35,7 +36,7 @@ export function SellPage() {
   // Two visual steps over one request: the API takes the whole application at once (and needs the account fields
   // with it), so step 1 only gates and step 2 submits.
   const [step, setStep] = useState(1)
-  const bareOrigin = config.siteUrl.replace(/^https?:\/\//, '')
+  const siteOrigin = useSiteOrigin()
 
   /** Step 1 → 2. Only the shape the form can judge on its own; the API re-checks everything. */
   const next = () => {
@@ -79,7 +80,7 @@ export function SellPage() {
       <div>
         <span className="vb-eyebrow">Open Your Shop</span>
         <h1 className="vb-sell-title">Your Business. Your Booth. <em>Your Marketplace.</em></h1>
-        <p className="vb-sell-lead">A branded storefront of your own at voxbazaar.com/shop/your-name, plus a place in the VoxBazaar marketplace. No website to build, no technical skills required.</p>
+        <p className="vb-sell-lead">A branded storefront of your own at {boothAddress(siteOrigin, 'your-name')}, plus a place in the VoxBazaar marketplace. No website to build, no technical skills required.</p>
         <ol className="vb-promise-list">{PROMISES.map((p, i) => <li key={p}><span>{String(i + 1).padStart(2, '0')}</span>{p}</li>)}</ol>
         <h2 className="vb-subhead">Booth plans</h2>
         <div className="vb-plan-grid"><div className="vb-plan"><b>{PLAN.name}</b><strong>{PLAN.price}</strong><p>{PLAN.text}</p></div></div>
@@ -96,7 +97,7 @@ export function SellPage() {
             <FormAlert error={error && !Object.keys(errs).length ? error : null} />
             {step === 1 ? <>
               {input('shopName', 'Shop name', { placeholder: 'Handmade by Anna', maxLength: 60 })}
-              <p className="vb-slug-preview">Your booth address: <b>{bareOrigin}/shop/{slugify(form.shopName) || 'your-shop'}</b></p>
+              <p className="vb-slug-preview">Your booth address: <b>{boothAddress(siteOrigin, slugify(form.shopName))}</b></p>
               {!user && <>
                 <h3 className="vb-form-section">Your account</h3>
                 {input('fullName', 'Your name', { autoComplete: 'name' })}
