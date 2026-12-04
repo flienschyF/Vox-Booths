@@ -104,3 +104,19 @@ export interface Review { id: string; productId: string; productTitle?: string; 
 
 export const formatDate = (iso?: string | Date | null, opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' }) =>
   iso ? new Date(iso).toLocaleDateString('en-US', opts) : ''
+
+/**
+ * The meta line under a maker's name on a booth card: category, item count, local pickup.
+ *
+ * Each part is omitted when it has nothing to say, so the line never shows a dangling separator or the word
+ * `undefined`. The count in particular is only printed when the API sent one and it is above zero: /api/home used to
+ * omit `productCount` entirely, which rendered as "Kitchen & dining · items".
+ */
+export const shopMetaLine = (shop: { category?: string | null; productCount?: number | null; shipping?: { pickup?: boolean } | null }) => {
+  const count = Number(shop?.productCount)
+  return [
+    String(shop?.category ?? '').trim(),
+    Number.isFinite(count) && count > 0 ? `${count} ${count === 1 ? 'item' : 'items'}` : '',
+    shop?.shipping?.pickup ? 'Local pickup' : '',
+  ].filter(Boolean).join(' · ')
+}

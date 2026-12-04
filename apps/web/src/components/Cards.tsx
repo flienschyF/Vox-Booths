@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, Bookmark, ImageIcon } from 'lucide-react'
+import { shopMetaLine } from '@voxbazaar/shared'
 import { useSaved } from '../state/saved'
 import { formatCents } from '../lib/format'
 import { href } from '../lib/router'
@@ -97,7 +98,7 @@ export function ShopCard({ shop, eager = false }: { shop: any; eager?: boolean }
       <div className="vb-shop-trust">{shop.verified && <VerifiedBadge compact />}{shop.ratingCount > 0 && <Stars value={shop.ratingAvg} count={shop.ratingCount} size={12} />}</div>
       <h3><a href={href('/shop/' + shop.slug)}>{shop.name}</a></h3>
       <p>{shop.tagline || shop.story}</p>
-      <span className="vb-shop-tag">{shop.category} · {shop.productCount} {shop.productCount === 1 ? 'item' : 'items'}{shop.shipping?.pickup ? ' · Local pickup' : ''}</span>
+      <span className="vb-shop-tag">{shopMetaLine(shop)}</span>
       <a className="vb-card-action" href={href('/shop/' + shop.slug)}><span>Visit booth</span><ArrowUpRight size={17} /></a>
     </div>
   </article>
