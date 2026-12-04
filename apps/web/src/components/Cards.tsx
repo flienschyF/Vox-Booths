@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowUpRight, Bookmark, ImageIcon } from 'lucide-react'
+import { ArrowUpRight, Bookmark, ImageIcon, Tag } from 'lucide-react'
 import { shopMetaLine } from '@voxbazaar/shared'
 import { useSaved } from '../state/saved'
 import { formatCents } from '../lib/format'
@@ -88,6 +88,22 @@ export function ProductCard({ product: p, showShop = true, eager = false }: { pr
       {p.freeShipping && <p className="m-0 text-xs font-semibold text-success">Free shipping</p>}
     </div>
   </article>
+}
+
+/**
+ * The image of a Home "Shop by category" tile. A category without a photo gets a styled tile on the brand tokens
+ * carrying its own name, rather than the generic gray photo placeholder, which reads as a broken image in a row of
+ * five. Products keep the shared placeholder: a missing product photo is a missing photo.
+ */
+export function CategoryTileImage({ name, image }: { name: string; image?: string | null }) {
+  const motion = 'size-full transition-transform duration-(--vb-duration-slow) ease-vb group-hover:scale-[1.03] motion-reduce:transition-none'
+  return <div className="aspect-[4/3] overflow-hidden rounded-xl bg-photo">
+    <Media src={image} alt="" className={motion} fallback={
+      <div className="grid size-full place-content-center justify-items-center gap-1.5 bg-vb-wash px-3 text-center">
+        <Tag size={22} strokeWidth={1.5} aria-hidden="true" className="text-vb-blue" />
+        <span className="text-[13px] font-semibold leading-tight text-[#123E8C]">{name}</span>
+      </div>} />
+  </div>
 }
 
 export function ShopCard({ shop, eager = false }: { shop: any; eager?: boolean }) {
