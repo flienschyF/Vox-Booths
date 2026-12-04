@@ -1,5 +1,5 @@
 import { startConnectOnboarding } from '../lib/connect-onboarding'
-import { US_STATES, slugify, isEmail, isStrongPassword, isZip, RESERVED_SLUGS, VENDOR_ORDER_FLOW, OPEN_VENDOR_STATUSES, formatCents } from '@voxbazaar/shared'
+import { US_STATES, slugify, isEmail, isStrongPassword, isZip, RESERVED_SLUGS, VENDOR_ORDER_FLOW, OPEN_VENDOR_STATUSES, formatCents, cityLooksLikeState, CITY_NOT_STATE_MESSAGE } from '@voxbazaar/shared'
 import { Router, fail, invalid, notFound } from '../lib/http'
 import { sql, uid, audit, textArray, getSettings } from '../lib/db'
 import { currentUser, requireSeller, hashPassword, publicUser, signAccess, currentSessionId } from '../lib/auth'
@@ -45,6 +45,7 @@ export function sellerRoutes(r: Router) {
     if (!category) details.push({ field: 'category', message: 'Choose what you make' })
     if (!US_STATES[state]) details.push({ field: 'state', message: 'VoxBazaar is open to US-based sellers at launch' })
     if (!String(city || '').trim()) details.push({ field: 'city', message: 'Enter your city' })
+    else if (cityLooksLikeState(city)) details.push({ field: 'city', message: CITY_NOT_STATE_MESSAGE })
     let user = await currentUser(ctx)
     const e = String(email || '').trim().toLowerCase()
     if (!user) {
@@ -112,6 +113,7 @@ export function sellerRoutes(r: Router) {
     if (RESERVED_SLUGS.includes(slug)) details.push({ field: 'slug', message: 'This shop URL is reserved' })
     else if ((await sql`select 1 from shops where slug = ${slug} and id <> ${shop.id}`).length) details.push({ field: 'slug', message: 'This shop URL is already taken' })
     if (b.state && !US_STATES[b.state]) details.push({ field: 'state', message: 'Choose a US state' })
+    if (b.city !== undefined && cityLooksLikeState(b.city)) details.push({ field: 'city', message: CITY_NOT_STATE_MESSAGE })
     if (b.brandColor && !/^#[0-9a-fA-F]{6}$/.test(b.brandColor)) details.push({ field: 'brandColor', message: 'Use a hex color like #1B63E0' })
     const instagram = cleanUrl(b.instagram ?? shop.instagram), website = cleanUrl(b.website ?? shop.website)
     if (instagram === null) details.push({ field: 'instagram', message: 'Use a full https:// link' })

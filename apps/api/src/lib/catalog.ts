@@ -51,6 +51,13 @@ export const SHOP_COLUMNS = (tx: Tx = sql) => tx`
   (select round(avg(r.rating)::numeric, 1) from reviews r where r.shop_id = s.id and r.status = 'published') as rating_avg,
   (select count(*) from reviews r where r.shop_id = s.id and r.status = 'published') as rating_count`
 
+/**
+ * The published-listing count behind `productCount`. The /makers page (/api/shops) and the Home maker cards
+ * (/api/home) share this one expression, so a card always has the same number to show as the maker page has.
+ */
+export const SHOP_PRODUCT_COUNT = (tx: Tx = sql) =>
+  tx`(select count(*) from products p where p.shop_id = s.id and p.status = 'published')::int as product_count`
+
 export const LISTING_SELECT = (tx: Tx = sql) => tx`
   select p.*,
     (select round(avg(r.rating)::numeric, 1) from reviews r where r.product_id = p.id and r.status = 'published') as rating_avg,
