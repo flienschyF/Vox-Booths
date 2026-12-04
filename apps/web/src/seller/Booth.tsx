@@ -3,7 +3,7 @@
 // policies with the edited return policy ({ ...shop, policies: { ...shop.policies, returns } }).
 import { useRef, useState, type FormEvent } from 'react'
 import { ExternalLink, ImagePlus, Lock, MessageCircle, Store, Upload } from 'lucide-react'
-import { US_STATES } from '@voxbazaar/shared'
+import { US_STATES, cityLooksLikeState, CITY_NOT_STATE_MESSAGE } from '@voxbazaar/shared'
 import { api } from '../api'
 import { useResource, fieldErrors } from '../lib/useResource'
 import { Async, FormAlert } from '../components/ui'
@@ -31,14 +31,30 @@ function BoothForm({ shop }: { shop: any }) {
   const [state, setState] = useState<{ busy: boolean; error: any; saved: boolean }>({ busy: false, error: null, saved: false })
   const [uploading, setUploading] = useState<'' | 'logo' | 'cover'>('')
   const formRef = useRef<HTMLFormElement>(null)
-  const set = (k: string, v: unknown) => { setF((x: any) => ({ ...x, [k]: v })); setState((s) => (s.saved ? { ...s, saved: false } : s)) }
-  const errs = fieldErrors(state.error)
+  // Checks the form can make on its own, so the seller is told before a request goes out. The API applies the
+  // same rules server-side; these only save a round trip.
+  const [localErrs, setLocalErrs] = useState<Record<string, string>>({})
+  const set = (k: string, v: unknown) => {
+    setF((x: any) => ({ ...x, [k]: v }))
+    setLocalErrs(({ [k]: _cleared, ...rest }) => rest)
+    setState((s) => (s.saved ? { ...s, saved: false } : s))
+  }
+  const errs: Record<string, string> = { ...fieldErrors(state.error), ...localErrs }
   const upload = async (file: File, k: 'logo' | 'cover') => {
     setUploading(k); setState((s) => ({ ...s, error: null }))
     try { const { url } = await api.media.upload(file); set(k, url) } catch (e) { setState((s) => ({ ...s, error: e })) } finally { setUploading('') }
   }
   const submit = async (e?: FormEvent) => {
-    e?.preventDefault(); setState({ busy: true, error: null, saved: false })
+    e?.preventDefault()
+    const bad: Record<string, string> = {}
+    if (cityLooksLikeState(f.city)) bad.city = CITY_NOT_STATE_MESSAGE
+    setLocalErrs(bad)
+    if (Object.keys(bad).length) {
+      setState({ busy: false, error: { message: 'Please fix the highlighted fields.' }, saved: false })
+      setTimeout(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid=\"true\"]')?.focus(), 30)
+      return
+    }
+    setState({ busy: true, error: null, saved: false })
     try { const s = await api.seller.updateShop({ ...f, policies: { ...shop.policies, returns: f.returns } }); setF({ ...s, returns: s.policies?.returns || '' }); setState({ busy: false, error: null, saved: true }) }
     catch (error) {
       setState({ busy: false, error, saved: false })

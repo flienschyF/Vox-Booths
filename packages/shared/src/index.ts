@@ -150,3 +150,21 @@ export const categoryLabel = (value?: string | null, fromApi?: { slug: string; n
   // Anything that is not slug-shaped is already a human label; leave it as the seller wrote it.
   return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(raw) ? titleCaseSlug(raw) : raw
 }
+
+/** One wording for the city rule, so both API routes and both forms say exactly the same thing. */
+export const CITY_NOT_STATE_MESSAGE = 'Enter your city, not a state'
+
+/**
+ * True when a City field holds a state instead: a two-letter code ("NC") or a state's exact name
+ * ("North Carolina", "Washington, DC"), ignoring case and repeated spaces.
+ *
+ * The comparison is on the whole field, so genuine city names that merely contain a state name ("New York City",
+ * "Kansas City", "Washington Heights") are accepted. A city whose name *is* a state name ("New York", "Washington")
+ * is refused, and the seller has to be more specific — a deliberate trade for keeping "North Carolina, NC" off
+ * booth cards.
+ */
+export const cityLooksLikeState = (city?: string | null) => {
+  const value = String(city ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
+  if (!value) return false
+  return Object.entries(US_STATES).some(([code, name]) => value === code.toLowerCase() || value === name.toLowerCase())
+}

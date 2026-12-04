@@ -8,7 +8,7 @@ import { FieldError, FormAlert } from '../components/ui'
 import { slugify } from '../lib/format'
 import { config } from '../config'
 import { href, navigate } from '../lib/router'
-import { US_STATES } from '@voxbazaar/shared'
+import { US_STATES, cityLooksLikeState, CITY_NOT_STATE_MESSAGE } from '@voxbazaar/shared'
 
 const PROMISES = ['Open your booth in minutes.', 'No technical skills required.', 'Your own branded storefront.', 'Sell to customers across the United States.', 'Manage products, orders, and payments from one simple dashboard.']
 const PLANS = [
@@ -22,12 +22,22 @@ export function SellPage() {
   const { user, setUser } = useSession()
   const [form, setForm] = useState({ shopName: '', category: '', city: '', state: '', fullName: '', email: '', password: '' })
   const [agree, setAgree] = useState(false), [error, setError] = useState<any>(null), [busy, setBusy] = useState(false)
+  // Checks the form can make on its own, so the seller is told before a request goes out. The API applies the same
+  // rules server-side; these only save a round trip.
+  const [localErrs, setLocalErrs] = useState<Record<string, string>>({})
   type Field = keyof typeof form
-  const set = (k: Field, v: string) => setForm((f) => ({ ...f, [k]: v }))
-  const errs = fieldErrors(error)
+  const set = (k: Field, v: string) => {
+    setForm((f) => ({ ...f, [k]: v }))
+    setLocalErrs(({ [k]: _cleared, ...rest }) => rest)
+  }
+  const errs: Record<string, string> = { ...fieldErrors(error), ...localErrs }
   const alreadySeller = user && user.role !== 'buyer'
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setError(null)
+    const bad: Record<string, string> = {}
+    if (cityLooksLikeState(form.city)) bad.city = CITY_NOT_STATE_MESSAGE
+    setLocalErrs(bad)
+    if (Object.keys(bad).length) return
     if (!agree) return setError({ message: 'Please accept the Seller Policy to continue.' })
     setBusy(true)
     try { const res = await api.seller.apply(form); setUser(res.user); navigate('/studio?welcome=1') }
