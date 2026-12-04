@@ -115,8 +115,38 @@ export const formatDate = (iso?: string | Date | null, opts: Intl.DateTimeFormat
 export const shopMetaLine = (shop: { category?: string | null; productCount?: number | null; shipping?: { pickup?: boolean } | null }) => {
   const count = Number(shop?.productCount)
   return [
-    String(shop?.category ?? '').trim(),
+    // A booth category may be free text or a slug; categoryLabel handles both and never renders a slug.
+    categoryLabel(shop?.category),
     Number.isFinite(count) && count > 0 ? `${count} ${count === 1 ? 'item' : 'items'}` : '',
     shop?.shipping?.pickup ? 'Local pickup' : '',
   ].filter(Boolean).join(' · ')
+}
+
+/**
+ * The marketplace's categories, as seeded. Marketplace Admin can rename or add categories, so this list is the
+ * fallback for a label, not the authority: pass the API's own list to categoryLabel when a screen has loaded it.
+ */
+export const CATEGORIES: { slug: string; name: string }[] = [
+  { slug: 'home-living', name: 'Home & Living' },
+  { slug: 'kitchen-dining', name: 'Kitchen & Dining' },
+  { slug: 'jewelry-accessories', name: 'Jewelry & Accessories' },
+  { slug: 'art-decor', name: 'Art & Decor' },
+]
+
+/** 'bath-and-body' → 'Bath And Body'. Only used when no name is known, so a slug never reaches the screen. */
+const titleCaseSlug = (slug: string) =>
+  slug.split('-').filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+
+/**
+ * The display name for a category. A name from `fromApi` wins (Marketplace Admin may have renamed it), then the
+ * canonical list, then the title-cased slug. Free text a seller typed (shops.category, e.g. "Leather goods") is
+ * returned unchanged, because it is already a label and not a slug.
+ */
+export const categoryLabel = (value?: string | null, fromApi?: { slug: string; name: string }[] | null) => {
+  const raw = String(value ?? '').trim()
+  if (!raw) return ''
+  const named = fromApi?.find((c) => c.slug === raw)?.name ?? CATEGORIES.find((c) => c.slug === raw)?.name
+  if (named) return named
+  // Anything that is not slug-shaped is already a human label; leave it as the seller wrote it.
+  return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(raw) ? titleCaseSlug(raw) : raw
 }

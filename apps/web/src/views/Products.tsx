@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react'
-import { US_STATES } from '@voxbazaar/shared'
+import { US_STATES, categoryLabel } from '@voxbazaar/shared'
 import { api } from '../api'
 import { useResource } from '../lib/useResource'
 import { ProductCard, ProductGrid } from '../components/Cards'
@@ -132,7 +132,7 @@ export function Products({ params }: { params: URLSearchParams }) {
   const categories = useResource<any[]>(() => api.catalog.categories(), [])
   const result = useResource<{ items: any[]; total: number }>(() => api.catalog.products({ ...filters, tags: filters.tags.join(','), limit: PAGE_SIZE }), [params.toString()])
   const cats = categories.data || []
-  const catName = cats.find((c) => c.slug === filters.category)?.name
+  const catName = filters.category ? categoryLabel(filters.category, cats) : ''
   const title = filters.q ? `Results for “${filters.q}”` : filters.state && !catName ? `Made in ${STATES[filters.state]}` : catName || (filters.tags.length === 1 && filters.tags[0] === 'personalized' ? 'Personalized Gifts' : 'Shop All')
   const total = result.data?.total ?? null
   const pages = total ? Math.ceil(total / PAGE_SIZE) : 1
