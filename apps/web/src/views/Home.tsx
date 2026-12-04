@@ -1,13 +1,14 @@
 'use client'
 import { useState, type ReactNode } from 'react'
 import { ArrowRight, BadgeCheck, MapPin, PenLine, Search, ShieldCheck, Store, Truck } from 'lucide-react'
-import { US_STATES, siteImage, type SiteImage } from '@voxbazaar/shared'
+import { US_STATES, siteImage, type HeroSlide, type SiteImage } from '@voxbazaar/shared'
 import { api } from '../api'
 import { useResource } from '../lib/useResource'
 import { ErrorState } from '../components/ui'
 import { NoLocalMakers } from './Shop'
 import { CategoryTileImage, Media, ProductCard, ProductGrid, ShopCard } from '../components/Cards'
 import { SectionHeading } from '../components/Layout'
+import { HeroSlider } from '../components/HeroSlider'
 import { href, navigate } from '../lib/router'
 
 // The hero photo is 2:1 and is cropped (object-fit: cover) into a taller frame: 4:3 on phones, 16:9 on
@@ -35,7 +36,7 @@ function ShopRow({ shops }: { shops: any[] }) {
   </ul>
 }
 
-export function Home({ initialImages = null }: { initialImages?: Record<string, SiteImage> | null } = {}) {
+export function Home({ initialImages = null, initialHeroSlides = null }: { initialImages?: Record<string, SiteImage> | null; initialHeroSlides?: HeroSlide[] | null } = {}) {
   const [q, setQ] = useState('')
   const [state, setState] = useState('VA')
   const categories = useResource<any[]>(() => api.catalog.categories(), [])
@@ -47,6 +48,8 @@ export function Home({ initialImages = null }: { initialImages?: Record<string, 
   const featured: any[] = home.data?.featuredProducts || []
   // Photos managed in Marketplace Admin › Site images. The server-rendered copy is used until /api/home answers.
   const images: Record<string, SiteImage> | null = home.data?.images ?? initialImages
+  // Slides from Marketplace Admin › Homepage hero. None shown: the single hero photo below, exactly as before.
+  const slides: HeroSlide[] = home.data?.heroSlides ?? initialHeroSlides ?? []
   const hero = siteImage(images, 'home.hero'), personalized = siteImage(images, 'home.personalizedGifts'), invite = siteImage(images, 'home.sellerInvite')
   // If the catalog can't load, show one error card (with Try again) instead of skeletons that never finish.
   const loadError = categories.error || home.error || (fresh.error && !featured.length ? fresh.error : null)
@@ -73,13 +76,13 @@ export function Home({ initialImages = null }: { initialImages?: Record<string, 
           <a href={href('/sell')} className="inline-flex min-h-12 items-center gap-2 text-[15px] font-semibold text-vb-link no-underline hover:underline">Open Your Shop <ArrowRight size={18} aria-hidden="true" /></a>
         </div>
       </div>
-      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-photo md:aspect-[16/9] lg:aspect-[5/4]">
+      {slides.length ? <HeroSlider slides={slides} sizes={HERO_SIZES} /> : <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-photo md:aspect-[16/9] lg:aspect-[5/4]">
         <Media eager src={hero.src} srcSet={hero.srcSet} sizes={HERO_SIZES} alt={hero.alt} className="size-full [&_img]:object-[85%_50%]" />
         <div className="absolute bottom-3 left-3 max-w-[16rem] rounded-xl bg-white/95 px-4 py-3 shadow-[0_3px_18px_rgba(0,0,0,.12)]">
           <span className="block text-[10px] font-bold tracking-[.12em] text-vb-link">MEET THE MAKERS</span>
           <b className="mt-1 block text-sm text-ink">Every maker has a story.</b>
         </div>
-      </div>
+      </div>}
     </section>
 
     {/* Trust strip: only promises the product already keeps. */}
