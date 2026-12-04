@@ -3,21 +3,43 @@
 // shop settings; the forms apply the same rule so the seller is told before sending.
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { US_STATES, cityLooksLikeState } from '@voxbazaar/shared'
+import { US_STATES, cityLooksLikeState, STATE_NAMES_THAT_ARE_CITIES } from '@voxbazaar/shared'
 
 const src = (p: string) => readFileSync(new URL('../../../' + p, import.meta.url), 'utf8')
 
 describe('cityLooksLikeState', () => {
-  test('every US state name and code is refused', () => {
-    for (const [code, name] of Object.entries(US_STATES)) {
-      expect(cityLooksLikeState(code)).toBe(true)
-      expect(cityLooksLikeState(name)).toBe(true)
-    }
+  test('every two-letter state code is refused, with no exceptions', () => {
+    // A code is an abbreviation, never a city name — including LA, which is a state code and not Los Angeles.
+    for (const code of Object.keys(US_STATES)) expect(cityLooksLikeState(code)).toBe(true)
+    expect(cityLooksLikeState('LA')).toBe(true)
+    expect(cityLooksLikeState('NY')).toBe(true)
+    expect(cityLooksLikeState('TX')).toBe(true)
+  })
+
+  test('a full state name is refused unless a real city shares it', () => {
+    const allowed = new Set(STATE_NAMES_THAT_ARE_CITIES)
+    for (const name of Object.values(US_STATES))
+      expect([name, cityLooksLikeState(name)]).toEqual([name, !allowed.has(name)])
+    // Spot checks either way.
+    expect(cityLooksLikeState('Texas')).toBe(true)
+    expect(cityLooksLikeState('California')).toBe(true)
+    expect(cityLooksLikeState('North Carolina')).toBe(true)
+    expect(cityLooksLikeState('New York')).toBe(false)
+    expect(cityLooksLikeState('Washington')).toBe(false)
+  })
+
+  test('every name on the allow list is accepted', () => {
+    for (const name of STATE_NAMES_THAT_ARE_CITIES) expect([name, cityLooksLikeState(name)]).toEqual([name, false])
+    // None of them is an abbreviation, so the allow list can never let a code through.
+    for (const name of STATE_NAMES_THAT_ARE_CITIES) expect(name.length).toBeGreaterThan(2)
   })
 
   test('case and surrounding space do not help', () => {
-    for (const value of ['nc', ' NC ', 'north carolina', 'NORTH CAROLINA', 'North   Carolina', 'tX', 'new york'])
-      expect(cityLooksLikeState(value)).toBe(true)
+    for (const value of ['nc', ' NC ', 'north carolina', 'NORTH CAROLINA', 'North   Carolina', 'tX', 'texas'])
+      expect([value, cityLooksLikeState(value)]).toEqual([value, true])
+    // …and do not hurt a genuine city either.
+    for (const value of ['new york', 'NEW YORK', ' New   York ', 'washington'])
+      expect([value, cityLooksLikeState(value)]).toEqual([value, false])
   })
 
   test('a real city is accepted, including cities that share a name with a state', () => {
@@ -32,18 +54,11 @@ describe('cityLooksLikeState', () => {
     for (const value of ['', '   ', null, undefined]) expect(cityLooksLikeState(value as any)).toBe(false)
   })
 
-  test('the DC entry is refused in both its forms', () => {
+  test('the DC code and the state entry\'s own wording are refused, but the city of Washington is not', () => {
     expect(cityLooksLikeState('DC')).toBe(true)
+    // "Washington, DC" is how the state list spells that entry, not how someone writes their city.
     expect(cityLooksLikeState('Washington, DC')).toBe(true)
-  })
-
-  /**
-   * A documented consequence: a few real cities share a state's exact name, so a seller there has to be more
-   * specific ("New York City", "Washington Heights"). That is the rule the owner asked for; this test records the
-   * tradeoff so it is a decision and not a surprise.
-   */
-  test('a city whose name is exactly a state name is refused', () => {
-    for (const value of ['New York', 'Washington', 'Wyoming']) expect(cityLooksLikeState(value)).toBe(true)
+    expect(cityLooksLikeState('Washington')).toBe(false)
   })
 })
 

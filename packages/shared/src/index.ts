@@ -155,16 +155,35 @@ export const categoryLabel = (value?: string | null, fromApi?: { slug: string; n
 export const CITY_NOT_STATE_MESSAGE = 'Enter your city, not a state'
 
 /**
- * True when a City field holds a state instead: a two-letter code ("NC") or a state's exact name
- * ("North Carolina", "Washington, DC"), ignoring case and repeated spaces.
+ * State names that are also the names of real US cities or towns, so a seller may legitimately type one in City:
+ * New York NY, Washington NC, Wyoming MI, Indiana PA, Delaware OH, Nevada MO, Virginia MN, Kansas OK, Ohio IL,
+ * Michigan ND, Iowa LA, Oregon WI, Maine NY and Utah TX all exist.
+ */
+export const STATE_NAMES_THAT_ARE_CITIES = [
+  'New York', 'Washington', 'Wyoming', 'Indiana', 'Delaware', 'Nevada', 'Virginia',
+  'Kansas', 'Ohio', 'Michigan', 'Iowa', 'Oregon', 'Maine', 'Utah',
+]
+const ALLOWED_CITY_NAMES = new Set(STATE_NAMES_THAT_ARE_CITIES.map((n) => n.toLowerCase()))
+
+/**
+ * True when a City field holds a state instead of a city, ignoring case and repeated spaces.
  *
- * The comparison is on the whole field, so genuine city names that merely contain a state name ("New York City",
- * "Kansas City", "Washington Heights") are accepted. A city whose name *is* a state name ("New York", "Washington")
- * is refused, and the seller has to be more specific — a deliberate trade for keeping "North Carolina, NC" off
- * booth cards.
+ * Two kinds are refused:
+ *  * a two-letter state code — "TX", "LA", "NY" — which is an abbreviation and never a city name;
+ *  * a full state name that is not also a real city, such as "Texas" or "California".
+ *
+ * A full state name that *is* a real city is accepted (STATE_NAMES_THAT_ARE_CITIES): people genuinely live in New
+ * York and in Washington. "Washington, DC" stays refused, because that is the state entry's own wording rather
+ * than the city's.
+ *
+ * The comparison is on the whole field, so names that merely contain a state name — "New York City",
+ * "Kansas City", "Washington Heights" — were never affected either way.
  */
 export const cityLooksLikeState = (city?: string | null) => {
   const value = String(city ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
   if (!value) return false
+  // A real city that happens to share a state's name wins over the state-name check, but never over the code
+  // check: no entry here is two letters, so an abbreviation can still not slip through.
+  if (ALLOWED_CITY_NAMES.has(value)) return false
   return Object.entries(US_STATES).some(([code, name]) => value === code.toLowerCase() || value === name.toLowerCase())
 }
