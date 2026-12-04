@@ -143,6 +143,20 @@ on Categories, Listings and Sellers & verification). Files go through `POST /api
 | PATCH | `/api/admin/categories/:slug` | `image` is now validated: an own upload, `''`, or the current value. |
 | GET | `/api/home` | Adds `images: { [slotKey]: SiteImage }` (replaced slots only). `/api/home` and `/api/categories` send `Cache-Control: no-cache`. |
 
+### Homepage hero slides (additive)
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/api/admin/hero-slides` | `hero:manage`. `{ ready, slides: HeroSlide[], limits }`; `ready: false` until migration 0017 is applied. |
+| POST | `/api/admin/hero-slides` | `hero:manage`. `{ image: { url, width, height, alt, variants }, label?, title, body?, button?: { label, url } \| null, active? }`. New slides are hidden unless `active: true`. 409 above 10 slides or 6 shown. |
+| PATCH | `/api/admin/hero-slides/:id` | `hero:manage`. Any of the fields above (or `alt` alone) plus the `updatedAt` it was based on; 409 if the slide changed since. |
+| DELETE | `/api/admin/hero-slides/:id` | `hero:manage`. |
+| PUT | `/api/admin/hero-slides/order` | `hero:manage`. `{ ids }`: every slide id once, first shown first. |
+| GET | `/api/home` | Also adds `heroSlides: HeroSlide[]` (shown slides, in order, at most 6; `[]` before migration 0017). |
+
+Hero slide writes answer `503 HERO_SLIDES_NOT_READY` until the draft migration 0017
+(`docs/database/proposals/hero-slides/`) is applied. Every hero change is written to the audit log.
+
 Uploaded files are never deleted or overwritten: each upload has its own name and is served `immutable`, so a replaced
 image can never be shown from a stale browser or CDN cache, and old references (orders, cached pages) keep working.
 

@@ -4,6 +4,7 @@ import { sql, getSettings } from '../lib/db'
 import { LISTING_SELECT, SHOP_COLUMNS, SHOP_PRODUCT_COUNT, toListing, publicShop, toProduct, totalStock, isFreeShipping, fromPrice } from '../lib/catalog'
 import { ok } from '../lib/http'
 import { getSiteImages } from './site-images'
+import { getLiveHeroSlides } from './hero-slides'
 
 const LIVE = sql`p.status = 'published' and s.status = 'approved'`
 
@@ -93,7 +94,7 @@ export function catalogRoutes(r: Router) {
       : (await sql`select ${SHOP_COLUMNS()}, ${SHOP_PRODUCT_COUNT()} from shops s left join verifications v on v.shop_id = s.id where s.status = 'approved' and (s.featured or s.founding) order by s.created_at limit 6`).map(publicShop)
     const featuredProducts = st.featuredProductIds.length
       ? (await sql`${LISTING_SELECT()} where ${LIVE} and p.id in ${sql(st.featuredProductIds)}`).map(toListing) : []
-    return { banner: st.homeBanner, featuredShops, featuredProducts, states: US_STATES, images: await getSiteImages() }
+    return { banner: st.homeBanner, featuredShops, featuredProducts, states: US_STATES, images: await getSiteImages(), heroSlides: await getLiveHeroSlides() }
   })
 }
 
