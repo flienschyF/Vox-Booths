@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react'
 import { US_STATES, categoryLabel } from '@voxbazaar/shared'
+import { browseEntries, browseSelection, isBrowseSelected } from '../lib/browse'
 import { api } from '../api'
 import { useResource } from '../lib/useResource'
 import { ProductCard, ProductGrid } from '../components/Cards'
@@ -14,7 +15,8 @@ const PAGE_SIZE = 24
 // Facets the API supports (GET /api/products?tags=…). Price is a separate range filter below; rating filters need API
 // support first (decision 10) and are deliberately not shown.
 const GROUPS: { title: string; options: [string, string][] }[] = [
-  { title: 'Item type', options: [['personalized', 'Personalizable'], ['made-to-order', 'Made to order'], ['vintage', 'Vintage']] },
+  // 'personalized' is offered as Personalized Gifts in the Category group above, so it is not repeated here.
+  { title: 'Item type', options: [['made-to-order', 'Made to order'], ['vintage', 'Vintage']] },
   { title: 'Delivery', options: [['free-shipping', 'Free shipping'], ['pickup', 'Local pickup']] },
   { title: 'Availability', options: [['in-stock', 'In stock'], ['on-sale', 'On sale']] },
 ]
@@ -31,9 +33,9 @@ function FilterPanel({ filters, set, categories, idPrefix }: { filters: Filters;
   return <div className="flex flex-col gap-6">
     <fieldset className="m-0 border-0 p-0">
       <legend className={legend}>Category</legend>
-      {[{ slug: '', name: 'All categories' }, ...categories].map((c) => <label key={c.slug || 'all'} className={option}>
-        <input type="radio" name={idPrefix + '-category'} checked={filters.category === c.slug} onChange={() => set({ category: c.slug })} className="size-[18px] shrink-0 accent-vb-blue" />
-        <span className={filters.category === c.slug ? 'font-semibold' : ''}>{c.name}</span>
+      {[null, ...browseEntries(categories)].map((entry) => <label key={entry?.key ?? 'all'} className={option}>
+        <input type="radio" name={idPrefix + '-category'} checked={isBrowseSelected(entry, filters)} onChange={() => set(browseSelection(entry, filters))} className="size-[18px] shrink-0 accent-vb-blue" />
+        <span className={isBrowseSelected(entry, filters) ? 'font-semibold' : ''}>{entry?.name ?? 'All categories'}</span>
       </label>)}
     </fieldset>
     {GROUPS.map((g) => <fieldset key={g.title} className="m-0 border-0 p-0">
@@ -153,7 +155,7 @@ export function Products({ params }: { params: URLSearchParams }) {
 
     <div className="mt-6 lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-10">
       <aside aria-label="Filters" className="hidden lg:block">
-        <div className="sticky top-[132px] max-h-[calc(100vh-150px)] overflow-y-auto pb-6 pr-2"><FilterPanel filters={filters} set={set} categories={cats} idPrefix="side" /></div>
+        <div className="sticky top-[132px] pb-6 pr-2"><FilterPanel filters={filters} set={set} categories={cats} idPrefix="side" /></div>
       </aside>
 
       <div className="min-w-0">
