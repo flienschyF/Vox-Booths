@@ -78,6 +78,7 @@ function SlotCard({ slot, onSaved }: { slot: any; onSaved: (msg: string) => void
       <div className="min-w-0">
         <h3 className="m-0 font-sans text-[16px] font-semibold tracking-normal text-ink">{slot.label}</h3>
         <p className="m-0 mt-1 text-sm leading-relaxed text-muted">{slot.description}</p>
+        {slot.key === 'home.hero' && <p className="m-0 mt-1 text-sm text-ink">When <a className="font-semibold text-vb-link underline" href={href('/admin/hero')}>Homepage hero</a> has slides shown, they take this photo’s place.</p>}
       </div>
       <StatusPill status={current ? 'active' : 'draft'} label={current ? `Custom · ${formatDate(current.updatedAt)}` : 'Default image'} />
     </div>
