@@ -1,4 +1,4 @@
-// Remote implementation of the VoxBazaar API contract (see docs/API_CONTRACT.md).
+// Remote implementation of the VoxBooths API contract (see docs/API_CONTRACT.md).
 // The local adapter in ./local implements exactly the same functions.
 import { http, refreshSession, tokenStore, beginAuthentication, acceptAuthentication, logoutSession } from './client'
 
