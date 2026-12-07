@@ -6,7 +6,7 @@ import { api } from '../api'
 import { useResource } from '../lib/useResource'
 import { Async, EMPTY_CTA, EmptyState, statusLabel } from '../components/ui'
 import { Stars } from '../components/Reviews'
-import { boothAddress, useSiteOrigin } from '../lib/origin'
+import { config } from '../config'
 import { formatCents, formatDate } from '../lib/format'
 import { href } from '../lib/router'
 import { Panel, StatusPill, payoutStatusLabel } from './ui'
@@ -39,9 +39,7 @@ function OverviewView({ d, welcome }: { d: any; welcome: boolean }) {
   const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle')
   const shop = d.shop, stats = d.stats
   const boothPath = '/shop/' + shop.slug
-  // The address on the origin this page is served from (lib/origin.ts), never the configured fallback domain.
-  const origin = useSiteOrigin()
-  const boothUrl = boothAddress(origin, shop.slug)
+  const boothUrl = `${config.siteUrl.replace(/^https?:\/\//, '')}${boothPath}`
   const steps = [
     { done: !!shop.story && !!shop.logo, label: 'Personalize your booth', detail: 'Add your logo, cover photo and story.', url: '/studio/booth' },
     { done: ['verified', 'submitted'].includes(d.verification?.status), label: 'Verify your identity', detail: 'Our team reviews your details.', url: '/studio/verification' },
@@ -51,7 +49,7 @@ function OverviewView({ d, welcome }: { d: any; welcome: boolean }) {
   const doneCount = steps.filter((s) => s.done).length
   const drafts = stats.products - stats.published
   const copy = async () => {
-    try { await navigator.clipboard.writeText(`${window.location.origin}${boothPath}`); setCopied('done') } catch { setCopied('failed') }
+    try { await navigator.clipboard.writeText(`${config.siteUrl}${boothPath}`); setCopied('done') } catch { setCopied('failed') }
     setTimeout(() => setCopied('idle'), 2500)
   }
   const notice = 'flex items-start gap-2.5 rounded-xl px-4 py-3 text-sm leading-relaxed'
