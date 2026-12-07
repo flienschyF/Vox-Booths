@@ -137,4 +137,12 @@ describe('authentication (mock-backed)', { skip: suite.skip }, () => {
     }
   })
 
+  test('/studio and /admin never start as a blank page: the server-rendered page says it is checking the account', async () => {
+    // Live-site review (Dec 2): /studio rendered a blank page. Once the app has loaded it redirects (see "protected areas
+    // redirect by role"); before that, the server-rendered page was empty.
+    for (const path of ['/studio', '/admin']) {
+      const html = await (await fetch(suite.url + path)).text()
+      assert.match(html, /Checking your account/, path)
+    }
+  })
 })
