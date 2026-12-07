@@ -15,7 +15,7 @@ const lastBody = (method, path) => api.requests((r) => r.method === method && r.
 
 // From the shared permission matrix (packages/shared PERMISSIONS) and the sidebar's per-item permissions.
 const SECTIONS = {
-  admin: ['Overview', 'Sellers & verification', 'Listings', 'Reports & reviews', 'Categories', 'Orders & refunds', 'Finance', 'Users & staff', 'Settings', 'Audit log'],
+  admin: ['Overview', 'Sellers & verification', 'Listings', 'Reports & reviews', 'Categories', 'Hero carousel', 'Site images', 'Orders & refunds', 'Finance', 'Users & staff', 'Settings', 'Audit log'],
   moderator: ['Overview', 'Sellers & verification', 'Listings', 'Reports & reviews'],
   support: ['Overview', 'Sellers & verification', 'Orders & refunds', 'Users & staff'],
 }
