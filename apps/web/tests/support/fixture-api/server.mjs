@@ -294,6 +294,7 @@ export function startFixtureApi({ port = 4000 } = {}) {
         const images = Array.isArray(body.images) ? body.images : []
         const details = images.flatMap((i, n) => (String(i?.alt || '').trim() ? [] : [{ field: `images.${n}.alt`, message: `Image ${n + 1}: describe the image for people using screen readers` }]))
         if (!images.length || images.length > 6) details.push({ field: 'images', message: 'The carousel needs 1 to 6 images' })
+        if (images.length && images.every((i) => i?.hidden)) details.push({ field: 'images', message: 'Show at least one photo on the homepage. Hidden photos stay in the list for later.' })
         if (details.length) return send(invalid(details))
         heroCarousel = { ...heroCarousel, version: heroCarousel.version + 1, draft: images, draftSavedAt: now }
       } else heroCarousel = { ...heroCarousel, version: heroCarousel.version + 1, published: heroCarousel.draft, publishedAt: now }
@@ -452,7 +453,8 @@ export function startFixtureApi({ port = 4000 } = {}) {
     if (key === 'GET /api/products') return send(products(q))
     const routes = {
       'GET /api/categories': () => cats(),
-      'GET /api/home': () => ({ banner: { enabled: false, title: '', body: '', linkText: '', linkUrl: '' }, featuredShops: SHOPS.filter((s) => s.founding).map(publicShop), featuredProducts: [], states: US_STATES, images: {}, heroCarousel: heroCarousel.published }),
+      'GET /api/home': () => ({ banner: { enabled: false, title: '', body: '', linkText: '', linkUrl: '' }, featuredShops: SHOPS.filter((s) => s.founding).map(publicShop), featuredProducts: [], states: US_STATES, images: {}, heroCarousel: heroCarousel.published.some((i) => !i.hidden) ? heroCarousel.published.filter((i) => !i.hidden) : HERO_DEFAULT }),
+      'GET /api/site-images': () => ({ images: {} }),
       'GET /api/shops': () => SHOPS.filter((s) => !q.get('state') || s.state === q.get('state')).map(publicShop),
       'POST /api/checkout/quote': () => quote(body),
       'GET /api/messages/threads': () => [],

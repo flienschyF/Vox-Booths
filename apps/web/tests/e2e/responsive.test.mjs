@@ -16,7 +16,7 @@ const PAGES = {
   seller: ['/studio', '/studio/products', '/studio/products/new', '/studio/products/prd_001', '/studio/orders', '/studio/booth', '/studio/shipping',
     '/studio/payouts', '/studio/verification', '/studio/messages', '/studio/reviews', '/studio/settings'],
   admin: ['/admin', '/admin/sellers', '/admin/products', '/admin/orders', '/admin/reports', '/admin/users', '/admin/categories', '/admin/finance',
-    '/admin/settings', '/admin/audit'],
+    '/admin/settings', '/admin/audit', '/admin/hero-carousel'],
 }
 
 /**

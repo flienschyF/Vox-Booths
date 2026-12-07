@@ -107,6 +107,31 @@ describe('hero carousel (mock-backed)', { skip: suite.skip }, () => {
     assert.deepEqual(errors, [])
   })
 
+  test('admin: a hidden photo stays in the list but leaves the homepage; at least one must stay shown', async () => {
+    api.setRole('admin')
+    const { page, errors } = await open('/admin/hero-carousel')
+    await hydrated(page, 'main input[type=file][multiple]')
+    await page.getByRole('button', { name: 'Hide photo 2' }).click()
+    assert.match(await text(page.locator('main ol > li').nth(1)), /Hidden from the homepage/)
+    assert.match(await text(page.locator('main')), /1 hidden/)
+    // Hiding every photo can't be saved.
+    await page.getByRole('button', { name: 'Hide photo 1' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    assert.match(await text(page.locator('main')), /Show at least one photo on the homepage/)
+    assert.equal(api.requests((r) => r.path === '/api/admin/hero-carousel/draft').length, 0)
+    // Show photo 1 again and publish with photo 2 hidden.
+    await page.getByRole('button', { name: 'Show photo 1' }).click()
+    await page.getByRole('button', { name: 'Publish changes' }).click()
+    await until(async () => /Live and up to date/.test(await text(page.locator('main'))))
+    assert.deepEqual(lastBody('PUT', '/api/admin/hero-carousel/draft').images.map((i) => i.hidden === true), [false, true])
+    assert.match(await text(page.locator('main')), /The homepage now shows 1 photo\./)
+    const home = await open('/')
+    const carousel = home.page.locator('[aria-roledescription=carousel]')
+    assert.equal(await carousel.locator('li').count(), 1)
+    assert.equal(await carousel.locator(':scope > span').count(), 0, 'no indicator for a single photo')
+    assert.deepEqual(errors, [])
+  })
+
   test('admin: a change made elsewhere in the meantime is refused, not overwritten', async () => {
     api.setRole('admin')
     const { page } = await open('/admin/hero-carousel')

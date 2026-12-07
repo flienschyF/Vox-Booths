@@ -1,7 +1,8 @@
 // Homepage hero carousel: validation and the stored shape. Pure functions (no database), unit-tested in
 // test/hero-carousel.test.ts. Stored in the existing settings table under "heroCarousel" (no migration):
 //   { version, draft: HeroImage[], published: HeroImage[], draftSavedAt, publishedAt }
-// Admins edit the draft ("Save changes") and copy it to published ("Publish changes"). The homepage shows published.
+// Admins edit the draft ("Save changes") and copy it to published ("Publish changes"). The homepage shows the published
+// photos that aren't hidden.
 import { HERO_CAROUSEL as C, HERO_CAROUSEL_DEFAULT, type HeroImage } from '@voxbazaar/shared'
 import { isAllowedMediaUrl, type MediaUrlRules } from './media-check'
 import type { Detail } from './site-images'
@@ -46,6 +47,10 @@ export function parseCarouselImages(value: unknown, state: HeroCarouselState, ru
     const width = builtIn ? builtIn.width : raw.width, height = builtIn ? builtIn.height : raw.height
     if (!isSide(width) || !isSide(height)) { details.push({ field: at, message: `${label}: the image size could not be read. Upload it again.` }); return }
     if (!builtIn && width < C.imageMinWidth) details.push({ field: at, message: `${label} is ${width} px wide. Use one at least ${C.imageMinWidth} px wide so it stays sharp on large screens.` })
+    // Oversized originals never reach the homepage: the admin uploader resizes to this width, so only an upload that
+    // skipped it (for example straight to the API) is refused.
+    if (!builtIn && width > C.imageMaxWidth) details.push({ field: at, message: `${label} is ${width} px wide. Upload it in Marketplace Admin, which resizes photos to ${C.imageMaxWidth} px.` })
+    if (raw.hidden !== undefined && typeof raw.hidden !== 'boolean') details.push({ field: at, message: `${label}: “hidden” must be true or false` })
     const alt = typeof raw.alt === 'string' ? raw.alt.trim().replace(/\s+/g, ' ') : ''
     if (!alt) details.push({ field: `${at}.alt`, message: `${label}: describe the image for people using screen readers` })
     else if (alt.length > C.alt) details.push({ field: `${at}.alt`, message: `${label}: keep the description under ${C.alt} characters` })
@@ -56,8 +61,9 @@ export function parseCarouselImages(value: unknown, state: HeroCarouselState, ru
         details.push({ field: at, message: `${label}: invalid image sizes. Upload it again.` })
       else variants = list.map((v: any) => ({ url: v.url, width: v.width }))
     }
-    images.push({ url, width, height, alt, variants: variants.map((v) => ({ ...v })) })
+    images.push({ url, width, height, alt, variants: variants.map((v) => ({ ...v })), ...(raw.hidden === true ? { hidden: true } : {}) })
   })
+  if (images.length && images.every((i) => i.hidden)) details.push({ field: 'images', message: 'Show at least one photo on the homepage. Hidden photos stay in the list for later.' })
   const urls = images.map((i) => i.url)
   if (new Set(urls).size !== urls.length) details.push({ field: 'images', message: 'The same image is in the carousel twice' })
   return details.length ? { images: null, details } : { images, details }

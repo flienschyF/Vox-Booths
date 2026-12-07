@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { HERO_CAROUSEL_DEFAULT, heroSrcSet } from '@voxbazaar/shared'
+import { HERO_CAROUSEL_DEFAULT, heroSrcSet, shownHeroImages } from '@voxbazaar/shared'
 import { hasUnpublishedChanges, heroCarouselState, parseCarouselImages } from '../src/lib/hero-carousel'
 
 // Pure checks: no database, network or module mocks.
@@ -55,6 +55,27 @@ describe('parseCarouselImages', () => {
     const legacy = { url: 'https://old.example/legacy.jpg', width: 1000, height: 500, alt: 'Legacy', variants: [] }
     const s = heroCarouselState({ version: 1, draft: [legacy], published: [legacy] })
     expect(parseCarouselImages([legacy], s, rules).details).toEqual([])
+  })
+})
+
+describe('hidden photos and size limits', () => {
+  test('a photo can be hidden; it is stored with hidden: true and left out of the homepage list', () => {
+    const r = parseCarouselImages([upload('a'), { ...upload('b'), hidden: true }], fresh, rules)
+    expect(r.details).toEqual([])
+    expect(r.images!.map((i) => i.hidden === true)).toEqual([false, true])
+    expect('hidden' in r.images![0]!).toBe(false)
+    expect(shownHeroImages(r.images!).map((i) => i.url)).toEqual([own('a')])
+  })
+  test('at least one photo must stay shown', () => {
+    expect(fields([{ ...upload('a'), hidden: true }])).toContain('images')
+    expect(fields(HERO_CAROUSEL_DEFAULT.map((i) => ({ ...i, hidden: true })))).toContain('images')
+  })
+  test('hidden must be true or false', () => { expect(fields([upload('a'), { ...upload('b'), hidden: 'yes' }])).toContain('images.1') })
+  test('a new photo wider than 2400 px is refused; the built-in ones and stored ones keep their size', () => {
+    expect(fields([upload('a', 4000)])).toContain('images.0')
+    expect(parseCarouselImages([upload('a', 2400)], fresh, rules).details).toEqual([])
+    const big = { url: own('big'), width: 3000, height: 1500, alt: 'Stored before the limit', variants: [] }
+    expect(parseCarouselImages([big], heroCarouselState({ version: 2, draft: [big], published: [big] }), rules).details).toEqual([])
   })
 })
 
