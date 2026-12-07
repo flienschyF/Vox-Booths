@@ -211,7 +211,15 @@ export function Makers({ params }: { params: URLSearchParams }) {
 }
 
 /** Shop Local Makers with no shops in the chosen state: sellers can open the first one, buyers can Shop All. */
+/** The Northern Virginia pilot, as promised on the homepage's seller band and the Sell page's Founding Makers section. */
+export const PILOT_STATE = 'VA'
+
 export function NoLocalMakers({ state, compact = false }: { state: string; compact?: boolean }) {
+  // The pilot state never says "No makers in Virginia yet" next to a promised pilot: it explains the pilot and links to the
+  // Founding Makers offer (live-site review, Dec 2).
+  if (state === PILOT_STATE) return <EmptyState compact={compact} icon={Store} title="Our pilot starts in Northern Virginia"
+    body="Founding Makers here get free setup, a Founding Maker badge and featured placement at launch. Make something yourself? Open your shop, or Shop All handmade goods from makers in other states."
+    cta={{ ...EMPTY_CTA.openYourShop, href: '/sell#founding' }} secondary={EMPTY_CTA.shopAll} />
   return <EmptyState compact={compact} icon={Store} title={`No makers in ${STATES[state] || state} yet`}
     body="Make something yourself? Open the first shop here. Or Shop All handmade goods from makers in other states."
     cta={EMPTY_CTA.openYourShop} secondary={EMPTY_CTA.shopAll} />
