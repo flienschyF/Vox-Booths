@@ -1,5 +1,5 @@
 // Site image slots: the fixed places on the public website whose photo Marketplace Admin can replace
-// (Marketplace Admin › Site images). The API stores only the slots that were replaced, in the `settings` row
+// (Marketplace Admin › Site images). The hero photos are managed separately (› Hero carousel, hero-carousel.ts). The API stores only the slots that were replaced, in the `settings` row
 // `siteImages`; a slot with no stored image shows the built-in default below, so the site never shows a gap.
 // To add a slot: add it here, then read it in the page with `siteImage(images, key)`. No database change is needed.
 
@@ -25,16 +25,6 @@ export type SiteImageSlot = {
 }
 
 export const SITE_IMAGE_SLOTS: readonly SiteImageSlot[] = [
-  {
-    key: 'home.hero', section: 'Home page', label: 'Hero photo',
-    description: 'The large photo beside “Discover something made different.” It is cropped to 4:3 on phones, 16:9 on tablets and 5:4 on desktop, so keep the subject near the right-hand middle.',
-    aspect: 2, aspectLabel: '2:1 landscape', minWidth: 1400, variantWidths: [900, 1400],
-    fallback: {
-      src: '/images/visitor-hero-artisan.webp',
-      srcSet: '/images/visitor-hero-artisan-900.webp 900w, /images/visitor-hero-artisan-1400.webp 1400w, /images/visitor-hero-artisan.webp 1774w',
-      alt: 'Artisan in her studio with handmade ceramics, candles and wrapped gifts',
-    },
-  },
   {
     key: 'home.personalizedGifts', section: 'Home page', label: '“Personalized Gifts” tile',
     description: 'The last tile in the “Shop by category” row. It links to personalized products.',

@@ -1,4 +1,4 @@
-// Remote implementation of the VoxBazaar API contract (see docs/API_CONTRACT.md).
+// Remote implementation of the VoxBooths API contract (see docs/API_CONTRACT.md).
 // The local adapter in ./local implements exactly the same functions.
 import { http, refreshSession, tokenStore, beginAuthentication, acceptAuthentication, logoutSession } from './client'
 
@@ -97,12 +97,10 @@ export const httpApi = {
     resetSiteImage: (key) => http.del('/api/admin/site-images/' + encodeURIComponent(key)),
     saveProductImages: (id, body) => http.put(`/api/admin/products/${encodeURIComponent(id)}/images`, body),
     saveShopImages: (id, body) => http.put(`/api/admin/shops/${encodeURIComponent(id)}/images`, body),
-    // Marketplace Admin › Homepage hero (apps/api/src/routes/hero-slides.ts).
-    heroSlides: () => http.get('/api/admin/hero-slides'),
-    addHeroSlide: (body) => http.post('/api/admin/hero-slides', body),
-    updateHeroSlide: (id, body) => http.patch('/api/admin/hero-slides/' + encodeURIComponent(id), body),
-    deleteHeroSlide: (id) => http.del('/api/admin/hero-slides/' + encodeURIComponent(id)),
-    orderHeroSlides: (ids) => http.put('/api/admin/hero-slides/order', { ids }),
+    // Marketplace Admin › Content management › Hero carousel (apps/api/src/routes/hero-carousel.ts).
+    heroCarousel: () => http.get('/api/admin/hero-carousel'),
+    saveHeroCarousel: (body) => http.put('/api/admin/hero-carousel/draft', body),
+    publishHeroCarousel: (body) => http.post('/api/admin/hero-carousel/publish', body),
   },
   reports: {
     create: (body) => http.post('/api/reports', body),

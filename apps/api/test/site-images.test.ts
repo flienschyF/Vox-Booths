@@ -35,21 +35,20 @@ describe('imageDimensions reads the header', () => {
 describe('parseSiteImage', () => {
   const hero = { url: own('hero'), width: 2400, height: 1200, alt: 'Potter at the wheel', variants: [{ url: own('hero-900'), width: 900 }, { url: own('hero-1400'), width: 1400 }] }
   test('accepts an own upload with its sizes', () => {
-    const r = parseSiteImage('home.hero', hero, rules, new Date('2026-12-03T00:00:00.000Z'))
+    const r = parseSiteImage('home.sellerInvite', hero, rules, new Date('2026-12-03T00:00:00.000Z'))
     expect(r.details).toEqual([])
     expect(r.image).toEqual({ ...hero, updatedAt: '2026-12-03T00:00:00.000Z' })
   })
   test.each([
     [{ ...hero, url: 'https://evil.example/a.jpg' }, 'url'],
-    [{ ...hero, width: 800 }, 'url'],
+    [{ ...hero, width: 600 }, 'url'],
     [{ ...hero, width: undefined }, 'url'],
-    [{ ...hero, alt: '' }, 'alt'],
     [{ ...hero, alt: 'x'.repeat(201) }, 'alt'],
     [{ ...hero, variants: [{ url: own('a'), width: 2400 }] }, 'variants'],
     [{ ...hero, variants: [{ url: 'https://evil.example/a.jpg', width: 900 }] }, 'variants'],
     [{ ...hero, variants: 'nope' }, 'variants'],
   ])('refuses %p (%s)', (body, field) => {
-    const r = parseSiteImage('home.hero', body, rules)
+    const r = parseSiteImage('home.sellerInvite', body, rules)
     expect(r.image).toBeNull(); expect(r.details.map((d) => d.field)).toContain(field)
   })
   test('decorative slots may have no description', () => {
@@ -60,11 +59,11 @@ describe('parseSiteImage', () => {
 
 describe('siteImage (what the website shows)', () => {
   test('falls back to the built-in default', () => {
-    expect(siteImage({}, 'home.hero')).toMatchObject({ src: '/images/visitor-hero-artisan.webp', replaced: false })
+    expect(siteImage({}, 'home.sellerInvite')).toMatchObject({ src: null, replaced: false })
     expect(siteImage(null, 'home.personalizedGifts')).toMatchObject({ src: null, replaced: false })
   })
   test('uses the uploaded image and builds srcSet narrowest first', () => {
-    const shown = siteImage({ 'home.hero': { url: own('h'), width: 2400, height: 1200, alt: 'A', variants: [{ url: own('h14'), width: 1400 }, { url: own('h9'), width: 900 }], updatedAt: '' } }, 'home.hero')
+    const shown = siteImage({ 'home.sellerInvite': { url: own('h'), width: 2400, height: 1200, alt: 'A', variants: [{ url: own('h14'), width: 1400 }, { url: own('h9'), width: 900 }], updatedAt: '' } }, 'home.sellerInvite')
     expect(shown).toEqual({ src: own('h'), srcSet: `${own('h9')} 900w, ${own('h14')} 1400w, ${own('h')} 2400w`, alt: 'A', replaced: true })
   })
   test('every slot has a unique key and a usable default', () => {

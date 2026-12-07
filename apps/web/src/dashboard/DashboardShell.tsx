@@ -35,7 +35,7 @@ export const adminNavigation: NavItem[] = [
   { label: 'Reports & reviews', url: '/admin/reports', icon: Flag, perm: 'reports:manage' },
   { label: 'Users & staff', url: '/admin/users', icon: Users, perm: 'users:manage' },
   { label: 'Categories', url: '/admin/categories', icon: Tags, perm: 'categories:manage' },
-  { label: 'Homepage hero', url: '/admin/hero', icon: GalleryHorizontal, perm: 'hero:manage' },
+  { label: 'Hero carousel', url: '/admin/hero-carousel', icon: GalleryHorizontal, perm: 'hero:manage' },
   { label: 'Site images', url: '/admin/site-images', icon: ImageIcon, perm: 'settings:manage' },
   { label: 'Finance', url: '/admin/finance', icon: DollarSign, perm: 'finance:read' },
   { label: 'Settings', url: '/admin/settings', icon: SlidersHorizontal, perm: 'settings:manage' },
@@ -46,7 +46,7 @@ export const adminNavigation: NavItem[] = [
 const ADMIN_GROUPS: [string, string[]][] = [
   ['Marketplace', ['/admin']],
   ['Sellers & catalog', ['/admin/sellers', '/admin/products', '/admin/reports', '/admin/categories']],
-  ['Website', ['/admin/hero', '/admin/site-images']],
+  ['Content management', ['/admin/hero-carousel', '/admin/site-images']],
   ['Orders & money', ['/admin/orders', '/admin/finance']],
   ['Administration', ['/admin/users', '/admin/settings', '/admin/audit']],
 ]
@@ -57,9 +57,9 @@ function Sidebar({ name, groups, isActive, onNavigate, onClose }: { name: string
   const link = (active: boolean) => 'flex min-h-11 items-center gap-3 rounded-lg px-3 text-[14px] no-underline ' + (active ? 'bg-vb-wash font-semibold text-[#114BAB] shadow-[inset_3px_0_0_var(--color-vb-blue)]' : 'font-medium text-[#33465F] hover:bg-[#F0F4FA] hover:text-ink')
   return <div className="flex h-full flex-col">
     <div className="flex items-center justify-between gap-2 px-5 pb-4 pt-5">
-      <a href={href('/')} aria-label="VoxBazaar marketplace home" className="flex items-center gap-2.5 no-underline">
-        <img src="/images/voxbazaar-mark.svg" alt="" width={300} height={265} className="block h-auto w-10 shrink-0" />
-        <span><b className="block font-display text-[19px] leading-none tracking-[-.04em] text-[#102448]">VoxBazaar</b><small className="mt-1 block text-[11px] font-semibold uppercase tracking-[.1em] text-muted">{name}</small></span>
+      <a href={href('/')} aria-label="VoxBooths marketplace home" className="flex items-center gap-2.5 no-underline">
+        <img src="/images/voxbooths-mark.svg" alt="" width={300} height={265} className="block h-auto w-10 shrink-0" />
+        <span><b className="block font-display text-[19px] leading-none tracking-[-.04em] text-[#102448]">VoxBooths</b><small className="mt-1 block text-[11px] font-semibold uppercase tracking-[.1em] text-muted">{name}</small></span>
       </a>
       {onClose && <button type="button" onClick={onClose} aria-label="Close navigation" className="btn-reset grid size-11 place-items-center rounded-lg hover:bg-[#F0F4FA]"><X size={21} /></button>}
     </div>

@@ -8,14 +8,14 @@ import { sellerRoutes } from './routes/seller'
 import { adminRoutes } from './routes/admin'
 import { miscRoutes } from './routes/misc'
 import { siteImageRoutes } from './routes/site-images'
-import { heroSlideRoutes } from './routes/hero-slides'
+import { heroCarouselRoutes } from './routes/hero-carousel'
 import { logUnhandledError } from './lib/error-log'
 import { clientIp } from './lib/client-ip'
 import { sharedDatabaseError } from './lib/database-errors'
 import { listenPlan, startApi } from './lib/listen'
 
 export const router = new Router()
-for (const register of [authRoutes, catalogRoutes, orderRoutes, sellerRoutes, adminRoutes, siteImageRoutes, heroSlideRoutes, miscRoutes]) register(router)
+for (const register of [authRoutes, catalogRoutes, orderRoutes, sellerRoutes, adminRoutes, siteImageRoutes, heroCarouselRoutes, miscRoutes]) register(router)
 
 export async function handle(req: Request, server?: { requestIP(r: Request): { address: string } | null }): Promise<Response> {
   const url = new URL(req.url)
@@ -62,5 +62,5 @@ if (import.meta.main) {
   const plan = listenPlan(process.env)
   await assertAuthSchema()
   const servers = startApi(plan, { port: env.port, maxRequestBodySize: 110 * 1024 * 1024, fetch: (req: Request, srv: any) => handle(req, srv) })
-  for (const server of servers) console.log(`VoxBazaar API listening on ${server.url}`)
+  for (const server of servers) console.log(`VoxBooths API listening on ${server.url}`)
 }

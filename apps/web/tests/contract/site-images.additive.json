@@ -1,15 +1,13 @@
 {
-  "description": "Marketplace Admin image management and homepage hero slide routes (apps/api/src/routes/site-images.ts, hero-slides.ts)",
+  "description": "Marketplace Admin image management and homepage hero carousel routes (apps/api/src/routes/site-images.ts, hero-carousel.ts)",
   "routes": [
     "GET /api/admin/site-images",
     "PUT /api/admin/site-images/:key",
     "DELETE /api/admin/site-images/:key",
     "PUT /api/admin/products/:id/images",
     "PUT /api/admin/shops/:id/images",
-    "GET /api/admin/hero-slides",
-    "POST /api/admin/hero-slides",
-    "PATCH /api/admin/hero-slides/:id",
-    "DELETE /api/admin/hero-slides/:id",
-    "PUT /api/admin/hero-slides/order"
+    "GET /api/admin/hero-carousel",
+    "PUT /api/admin/hero-carousel/draft",
+    "POST /api/admin/hero-carousel/publish"
   ]
 }

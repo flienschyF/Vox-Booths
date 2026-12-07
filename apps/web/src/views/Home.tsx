@@ -1,20 +1,20 @@
 'use client'
 import { useState, type ReactNode } from 'react'
 import { ArrowRight, BadgeCheck, MapPin, PenLine, Search, ShieldCheck, Store, Truck } from 'lucide-react'
-import { US_STATES, siteImage, type HeroSlide, type SiteImage } from '@voxbazaar/shared'
+import { HERO_CAROUSEL_DEFAULT, US_STATES, siteImage, type HeroImage, type SiteImage } from '@voxbazaar/shared'
 import { api } from '../api'
 import { useResource } from '../lib/useResource'
 import { ErrorState } from '../components/ui'
 import { NoLocalMakers } from './Shop'
 import { CategoryTileImage, Media, ProductCard, ProductGrid, ShopCard } from '../components/Cards'
 import { SectionHeading } from '../components/Layout'
-import { HeroSlider } from '../components/HeroSlider'
+import { HeroCarousel } from '../components/HeroCarousel'
 import { href, navigate } from '../lib/router'
 
-// The hero photo is 2:1 and is cropped (object-fit: cover) into a taller frame: 4:3 on phones, 16:9 on
-// tablets, 5:4 beside the copy from lg. Its height decides how many pixels are needed, so `sizes` gives
-// the width the photo is drawn at, not the frame's width: 2 x frame height.
-const HERO_SIZES = '(min-width: 1280px) 905px, (min-width: 1024px) calc(78vw - 94px), (min-width: 768px) calc(112.5vw - 54px), calc(150vw - 48px)'
+// The hero photos are 16:9 and are cropped (object-fit: cover) into the carousel frame: 4:3 on phones, 16:9 on tablets,
+// 5:4 beside the copy from lg. Their height decides how many pixels are needed, so `sizes` gives the width the photo is
+// drawn at, not the frame's width: 16/9 x frame height.
+const HERO_SIZES = '(min-width: 1280px) 805px, (min-width: 1024px) calc(69vw - 84px), (min-width: 768px) calc(100vw - 48px), calc(133vw - 43px)'
 
 // Homepage order follows Capt's sketch (Recommendations PDF §8): hero with search and the two
 // audience paths, categories, products, makers, local makers, then the seller invitation.
@@ -36,7 +36,7 @@ function ShopRow({ shops }: { shops: any[] }) {
   </ul>
 }
 
-export function Home({ initialImages = null, initialHeroSlides = null }: { initialImages?: Record<string, SiteImage> | null; initialHeroSlides?: HeroSlide[] | null } = {}) {
+export function Home({ initialImages = null, initialHeroCarousel = null }: { initialImages?: Record<string, SiteImage> | null; initialHeroCarousel?: HeroImage[] | null } = {}) {
   const [q, setQ] = useState('')
   const [state, setState] = useState('VA')
   const categories = useResource<any[]>(() => api.catalog.categories(), [])
@@ -48,9 +48,9 @@ export function Home({ initialImages = null, initialHeroSlides = null }: { initi
   const featured: any[] = home.data?.featuredProducts || []
   // Photos managed in Marketplace Admin › Site images. The server-rendered copy is used until /api/home answers.
   const images: Record<string, SiteImage> | null = home.data?.images ?? initialImages
-  // Slides from Marketplace Admin › Homepage hero. None shown: the single hero photo below, exactly as before.
-  const slides: HeroSlide[] = home.data?.heroSlides ?? initialHeroSlides ?? []
-  const hero = siteImage(images, 'home.hero'), personalized = siteImage(images, 'home.personalizedGifts'), invite = siteImage(images, 'home.sellerInvite')
+  // Published by Marketplace Admin › Content management › Hero carousel; the two built-in VoxBooths photos until then.
+  const carousel: HeroImage[] = home.data?.heroCarousel ?? initialHeroCarousel ?? HERO_CAROUSEL_DEFAULT
+  const personalized = siteImage(images, 'home.personalizedGifts'), invite = siteImage(images, 'home.sellerInvite')
   // If the catalog can't load, show one error card (with Try again) instead of skeletons that never finish.
   const loadError = categories.error || home.error || (fresh.error && !featured.length ? fresh.error : null)
   const retryFailed = () => { for (const r of [categories, fresh, personal, home]) if (r.error) r.reload() }
@@ -76,19 +76,18 @@ export function Home({ initialImages = null, initialHeroSlides = null }: { initi
           <a href={href('/sell')} className="inline-flex min-h-12 items-center gap-2 text-[15px] font-semibold text-vb-link no-underline hover:underline">Open Your Shop <ArrowRight size={18} aria-hidden="true" /></a>
         </div>
       </div>
-      {slides.length ? <HeroSlider slides={slides} sizes={HERO_SIZES} /> : <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-photo md:aspect-[16/9] lg:aspect-[5/4]">
-        <Media eager src={hero.src} srcSet={hero.srcSet} sizes={HERO_SIZES} alt={hero.alt} className="size-full [&_img]:object-[85%_50%]" />
-        <div className="absolute bottom-3 left-3 max-w-[16rem] rounded-xl bg-white/95 px-4 py-3 shadow-[0_3px_18px_rgba(0,0,0,.12)]">
+      <HeroCarousel images={carousel} sizes={HERO_SIZES} overlay={<>
+          <div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[16rem] rounded-xl bg-white/95 px-4 py-3 shadow-[0_3px_18px_rgba(0,0,0,.12)]">
           <span className="block text-[10px] font-bold tracking-[.12em] text-vb-link">MEET THE MAKERS</span>
           <b className="mt-1 block text-sm text-ink">Every maker has a story.</b>
         </div>
-      </div>}
+      </>} />
     </section>
 
     {/* Trust strip: only promises the product already keeps. */}
     <div className="vb-shell">
       <ul className="scroll-row m-0 flex list-none gap-6 border-y border-line p-0 py-3.5 text-[13px] font-medium text-[#33465F] lg:justify-between">
-        {[[BadgeCheck, 'Every shop is reviewed before it opens'], [Store, 'Run by the person who makes the goods'], [Truck, 'Ships directly from the maker'], [ShieldCheck, 'Covered by the VoxBazaar Buyer Promise']].map(([Icon, text]: any) =>
+        {[[BadgeCheck, 'Every shop is reviewed before it opens'], [Store, 'Run by the person who makes the goods'], [Truck, 'Ships directly from the maker'], [ShieldCheck, 'Covered by the VoxBooths Buyer Promise']].map(([Icon, text]: any) =>
           <li key={text} className="flex shrink-0 items-center gap-2"><Icon size={17} aria-hidden="true" className="text-vb-blue" />{text}</li>)}
       </ul>
     </div>
@@ -162,7 +161,7 @@ export function Home({ initialImages = null, initialHeroSlides = null }: { initi
         <div>
           <p className="m-0 mb-3 text-[11px] font-bold uppercase tracking-[.14em] text-[#A9C6FF]">For makers and small businesses</p>
           <h2 className="m-0 font-display text-[28px] leading-tight text-white md:text-[36px]">Have something special to sell?</h2>
-          <p className="m-0 mt-3 max-w-[38rem] leading-relaxed text-[#D6E2F7]">Turn your passion into an online business. Open your own VoxBazaar shop and start selling. Founding Makers in the Northern Virginia pilot get free setup, a Founding Maker badge and featured placement at launch.</p>
+          <p className="m-0 mt-3 max-w-[38rem] leading-relaxed text-[#D6E2F7]">Turn your passion into an online business. Open your own VoxBooths shop and start selling. Founding Makers in the Northern Virginia pilot get free setup, a Founding Maker badge and featured placement at launch.</p>
           <ul className="m-0 mt-4 grid list-none gap-2 p-0 text-[15px] text-white">
             {['Open your booth in minutes', 'Your own branded storefront', 'Products, orders and payouts in one dashboard'].map((t) => <li key={t} className="flex items-center gap-2"><BadgeCheck size={17} aria-hidden="true" className="text-[#8FB5FF]" />{t}</li>)}
           </ul>

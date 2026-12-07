@@ -143,19 +143,20 @@ on Categories, Listings and Sellers & verification). Files go through `POST /api
 | PATCH | `/api/admin/categories/:slug` | `image` is now validated: an own upload, `''`, or the current value. |
 | GET | `/api/home` | Adds `images: { [slotKey]: SiteImage }` (replaced slots only). `/api/home` and `/api/categories` send `Cache-Control: no-cache`. |
 
-### Homepage hero slides (additive)
+### Homepage hero carousel (additive)
+
+Marketplace Admin › Content management › Hero carousel. Stored in the existing `settings` table (key `heroCarousel`:
+`{ version, draft, published, draftSavedAt, publishedAt }`), so no migration. `HeroImage` is
+`{ url, width, height, alt, variants: [{ url, width }] }` (`packages/shared/src/hero-carousel.ts`).
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/admin/hero-slides` | `hero:manage`. `{ ready, slides: HeroSlide[], limits }`; `ready: false` until migration 0017 is applied. |
-| POST | `/api/admin/hero-slides` | `hero:manage`. `{ image: { url, width, height, alt, variants }, label?, title, body?, button?: { label, url } \| null, active? }`. New slides are hidden unless `active: true`. 409 above 10 slides or 6 shown. |
-| PATCH | `/api/admin/hero-slides/:id` | `hero:manage`. Any of the fields above (or `alt` alone) plus the `updatedAt` it was based on; 409 if the slide changed since. |
-| DELETE | `/api/admin/hero-slides/:id` | `hero:manage`. |
-| PUT | `/api/admin/hero-slides/order` | `hero:manage`. `{ ids }`: every slide id once, first shown first. |
-| GET | `/api/home` | Also adds `heroSlides: HeroSlide[]` (shown slides, in order, at most 6; `[]` before migration 0017). |
+| GET | `/api/admin/hero-carousel` | `hero:manage`. `{ version, draft, published, draftSavedAt, publishedAt, unpublishedChanges, limits }`. Before anything is saved: the two built-in VoxBooths photos, version 0. |
+| PUT | `/api/admin/hero-carousel/draft` | `hero:manage`. `{ images: HeroImage[1..6], version }`. Own uploads (or images the carousel already has), at least 1200 px wide, alt text required. 409 if `version` is not the current one. |
+| POST | `/api/admin/hero-carousel/publish` | `hero:manage`. `{ version }`: the saved draft becomes the published list. 409 as above. |
+| GET | `/api/home` | Adds `heroCarousel: HeroImage[]` (the published list; the built-in photos until the first publish). |
 
-Hero slide writes answer `503 HERO_SLIDES_NOT_READY` until the draft migration 0017
-(`docs/database/proposals/hero-slides/`) is applied. Every hero change is written to the audit log.
+Every save and publish is written to the audit log.
 
 Uploaded files are never deleted or overwritten: each upload has its own name and is served `immutable`, so a replaced
 image can never be shown from a stale browser or CDN cache, and old references (orders, cached pages) keep working.
