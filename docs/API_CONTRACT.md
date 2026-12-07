@@ -136,8 +136,9 @@ on Categories, Listings and Sellers & verification). Files go through `POST /api
 | --- | --- | --- |
 | POST | `/api/media` | Now also returns `type`, `bytes` and, for images, `width`/`height` read from the file header (additive). |
 | GET | `/api/admin/site-images` | `settings:manage`. Every slot from `packages/shared/src/site-images.ts` with its `image` (or `null` = built-in default). |
-| PUT | `/api/admin/site-images/:key` | `settings:manage`. `{ url, width, height, alt, variants: [{ url, width }] }`; own uploads only, `width ≥ minWidth`, `alt` required where the default has one. Stored in `settings.siteImages`. |
+| PUT | `/api/admin/site-images/:key` | `settings:manage`. `{ url, width, height, alt, variants: [{ url, width }] }`; own uploads only, `minWidth ≤ width ≤ 2400`, `alt` required where the default has one (the site logo, for example). Stored in `settings.siteImages`. |
 | DELETE | `/api/admin/site-images/:key` | `settings:manage`. Back to the built-in default. The file is kept. |
+| GET | `/api/site-images` | Public. `{ images: { [slotKey]: SiteImage } }` (replaced slots only); `Cache-Control: no-cache`. The store layout reads the site logo (`site.logo`) from here. |
 | PUT | `/api/admin/products/:id/images` | `products:moderate`. `{ images: string[1..8], updatedAt }`; 409 `CONFLICT` if the seller changed the listing since. |
 | PUT | `/api/admin/shops/:id/images` | `sellers:review`. `{ logo?, cover? }`; `''` clears one. |
 | PATCH | `/api/admin/categories/:slug` | `image` is now validated: an own upload, `''`, or the current value. |
@@ -147,14 +148,15 @@ on Categories, Listings and Sellers & verification). Files go through `POST /api
 
 Marketplace Admin › Content management › Hero carousel. Stored in the existing `settings` table (key `heroCarousel`:
 `{ version, draft, published, draftSavedAt, publishedAt }`), so no migration. `HeroImage` is
-`{ url, width, height, alt, variants: [{ url, width }] }` (`packages/shared/src/hero-carousel.ts`).
+`{ url, width, height, alt, variants: [{ url, width }], hidden? }` (`packages/shared/src/hero-carousel.ts`). A hidden photo stays in the
+list but the homepage doesn't show it.
 
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/api/admin/hero-carousel` | `hero:manage`. `{ version, draft, published, draftSavedAt, publishedAt, unpublishedChanges, limits }`. Before anything is saved: the two built-in VoxBooths photos, version 0. |
-| PUT | `/api/admin/hero-carousel/draft` | `hero:manage`. `{ images: HeroImage[1..6], version }`. Own uploads (or images the carousel already has), at least 1200 px wide, alt text required. 409 if `version` is not the current one. |
+| PUT | `/api/admin/hero-carousel/draft` | `hero:manage`. `{ images: HeroImage[1..6], version }`. Own uploads (or images the carousel already has), 1200 to 2400 px wide, alt text required, at least one photo not hidden. 409 if `version` is not the current one. |
 | POST | `/api/admin/hero-carousel/publish` | `hero:manage`. `{ version }`: the saved draft becomes the published list. 409 as above. |
-| GET | `/api/home` | Adds `heroCarousel: HeroImage[]` (the published list; the built-in photos until the first publish). |
+| GET | `/api/home` | Adds `heroCarousel: HeroImage[]` (the published photos that aren't hidden; the built-in photos until the first publish). |
 
 Every save and publish is written to the audit log.
 

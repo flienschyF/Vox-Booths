@@ -1,5 +1,5 @@
 'use client'
-// Marketplace Admin › Site images. One card per fixed image on the public website (banners and tiles; the hero photos are in › Hero carousel; the
+// Marketplace Admin › Site images. One card per fixed image on the public website (site logo, banner and tile; the hero photos are in › Hero carousel; the
 // list lives in packages/shared/src/site-images.ts). Choose → preview → Publish: the file is optimized in the browser,
 // uploaded with POST /api/media and saved with PUT /api/admin/site-images/:key. The website reads it from GET /api/home
 // on the next page load; no rebuild or code change. "Use default" (DELETE) brings back the built-in image.
@@ -81,7 +81,7 @@ function SlotCard({ slot, onSaved }: { slot: any; onSaved: (msg: string) => void
       </div>
       <StatusPill status={current ? 'active' : 'draft'} label={current ? `Custom · ${formatDate(current.updatedAt)}` : 'Default image'} />
     </div>
-    <ImageDropzone label={slot.label} previewSrc={preview} aspect={slot.aspect} busy={img.preparing || busy}
+    <ImageDropzone label={slot.label} previewSrc={preview} aspect={slot.aspect} fit={slot.fit} busy={img.preparing || busy}
       badge={img.pending ? 'Preview · not published yet' : !current && preview ? 'Default' : undefined}
       onPick={img.pick} onRemove={img.pending ? img.clear : current ? () => setConfirmReset(true) : undefined}
       removeLabel={img.pending ? 'Discard' : 'Use default'}
@@ -91,7 +91,7 @@ function SlotCard({ slot, onSaved }: { slot: any; onSaved: (msg: string) => void
       <label htmlFor={'alt-' + slot.key} className="block text-sm font-semibold text-ink">Image description{needsAlt ? ' (required)' : ' (optional)'}</label>
       <input id={'alt-' + slot.key} className={inputClass + ' mt-1.5'} value={alt} maxLength={200} disabled={!current && !img.pending}
         onChange={(e) => { setAlt(e.target.value); setError(null) }} aria-invalid={!!errs.alt || undefined}
-        aria-describedby={'alt-hint-' + slot.key} placeholder={needsAlt ? 'What the photo shows, e.g. “Potter shaping a bowl in her studio”' : 'Leave empty if the photo is decorative'} />
+        aria-describedby={'alt-hint-' + slot.key} placeholder={slot.key === 'site.logo' ? 'The words in the logo, e.g. “VoxBooths by Voxlumedia”' : needsAlt ? 'What the photo shows, e.g. “Potter shaping a bowl in her studio”' : 'Leave empty if the photo is decorative'} />
       <small id={'alt-hint-' + slot.key} className={'mt-1 block text-xs ' + (errs.alt ? 'font-semibold text-danger' : 'text-muted')}>{errs.alt || 'Read aloud by screen readers. Not shown on the page.'}</small>
     </div>
     {error && !errs.alt && <FormAlert error={error} />}

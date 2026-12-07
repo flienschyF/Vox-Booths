@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowRight, Bookmark, ChevronDown, Home, LayoutGrid, LogOut, Menu, Search, ShoppingBag, Store, UserRound, X } from 'lucide-react'
 import { api } from '../api'
 import { browseEntries, browseHref } from '../lib/browse'
@@ -24,8 +24,19 @@ const workspaceLink = (user: SessionUser | null) =>
 
 const isCurrent = (pathname: string, path: string) => (path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(path + '/'))
 
+/** The site logo uploaded in Marketplace Admin › Site images (null: the built-in VoxBooths logo). Set by StoreChrome. */
+export type SiteLogo = { src: string; alt: string; width: number; height: number }
+export const SiteLogoContext = createContext<SiteLogo | null>(null)
+const BUILT_IN_LOGO: SiteLogo = { src: '/images/voxbooths-logo.svg', alt: 'VoxBooths by Voxlumedia', width: 1296, height: 265 }
+
 export function Brand() {
-  return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><img src="/images/voxbooths-logo.svg" alt="VoxBooths by Voxlumedia" width={1296} height={265} fetchPriority="high" className="block h-auto w-[148px] min-[375px]:w-[176px] md:w-[224px]" /></a>
+  const custom = useContext(SiteLogoContext)
+  const logo = custom ?? BUILT_IN_LOGO
+  // The built-in logo keeps its exact sizes. An uploaded logo of any shape fits the same box: as wide as the built-in one
+  // at most, and no taller than it.
+  const size = custom ? 'block h-auto w-auto max-h-[30px] max-w-[148px] min-[375px]:max-h-[36px] min-[375px]:max-w-[176px] md:max-h-[46px] md:max-w-[224px]'
+    : 'block h-auto w-[148px] min-[375px]:w-[176px] md:w-[224px]'
+  return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><img src={logo.src} alt={logo.alt} width={logo.width} height={logo.height} fetchPriority="high" className={size} /></a>
 }
 
 function CountBadge({ value }: { value: number }) {

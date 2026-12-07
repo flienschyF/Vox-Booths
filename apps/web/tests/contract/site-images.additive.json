@@ -8,6 +8,7 @@
     "PUT /api/admin/shops/:id/images",
     "GET /api/admin/hero-carousel",
     "PUT /api/admin/hero-carousel/draft",
-    "POST /api/admin/hero-carousel/publish"
+    "POST /api/admin/hero-carousel/publish",
+    "GET /api/site-images"
   ]
 }

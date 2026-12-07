@@ -2,7 +2,7 @@
 // and shop logos/covers. Pure functions (no database), so they are unit-tested in test/site-images.test.ts.
 // Every URL must be one of our own uploads (POST /api/media) or on MEDIA_URL_ALLOWLIST; a URL that is already in use
 // at that place stays allowed, so an older image never blocks an unrelated save.
-import { siteImageSlot, type SiteImage, type SiteImageVariant } from '@voxbazaar/shared'
+import { SITE_IMAGE_MAX_WIDTH, siteImageSlot, type SiteImage, type SiteImageVariant } from '@voxbazaar/shared'
 import { isAllowedMediaUrl, type MediaUrlRules } from './media-check'
 
 export type Detail = { field: string; message: string }
@@ -19,6 +19,7 @@ export function parseSiteImage(key: string, body: any, rules: MediaUrlRules, now
   if (!isAllowedMediaUrl(b.url, rules)) details.push({ field: 'url', message: OWN_UPLOAD })
   if (!isSide(b.width) || !isSide(b.height)) details.push({ field: 'url', message: 'The image size could not be read. Upload it again.' })
   else if (b.width < slot.minWidth) details.push({ field: 'url', message: `This image is ${b.width} px wide. Use one at least ${slot.minWidth} px wide so it stays sharp on large screens.` })
+  else if (b.width > SITE_IMAGE_MAX_WIDTH) details.push({ field: 'url', message: `This image is ${b.width} px wide. Upload it in Marketplace Admin, which resizes images to ${SITE_IMAGE_MAX_WIDTH} px.` })
   const alt = typeof b.alt === 'string' ? b.alt.trim().replace(/\s+/g, ' ') : ''
   if (alt.length > 200) details.push({ field: 'alt', message: 'Keep the description under 200 characters' })
   if (slot.fallback.alt && !alt) details.push({ field: 'alt', message: 'Describe the image for people using screen readers' })

@@ -1,5 +1,5 @@
 // Marketplace Admin image management (no source-code change needed to replace a website image).
-//  - Site image slots (home hero, banners, tiles): stored in the existing settings table under one key, `siteImages`,
+//  - Site image slots (site logo, home banner and tile): stored in the existing settings table under one key, `siteImages`,
 //    as { [slotKey]: SiteImage }. Only replaced slots are stored; removing one brings back the built-in default.
 //  - Listing photos and shop logos/covers: the existing products.images and shops.logo/cover columns.
 //  Category tiles keep using PATCH /api/admin/categories/:slug (now validated the same way).
@@ -30,6 +30,13 @@ const slotView = (images: Record<string, SiteImage>) => (s: (typeof SITE_IMAGE_S
 })
 
 export function siteImageRoutes(r: Router) {
+  // Public: the replaced slots, for pages other than the homepage (the store header reads the site logo from here).
+  // Marketplace Admin can change them at any time, so browsers and CDNs must check back on every load.
+  r.get('/api/site-images', async (ctx) => {
+    ctx.cacheControl = 'no-cache'
+    return { images: await getSiteImages() }
+  })
+
   // ---------- Site image slots ----------
   r.get('/api/admin/site-images', async (ctx) => {
     await requirePermission(ctx, 'settings:manage')

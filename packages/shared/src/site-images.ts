@@ -1,6 +1,6 @@
 // Site image slots: the fixed places on the public website whose photo Marketplace Admin can replace
-// (Marketplace Admin › Site images). The hero photos are managed separately (› Hero carousel, hero-carousel.ts). The API stores only the slots that were replaced, in the `settings` row
-// `siteImages`; a slot with no stored image shows the built-in default below, so the site never shows a gap.
+// (Marketplace Admin › Site images). The hero photos are managed separately (› Hero carousel, hero-carousel.ts).
+// The API stores only the slots that were replaced, in the `settings` row `siteImages`; a slot with no stored image shows the built-in default below, so the site never shows a gap.
 // To add a slot: add it here, then read it in the page with `siteImage(images, key)`. No database change is needed.
 
 export type SiteImageVariant = { url: string; width: number }
@@ -22,9 +22,20 @@ export type SiteImageSlot = {
   variantWidths: number[]
   /** Shown when nothing was uploaded. `src: null` keeps the site's neutral placeholder. */
   fallback: { src: string | null; srcSet?: string; alt: string }
+  /** How the admin preview fits the image into the frame: logos are shown whole (contain), photos fill it (cover). */
+  fit?: 'cover' | 'contain'
 }
 
+/** The admin uploader resizes images to at most this width; the API refuses wider new images. */
+export const SITE_IMAGE_MAX_WIDTH = 2400
+
 export const SITE_IMAGE_SLOTS: readonly SiteImageSlot[] = [
+  {
+    key: 'site.logo', section: 'Brand', label: 'Site logo',
+    description: 'The VoxBooths logo at the top and bottom of every store page. Use a wide logo on a transparent or white background (PNG or WebP keeps transparency). Marketplace Admin and My Shop Dashboard keep the “V” mark.',
+    aspect: 1296 / 265, aspectLabel: 'about 5:1', minWidth: 600, variantWidths: [], fit: 'contain',
+    fallback: { src: '/images/voxbooths-logo.svg', alt: 'VoxBooths by Voxlumedia' },
+  },
   {
     key: 'home.personalizedGifts', section: 'Home page', label: '“Personalized Gifts” tile',
     description: 'The last tile in the “Shop by category” row. It links to personalized products.',
