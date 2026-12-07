@@ -17,7 +17,7 @@ export const mail = {
   /** admin.ts, PATCH /api/admin/sellers/:id */
   shopStatus: (shop: { name: string; slug: string }, status: string, reason: string): Mail => {
     const message = SHOP_STATUS_MESSAGE[status]?.(shop.slug, reason) ?? html``
-    return [`VoxBazaar: ${shop.name} ${status}`, mailLayout(`Shop ${status}`, html`<p>${safeHtml(message)}</p>`)]
+    return [`VoxBooths: ${shop.name} ${status}`, mailLayout(`Shop ${status}`, html`<p>${safeHtml(message)}</p>`)]
   },
   /** admin.ts, PATCH /api/admin/products/:id */
   listingRemoved: (title: string, reason: string): Mail =>
@@ -26,15 +26,15 @@ export const mail = {
   refundIssued: (vendorOrderId: string, amountCents: number): Mail =>
     [`Refund issued for ${vendorOrderId}`, mailLayout('Refund issued', html`<p>We refunded ${formatCents(amountCents)} to your original payment method. It can take 5–10 business days to appear.</p>`)],
   /** admin.ts, POST /api/admin/staff */
-  staffWelcome: (staffRole: string, existing: boolean): Mail => ['You were added to VoxBazaar Marketplace Admin', mailLayout('Welcome to the team', joinHtml([
+  staffWelcome: (staffRole: string, existing: boolean): Mail => ['You were added to VoxBooths Marketplace Admin', mailLayout('Welcome to the team', joinHtml([
     html`<p>You now have ${STAFF_ROLE_LABEL[staffRole as 'support']} access to Marketplace Admin.</p>`,
-    html`<p>Before you can use it, you must set up a second factor (an authenticator app). Your Super Admin will give you a one-time enrollment token in person or through another private channel. VoxBazaar never sends it by email.</p>`,
+    html`<p>Before you can use it, you must set up a second factor (an authenticator app). Your Super Admin will give you a one-time enrollment token in person or through another private channel. VoxBooths never sends it by email.</p>`,
     html`<p>Then sign in at <a href="${env.webUrl}/login">${env.webUrl}/login</a>${existing ? '' : ' with the temporary password you were given'} and enter your authenticator code.</p>`,
   ]))],
   /** auth.ts, POST /api/auth/register */
-  welcome: (fullName: string): Mail => ['Welcome to VoxBazaar', mailLayout('Welcome to VoxBazaar', html`<p>Hi ${fullName}, your account is ready.</p>`)],
+  welcome: (fullName: string): Mail => ['Welcome to VoxBooths', mailLayout('Welcome to VoxBooths', html`<p>Hi ${fullName}, your account is ready.</p>`)],
   /** mfa.ts, POST /api/admin/mfa/confirm */
-  mfaEnrolled: (at: Date): Mail => ['A new authenticator was set up on your VoxBazaar staff account', mailLayout('New authenticator',
+  mfaEnrolled: (at: Date): Mail => ['A new authenticator was set up on your VoxBooths staff account', mailLayout('New authenticator',
     html`<p>A new authenticator was set up at ${at.toUTCString()}.</p><p>If this wasn't you, contact your Super Admin right away.</p>`)],
   /** orders.ts, notifyPaid (buyer) */
   orderConfirmed: (order: { id: string; accessKey: string; totalCents: number; makers: number }): Mail => {
@@ -52,7 +52,7 @@ export const mail = {
   threadReply: (fromSeller: boolean, shopName: string, text: string): Mail => [fromSeller ? `${shopName} replied` : 'New buyer message',
     mailLayout(fromSeller ? `${shopName} replied` : 'A buyer replied', html`<p>${text.slice(0, 400)}</p>`)],
   /** seller.ts, POST /api/seller/applications */
-  sellerWelcome: (shopName: string): Mail => ['Your VoxBazaar shop is being set up', mailLayout('Welcome, maker!',
+  sellerWelcome: (shopName: string): Mail => ['Your VoxBooths shop is being set up', mailLayout('Welcome, maker!',
     html`<p>${shopName} is under review. Meanwhile, verify your identity, connect payouts and add products in <a href="${env.webUrl}/studio">My Shop Dashboard</a>.</p>`)],
   /** seller.ts, PATCH /api/seller/orders/:id (cancelled) */
   orderCancelled: (shopName: string, vendorOrderId: string, amountCents: number): Mail => ['Part of your order was cancelled', mailLayout('Order cancelled',

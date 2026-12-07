@@ -1,7 +1,7 @@
 // Pure checks: no environment reads, files or connections.
 // Rejects published placeholders and obvious low-entropy patterns. This does not measure entropy, so deployed
 // secrets must still come from a random generator (for example: bun -e "console.log(crypto.randomUUID()+crypto.randomUUID())").
-const PLACEHOLDER_WORDS = /devonly|changeme|replaceme|placeholder|example|password|postgres|secret|default|development|voxbazaar|synthetic|letmein/
+const PLACEHOLDER_WORDS = /devonly|changeme|replaceme|placeholder|example|password|postgres|secret|default|development|voxbazaar|voxbooths|synthetic|letmein/
 const SEQUENCES = ['abcdefghijklmnopqrstuvwxyz', 'abcdefghijklmnopqrstuvwxyz0123456789', '0123456789', '0123456789abcdef', 'qwertyuiopasdfghjklzxcvbnm']
 
 export function isObviousWeakSecret(value: string): boolean {

@@ -13,7 +13,7 @@ import { PAYOUT_SETUP_ERRORS, explainError } from '../lib/apiErrors'
 
 
 const STATUS_COPY: Record<string, { label: string; tone: string; body: string }> = {
-  not_connected: { label: 'Not connected', tone: 'not_connected', body: 'Connect a Stripe account so VoxBazaar can send your earnings to your bank.' },
+  not_connected: { label: 'Not connected', tone: 'not_connected', body: 'Connect a Stripe account so VoxBooths can send your earnings to your bank.' },
   onboarding: { label: 'Setup in progress', tone: 'pending', body: 'Stripe still needs some details before payouts can start. Continue where you left off.' },
   active: { label: 'Active', tone: 'active', body: 'Stripe has your details. Earnings from delivered or picked-up orders are paid to your bank by Stripe.' },
 }
@@ -27,7 +27,7 @@ export function SellerPayouts() {
     try { const { url } = await api.seller.startPayoutOnboarding(); if (url) window.location.href = url; else res.reload() } catch (e) { setError(explainError(e, PAYOUT_SETUP_ERRORS)) } finally { setBusy(false) }
   }
   return <div className="flex flex-col gap-5">
-    <PageHeader title="Payouts" description="Buyers pay VoxBazaar once at checkout. Your share of each order is paid to your bank through Stripe Connect. VoxBazaar never sees your bank details." />
+    <PageHeader title="Payouts" description="Buyers pay VoxBooths once at checkout. Your share of each order is paid to your bank through Stripe Connect. VoxBooths never sees your bank details." />
     {!paymentsEnabled && <div className="flex items-start gap-2.5 rounded-xl bg-warn-wash px-4 py-3 text-sm leading-relaxed text-warn" role="note">
       <AlertTriangle size={18} aria-hidden="true" className="mt-0.5 shrink-0" /><span><b>Payments aren’t enabled in this environment.</b> In local testing, setting up payouts records a test status only; elsewhere payout setup stays unavailable until payments are switched on. No Stripe account or bank is connected and no money moves.</span></div>}
     {params.get('return') === '1' && <div role="status" className="rounded-xl bg-vb-wash px-4 py-3 text-sm text-[#114BAB]">Welcome back from Stripe. It can take a few minutes for Stripe to confirm your details; refresh this page to see the latest status.</div>}
@@ -108,7 +108,7 @@ function PayoutsView({ p, busy, onConnect }: { p: any; busy: boolean; onConnect:
           <p className="m-0 mt-2 font-semibold text-ink">No earnings yet</p>
           <p className="m-0 mt-1 text-sm text-muted">Your first paid order will show here.</p>
         </div>}
-        <p className="m-0 mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted"><Info size={14} aria-hidden="true" className="mt-0.5 shrink-0" /> Amounts come from paid orders. Refunds and transfer timing are handled by VoxBazaar and Stripe and may change what you receive.</p>
+        <p className="m-0 mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted"><Info size={14} aria-hidden="true" className="mt-0.5 shrink-0" /> Amounts come from paid orders. Refunds and transfer timing are handled by VoxBooths and Stripe and may change what you receive.</p>
       </Panel>
     </div>
   </div>
