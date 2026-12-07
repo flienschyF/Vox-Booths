@@ -51,7 +51,7 @@ export function AdminOverview() {
       ].filter(Boolean) as { n: number; icon: ComponentType<any>; text: string; sub: string; to: string }[]
       const open = queue.filter((q) => q.n > 0)
       return <>
-        <PageHeader overline="Marketplace Admin" title="Marketplace overview" description={`Signed in as ${role}. ${s.buyers ?? 0} buyer ${s.buyers === 1 ? 'account' : 'accounts'} on VoxBooths. You see the sections your role can manage.`} />
+        <PageHeader overline="Marketplace Admin" title="Marketplace overview" description={`Signed in as ${role}. ${s.buyers ?? 0} buyer ${s.buyers === 1 ? 'account' : 'accounts'} on VoxBazaar. You see the sections your role can manage.`} />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
           <Stat label="Active sellers" value={s.sellers} detail={`${s.pendingSellers} awaiting review`} icon={Store} to={perms.sellers ? '/admin/sellers' : null} />
           <Stat label="Live listings" value={s.products} detail="Published, in approved shops" icon={Package} to={perms.products ? '/admin/products' : null} />

@@ -23,7 +23,7 @@ export function SessionProvider({ children }) {
   const logout = useCallback(async () => { setLogoutError(null); try { await api.auth.logout(); return true } catch (e) { setLogoutError(e); return false } finally { setUser(null) } }, [])
   const refreshUser = useCallback(async () => { const version = authGeneration(); const u = await api.auth.me().catch(() => null); if (version === authGeneration()) setUser(u); return u }, [])
 
-  return <SessionContext.Provider value={{ user, ready, login, register, logout, refreshUser, setUser }}>{logoutError && <div role="alert" className="vb-message">Sign-out could not reach VoxBooths. Retry before leaving a shared device. <button type="button" onClick={() => logout()}>Retry sign out</button></div>}{children}</SessionContext.Provider>
+  return <SessionContext.Provider value={{ user, ready, login, register, logout, refreshUser, setUser }}>{logoutError && <div role="alert" className="vb-message">Sign-out could not reach VoxBazaar. Retry before leaving a shared device. <button type="button" onClick={() => logout()}>Retry sign out</button></div>}{children}</SessionContext.Provider>
 }
 
 export const useSession = () => {

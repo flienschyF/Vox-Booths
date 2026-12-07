@@ -9,7 +9,7 @@
 // acknowledged), 1 = failed (configuration, role, database, or the provider refused the API key).
 import { MAX_BATCH, runMailBatch, type BatchReport, type Log } from '../lib/mail-outbox'
 
-const DEFAULT_FROM = 'VoxBooths <orders@voxbazaar.com>'
+const DEFAULT_FROM = 'VoxBazaar <orders@voxbazaar.com>'
 const USAGE = 'Usage: bun --no-env-file src/jobs/mail-outbox-worker.ts --run|--loop [--batch=10] [--interval-ms=15000]. Requires MAIL_WORKER_DATABASE_URL (vb_mailer), RESEND_API_KEY, MAIL_FROM and WEB_URL.'
 
 type Env = Record<string, string | undefined>

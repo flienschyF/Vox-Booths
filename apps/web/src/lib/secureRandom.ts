@@ -26,7 +26,7 @@ export function localId(): string {
   return cryptoUuid() ?? `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`
 }
 
-export const HTTPS_REQUIRED_MESSAGE = 'Checkout and payment testing need a secure connection. Open VoxBooths over HTTPS (or on http://localhost) to place an order. Nothing was submitted.'
+export const HTTPS_REQUIRED_MESSAGE = 'Checkout and payment testing need a secure connection. Open VoxBazaar over HTTPS (or on http://localhost) to place an order. Nothing was submitted.'
 
 /** Thrown before any request when payment-sensitive browser cryptography is unavailable (plain-HTTP LAN preview). */
 export class SecureContextRequiredError extends Error {

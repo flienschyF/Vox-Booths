@@ -99,7 +99,7 @@ export function loadEnv(e: Record<string, string | undefined> = process.env) {
     checkoutRateLimitPerIp,
     checkoutRateLimitPerIdentity,
     resendApiKey: e.RESEND_API_KEY || '',
-    mailFrom: e.MAIL_FROM || 'VoxBooths <orders@voxbazaar.com>',
+    mailFrom: e.MAIL_FROM || 'VoxBazaar <orders@voxbazaar.com>',
     s3: { bucket: e.S3_BUCKET || '', endpoint: e.S3_ENDPOINT || '', accessKeyId: e.S3_ACCESS_KEY_ID || '', secretAccessKey: e.S3_SECRET_ACCESS_KEY || '', publicBaseUrl: (e.S3_PUBLIC_BASE_URL || '').replace(/\/$/, '') },
   }
   if (!local && (!config.stripeSecretKey.trim() || !config.stripeWebhookSecret.trim())) console.warn('[warn] Stripe credentials are incomplete: checkout and payout onboarding are disabled.')

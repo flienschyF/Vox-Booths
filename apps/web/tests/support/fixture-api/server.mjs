@@ -120,17 +120,17 @@ const BUYER_ORDERS = [
   buyerOrder('VB-FXG001', null, 'guest@example.com', 'fixture-guest-key', ['prd_020']),
 ]
 const stripKey = ({ _accessKey, ...o }) => o
-// Mirrors HERO_CAROUSEL_DEFAULT in packages/shared/src/hero-carousel.ts (the two built-in VoxBooths slides: photo,
+// Mirrors HERO_CAROUSEL_DEFAULT in packages/shared/src/hero-carousel.ts (the two built-in slides: photo,
 // headline, description and button).
 const heroSlide = (name, alt, headline, description, cta) => ({ url: `/images/hero/${name}-1600.webp`, width: 1600, height: 900, alt,
   variants: [{ url: `/images/hero/${name}-800.webp`, width: 800 }, { url: `/images/hero/${name}-1200.webp`, width: 1200 }], headline, description, cta })
 const HERO_DEFAULT = [
-  heroSlide('voxbooths-hero-shelves', 'Two shoppers browsing lit wooden shelves of maker products at a VoxBooths booth',
+  heroSlide('booth-shelves', 'Two shoppers browsing lit wooden shelves of maker products at a booth',
     'Every maker has a story.', 'Meet the people behind the products, and the craft behind every booth.', { label: 'Meet the Makers', url: '/makers' }),
-  heroSlide('voxbooths-hero-checkout', 'A VoxBooths robot assistant handing a shopping bag to two shoppers at a booth counter',
-    'Your Business. Your Booth. Your Marketplace.', 'Open your own VoxBooths shop and sell what you make to shoppers across the U.S.', { label: 'Open Your Shop', url: '/sell' }),
+  heroSlide('booth-checkout', 'A robot assistant handing a shopping bag to two shoppers at a booth counter',
+    'Your Business. Your Booth. Your Marketplace.', 'Open your own shop and sell what you make to shoppers across the U.S.', { label: 'Open Your Shop', url: '/sell' }),
 ]
-// isHeroCtaUrl in packages/shared/src/hero-carousel.ts: a VoxBooths page or a full https:// address.
+// isHeroCtaUrl in packages/shared/src/hero-carousel.ts: a page on this site or a full https:// address.
 const heroCtaUrlOk = (u) => typeof u === 'string' && u.length <= 300 && !/[\s\\\u0000-\u001f\u007f]/.test(u) &&
   (u.startsWith('/') ? !u.startsWith('//') : (() => { try { const x = new URL(u); return x.protocol === 'https:' && !!x.hostname && !x.username && !x.password } catch { return false } })())
 
@@ -306,7 +306,7 @@ export function startFixtureApi({ port = 4000 } = {}) {
           const label = String(i?.cta?.label || '').trim(), link = String(i?.cta?.url || '').trim()
           if (label && !link) out.push({ field: `images.${n}.cta.url`, message: `Slide ${n + 1}: add the page the button opens, or remove the button text` })
           else if (link && !label) out.push({ field: `images.${n}.cta.label`, message: `Slide ${n + 1}: add the button text, or remove the link` })
-          else if (link && !heroCtaUrlOk(link)) out.push({ field: `images.${n}.cta.url`, message: `Slide ${n + 1}: use a VoxBooths page such as /makers, or a full address starting with https://` })
+          else if (link && !heroCtaUrlOk(link)) out.push({ field: `images.${n}.cta.url`, message: `Slide ${n + 1}: use a page on this site such as /makers, or a full address starting with https://` })
           return out
         })
         if (!images.length || images.length > 6) details.push({ field: 'images', message: 'The carousel needs 1 to 6 slides' })

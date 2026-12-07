@@ -54,7 +54,7 @@ function SettingsForm({ initial, onSaved }: { initial: any; onSaved: (s: any) =>
     const local = [
       changed.platformFeeRate && !/^\d+(\.\d{1,2})?$/.test(f.fee.trim()) && { field: 'platformFeeRate', message: 'Enter a percentage, like 5 or 4.5' },
       changed.foundingQuota && !/^\d+$/.test(f.quota.trim()) && { field: 'foundingQuota', message: 'Enter a whole number' },
-      changed.homeBanner && f.banner.linkUrl && !/^\/(?!\/)/.test(f.banner.linkUrl.trim()) && { field: 'linkUrl', message: 'Use a VoxBooths path that starts with /, like /products' },
+      changed.homeBanner && f.banner.linkUrl && !/^\/(?!\/)/.test(f.banner.linkUrl.trim()) && { field: 'linkUrl', message: 'Use a VoxBazaar path that starts with /, like /products' },
       changed.homeBanner && f.banner.enabled && !f.banner.title.trim() && { field: 'title', message: 'Add a title, or turn the banner off' },
     ].filter(Boolean)
     if (local.length) return setError({ message: 'Please check the highlighted fields.', details: local })
@@ -88,7 +88,7 @@ function SettingsForm({ initial, onSaved }: { initial: any; onSaved: (s: any) =>
         <Field label="Title" hint={`${f.banner.title.length}/80`} error={errs.title}>{({ id, describedBy, invalid }) => <input id={id} value={f.banner.title} maxLength={80} onChange={(e) => setB('title', e.target.value)} placeholder="Holiday Market is open" aria-describedby={describedBy} aria-invalid={invalid || undefined} className={inputClass} />}</Field>
         <Field label="Text" hint={`${f.banner.body.length}/140`}>{({ id, describedBy }) => <input id={id} value={f.banner.body} maxLength={140} onChange={(e) => setB('body', e.target.value)} placeholder="Gifts from makers near you" aria-describedby={describedBy} className={inputClass} />}</Field>
         <Field label="Link text">{({ id }) => <input id={id} value={f.banner.linkText} maxLength={30} onChange={(e) => setB('linkText', e.target.value)} placeholder="Shop gifts" className={inputClass} />}</Field>
-        <Field label="Link" hint="A page on VoxBooths, like /products?tags=personalized" error={errs.linkUrl}>{({ id, describedBy, invalid }) => <input id={id} value={f.banner.linkUrl} onChange={(e) => setB('linkUrl', e.target.value)} placeholder="/products?tags=personalized" aria-describedby={describedBy} aria-invalid={invalid || undefined} className={inputClass} />}</Field>
+        <Field label="Link" hint="A page on VoxBazaar, like /products?tags=personalized" error={errs.linkUrl}>{({ id, describedBy, invalid }) => <input id={id} value={f.banner.linkUrl} onChange={(e) => setB('linkUrl', e.target.value)} placeholder="/products?tags=personalized" aria-describedby={describedBy} aria-invalid={invalid || undefined} className={inputClass} />}</Field>
       </div>
       <p className="m-0 mb-2 mt-5 text-xs font-bold uppercase tracking-[.08em] text-muted">Preview</p>
       {f.banner.enabled && f.banner.title.trim()

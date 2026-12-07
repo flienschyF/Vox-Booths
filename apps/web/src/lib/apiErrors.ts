@@ -20,7 +20,7 @@ export const CHECKOUT_ERRORS: Messages = {
   CHECKOUT_EXPIRED: 'This checkout reservation has ended. Start a new checkout to reserve your items again.',
   IDEMPOTENCY_KEY_REUSED: 'These details do not match the saved checkout. Review your bag and contact details before trying again.',
   RATE_LIMITED: 'Too many checkout attempts. Wait a few minutes, then retry with the same details.',
-  PAYMENT_RECONCILIATION_REQUIRED: 'This checkout needs a payment review. Please contact VoxBooths support before starting another order.',
+  PAYMENT_RECONCILIATION_REQUIRED: 'This checkout needs a payment review. Please contact VoxBazaar support before starting another order.',
   CHECKOUT_STORAGE_UNAVAILABLE: 'Your browser could not save checkout retry information. Enable site storage and try again.',
   CHECKOUT_BROWSER_UNSUPPORTED: 'Update your browser to use secure checkout, then try again.',
 }
@@ -31,16 +31,16 @@ export const CHECKOUT_RESUME_ERRORS: Messages = {
   ...paymentsOff('Payment is temporarily unavailable. Your existing order is saved. Try resuming it later.'),
 }
 
-export const PAYOUT_SETUP_ERRORS: Messages = paymentsOff('Payout setup isn’t available yet because payments aren’t switched on for VoxBooths. Nothing was changed. Please try again later.')
+export const PAYOUT_SETUP_ERRORS: Messages = paymentsOff('Payout setup isn’t available yet because payments aren’t switched on for VoxBazaar. Nothing was changed. Please try again later.')
 
 export const SELLER_ORDER_ERRORS: Messages = {
   ...paymentsOff('Order updates are unavailable while payments are switched off. Nothing was changed.'),
   PAYMENT_NOT_CONFIRMED: 'This order’s payment hasn’t been confirmed, so it can’t be changed yet.',
-  PAYMENT_RECONCILIATION_REQUIRED: 'VoxBooths is reviewing this order’s payment, so it can’t be changed right now.',
+  PAYMENT_RECONCILIATION_REQUIRED: 'VoxBazaar is reviewing this order’s payment, so it can’t be changed right now.',
   REFUND_IN_PROGRESS: 'A refund for this order is being processed. Refresh in a moment to see the result.',
-  REFUND_REQUIRES_RECONCILIATION: 'Stripe didn’t confirm the buyer’s refund, so the order has not been cancelled. VoxBooths will check it with Stripe; until then the order can’t be changed.',
-  PAYMENT_PROVIDER_ERROR: 'Stripe couldn’t refund the buyer, so the order has not been cancelled. Try again, or contact VoxBooths support.',
-  TRANSFER_REQUIRES_RECONCILIATION: 'This order needs a payment review before it can be completed. Please contact VoxBooths support.',
+  REFUND_REQUIRES_RECONCILIATION: 'Stripe didn’t confirm the buyer’s refund, so the order has not been cancelled. VoxBazaar will check it with Stripe; until then the order can’t be changed.',
+  PAYMENT_PROVIDER_ERROR: 'Stripe couldn’t refund the buyer, so the order has not been cancelled. Try again, or contact VoxBazaar support.',
+  TRANSFER_REQUIRES_RECONCILIATION: 'This order needs a payment review before it can be completed. Please contact VoxBazaar support.',
   PAYOUT_NOT_READY: 'Connect payouts on the Payouts page before marking this order delivered or picked up.',
 }
 

@@ -54,7 +54,7 @@ export function parseCarouselImages(value: unknown, state: HeroCarouselState, ru
     if (!raw || typeof raw !== 'object') { details.push({ field: at, message: `${label} is missing` }); return }
     const url = typeof raw.url === 'string' ? raw.url : ''
     const builtIn = known.get(url)
-    if (!url || (!builtIn && !isAllowedMediaUrl(url, rules))) { details.push({ field: at, message: `${label}: upload the image to VoxBooths first; links to other sites can’t be used` }); return }
+    if (!url || (!builtIn && !isAllowedMediaUrl(url, rules))) { details.push({ field: at, message: `${label}: upload the image first; links to other sites can’t be used` }); return }
     // Sizes of an image the carousel already has come from what was stored, not from the request.
     const width = builtIn ? builtIn.width : raw.width, height = builtIn ? builtIn.height : raw.height
     if (!isSide(width) || !isSide(height)) { details.push({ field: at, message: `${label}: the image size could not be read. Upload it again.` }); return }
@@ -91,7 +91,7 @@ export function parseCarouselImages(value: unknown, state: HeroCarouselState, ru
         const ctaLabel = optionalText(raw.cta.label, C.ctaLabel, `${at}.cta.label`, `${label} button text`, details)
         const link = raw.cta.url === undefined || raw.cta.url === null ? '' : typeof raw.cta.url === 'string' ? raw.cta.url.trim() : null
         if (link === null) details.push({ field: `${at}.cta.url`, message: `${label}: the button link must be text` })
-        else if (link && !isHeroCtaUrl(link)) details.push({ field: `${at}.cta.url`, message: `${label}: use a VoxBooths page such as /makers, or a full address starting with https://` })
+        else if (link && !isHeroCtaUrl(link)) details.push({ field: `${at}.cta.url`, message: `${label}: use a page on this site such as /makers, or a full address starting with https://` })
         else if (ctaLabel !== null) {
           if (ctaLabel && !link) details.push({ field: `${at}.cta.url`, message: `${label}: add the page the button opens, or remove the button text` })
           else if (link && !ctaLabel) details.push({ field: `${at}.cta.label`, message: `${label}: add the button text, or remove the link` })

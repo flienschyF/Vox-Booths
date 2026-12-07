@@ -1,4 +1,4 @@
-/* VoxBooths commerce preview: visual layer only; no live checkout. */
+/* VoxBazaar commerce preview: visual layer only; no live checkout. */
 .vb-commerce-page { max-width: 1200px; }
 .vb-commerce-banner { display: flex; align-items: flex-start; gap: 11px; padding: 14px 18px; margin: 0 0 24px; background: #eaf1fb; border: 1px solid #c7d8ee; border-radius: 12px; color: #1c497e; font-size: 13px; line-height: 1.6; }
 .vb-commerce-banner svg { flex: none; margin-top: 1px; }

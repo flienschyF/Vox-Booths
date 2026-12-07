@@ -73,7 +73,7 @@ function OverviewView({ d, welcome }: { d: any; welcome: boolean }) {
       </div>
     </div>
 
-    {welcome && <div role="status" className={notice + ' bg-success-wash text-success'}><CheckCircle2 size={18} aria-hidden="true" className="mt-0.5 shrink-0" />Welcome to VoxBooths! Finish the steps below and your booth will go live after review.</div>}
+    {welcome && <div role="status" className={notice + ' bg-success-wash text-success'}><CheckCircle2 size={18} aria-hidden="true" className="mt-0.5 shrink-0" />Welcome to VoxBazaar! Finish the steps below and your booth will go live after review.</div>}
     {shop.status === 'pending' && <div className={notice + ' bg-warn-wash text-warn'}><AlertTriangle size={18} aria-hidden="true" className="mt-0.5 shrink-0" />Your shop is under review. You can set everything up now; buyers will see it once it’s approved.</div>}
     {['rejected', 'suspended'].includes(shop.status) && <div role="alert" className={notice + ' bg-danger-wash text-danger'}><AlertTriangle size={18} aria-hidden="true" className="mt-0.5 shrink-0" /><span>Your shop is {shop.status}.{shop.statusReason ? ` ${shop.statusReason}` : ''}</span></div>}
 

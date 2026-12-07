@@ -6,8 +6,8 @@ export const THEME_COLOR = '#1B63E0' // --vb-blue
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'VoxBooths',
-    short_name: 'VoxBooths',
+    name: 'VoxBazaar',
+    short_name: 'VoxBazaar',
     description: 'A US marketplace where independent makers open their own branded booth.',
     start_url: '/',
     scope: '/',

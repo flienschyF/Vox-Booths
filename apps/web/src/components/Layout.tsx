@@ -24,10 +24,10 @@ const workspaceLink = (user: SessionUser | null) =>
 
 const isCurrent = (pathname: string, path: string) => (path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(path + '/'))
 
-/** The site logo uploaded in Marketplace Admin › Site images (null: the built-in VoxBooths logo). Set by StoreChrome. */
+/** The site logo uploaded in Marketplace Admin › Site images (null: the built-in logo). Set by StoreChrome. */
 export type SiteLogo = { src: string; alt: string; width: number; height: number }
 export const SiteLogoContext = createContext<SiteLogo | null>(null)
-const BUILT_IN_LOGO: SiteLogo = { src: '/images/voxbooths-logo.svg', alt: 'VoxBooths by Voxlumedia', width: 1296, height: 265 }
+const BUILT_IN_LOGO: SiteLogo = { src: '/images/voxbazaar-logo.svg', alt: 'VoxBazaar by Voxlumedia', width: 1296, height: 265 }
 
 export function Brand() {
   const custom = useContext(SiteLogoContext)
@@ -36,7 +36,7 @@ export function Brand() {
   // at most, and no taller than it.
   const size = custom ? 'block h-auto w-auto max-h-[30px] max-w-[148px] min-[375px]:max-h-[36px] min-[375px]:max-w-[176px] md:max-h-[46px] md:max-w-[224px]'
     : 'block h-auto w-[148px] min-[375px]:w-[176px] md:w-[224px]'
-  return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><img src={logo.src} alt={logo.alt} width={logo.width} height={logo.height} fetchPriority="high" className={size} /></a>
+  return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBazaar home"><img src={logo.src} alt={logo.alt} width={logo.width} height={logo.height} fetchPriority="high" className={size} /></a>
 }
 
 function CountBadge({ value }: { value: number }) {
@@ -125,7 +125,7 @@ function MenuSheet({ open, onClose, categories, returnFocus }: { open: boolean; 
     <div ref={panel} role="dialog" aria-modal="true" aria-label="Menu"
       className={'absolute inset-y-0 right-0 flex w-[min(360px,88vw)] flex-col overflow-y-auto bg-white pb-[env(safe-area-inset-bottom)] shadow-[-12px_0_32px_rgba(16,36,72,.18)] transition-transform ' + motion + (shown ? 'translate-x-0' : 'translate-x-full')}>
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
-        <span className="text-sm font-semibold text-muted">{user ? `Hi, ${user.fullName.split(' ')[0]}` : 'Welcome to VoxBooths'}</span>
+        <span className="text-sm font-semibold text-muted">{user ? `Hi, ${user.fullName.split(' ')[0]}` : 'Welcome to VoxBazaar'}</span>
         <button type="button" aria-label="Close menu" className="btn-reset grid size-11 place-items-center rounded-lg text-ink hover:bg-[#EEF3FD]" onClick={() => { onClose(); returnFocus() }}><X size={22} /></button>
       </div>
       <nav aria-label="Menu" className="flex flex-col px-2 pb-6">
@@ -142,7 +142,7 @@ function MenuSheet({ open, onClose, categories, returnFocus }: { open: boolean; 
         <a className={link} href={href(user ? '/account' : '/login?next=/account')}>My Orders</a>
         <a className={link} href={href(user ? '/account/messages' : '/login?next=/account/messages')}>Messages</a>
         <a className={link} href={href('/account/saved')}>Saved items</a>
-        <p className={heading}>Sell on VoxBooths</p>
+        <p className={heading}>Sell on VoxBazaar</p>
         <a className={link} href={href(ws.path)}>{user?.role === 'seller' ? 'My Shop Dashboard' : ws.label}</a>
         <p className={heading}>Help</p>
         <a className={link} href={href('/help/buyer-promise')}>Buyer Promise</a>
@@ -227,9 +227,9 @@ export function Footer() {
       <div><b>Shop</b><a href="/products">Shop All</a><a href="/makers">Meet the Makers</a><a href="/local">Shop Local Makers</a><a href="/products?tags=personalized">Personalized gifts</a></div>
       <div><b>Sell</b><a href="/sell">Open Your Shop</a><a href="/sell#founding">Founding Makers</a><a href="/help/seller-policy">Seller policy</a><a href="/studio">My Shop Dashboard</a></div>
       <div><b>Help</b><a href="/help/buyer-promise">Buyer Promise</a><a href="/help/shipping-returns">Shipping & returns</a><a href="/help/prohibited-items">Prohibited items</a><a href="/help/report">Report a listing</a></div>
-      <div><b>VoxBooths</b><a href="/help/about">About</a><a href="/help/privacy">Privacy</a><a href="/help/terms">Terms</a><a href="/help/contact">Contact</a></div>
+      <div><b>VoxBazaar</b><a href="/help/about">About</a><a href="/help/privacy">Privacy</a><a href="/help/terms">Terms</a><a href="/help/contact">Contact</a></div>
     </div>
-    <div className="vb-container vb-footer-bottom"><span>© {new Date().getFullYear()} VoxBooths · A Voxlumedia company</span><span>Made for independent makers across the United States</span></div>
+    <div className="vb-container vb-footer-bottom"><span>© {new Date().getFullYear()} VoxBazaar · A Voxlumedia company</span><span>Made for independent makers across the United States</span></div>
   </footer>
 }
 

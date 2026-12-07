@@ -1,6 +1,6 @@
 // Homepage hero carousel (Marketplace Admin › Content management › Hero carousel, permission hero:manage).
 // The API keeps a draft and a published list in the existing `settings` table (key "heroCarousel"); the homepage shows
-// the published list. Until an admin publishes anything, the carousel shows the two built-in VoxBooths slides below.
+// the published list. Until an admin publishes anything, the carousel shows the two built-in slides below.
 // Each slide is a photo plus its own optional text: a headline, a short description and a button (label + link).
 // The focal point says which part of the photo stays in view when the frame crops it (phones, tablets and desktop use
 // different shapes). A slide can be hidden: it stays in the list (and in storage) but the homepage doesn't show it.
@@ -28,7 +28,7 @@ export type HeroSlide = {
   focal?: HeroFocal
   headline?: string
   description?: string
-  /** Optional button: a VoxBooths page ("/makers") or a full https:// address. */
+  /** Optional button: a page on this site ("/makers") or a full https:// address. */
   cta?: HeroCta
 }
 
@@ -59,7 +59,7 @@ export const heroObjectPosition = (s: Pick<HeroSlide, 'focal'>) => `${s.focal?.x
 export const heroText = (t: unknown) => (typeof t === 'string' ? t.trim().replace(/\s+/g, ' ') : '')
 
 /**
- * A button link the homepage can use: a VoxBooths page ("/makers", "/products?tags=personalized", "/#founding") or a
+ * A button link the homepage can use: a page on this site ("/makers", "/products?tags=personalized", "/#founding") or a
  * full https:// address. No other schemes (javascript:, data:, http:), no "//host" or backslashes that browsers read as
  * another site, no spaces or control characters, and no user names or passwords in the address.
  */
@@ -75,7 +75,7 @@ export function isHeroCtaUrl(url: unknown): url is string {
   }
 }
 
-/** Whether a link leaves VoxBooths (a full https:// address). */
+/** Whether a link leaves the site (a full https:// address). */
 export const isExternalHeroUrl = (url: string) => !url.startsWith('/')
 
 /**
@@ -106,14 +106,14 @@ const builtIn = (name: string, alt: string, text: Pick<HeroSlide, 'headline' | '
 
 /** The carousel before an admin publishes their own slides. */
 export const HERO_CAROUSEL_DEFAULT: HeroSlide[] = [
-  builtIn('voxbooths-hero-shelves', 'Two shoppers browsing lit wooden shelves of maker products at a VoxBooths booth', {
+  builtIn('booth-shelves', 'Two shoppers browsing lit wooden shelves of maker products at a booth', {
     headline: 'Every maker has a story.',
     description: 'Meet the people behind the products, and the craft behind every booth.',
     cta: { label: 'Meet the Makers', url: '/makers' },
   }),
-  builtIn('voxbooths-hero-checkout', 'A VoxBooths robot assistant handing a shopping bag to two shoppers at a booth counter', {
+  builtIn('booth-checkout', 'A robot assistant handing a shopping bag to two shoppers at a booth counter', {
     headline: 'Your Business. Your Booth. Your Marketplace.',
-    description: 'Open your own VoxBooths shop and sell what you make to shoppers across the U.S.',
+    description: 'Open your own shop and sell what you make to shoppers across the U.S.',
     cta: { label: 'Open Your Shop', url: '/sell' },
   }),
 ]

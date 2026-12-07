@@ -72,7 +72,7 @@ function OrderCard({ order: o, onChange, onSettled }: { order: any; onChange: (u
       // A 502 here means the status change was saved but the seller transfer still needs to be confirmed with Stripe.
       if (status && error?.code === 'TRANSFER_REQUIRES_RECONCILIATION' && error.status === 502) {
         setState({ busy: false, error: null })
-        return onSettled(`${o.id} is now ${statusLabel(status).toLowerCase()}. Your payout for it still needs to be confirmed with Stripe; VoxBooths will take care of it.`)
+        return onSettled(`${o.id} is now ${statusLabel(status).toLowerCase()}. Your payout for it still needs to be confirmed with Stripe; VoxBazaar will take care of it.`)
       }
       setState({ busy: false, error: explainError(error, SELLER_ORDER_ERRORS) })
     }

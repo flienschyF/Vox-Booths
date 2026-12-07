@@ -18,7 +18,7 @@ const VIEWS: [string, string, (p: any) => boolean][] = [
   ['published', 'Published', (p) => p.status === 'published'],
   ['draft', 'Drafts', (p) => p.status === 'draft'],
   ['attention', 'Low or sold out', (p) => ['low_stock', 'sold_out'].includes(inventoryOf(p).key)],
-  ['removed', 'Removed by VoxBooths', (p) => p.status === 'removed'],
+  ['removed', 'Removed by VoxBazaar', (p) => p.status === 'removed'],
 ]
 
 // ---------------- Products list ----------------
@@ -330,7 +330,7 @@ function ProductForm({ initial, onReload }: { initial: Form; onReload: () => voi
                 <input type="radio" name="product-status" value={v} checked={f.status === v} onChange={() => set('status', v)} disabled={f.status === 'removed'} className="mt-0.5 size-[18px] shrink-0 accent-vb-blue" />
                 <span><b className="block text-sm text-ink">{l}</b><small className="block text-xs text-muted">{h}</small></span>
               </label>)}
-            {f.status === 'removed' && <p className="m-0 text-xs text-danger">VoxBooths removed this listing. Contact support to have it reviewed.</p>}
+            {f.status === 'removed' && <p className="m-0 text-xs text-danger">VoxBazaar removed this listing. Contact support to have it reviewed.</p>}
           </fieldset>
           <button className="vbx-btn mt-4 hidden w-full lg:inline-flex" type="submit" disabled={state.busy || !!uploading}>{saveLabel}</button>
         </Panel>

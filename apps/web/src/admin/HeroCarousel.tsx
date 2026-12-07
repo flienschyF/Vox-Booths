@@ -45,7 +45,7 @@ function ctaProblem(s: HeroSlide): { field: Field; message: string } | null {
   if (!label && !url) return null
   if (!url) return { field: 'url', message: 'Add the page the button opens, or clear the button text.' }
   if (!label) return { field: 'label', message: 'Add the button text, or clear the link.' }
-  if (!isHeroCtaUrl(url)) return { field: 'url', message: 'Use a VoxBooths page that starts with / (for example /makers), or a full address that starts with https://' }
+  if (!isHeroCtaUrl(url)) return { field: 'url', message: 'Use a page on this site that starts with / (for example /makers), or a full address that starts with https://' }
   return null
 }
 
@@ -184,7 +184,7 @@ function Editor({ state, onChanged, announce }: { state: State; onChanged: () =>
           <p className="m-0 mt-1.5 text-xs font-semibold text-ink"><span className="tabular-nums text-muted">{pad(i + 1)}</span> {s.headline || <span className="font-normal text-muted">No headline</span>}</p>
         </li>)}
       </ol>
-      <p className="m-0 mt-2 text-xs text-muted">{state.publishedAt ? `Published ${when(state.publishedAt)}.` : 'The built-in VoxBooths slides. Nothing has been published from here yet.'}</p>
+      <p className="m-0 mt-2 text-xs text-muted">{state.publishedAt ? `Published ${when(state.publishedAt)}.` : 'The built-in slides. Nothing has been published from here yet.'}</p>
     </Panel>
 
     <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
@@ -323,7 +323,7 @@ function SlideEditor({ id, item, slide, number, busy, attempted, onChange, onRep
           placeholder="Meet the Makers" error={problem?.field === 'label' && show('label') ? problem.message : undefined} />
         <TextField id={fieldId(item.key, 'url')} label="Opens" max={C.ctaUrl} value={cta.url} onChange={(v) => setCta({ url: v })} onBlur={() => setBlurred((b) => ({ ...b, url: true }))}
           placeholder="/makers or https://…" list="hc-pages" inputMode="url" counter={false}
-          hint="A VoxBooths page (starts with /) or a full https:// address." error={problem?.field === 'url' && show('url') ? problem.message : undefined} />
+          hint="A page on this site (starts with /) or a full https:// address." error={problem?.field === 'url' && show('url') ? problem.message : undefined} />
         <datalist id="hc-pages">
           <option value="/makers">Meet the Makers</option><option value="/products">Shop All</option><option value="/sell">Open Your Shop</option>
           <option value="/local">Shop Local Makers</option><option value="/products?tags=personalized">Personalized Gifts</option>

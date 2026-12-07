@@ -10,7 +10,7 @@ import { hydrated, setupBrowserSuite, text } from '../support/browser.mjs'
 const suite = await setupBrowserSuite()
 after(() => suite.close?.())
 const { api, open, until } = suite
-const PHOTO = fileURLToPath(new URL('../../public/images/hero/voxbooths-hero-checkout-1600.webp', import.meta.url))
+const PHOTO = fileURLToPath(new URL('../../public/images/hero/booth-checkout-1600.webp', import.meta.url))
 const CAROUSEL = 'main [aria-roledescription=carousel]'
 const lastBody = (method, path) => api.requests((r) => r.method === method && r.path === path).at(-1)?.body
 const counter = (page) => text(page.locator(`${CAROUSEL} [data-hero-counter]`))
@@ -26,7 +26,7 @@ const shown = (page) => page.evaluate((sel) => {
 /** Answers POST /api/media like the API: a new URL per file, with the pixel size for the main image. */
 async function fakeUploads(page) {
   let n = 0
-  await page.route('**/api/media', (route) => { n++; route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ data: { url: `/images/hero/voxbooths-hero-checkout-1200.webp?upload=${n}`, width: 1600, height: 900 } }) }) })
+  await page.route('**/api/media', (route) => { n++; route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ data: { url: `/images/hero/booth-checkout-1200.webp?upload=${n}`, width: 1600, height: 900 } }) }) })
 }
 /** A drag with the mouse from (x0, y) to (x1, y) in small steps. */
 async function drag(page, x0, x1, y) {
@@ -67,7 +67,7 @@ describe('hero carousel (mock-backed)', { skip: suite.skip }, () => {
     await until(async () => (await counter(page)) === '02 / 02' && (await shown(page)).index === 1)
     assert.equal(await counter(page), '02 / 02')
     s = await shown(page)
-    assert.match(s.src, /voxbooths-hero-checkout/)
+    assert.match(s.src, /booth-checkout/)
     assert.match(s.text, /^Your Business\. Your Booth\. Your Marketplace\..*Open Your Shop$/)
     assert.equal(s.link, '/sell')
     assert.equal(s.hidden, null)
@@ -171,9 +171,9 @@ describe('hero carousel (mock-backed)', { skip: suite.skip }, () => {
     await page.getByRole('button', { name: 'Edit slide 2' }).click()
     await page.getByLabel('Opens').fill('javascript:alert(1)')
     await page.getByLabel('Opens').blur()
-    assert.match(await text(page.locator('main')), /Use a VoxBooths page that starts with \//)
+    assert.match(await text(page.locator('main')), /Use a page on this site that starts with \//)
     await page.getByRole('button', { name: 'Save changes' }).click()
-    assert.match(await text(page.locator('main')), /Slide 2: Use a VoxBooths page/)
+    assert.match(await text(page.locator('main')), /Slide 2: Use a page on this site/)
     assert.equal(api.requests((r) => r.path === '/api/admin/hero-carousel/draft').length, 0)
     // Removing the button (both fields empty) is fine: the button is optional.
     await page.getByLabel('Button text').fill('')
@@ -235,7 +235,7 @@ describe('hero carousel (mock-backed)', { skip: suite.skip }, () => {
     await page.getByRole('button', { name: 'Save changes' }).click()
     await until(async () => /Saved, not published/.test(await text(page.locator('main'))))
     const saved = lastBody('PUT', '/api/admin/hero-carousel/draft')
-    assert.deepEqual(saved.images.map((i) => i.alt), ['Shoppers at the counter of a maker’s booth', 'Two shoppers browsing lit wooden shelves of maker products at a VoxBooths booth'])
+    assert.deepEqual(saved.images.map((i) => i.alt), ['Shoppers at the counter of a maker’s booth', 'Two shoppers browsing lit wooden shelves of maker products at a booth'])
     assert.deepEqual(saved.images.map((i) => i.headline), ['Meet a maker today.', 'Every maker has a story.'])
     assert.match(saved.images[0].url, /upload=1/)
     assert.deepEqual(saved.images[0].variants.map((v) => v.width), [800, 1200])

@@ -12,7 +12,7 @@ const PNG_SIGNATURE = '89504e470d0a1a0a'
 describe('web app manifest (installable, no service worker)', () => {
   const m = manifest()
   test('identity, start URL and standalone display', () => {
-    assert.equal(m.name, 'VoxBooths'); assert.equal(m.short_name, 'VoxBooths')
+    assert.equal(m.name, 'VoxBazaar'); assert.equal(m.short_name, 'VoxBazaar')
     assert.equal(m.start_url, '/'); assert.equal(m.scope, '/'); assert.equal(m.display, 'standalone')
   })
   test('theme color is the --vb-blue design token', () => {

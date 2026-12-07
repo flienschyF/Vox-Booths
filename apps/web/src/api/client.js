@@ -1,4 +1,4 @@
-// HTTP client for the VoxBooths REST API.
+// HTTP client for the VoxBazaar REST API.
 // - Access token kept in memory only; refresh token lives in an httpOnly cookie set by the API.
 // - On 401 the client tries one silent refresh, then retries the request.
 // - Every error is normalised to ApiError { status, code, message, details }.
@@ -60,7 +60,7 @@ export async function logoutSession() {
   const response = await fetch(config.apiUrl + '/api/auth/logout', { method: 'POST', credentials: 'include', cache: 'no-store' })
   if (!response.ok) throw new ApiError(response.status, 'LOGOUT_FAILED', 'Sign-out could not be confirmed. Retry before leaving a shared device.')
   return { signedOut: true }
- }) } catch (e) { if (e instanceof ApiError) throw e; throw new ApiError(0, 'NETWORK_ERROR', 'Sign-out could not reach VoxBooths. Retry before leaving a shared device.') }
+ }) } catch (e) { if (e instanceof ApiError) throw e; throw new ApiError(0, 'NETWORK_ERROR', 'Sign-out could not reach VoxBazaar. Retry before leaving a shared device.') }
 }
 export async function request(method, path, { body, query, auth = true, retry = true, signal, headers: extraHeaders } = {}) {
   const url = new URL(config.apiUrl + path, typeof window === "undefined" ? "http://localhost" : window.location.origin)
@@ -75,7 +75,7 @@ export async function request(method, path, { body, query, auth = true, retry = 
     res = await fetch(url, { method, headers, credentials: 'include', signal, body: body === undefined ? undefined : isForm ? body : JSON.stringify(body) })
   } catch (e) {
     if (e.name === 'AbortError') throw e
-    throw new ApiError(0, 'NETWORK_ERROR', 'We could not reach VoxBooths. Check your connection and try again.')
+    throw new ApiError(0, 'NETWORK_ERROR', 'We could not reach VoxBazaar. Check your connection and try again.')
   }
 
   const text = await res.text()

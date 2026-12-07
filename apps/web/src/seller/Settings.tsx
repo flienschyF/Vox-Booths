@@ -33,7 +33,7 @@ export function SellerSettings() {
           <button type="button" className="vbx-btn-outline mt-4 min-h-12" disabled><KeyRound size={16} aria-hidden="true" /> Reset unavailable</button>
         </Panel>
         <Panel title="Sign out">
-          <p className="m-0 text-sm text-muted">Sign out of VoxBooths on this device.</p>
+          <p className="m-0 text-sm text-muted">Sign out of VoxBazaar on this device.</p>
           <button type="button" className="vbx-btn-outline mt-4 min-h-12" onClick={async () => { await logout(); navigate('/') }}><LogOut size={16} aria-hidden="true" /> Sign out</button>
         </Panel>
       </div>

@@ -57,8 +57,8 @@ describe('parseSiteImage', () => {
   test('the site logo needs a description and shows the built-in logo until one is uploaded', () => {
     const logo = { url: own('logo'), width: 1200, height: 245, alt: '', variants: [] }
     expect(parseSiteImage('site.logo', logo, rules).details.map((d) => d.field)).toContain('alt')
-    expect(parseSiteImage('site.logo', { ...logo, alt: 'VoxBooths' }, rules).details).toEqual([])
-    expect(siteImage({}, 'site.logo')).toMatchObject({ src: '/images/voxbooths-logo.svg', alt: 'VoxBooths by Voxlumedia', replaced: false })
+    expect(parseSiteImage('site.logo', { ...logo, alt: 'VoxBazaar' }, rules).details).toEqual([])
+    expect(siteImage({}, 'site.logo')).toMatchObject({ src: '/images/voxbazaar-logo.svg', alt: 'VoxBazaar by Voxlumedia', replaced: false })
   })
   test('decorative slots may have no description', () => {
     expect(parseSiteImage('home.personalizedGifts', { url: own('t'), width: 800, height: 600, alt: '' }, rules).details).toEqual([])

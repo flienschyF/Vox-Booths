@@ -7,7 +7,7 @@ import { isAllowedMediaUrl, type MediaUrlRules } from './media-check'
 
 export type Detail = { field: string; message: string }
 const MAX_SIDE = 20000
-const OWN_UPLOAD = 'Upload the image to VoxBooths first; links to other sites can’t be used'
+const OWN_UPLOAD = 'Upload the image to VoxBazaar first; links to other sites can’t be used'
 const isSide = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) <= MAX_SIDE
 
 /** A slot image as stored in settings.siteImages[key]. */

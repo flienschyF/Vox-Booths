@@ -156,8 +156,8 @@ the frame crops it; absent means the centre. Slides saved before slides had text
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/admin/hero-carousel` | `hero:manage`. `{ version, draft, published, draftSavedAt, publishedAt, unpublishedChanges, limits }`. Before anything is saved: the two built-in VoxBooths slides (photo, headline, description and button), version 0. |
-| PUT | `/api/admin/hero-carousel/draft` | `hero:manage`. `{ images: HeroSlide[1..6], version }`. Own uploads (or images the carousel already has), 1200 to 2400 px wide, alt text required (≤ 200), at least one slide not hidden. Optional `headline` (≤ 80), `description` (≤ 200), `focal` and `cta`: a button needs both `label` (≤ 32) and `url` (≤ 300), and the URL must be a VoxBooths path (`/makers`, not `//host`) or an `https://` address without credentials. Text is trimmed and empty fields are dropped. 422 with `details[].field` such as `images.1.cta.url`; 409 if `version` is not the current one. |
+| GET | `/api/admin/hero-carousel` | `hero:manage`. `{ version, draft, published, draftSavedAt, publishedAt, unpublishedChanges, limits }`. Before anything is saved: the two built-in slides (photo, headline, description and button), version 0. |
+| PUT | `/api/admin/hero-carousel/draft` | `hero:manage`. `{ images: HeroSlide[1..6], version }`. Own uploads (or images the carousel already has), 1200 to 2400 px wide, alt text required (≤ 200), at least one slide not hidden. Optional `headline` (≤ 80), `description` (≤ 200), `focal` and `cta`: a button needs both `label` (≤ 32) and `url` (≤ 300), and the URL must be a path on this site (`/makers`, not `//host`) or an `https://` address without credentials. Text is trimmed and empty fields are dropped. 422 with `details[].field` such as `images.1.cta.url`; 409 if `version` is not the current one. |
 | POST | `/api/admin/hero-carousel/publish` | `hero:manage`. `{ version }`: the saved draft becomes the published list. 409 as above. |
 | GET | `/api/home` | Adds `heroCarousel: HeroSlide[]` (the published slides that aren't hidden; the built-in slides until the first publish). |
 

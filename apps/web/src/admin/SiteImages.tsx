@@ -91,7 +91,7 @@ function SlotCard({ slot, onSaved }: { slot: any; onSaved: (msg: string) => void
       <label htmlFor={'alt-' + slot.key} className="block text-sm font-semibold text-ink">Image description{needsAlt ? ' (required)' : ' (optional)'}</label>
       <input id={'alt-' + slot.key} className={inputClass + ' mt-1.5'} value={alt} maxLength={200} disabled={!current && !img.pending}
         onChange={(e) => { setAlt(e.target.value); setError(null) }} aria-invalid={!!errs.alt || undefined}
-        aria-describedby={'alt-hint-' + slot.key} placeholder={slot.key === 'site.logo' ? 'The words in the logo, e.g. “VoxBooths by Voxlumedia”' : needsAlt ? 'What the photo shows, e.g. “Potter shaping a bowl in her studio”' : 'Leave empty if the photo is decorative'} />
+        aria-describedby={'alt-hint-' + slot.key} placeholder={slot.key === 'site.logo' ? 'The words in the logo, e.g. “VoxBazaar by Voxlumedia”' : needsAlt ? 'What the photo shows, e.g. “Potter shaping a bowl in her studio”' : 'Leave empty if the photo is decorative'} />
       <small id={'alt-hint-' + slot.key} className={'mt-1 block text-xs ' + (errs.alt ? 'font-semibold text-danger' : 'text-muted')}>{errs.alt || 'Read aloud by screen readers. Not shown on the page.'}</small>
     </div>
     {error && !errs.alt && <FormAlert error={error} />}

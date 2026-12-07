@@ -3,15 +3,15 @@ import { HERO_CAROUSEL_DEFAULT, heroCounter, heroObjectPosition, heroSlide, hero
 import { hasUnpublishedChanges, heroCarouselState, parseCarouselImages } from '../src/lib/hero-carousel'
 
 // Pure checks: no database, network or module mocks.
-const rules = { publicUrl: 'https://api.voxbooths.test', s3PublicBaseUrl: 'https://media.voxbooths.test/m', allowlist: [] }
-const own = (n: string) => `https://media.voxbooths.test/m/staff/${n}.webp`
+const rules = { publicUrl: 'https://api.voxbazaar.test', s3PublicBaseUrl: 'https://media.voxbazaar.test/m', allowlist: [] }
+const own = (n: string) => `https://media.voxbazaar.test/m/staff/${n}.webp`
 const upload = (n: string, width = 2400) => ({ url: own(n), width, height: width / 2, alt: `Photo ${n}`, variants: [{ url: own(n + '-800'), width: 800 }, { url: own(n + '-1200'), width: 1200 }] })
 const fresh = heroCarouselState(undefined)
 const parse = (v: unknown, s = fresh) => parseCarouselImages(v, s, rules)
 const fields = (v: unknown, s = fresh) => parse(v, s).details.map((d) => d.field)
 
 describe('heroCarouselState', () => {
-  test('nothing stored yet: the two built-in VoxBooths slides, draft = published, version 0', () => {
+  test('nothing stored yet: the two built-in slides, draft = published, version 0', () => {
     expect(fresh.version).toBe(0)
     expect(fresh.published.map((i) => i.url)).toEqual(HERO_CAROUSEL_DEFAULT.map((i) => i.url))
     expect(fresh.published).toHaveLength(2)
@@ -29,7 +29,7 @@ describe('heroCarouselState', () => {
 })
 
 describe('built-in slides', () => {
-  test('each has a headline, a description and a button to a VoxBooths page', () => {
+  test('each has a headline, a description and a button to a page on the site', () => {
     expect(HERO_CAROUSEL_DEFAULT.map((s) => s.headline)).toEqual(['Every maker has a story.', 'Your Business. Your Booth. Your Marketplace.'])
     expect(HERO_CAROUSEL_DEFAULT.map((s) => s.cta)).toEqual([{ label: 'Meet the Makers', url: '/makers' }, { label: 'Open Your Shop', url: '/sell' }])
     for (const s of HERO_CAROUSEL_DEFAULT) { expect(s.description).toBeTruthy(); expect(s.focal).toBeUndefined() }
@@ -100,9 +100,9 @@ describe('slide text and button', () => {
 })
 
 describe('isHeroCtaUrl', () => {
-  test.each(['/makers', '/products?tags=personalized', '/#founding', '/shop/clay-and-co', 'https://voxbooths.com/sell', 'https://example.com/a?b=c#d'])('accepts %s', (u) => { expect(isHeroCtaUrl(u)).toBe(true) })
+  test.each(['/makers', '/products?tags=personalized', '/#founding', '/shop/clay-and-co', 'https://voxbazaar.com/sell', 'https://example.com/a?b=c#d'])('accepts %s', (u) => { expect(isHeroCtaUrl(u)).toBe(true) })
   test.each(['', 'makers', 'http://example.com', 'javascript:alert(1)', 'JAVASCRIPT:alert(1)', 'data:text/html,x', '//evil.example', '/\\evil.example', '/\tevil', ' /makers', '/ma kers',
-    'https://user:pw@example.com', 'https://', 'mailto:hello@voxbooths.com', '/' + 'x'.repeat(300)])('refuses %p', (u) => { expect(isHeroCtaUrl(u)).toBe(false) })
+    'https://user:pw@example.com', 'https://', 'mailto:hello@voxbazaar.com', '/' + 'x'.repeat(300)])('refuses %p', (u) => { expect(isHeroCtaUrl(u)).toBe(false) })
 })
 
 describe('focal point', () => {
