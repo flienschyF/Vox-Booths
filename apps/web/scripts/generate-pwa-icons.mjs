@@ -1,5 +1,5 @@
 // Generates the favicon, the web app manifest icons and the Apple touch icon from the brand mark (app/icon.svg, the
-// vector redraw of the VoxBazaar "V" mark). No new artwork and no external service: the SVG is rendered by a local
+// vector redraw of the VoxBooths "V" mark). No new artwork and no external service: the SVG is rendered by a local
 // Chrome through playwright-core. Re-run after changing app/icon.svg:
 //   node scripts/generate-pwa-icons.mjs          (Chrome from VB_CHROME_PATH, the Windows default path, or the "chrome" channel)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'

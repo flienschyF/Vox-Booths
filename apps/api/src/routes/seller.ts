@@ -43,7 +43,7 @@ export function sellerRoutes(r: Router) {
     if (RESERVED_SLUGS.includes(slug)) details.push({ field: 'shopName', message: 'Choose a different shop name' })
     else if ((await sql`select 1 from shops where slug = ${slug}`).length) details.push({ field: 'shopName', message: 'This shop name is already taken' })
     if (!category) details.push({ field: 'category', message: 'Choose what you make' })
-    if (!US_STATES[state]) details.push({ field: 'state', message: 'VoxBazaar is open to US-based sellers at launch' })
+    if (!US_STATES[state]) details.push({ field: 'state', message: 'VoxBooths is open to US-based sellers at launch' })
     if (!String(city || '').trim()) details.push({ field: 'city', message: 'Enter your city' })
     else if (cityLooksLikeState(city)) details.push({ field: 'city', message: CITY_NOT_STATE_MESSAGE })
     let user = await currentUser(ctx)
@@ -143,7 +143,7 @@ export function sellerRoutes(r: Router) {
     const b = ctx.body || {}, details: any[] = []
     const base = id ? (await sql`select * from products where id = ${id} and shop_id = ${shop.id}`)[0] : null
     if (id && !base) notFound('Product')
-    if (base?.status === 'removed') fail(409, 'REMOVED', 'This listing was removed by VoxBazaar. Contact support to appeal.')
+    if (base?.status === 'removed') fail(409, 'REMOVED', 'This listing was removed by VoxBooths. Contact support to appeal.')
     const title = String(b.title || '').trim()
     if (!title || title.length > 140) details.push({ field: 'title', message: 'Title is required (max 140 characters)' })
     if (!(await sql`select 1 from categories where slug = ${String(b.category || '')} and active`).length) details.push({ field: 'category', message: 'Choose a category' })
@@ -154,8 +154,8 @@ export function sellerRoutes(r: Router) {
     const allowedMedia = (x: unknown) => isAllowedMediaUrl(x, mediaRules) || (!!base && (base.images || []).includes(x)) || (!!base && !!x && x === base.video_url)
     const images = (Array.isArray(b.images) ? b.images : []).filter((x: unknown) => typeof x === 'string' && x.trim()).slice(0, 8)
     if (!images.length) details.push({ field: 'images', message: 'Add at least one photo' })
-    else if (!images.every(allowedMedia)) details.push({ field: 'images', message: 'Upload your photos to VoxBazaar; links to other sites can’t be used' })
-    if (b.videoUrl && !allowedMedia(b.videoUrl)) details.push({ field: 'videoUrl', message: 'Upload your video to VoxBazaar; links to other sites can’t be used' })
+    else if (!images.every(allowedMedia)) details.push({ field: 'images', message: 'Upload your photos to VoxBooths; links to other sites can’t be used' })
+    if (b.videoUrl && !allowedMedia(b.videoUrl)) details.push({ field: 'videoUrl', message: 'Upload your video to VoxBooths; links to other sites can’t be used' })
     let variants: { name: string; options: { label: string; priceCents?: number; stock?: number }[] } | null = null
     if (b.variants?.options?.length) {
       const opts = b.variants.options.filter((o: any) => String(o.label || '').trim()).map((o: any) => ({
@@ -196,9 +196,9 @@ export function sellerRoutes(r: Router) {
             ${stock}, ${textArray(tags)}::text[], ${images}, ${String(b.videoUrl || '')}, ${variants}, ${personalization}, ${pd || null}, ${b.weightOz ?? null},
             ${String(b.dimensions || '').slice(0, 80)}, ${status}) returning *`
     if (!row) {
-      // Nothing matched: the listing was removed by VoxBazaar, or changed since this client loaded it.
+      // Nothing matched: the listing was removed by VoxBooths, or changed since this client loaded it.
       const [current] = await sql`select status from products where id = ${base.id}`
-      if (current?.status === 'removed') fail(409, 'REMOVED', 'This listing was removed by VoxBazaar. Contact support to appeal.')
+      if (current?.status === 'removed') fail(409, 'REMOVED', 'This listing was removed by VoxBooths. Contact support to appeal.')
       fail(409, 'PRODUCT_CHANGED', 'This listing changed since you opened it, for example an item sold. Reload it to see the current stock, then save again.')
     }
     await audit(user.email, `Product ${base ? 'updated' : 'created'}: ${title}`)
@@ -212,7 +212,7 @@ export function sellerRoutes(r: Router) {
       // Serialize with staff moderation and checkout; the check and mutation share one row lock.
       const [product] = await tx`select id, status from products where id = ${ctx.params.id} and shop_id = ${shop.id} for update`
       if (!product) notFound('Product')
-      if (product.status === 'removed') fail(409, 'REMOVED', 'This listing was removed by VoxBazaar. Contact support to appeal.')
+      if (product.status === 'removed') fail(409, 'REMOVED', 'This listing was removed by VoxBooths. Contact support to appeal.')
       const [hasOrders] = await tx`select 1 from vendor_orders where shop_id = ${shop.id} and items @> ${[{ productId: ctx.params.id }]}::jsonb limit 1`
       if (hasOrders) {
         await tx`update products set status = 'draft', updated_at = now() where id = ${product.id} and shop_id = ${shop.id}`

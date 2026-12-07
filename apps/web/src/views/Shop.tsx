@@ -93,7 +93,7 @@ function ShopView({ shop, products = [], reviews = [] }: { shop: any; products?:
             <li className="flex items-center gap-1"><MapPin size={14} aria-hidden="true" /> {shop.city}, {shop.stateName || STATES[shop.state] || shop.state}</li>
             {shop.category && <li>{categoryLabel(shop.category)}</li>}
             <li>{products.length} {products.length === 1 ? 'item' : 'items'}</li>
-            {since && <li>On VoxBazaar since {since}</li>}
+            {since && <li>On VoxBooths since {since}</li>}
           </ul>
         </div>
         <div className="flex flex-wrap gap-2 md:col-span-2 lg:col-span-1 lg:justify-end lg:pb-1">
@@ -154,13 +154,13 @@ function ShopView({ shop, products = [], reviews = [] }: { shop: any; products?:
           <dl className="m-0 mt-6 grid max-w-[40rem] grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
             <div><dt className="font-semibold text-ink">Based in</dt><dd className="m-0 text-muted">{shop.city}, {shop.stateName || shop.state}</dd></div>
             {shop.category && <div><dt className="font-semibold text-ink">Makes</dt><dd className="m-0 text-muted">{categoryLabel(shop.category)}</dd></div>}
-            {since && <div><dt className="font-semibold text-ink">On VoxBazaar since</dt><dd className="m-0 text-muted">{since}</dd></div>}
+            {since && <div><dt className="font-semibold text-ink">On VoxBooths since</dt><dd className="m-0 text-muted">{since}</dd></div>}
             {(site || insta) && <div><dt className="font-semibold text-ink">Find them online</dt><dd className="m-0 flex flex-wrap gap-x-3">
               {site && <a className="inline-flex min-h-6 items-center font-semibold text-vb-link underline" href={site} target="_blank" rel="noopener noreferrer">Website</a>}
               {insta && <a className="inline-flex min-h-6 items-center font-semibold text-vb-link underline" href={insta} target="_blank" rel="noopener noreferrer">Instagram</a>}
             </dd></div>}
           </dl>
-          <p className="m-0 mt-6 flex max-w-[40rem] items-start gap-2 text-[13px] leading-relaxed text-muted"><MapPin size={15} aria-hidden="true" className="mt-0.5 shrink-0" /> Location is shown at city level to protect home-based makers. VoxBazaar never shows a seller’s home address.</p>
+          <p className="m-0 mt-6 flex max-w-[40rem] items-start gap-2 text-[13px] leading-relaxed text-muted"><MapPin size={15} aria-hidden="true" className="mt-0.5 shrink-0" /> Location is shown at city level to protect home-based makers. VoxBooths never shows a seller’s home address.</p>
         </div>
         <div id="contact" className="min-w-0 scroll-mt-32"><AskMaker ref={contactRef} shop={shop} /></div>
       </div>
@@ -183,7 +183,7 @@ function ShopView({ shop, products = [], reviews = [] }: { shop: any; products?:
         </li>)}
       </ul>
       <p className="m-0 mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-        <ShieldCheck size={16} aria-hidden="true" className="text-vb-blue" /> Every purchase is covered by the <a className="inline-flex min-h-6 items-center font-semibold text-vb-link underline" href={href('/help/buyer-promise')}>VoxBazaar Buyer Promise</a>.
+        <ShieldCheck size={16} aria-hidden="true" className="text-vb-blue" /> Every purchase is covered by the <a className="inline-flex min-h-6 items-center font-semibold text-vb-link underline" href={href('/help/buyer-promise')}>VoxBooths Buyer Promise</a>.
       </p>
     </section>
 
@@ -192,7 +192,7 @@ function ShopView({ shop, products = [], reviews = [] }: { shop: any; products?:
       <p className={kicker + ' text-[var(--booth-accent)]'}>Verified purchases</p>
       <h2 id="reviews-title" className={sectionTitle}>Reviews{shop.ratingCount ? ` (${shop.ratingCount})` : ''}</h2>
       {shop.ratingCount > 0 && <div className="mt-3 flex items-center gap-2 [&_.vb-stars]:m-0"><Stars value={shop.ratingAvg} size={18} /><span className="text-sm text-muted">Only buyers who received their order can leave a review.</span></div>}
-      <div className="mt-4"><ReviewList reviews={reviews} showProduct empty={`${shop.name} is new on VoxBazaar. Reviews appear after buyers receive their orders.`} /></div>
+      <div className="mt-4"><ReviewList reviews={reviews} showProduct empty={`${shop.name} is new on VoxBooths. Reviews appear after buyers receive their orders.`} /></div>
       <p className="m-0 mt-6 text-sm text-muted"><ReportLink targetType="shop" targetId={shop.id} /></p>
     </section>
   </div>
