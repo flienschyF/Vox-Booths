@@ -147,16 +147,19 @@ on Categories, Listings and Sellers & verification). Files go through `POST /api
 ### Homepage hero carousel (additive)
 
 Marketplace Admin › Content management › Hero carousel. Stored in the existing `settings` table (key `heroCarousel`:
-`{ version, draft, published, draftSavedAt, publishedAt }`), so no migration. `HeroImage` is
-`{ url, width, height, alt, variants: [{ url, width }], hidden? }` (`packages/shared/src/hero-carousel.ts`). A hidden photo stays in the
-list but the homepage doesn't show it.
+`{ version, draft, published, draftSavedAt, publishedAt }`), so no migration. A slide (`HeroSlide`, formerly `HeroImage`,
+`packages/shared/src/hero-carousel.ts`) is
+`{ url, width, height, alt, variants: [{ url, width }], hidden?, focal?: { x, y }, headline?, description?, cta?: { label, url } }`.
+The text is stored next to the photo, never drawn into it. A hidden slide stays in the list but the homepage doesn't show
+it. `focal` is the point of the photo (percent from the left and top, whole numbers 0 to 100) that stays in view when
+the frame crops it; absent means the centre. Slides saved before slides had text are still valid (photo only).
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/admin/hero-carousel` | `hero:manage`. `{ version, draft, published, draftSavedAt, publishedAt, unpublishedChanges, limits }`. Before anything is saved: the two built-in VoxBooths photos, version 0. |
-| PUT | `/api/admin/hero-carousel/draft` | `hero:manage`. `{ images: HeroImage[1..6], version }`. Own uploads (or images the carousel already has), 1200 to 2400 px wide, alt text required, at least one photo not hidden. 409 if `version` is not the current one. |
+| GET | `/api/admin/hero-carousel` | `hero:manage`. `{ version, draft, published, draftSavedAt, publishedAt, unpublishedChanges, limits }`. Before anything is saved: the two built-in VoxBooths slides (photo, headline, description and button), version 0. |
+| PUT | `/api/admin/hero-carousel/draft` | `hero:manage`. `{ images: HeroSlide[1..6], version }`. Own uploads (or images the carousel already has), 1200 to 2400 px wide, alt text required (≤ 200), at least one slide not hidden. Optional `headline` (≤ 80), `description` (≤ 200), `focal` and `cta`: a button needs both `label` (≤ 32) and `url` (≤ 300), and the URL must be a VoxBooths path (`/makers`, not `//host`) or an `https://` address without credentials. Text is trimmed and empty fields are dropped. 422 with `details[].field` such as `images.1.cta.url`; 409 if `version` is not the current one. |
 | POST | `/api/admin/hero-carousel/publish` | `hero:manage`. `{ version }`: the saved draft becomes the published list. 409 as above. |
-| GET | `/api/home` | Adds `heroCarousel: HeroImage[]` (the published photos that aren't hidden; the built-in photos until the first publish). |
+| GET | `/api/home` | Adds `heroCarousel: HeroSlide[]` (the published slides that aren't hidden; the built-in slides until the first publish). |
 
 Every save and publish is written to the audit log.
 

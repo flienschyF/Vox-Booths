@@ -2,9 +2,9 @@
 // homepage (/api/home → heroCarousel). Stored in the existing settings table (key "heroCarousel"), so no migration.
 // Admins save a draft and publish it; every save sends back the version it was based on, so two admins can't overwrite
 // each other's work unseen (409). Each save and publish is written to the audit log in the same transaction.
+// Each slide is a photo with optional headline, description, button and focal point (packages/shared/src/hero-carousel.ts).
 // Image files are uploaded with POST /api/media and never deleted here, so a removed image can't break a cached page.
-import type { HeroImage } from '@voxbazaar/shared'
-import { HERO_CAROUSEL, HERO_CAROUSEL_DEFAULT, shownHeroImages } from '@voxbazaar/shared'
+import { HERO_CAROUSEL, HERO_CAROUSEL_DEFAULT, shownHeroSlides, type HeroSlide } from '@voxbazaar/shared'
 import { Router, fail, invalid } from '../lib/http'
 import { sql, audit, type Tx } from '../lib/db'
 import { requirePermission } from '../lib/auth'
@@ -20,14 +20,14 @@ async function readState(tx: Tx = sql): Promise<HeroCarouselState> {
 }
 const view = (s: HeroCarouselState) => ({ ...s, unpublishedChanges: hasUnpublishedChanges(s), limits: HERO_CAROUSEL })
 
-/** The published, shown images for the homepage (the built-in two until an admin publishes; never empty). */
-export async function getPublishedHeroCarousel(tx: Tx = sql): Promise<HeroImage[]> {
-  const shown = shownHeroImages((await readState(tx)).published)
+/** The published, shown slides for the homepage (the built-in two until an admin publishes; never empty). */
+export async function getPublishedHeroCarousel(tx: Tx = sql): Promise<HeroSlide[]> {
+  const shown = shownHeroSlides((await readState(tx)).published)
   return shown.length ? shown : HERO_CAROUSEL_DEFAULT
 }
-const counted = (list: HeroImage[]) => {
+const counted = (list: HeroSlide[]) => {
   const hidden = list.filter((i) => i.hidden).length
-  return `${list.length} ${list.length === 1 ? 'image' : 'images'}${hidden ? `, ${hidden} hidden` : ''}`
+  return `${list.length} ${list.length === 1 ? 'slide' : 'slides'}${hidden ? `, ${hidden} hidden` : ''}`
 }
 
 /** Runs `change` on the current state under a lock, after checking the version the admin's screen was based on. */
