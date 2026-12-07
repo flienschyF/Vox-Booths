@@ -214,7 +214,8 @@ export function HeroCarousel({ slides, sizes, label = 'Featured on VoxBooths', l
     </div>
     {many && <div className="mt-4 flex items-center gap-4">
       <p aria-hidden="true" data-hero-counter="" className="m-0 shrink-0 overflow-hidden text-[14px] font-semibold tabular-nums tracking-[.08em] text-ink">
-        <span key={current} className="inline-block animate-[vb-hero-count_var(--vb-duration-base)_var(--vb-ease)_both]">{pad(current + 1)}</span>
+        {/* The new number rises into place after a change (not on page load). */}
+        <span key={current} className={'inline-block ' + (announcement ? 'animate-[vb-hero-count_var(--vb-duration-base)_var(--vb-ease)_both]' : '')}>{pad(current + 1)}</span>
         <span className="font-medium text-muted"> / {pad(n)}</span>
       </p>
       <div aria-hidden="true" className="relative h-0.5 min-w-10 flex-1 overflow-hidden rounded-full bg-line">

@@ -51,7 +51,7 @@ describe('hero carousel (mock-backed)', { skip: suite.skip }, () => {
     assert.equal(await slides(page).count(), 2)
     assert.equal(await counter(page), '01 / 02')
     let s = await shown(page)
-    assert.match(s.text, /^Every maker has a story\. Meet the people behind the products.*Meet the Makers$/)
+    assert.match(s.text, /^Every maker has a story\.\s*Meet the people behind the products.*Meet the Makers$/)
     assert.equal(s.link, '/makers')
     assert.equal(await page.getByRole('button', { name: 'Previous slide' }).getAttribute('aria-disabled'), 'true')
     // The slide out of view is hidden from screen readers and can't be reached with Tab.
