@@ -120,11 +120,19 @@ const BUYER_ORDERS = [
   buyerOrder('VB-FXG001', null, 'guest@example.com', 'fixture-guest-key', ['prd_020']),
 ]
 const stripKey = ({ _accessKey, ...o }) => o
-// Mirrors HERO_CAROUSEL_DEFAULT in packages/shared/src/hero-carousel.ts (the two built-in VoxBooths photos).
-const heroPhoto = (name, alt) => ({ url: `/images/hero/${name}-1600.webp`, width: 1600, height: 900, alt,
-  variants: [{ url: `/images/hero/${name}-800.webp`, width: 800 }, { url: `/images/hero/${name}-1200.webp`, width: 1200 }] })
-const HERO_DEFAULT = [heroPhoto('voxbooths-hero-shelves', 'Two shoppers browsing lit wooden shelves of maker products at a VoxBooths booth'),
-  heroPhoto('voxbooths-hero-checkout', 'A VoxBooths robot assistant handing a shopping bag to two shoppers at a booth counter')]
+// Mirrors HERO_CAROUSEL_DEFAULT in packages/shared/src/hero-carousel.ts (the two built-in VoxBooths slides: photo,
+// headline, description and button).
+const heroSlide = (name, alt, headline, description, cta) => ({ url: `/images/hero/${name}-1600.webp`, width: 1600, height: 900, alt,
+  variants: [{ url: `/images/hero/${name}-800.webp`, width: 800 }, { url: `/images/hero/${name}-1200.webp`, width: 1200 }], headline, description, cta })
+const HERO_DEFAULT = [
+  heroSlide('voxbooths-hero-shelves', 'Two shoppers browsing lit wooden shelves of maker products at a VoxBooths booth',
+    'Every maker has a story.', 'Meet the people behind the products, and the craft behind every booth.', { label: 'Meet the Makers', url: '/makers' }),
+  heroSlide('voxbooths-hero-checkout', 'A VoxBooths robot assistant handing a shopping bag to two shoppers at a booth counter',
+    'Your Business. Your Booth. Your Marketplace.', 'Open your own VoxBooths shop and sell what you make to shoppers across the U.S.', { label: 'Open Your Shop', url: '/sell' }),
+]
+// isHeroCtaUrl in packages/shared/src/hero-carousel.ts: a VoxBooths page or a full https:// address.
+const heroCtaUrlOk = (u) => typeof u === 'string' && u.length <= 300 && !/[\s\\\u0000-\u001f\u007f]/.test(u) &&
+  (u.startsWith('/') ? !u.startsWith('//') : (() => { try { const x = new URL(u); return x.protocol === 'https:' && !!x.hostname && !x.username && !x.password } catch { return false } })())
 
 export function startFixtureApi({ port = 4000 } = {}) {
   // ---- Mutable state, reset per scenario ----
@@ -292,9 +300,17 @@ export function startFixtureApi({ port = 4000 } = {}) {
       const now = new Date().toISOString()
       if (key.startsWith('PUT')) {
         const images = Array.isArray(body.images) ? body.images : []
-        const details = images.flatMap((i, n) => (String(i?.alt || '').trim() ? [] : [{ field: `images.${n}.alt`, message: `Image ${n + 1}: describe the image for people using screen readers` }]))
-        if (!images.length || images.length > 6) details.push({ field: 'images', message: 'The carousel needs 1 to 6 images' })
-        if (images.length && images.every((i) => i?.hidden)) details.push({ field: 'images', message: 'Show at least one photo on the homepage. Hidden photos stay in the list for later.' })
+        // lib/hero-carousel.ts parseCarouselImages: alt text required; a button needs both its text and a safe link.
+        const details = images.flatMap((i, n) => {
+          const out = String(i?.alt || '').trim() ? [] : [{ field: `images.${n}.alt`, message: `Slide ${n + 1}: describe the image for people using screen readers` }]
+          const label = String(i?.cta?.label || '').trim(), link = String(i?.cta?.url || '').trim()
+          if (label && !link) out.push({ field: `images.${n}.cta.url`, message: `Slide ${n + 1}: add the page the button opens, or remove the button text` })
+          else if (link && !label) out.push({ field: `images.${n}.cta.label`, message: `Slide ${n + 1}: add the button text, or remove the link` })
+          else if (link && !heroCtaUrlOk(link)) out.push({ field: `images.${n}.cta.url`, message: `Slide ${n + 1}: use a VoxBooths page such as /makers, or a full address starting with https://` })
+          return out
+        })
+        if (!images.length || images.length > 6) details.push({ field: 'images', message: 'The carousel needs 1 to 6 slides' })
+        if (images.length && images.every((i) => i?.hidden)) details.push({ field: 'images', message: 'Show at least one slide on the homepage. Hidden slides stay in the list for later.' })
         if (details.length) return send(invalid(details))
         heroCarousel = { ...heroCarousel, version: heroCarousel.version + 1, draft: images, draftSavedAt: now }
       } else heroCarousel = { ...heroCarousel, version: heroCarousel.version + 1, published: heroCarousel.draft, publishedAt: now }
