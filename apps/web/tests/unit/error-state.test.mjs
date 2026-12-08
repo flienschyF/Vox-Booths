@@ -96,7 +96,7 @@ describe('error card fixes from the states audit (unit)', () => {
   })
   test('Home shows one error card when the catalog cannot load', () => {
     const home = readFileSync(new URL('../../src/views/Home.tsx', import.meta.url), 'utf8')
-    assert.match(home, /loadError \? <Section><ErrorState error=\{loadError\} onRetry=\{retryFailed\} \/><\/Section>/)
+    assert.match(home, /loadError \? <HomeSection><ErrorState error=\{loadError\} onRetry=\{retryFailed\} \/><\/HomeSection>/)
   })
 })
 

@@ -43,8 +43,8 @@ export const SITE_IMAGE_SLOTS: readonly SiteImageSlot[] = [
     fallback: { src: null, alt: '' },
   },
   {
-    key: 'home.sellerInvite', section: 'Home page', label: '“Have something special to sell?” banner',
-    description: 'The photo on the right of the dark blue seller banner near the bottom of the home page (tablet and desktop). Without a photo the banner shows the shop icon.',
+    key: 'home.sellerInvite', section: 'Home page', label: '“Open your booth. Sell live.” band',
+    description: 'The maker-at-work photo in the cream “For makers” band near the bottom of the home page. It fades into the cream on its left edge (top on phones), so keep the subject in the right half. Without an upload the built-in placeholder photo is shown.',
     aspect: 4 / 3, aspectLabel: '4:3', minWidth: 800, variantWidths: [],
     fallback: { src: null, alt: '' },
   },
