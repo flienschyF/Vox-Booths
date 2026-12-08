@@ -76,7 +76,7 @@ function PaymentStep({ order, clientSecret, accessKey, contact, onComplete }: { 
     {state.error && <FormAlert error={{ message: state.error }} />}
     {state.error && !state.ready && <button type="button" className="vb-outline-button" onClick={() => setLoadAttempt(a => a + 1)}>Retry loading payment</button>}
     <button type="button" className="vb-button vb-commerce-full" onClick={pay} disabled={!state.ready || state.busy}><Lock size={16} /> {state.busy ? 'Processing…' : `Pay ${formatCents(order.totalCents)}`}</button>
-    <p className="vb-secure-note"><Lock size={14} /> Payments are processed securely by Stripe. VoxBazaar never sees or stores your card number.</p>
+    <p className="vb-secure-note"><Lock size={14} /> Payments are processed securely by Stripe. VoxBooths never sees or stores your card number.</p>
   </section>
 }
 
@@ -165,7 +165,7 @@ export function CheckoutPage() {
             <label>State<select value={form.state} onChange={(e) => set('state', e.target.value)} disabled={status.busy} autoComplete="address-level1" aria-invalid={!!errs.state}><option value="">Select a state</option>{Object.entries(US_STATES as Record<string, string>).map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select><FieldError message={errs.state} /></label>
             {input('zip', 'ZIP code', { inputMode: 'numeric', autoComplete: 'postal-code', maxLength: 10, required: true })}
           </div>
-          <p className="vb-commerce-muted">VoxBazaar currently delivers within the United States.</p>
+          <p className="vb-commerce-muted">VoxBooths currently delivers within the United States.</p>
         </section>
 
         <section className="vb-commerce-card">
@@ -179,7 +179,7 @@ export function CheckoutPage() {
         <section className="vb-commerce-card vb-commerce-form">
           <h2><CreditCard size={21} /> Payment</h2>
           <p className="vb-commerce-muted">{config.stripePublishableKey ? 'Pay by card, Apple Pay or Google Pay on the next step.' : 'Payments are not enabled in this environment: orders are recorded without charging.'}</p>
-          <p className="vb-secure-note"><Lock size={14} /> Payments are processed securely by Stripe. VoxBazaar never sees or stores your card number.</p>
+          <p className="vb-secure-note"><Lock size={14} /> Payments are processed securely by Stripe. VoxBooths never sees or stores your card number.</p>
         </section>
       </div>
 
@@ -191,7 +191,7 @@ export function CheckoutPage() {
           <div className="vb-commerce-summary-line"><span>Shipping</span><b>{quote.shippingCents ? formatCents(quote.shippingCents) : 'Free'}</b></div>
           <div className="vb-commerce-summary-line"><span>Sales tax{quote.taxRegion ? ` (${quote.taxRegion})` : ''}</span><b>{quote.taxEstimated ? 'Enter your state' : formatCents(quote.taxCents)}</b></div>
           <div className="vb-commerce-total"><span>Total</span><strong>{formatCents(quote.totalCents)}</strong></div>
-          <small>Sales tax is collected by VoxBazaar as the marketplace facilitator where required.</small></>}
+          <small>Sales tax is collected by VoxBooths as the marketplace facilitator where required.</small></>}
           {recoveryOnly && <p>Recover the existing order to see its reserved items and total.</p>}
         </div>
         {status.busy && <p role="status">Reserving your order. Please wait…</p>}
@@ -199,7 +199,7 @@ export function CheckoutPage() {
         {status.error?.code === 'CHECKOUT_EXPIRED'
           ? <button className="vb-button vb-commerce-full" type="button" onClick={restart}>Start a new checkout</button>
           : <button className="vb-button vb-commerce-full" type="submit" disabled={status.busy || loading}><Lock size={16} /> {status.busy ? 'Placing order…' : status.error ? 'Retry checkout' : recoveryOnly ? 'Recover existing checkout' : config.stripePublishableKey ? `Continue to payment · ${formatCents(quote.totalCents)}` : `Place order · ${formatCents(quote.totalCents)}`}</button>}
-        <p className="vb-secure-note"><ShieldCheck size={14} /> Covered by the <a href={href('/help/buyer-promise')}>VoxBazaar Buyer Promise</a>.</p>
+        <p className="vb-secure-note"><ShieldCheck size={14} /> Covered by the <a href={href('/help/buyer-promise')}>VoxBooths Buyer Promise</a>.</p>
       </aside>
     </form>
   </div>

@@ -13,7 +13,7 @@
 @import "../src/app.css" layer(legacy);
 @import "tailwindcss/utilities.css" layer(utilities);
 
-/* VoxBazaar tokens, mapped from the existing --vb-* values. */
+/* VoxBooths tokens, mapped from the existing --vb-* values. */
 @theme {
   --breakpoint-sm: 30rem;
 

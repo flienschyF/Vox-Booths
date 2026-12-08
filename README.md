@@ -1,6 +1,8 @@
-# VoxBazaar
+# VoxBooths
 
 **Your Business. Your Booth. Your Marketplace.** A US marketplace where independent makers open a branded booth and sell to buyers nationwide. A Voxlumedia company.
+
+**Brand:** the public brand is **VoxBooths** (renamed from VoxBazaar on 2026-12-07). Internal names keep `voxbazaar` on purpose: the database schema `voxbazaar.*`, the `@voxbazaar/*` packages, storage and cookie keys, the `voxbazaar.com` domain and its email addresses, and the staff authenticator issuer (set in migration 0008). Changing those needs a migration or an infrastructure change, not a text edit.
 
 | Package | What | Stack |
 | --- | --- | --- |

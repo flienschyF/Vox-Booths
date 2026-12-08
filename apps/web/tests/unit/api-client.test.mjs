@@ -134,7 +134,7 @@ describe('error envelope (unit)', () => {
   })
   test('a network failure becomes NETWORK_ERROR with a plain message', async () => {
     globalThis.fetch = async () => { throw new TypeError('fetch failed') }
-    await assert.rejects(request('GET', '/api/home', { auth: false }), (e) => e.status === 0 && e.code === 'NETWORK_ERROR' && /could not reach VoxBazaar/.test(e.message))
+    await assert.rejects(request('GET', '/api/home', { auth: false }), (e) => e.status === 0 && e.code === 'NETWORK_ERROR' && /could not reach VoxBooths/.test(e.message))
   })
 })
 

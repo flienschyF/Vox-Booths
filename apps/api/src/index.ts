@@ -59,5 +59,5 @@ if (import.meta.main) {
   const plan = listenPlan(process.env)
   await assertAuthSchema()
   const servers = startApi(plan, { port: env.port, maxRequestBodySize: 110 * 1024 * 1024, fetch: (req: Request, srv: any) => handle(req, srv) })
-  for (const server of servers) console.log(`VoxBazaar API listening on ${server.url}`)
+  for (const server of servers) console.log(`VoxBooths API listening on ${server.url}`)
 }

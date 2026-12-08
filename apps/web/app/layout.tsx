@@ -7,9 +7,9 @@ const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://voxbazaar.com'
 
 export const metadata: Metadata = {
   metadataBase: new URL(site),
-  title: { default: 'VoxBazaar · Discover something made different', template: '%s · VoxBazaar' },
+  title: { default: 'VoxBooths · Discover something made different', template: '%s · VoxBooths' },
   description: 'Shop handmade, personalized and vintage goods from independent US makers, or open your own branded booth. Your Business. Your Booth. Your Marketplace.',
-  openGraph: { siteName: 'VoxBazaar', type: 'website' },
+  openGraph: { siteName: 'VoxBooths', type: 'website' },
 }
 export const viewport: Viewport = { themeColor: '#FFFFFF', width: 'device-width', initialScale: 1 }
 

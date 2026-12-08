@@ -80,13 +80,13 @@ export function SellPage() {
       <div>
         <span className="vb-eyebrow">Open Your Shop</span>
         <h1 className="vb-sell-title">Your Business. Your Booth. <em>Your Marketplace.</em></h1>
-        <p className="vb-sell-lead">A branded storefront of your own at {boothAddress(siteOrigin, 'your-name')}, plus a place in the VoxBazaar marketplace. No website to build, no technical skills required.</p>
+        <p className="vb-sell-lead">A branded storefront of your own at {boothAddress(siteOrigin, 'your-name')}, plus a place in the VoxBooths marketplace. No website to build, no technical skills required.</p>
         <ol className="vb-promise-list">{PROMISES.map((p, i) => <li key={p}><span>{String(i + 1).padStart(2, '0')}</span>{p}</li>)}</ol>
         <h2 className="vb-subhead">Booth plans</h2>
         <div className="vb-plan-grid"><div className="vb-plan"><b>{PLAN.name}</b><strong>{PLAN.price}</strong><p>{PLAN.text}</p></div></div>
         <p className="vb-commerce-muted">Pro tools coming soon — <a href={href('/help/seller-policy')}>join the waitlist</a> and we will let you know when advanced analytics, discount codes and storefront customization are ready.</p>
         <p className="vb-commerce-muted">A small platform fee applies to successful sales, in addition to payment processing. Payouts go directly to your bank through Stripe.</p>
-        <div className="vb-founding" id="founding"><BadgeCheck size={22} /><div><b>VoxBazaar Founding Makers</b><p>The first 100 qualified sellers in our Northern Virginia pilot get free shop setup, a Founding Maker badge, onboarding help and featured placement at launch. Any further pilot benefits will be confirmed before launch.</p></div></div>
+        <div className="vb-founding" id="founding"><BadgeCheck size={22} /><div><b>VoxBooths Founding Makers</b><p>The first 100 qualified sellers in our Northern Virginia pilot get free shop setup, a Founding Maker badge, onboarding help and featured placement at launch. Any further pilot benefits will be confirmed before launch.</p></div></div>
       </div>
 
       <aside className="vb-form-panel vb-sell-form">
@@ -103,7 +103,7 @@ export function SellPage() {
                 {input('fullName', 'Your name', { autoComplete: 'name' })}
                 {input('email', 'Email', { type: 'email', autoComplete: 'email' })}
                 {input('password', 'Password', { type: 'password', autoComplete: 'new-password' })}
-                <small className="vb-commerce-muted">Already on VoxBazaar? <a href={href('/login?next=/sell')}>Sign in first</a>.</small>
+                <small className="vb-commerce-muted">Already on VoxBooths? <a href={href('/login?next=/sell')}>Sign in first</a>.</small>
               </>}
               <button className="vb-button" type="button" onClick={next}>Continue <ArrowRight size={17} /></button>
             </> : <>
@@ -112,7 +112,7 @@ export function SellPage() {
                 {input('city', 'City', { autoComplete: 'address-level2' })}
                 <label>State<select value={form.state} onChange={(e) => set('state', e.target.value)} aria-invalid={!!errs.state}><option value="">Select</option>{Object.entries(US_STATES).map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select><FieldError message={errs.state} /></label>
               </div>
-              <div className="vb-form-note">VoxBazaar is open to US-based sellers at launch. Food products aren’t accepted yet. Your home address is never shown publicly; buyers only see your city and state.</div>
+              <div className="vb-form-note">VoxBooths is open to US-based sellers at launch. Food products aren’t accepted yet. Your home address is never shown publicly; buyers only see your city and state.</div>
               <label className="vb-check-row"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> I agree to the <a href={href('/help/seller-policy')}>Seller Policy</a> and <a href={href('/help/prohibited-items')}>Prohibited Items Policy</a>.</label>
               <div className="vb-two">
                 <button className="vb-outline-button" type="button" onClick={back}>Back</button>

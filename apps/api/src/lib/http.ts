@@ -65,7 +65,7 @@ export function requireCookieOrigin(ctx: Ctx) {
   let webOrigin: string | undefined
   try { webOrigin = new URL(env.webUrl).origin } catch { /* Invalid configuration cannot grant trust. */ }
   if (!origin || origin === 'null' || ![ctx.url.origin, webOrigin, ...env.corsOrigins].includes(origin))
-    fail(403, 'CSRF_ORIGIN_REJECTED', 'This session request must come from a trusted VoxBazaar site.')
+    fail(403, 'CSRF_ORIGIN_REJECTED', 'This session request must come from a trusted VoxBooths site.')
 }
 
 // Credentials are always allowed, so only exact configured origins are reflected (env.ts rejects '*').
