@@ -11,10 +11,10 @@ const parse = (v: unknown, s = fresh) => parseCarouselImages(v, s, rules)
 const fields = (v: unknown, s = fresh) => parse(v, s).details.map((d) => d.field)
 
 describe('heroCarouselState', () => {
-  test('nothing stored yet: the two built-in slides, draft = published, version 0', () => {
+  test('nothing stored yet: the three built-in slides, draft = published, version 0', () => {
     expect(fresh.version).toBe(0)
     expect(fresh.published.map((i) => i.url)).toEqual(HERO_CAROUSEL_DEFAULT.map((i) => i.url))
-    expect(fresh.published).toHaveLength(2)
+    expect(fresh.published).toHaveLength(3)
     expect(hasUnpublishedChanges(fresh)).toBe(false)
   })
   test('an unusable stored value falls back to the built-in slides', () => {
@@ -30,8 +30,8 @@ describe('heroCarouselState', () => {
 
 describe('built-in slides', () => {
   test('each has a headline, a description and a button to a page on the site', () => {
-    expect(HERO_CAROUSEL_DEFAULT.map((s) => s.headline)).toEqual(['Every maker has a story.', 'Your Business. Your Booth. Your Marketplace.'])
-    expect(HERO_CAROUSEL_DEFAULT.map((s) => s.cta)).toEqual([{ label: 'Meet the Makers', url: '/makers' }, { label: 'Open Your Shop', url: '/sell' }])
+    expect(HERO_CAROUSEL_DEFAULT.map((s) => s.headline)).toEqual(['Next Bazaar Day', 'Every maker has a story.', 'Your Business. Your Booth. Your Marketplace.'])
+    expect(HERO_CAROUSEL_DEFAULT.map((s) => s.cta)).toEqual([{ label: 'Explore the booths', url: '/makers' }, { label: 'Meet the Makers', url: '/makers' }, { label: 'Open Your Shop', url: '/sell' }])
     for (const s of HERO_CAROUSEL_DEFAULT) { expect(s.description).toBeTruthy(); expect(s.focal).toBeUndefined() }
   })
   test('saving them unchanged is not an unpublished change', () => {

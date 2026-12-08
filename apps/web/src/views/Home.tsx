@@ -49,7 +49,7 @@ export function Home({ initialImages = null, initialHeroCarousel = null }: { ini
   // Photos managed in Marketplace Admin › Site images. The server-rendered copy is used until /api/home answers.
   const images: Record<string, SiteImage> | null = home.data?.images ?? initialImages
   // Published by Marketplace Admin › Content management › Hero carousel (photo, headline, description and button per
-  // slide); the two built-in slides until then.
+  // slide); the three built-in slides until then.
   const carousel: HeroSlide[] = home.data?.heroCarousel ?? initialHeroCarousel ?? HERO_CAROUSEL_DEFAULT
   const personalized = siteImage(images, 'home.personalizedGifts'), invite = siteImage(images, 'home.sellerInvite')
   // If the catalog can't load, show one error card (with Try again) instead of skeletons that never finish.
