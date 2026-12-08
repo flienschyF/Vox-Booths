@@ -18,13 +18,14 @@ New Tailwind tokens (in `apps/web/app/globals.css` `@theme`). Existing tokens st
 
 | Token | Hex | Use |
 | --- | --- | --- |
-| `navy` | #0B1A30 | Footer, sell band, highlighted Bazaar Day card |
-| `cream` | #F5F1EA | Warm section backgrounds |
+| `navy` | #0B1A30 | Top bar, footer, primary pill buttons, highlighted Bazaar Day card |
+| `cream` | #F5F1EA | Hero band, sell band, warm section backgrounds |
 | `line-warm` | #ECE7DF | Borders and dividers on cream/white |
 | `ink-2` | #4F483F | Secondary text |
 | `live` | #F26B1D | Live dot and live booth border (never for text) |
 | `live-ink` | #C2410C | "Live" text (AA on white and cream) |
-| `vb-blue` | #1B63E0 | Links and primary buttons (existing `--vb-blue`) |
+| `vb-blue` | #1B63E0 | Text links such as "Walk in →" (existing `--vb-blue`) |
+| `clay-ink` | #8A4B1C | Eyebrow labels ("NEXT BAZAAR DAY", "FOR MAKERS") |
 
 Rule: `live` (#F26B1D) is decorative only; any orange text uses `live-ink`.
 
@@ -53,7 +54,10 @@ Rule: `live` (#F26B1D) is decorative only; any orange text uses `live-ink`.
 2. Header: logo, Shop All, Bazaar Days, Meet the Makers, Shop Local, search, Saved, Bag, Sign in, Open Your Shop
 3. Hero = Next Bazaar Day: eyebrow date, event name, short text, countdown (days, hours, booths),
    "10 am – 4 pm ET", buttons Remind me / Add to calendar / See the booth map; right side maker photo
-   with a small "<Maker> is live · Walk in" card
+   with a small "<Maker> is live · Walk in" card. The hero is ONE cream band: the photo fills its full
+   height and bleeds to the right edge of the viewport (no gap, border, rounded corners or panel), the
+   countdown/buttons panel reaches ~40px over the photo's left edge, and text and photo share the same
+   top and bottom. Phone: photo full width on top, text directly below on the same cream.
 4. Trust bar: Real, reviewed makers · Talk to the maker live · Secure checkout · Buyer Promise
 5. Open now: up to 3 live booth cards (orange border, Live badge, maker, activity · state) and a
    "Booth closed? It still sells 24/7" card
@@ -63,7 +67,7 @@ Rule: `live` (#F26B1D) is decorative only; any orange text uses `live-ink`.
    rating (count), ships-from state, price, Ready to ship / Made to order
 9. Meet the makers: cover, avatar, name, Live or "Opens <time>", state, tagline, 3 product thumbnails
 10. New makers this month (row of avatars)
-11. Sell band "Open your booth. Sell live." and Become a Founding Maker (pricing text stays a placeholder
+11. Sell band (cream card) "Open your booth. Sell live." and Become a Founding Maker (pricing text stays a placeholder
     until Voxlumedia approves)
 12. Newsletter "Never miss a Bazaar Day"
 13. Dark footer: Shop / Sell / Help / Account columns, payment chips, "United States · USD", ©

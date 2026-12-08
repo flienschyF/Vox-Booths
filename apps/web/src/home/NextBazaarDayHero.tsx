@@ -23,12 +23,14 @@ export interface HeroLiveMaker { shop: HomeShop; live: boolean; activity?: strin
 
 export function NextBazaarDayHero({ event, heroMaker, maker }: { event: BazaarEvent | null; heroMaker: HeroMaker | null; maker?: HeroLiveMaker }) {
   const [note, setNote] = useState('')
-  return <section aria-labelledby="hero-title" className="bg-cream">
-    <div className="mx-auto flex max-w-[1240px] flex-col md:flex-row md:items-stretch md:px-6">
-      {/* Phone: photo first. From md: copy left, photo panel right, full height. */}
-      <div className="relative flex h-[220px] min-w-0 items-end bg-[#E6DCCD] p-3.5 md:order-last md:h-auto md:min-h-[460px] md:flex-[1_1_440px] md:p-6">
-        {heroMaker && <Media eager src={heroMaker.photo} alt={heroMaker.alt} className="absolute inset-0 size-full" />}
-        {maker && <div className="relative flex min-h-11 flex-wrap items-center gap-x-3.5 gap-y-1 rounded-xl bg-white px-3 py-2.5 shadow-[0_8px_24px_rgba(11,26,48,.10)] md:rounded-2xl md:px-[18px] md:py-3.5">
+  // One cream band. From md the photo is absolutely placed: it starts at 52% of the content width, runs
+  // to the right edge of the viewport and fills the band's full height, so text and photo share the same
+  // top and bottom. The countdown/buttons panel is cream and reaches 40px over the photo's left edge.
+  return <section aria-labelledby="hero-title" className="overflow-hidden bg-cream">
+    <div className="relative mx-auto flex max-w-[1240px] flex-col md:min-h-[520px] md:flex-row md:px-6">
+      <div className="relative h-[220px] md:absolute md:inset-y-0 md:left-[52%] md:right-[calc((100%-100vw)/2)] md:h-auto">
+        {heroMaker ? <Media eager src={heroMaker.photo} alt={heroMaker.alt} className="absolute inset-0 size-full" /> : <div aria-hidden="true" className="absolute inset-0 bg-[#E6DCCD]" />}
+        {maker && <div className="absolute bottom-3.5 left-3.5 flex min-h-11 flex-wrap items-center gap-x-3.5 gap-y-1 rounded-xl bg-white px-3 py-2.5 shadow-[0_8px_24px_rgba(11,26,48,.10)] md:bottom-14 md:left-16 md:rounded-2xl md:px-[18px] md:py-3.5">
           {maker.live && <span aria-hidden="true" className="size-2 rounded-full bg-live md:size-2.5" />}
           <div className="min-w-0">
             <p className="m-0 text-[13px] font-semibold text-navy md:text-[14px]">{maker.shop.name}{maker.live ? ' is live' : ''}</p>
@@ -38,11 +40,12 @@ export function NextBazaarDayHero({ event, heroMaker, maker }: { event: BazaarEv
         </div>}
       </div>
 
-      <div className="min-w-0 px-4 pb-[26px] pt-[22px] md:flex md:flex-[1_1_480px] md:flex-col md:justify-center md:py-16 md:pl-0 md:pr-10 lg:pb-[72px]">
+      <div className="relative z-10 min-w-0 px-4 pb-[26px] pt-[22px] md:flex md:w-[52%] md:flex-col md:justify-center md:py-16 md:pl-0 md:pr-10 lg:pb-[72px]">
         {event ? <>
           <p className={eyebrow}><span className="md:hidden">Next Bazaar Day · {shortDate(event.startsAt)}</span><span className="hidden md:inline">Next Bazaar Day · {longDate(event.startsAt)}</span></p>
           <h1 id="hero-title" className="m-0 mb-2.5 mt-2.5 font-display text-[36px] font-normal leading-[1.08] text-navy [text-wrap:balance] md:mb-4 md:mt-3.5 md:text-[48px] md:leading-[1.04] lg:text-[60px]">{event.name}</h1>
           {event.blurb && <p className="m-0 mb-4 max-w-[480px] text-[15px] leading-[1.55] text-[#3D372F] md:mb-6 md:text-[17px] md:leading-relaxed">{event.blurb}</p>}
+          <div className="md:-mr-20 md:rounded-r-2xl md:bg-cream md:py-5 md:pr-6">
           <div className="mb-4 md:mb-[26px] md:flex md:flex-wrap md:items-center md:gap-2.5">
             <Countdown startsAt={event.startsAt} endsAt={event.endsAt} booths={event.boothCount} />
             <p className="m-0 mt-2 text-[13px] text-[#3D372F] md:mt-0 md:pl-1.5 md:text-[14px]">{event.timeLabel}</p>
@@ -55,6 +58,7 @@ export function NextBazaarDayHero({ event, heroMaker, maker }: { event: BazaarEv
             </div>
           </div>
           <p role="status" className="m-0 mt-2 min-h-5 text-[14px] text-ink-2">{note}</p>
+          </div>
         </> : <>
           <h1 id="hero-title" className="m-0 font-display text-[36px] font-normal leading-[1.06] text-navy md:text-[48px] lg:text-[60px]">Every booth is open 24/7</h1>
           <p className="m-0 mt-4 max-w-[480px] text-[16px] leading-relaxed text-[#3D372F]">The next Bazaar Day will be announced soon. Until then, shop independent makers any time.</p>
