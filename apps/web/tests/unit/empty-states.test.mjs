@@ -19,12 +19,13 @@ test('no orders yet: buyers get Shop All, sellers get the dashboard Products pag
   for (const f of ['seller/Overview.tsx', 'seller/Orders.tsx']) assert.match(src(f), /title="No orders yet" body="[^"]*Your Booth[^"]*" cta=\{EMPTY_CTA\.dashboardProducts\}/, f)
   assert.match(src('components/ui.tsx'), /dashboardProducts: \{ label: 'Go to Products', href: '\/studio\/products' \}/)
 })
-test('no makers in a state: state name, Open Your Shop and Shop All, on Home and Shop Local Makers', () => {
+// The homepage no longer has a Shop Local Makers block (PR #127, approved section order); the state picker and its
+// empty state live on the Shop Local Makers page only.
+test('no makers in a state: state name, Open Your Shop and Shop All, on Shop Local Makers', () => {
   const shop = src('views/Shop.tsx')
   assert.match(shop, /title=\{`No makers in \$\{STATES\[state\] \|\| state\} yet`\}/)
   assert.match(shop, /cta=\{EMPTY_CTA\.openYourShop\} secondary=\{EMPTY_CTA\.shopAll\}/)
   assert.match(shop, /<NoLocalMakers state=\{state\} \/>/)
-  assert.match(src('views/Home.tsx'), /<NoLocalMakers compact state=\{state\} \/>/)
   assert.doesNotMatch(src('views/Home.tsx'), /Are you one\?/)
 })
 test('Virginia, the pilot state, talks about the Northern Virginia pilot instead of "No makers in Virginia yet"', () => {
