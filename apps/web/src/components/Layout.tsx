@@ -1,6 +1,6 @@
 'use client'
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowRight, Bookmark, ChevronDown, Home, LayoutGrid, LogOut, Menu, Search, ShoppingBag, Store, UserRound, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { ArrowRight, ChevronDown, Heart, Home, LayoutGrid, LogOut, Menu, Radio, Search, ShoppingBag, UserRound, X } from 'lucide-react'
 import { api } from '../api'
 import { browseEntries, browseHref } from '../lib/browse'
 import { useResource } from '../lib/useResource'
@@ -11,9 +11,15 @@ import { href, navigate } from '../lib/router'
 
 interface Category { slug: string; name: string }
 
-// Official UI terms (PDF §8 / brief §4): Shop All, Meet the Makers, Shop Local Makers.
+// No /bazaar-days route exists yet: these point at the homepage sections.
+// Switch BAZAAR_DAYS_PATH to '/bazaar-days' (and LIVE_PATH to the Live page) when the buyer pages land.
+export const BAZAAR_DAYS_PATH = '/#bazaar-days'
+export const LIVE_PATH = '/#open-now'
+
+// Official UI terms (PDF §8 / brief §4): Shop All, Bazaar Days, Meet the Makers, Shop Local Makers.
 export const navLinks = [
   { name: 'Shop All', path: '/products' },
+  { name: 'Bazaar Days', path: BAZAAR_DAYS_PATH },
   { name: 'Meet the Makers', path: '/makers' },
   { name: 'Shop Local Makers', path: '/local' },
 ]
@@ -26,9 +32,9 @@ const isCurrent = (pathname: string, path: string) => (path === '/' ? pathname =
 
 // The VoxBooths by Voxlumedia logo (generated from public/images/voxbooths-logo.png by scripts/generate-pwa-icons.mjs).
 // Its wordmark is dark navy, so on a dark background pass onDark: only the "V" mark is shown until a white version exists.
-export function Brand({ onDark = false }: { onDark?: boolean } = {}) {
+export function Brand({ onDark = false, compactFromXl = false }: { onDark?: boolean; compactFromXl?: boolean } = {}) {
   if (onDark) return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><picture><source srcSet="/images/voxbooths-mark.webp" type="image/webp" /><img src="/images/voxbooths-mark.png" alt="VoxBooths by Voxlumedia" width={256} height={256} className="block h-11 w-11" /></picture></a>
-  return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><picture><source srcSet="/images/voxbooths-logo-header.webp" type="image/webp" /><img src="/images/voxbooths-logo-header.png" alt="VoxBooths by Voxlumedia" width={480} height={120} fetchPriority="high" className="block h-auto w-[148px] min-[375px]:w-[176px] md:w-[224px]" /></picture></a>
+  return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><picture><source srcSet="/images/voxbooths-logo-header.webp" type="image/webp" /><img src="/images/voxbooths-logo-header.png" alt="VoxBooths by Voxlumedia" width={480} height={120} fetchPriority="high" className={'block h-auto w-[148px] min-[375px]:w-[176px] md:w-[224px]' + (compactFromXl ? ' xl:w-[176px]' : '')} /></picture></a>
 }
 
 function CountBadge({ value }: { value: number }) {
@@ -37,12 +43,12 @@ function CountBadge({ value }: { value: number }) {
 }
 
 function SearchForm({ id, value, onChange, onSubmit, className = '' }: { id: string; value: string; onChange: (v: string) => void; onSubmit: (e: FormEvent) => void; className?: string }) {
-  return <form role="search" onSubmit={onSubmit} className={'flex h-11 items-center gap-2 rounded-xl border border-outline bg-[#F8F9FB] pl-3 pr-1 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue ' + className}>
+  return <form role="search" onSubmit={onSubmit} className={'flex h-11 items-center gap-2 rounded-full border border-outline bg-white pl-4 pr-1 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue ' + className}>
     <label className="vb-sr-only" htmlFor={id}>Search handmade products, gifts and makers</label>
     <Search size={18} aria-hidden="true" className="shrink-0 text-muted" />
     <input id={id} value={value} onChange={(e) => onChange(e.target.value)} type="search" enterKeyHint="search" autoComplete="off"
-      placeholder="Search handmade products, gifts, makers…" className="h-full min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-[#5B6B80] md:text-sm" />
-    <button type="submit" aria-label="Search" className="btn-reset grid size-9 shrink-0 place-items-center rounded-lg text-ink hover:bg-[#E8ECF2]"><ArrowRight size={18} /></button>
+      placeholder="Search makers…" className="h-full min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-[#5B6B80] md:text-sm" />
+    <button type="submit" aria-label="Search" className="btn-reset grid size-9 shrink-0 place-items-center rounded-full text-ink hover:bg-cream"><ArrowRight size={18} /></button>
   </form>
 }
 
@@ -56,12 +62,12 @@ function AccountMenu() {
     document.addEventListener('mousedown', close); document.addEventListener('keydown', esc)
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
   }, [])
-  if (!user) return <a className="flex min-h-11 items-center gap-2 px-1 text-sm font-semibold text-ink no-underline hover:text-vb-link" href={href('/login')}><UserRound size={19} /><span>Sign in</span></a>
+  if (!user) return <a className="flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap px-1 text-sm font-semibold text-ink no-underline hover:text-vb-link" href={href('/login')}><UserRound size={19} /><span>Sign in</span></a>
   const item = 'flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-ink no-underline hover:bg-[#EEF3FD] hover:text-vb-link'
   const ws = workspaceLink(user)
   return <div className="relative" ref={ref}>
     <button type="button" className="btn-reset flex min-h-11 items-center gap-1.5 px-1 text-sm font-semibold text-ink hover:text-vb-link" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
-      <UserRound size={19} /><span className="max-w-28 truncate">{user.fullName.split(' ')[0]}</span><ChevronDown size={15} aria-hidden="true" />
+      <UserRound size={19} /><span className="max-w-28 truncate whitespace-nowrap">{user.fullName.split(' ')[0]}</span><ChevronDown size={15} aria-hidden="true" />
     </button>
     {open && <div role="menu" className="absolute right-0 top-[calc(100%+8px)] z-40 flex min-w-56 flex-col rounded-2xl border border-line bg-white p-1.5 shadow-[0_14px_34px_rgba(16,36,72,.12)]">
       <a role="menuitem" className={item} href={href('/account')} onClick={() => setOpen(false)}>My Orders</a>
@@ -73,7 +79,7 @@ function AccountMenu() {
   </div>
 }
 
-/** Off-canvas menu for phones and tablets. Holds everything the compact header leaves out, including Sign out. */
+/** Off-canvas menu for phones and tablets (below 1024px). Holds the full nav, the categories and Sign out. */
 function MenuSheet({ open, onClose, categories, returnFocus }: { open: boolean; onClose: () => void; categories: Category[]; returnFocus: () => void }) {
   const { user, logout } = useSession()
   const panel = useRef<HTMLDivElement>(null)
@@ -94,42 +100,46 @@ function MenuSheet({ open, onClose, categories, returnFocus }: { open: boolean; 
   }, [open])
   useEffect(() => {
     if (!open) return
-    const prev = document.body.style.overflow
+    // Lock page scroll without a layout shift: pad the body by the scrollbar width it loses.
+    const { overflow, paddingRight } = document.body.style
+    const gap = window.innerWidth - document.documentElement.clientWidth
     document.body.style.overflow = 'hidden'
+    if (gap > 0) document.body.style.paddingRight = gap + 'px'
     panel.current?.querySelector<HTMLElement>('button, a')?.focus()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { onClose(); returnFocus() }
+      if (e.key === 'Escape') { e.preventDefault(); onClose(); returnFocus() }
       if (e.key !== 'Tab' || !panel.current) return
-      const items = [...panel.current.querySelectorAll<HTMLElement>('a[href], button')]
+      const items = [...panel.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')]
       const first = items[0], last = items[items.length - 1]
+      if (!panel.current.contains(document.activeElement)) { e.preventDefault(); first.focus(); return }
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
     }
     document.addEventListener('keydown', onKey)
-    return () => { document.body.style.overflow = prev; document.removeEventListener('keydown', onKey) }
+    return () => { document.body.style.overflow = overflow; document.body.style.paddingRight = paddingRight; document.removeEventListener('keydown', onKey) }
   }, [open, onClose, returnFocus])
   if (!open && !mounted) return null
   const ws = workspaceLink(user)
-  const link = 'flex min-h-12 items-center rounded-lg px-3 text-[15px] font-medium text-ink no-underline hover:bg-[#EEF3FD] hover:text-vb-link'
-  const heading = 'px-3 pb-1 pt-4 text-[11px] font-bold uppercase tracking-[.12em] text-muted'
+  const close = () => { onClose(); returnFocus() }
+  const link = 'flex min-h-12 items-center rounded-lg px-3 text-[15px] font-medium text-ink no-underline hover:bg-cream hover:text-navy'
+  const heading = 'px-3 pb-1 pt-4 text-[12px] font-bold uppercase tracking-[.12em] text-muted'
   const motion = 'duration-(--vb-duration-base) ease-vb motion-reduce:transition-none '
   return <div className={'fixed inset-0 z-50 lg:hidden' + (open ? '' : ' pointer-events-none')} aria-hidden={open ? undefined : true}>
-    <button type="button" aria-label="Close menu" tabIndex={-1} className={'btn-reset absolute inset-0 bg-[#0B1730]/45 transition-opacity ' + motion + (shown ? 'opacity-100' : 'opacity-0')} onClick={() => { onClose(); returnFocus() }} />
+    <button type="button" aria-label="Close menu" tabIndex={-1} className={'btn-reset absolute inset-0 bg-navy/45 transition-opacity ' + motion + (shown ? 'opacity-100' : 'opacity-0')} onClick={close} />
     <div ref={panel} role="dialog" aria-modal="true" aria-label="Menu"
-      className={'absolute inset-y-0 right-0 flex w-[min(360px,88vw)] flex-col overflow-y-auto bg-white pb-[env(safe-area-inset-bottom)] shadow-[-12px_0_32px_rgba(16,36,72,.18)] transition-transform ' + motion + (shown ? 'translate-x-0' : 'translate-x-full')}>
-      <div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
+      className={'absolute inset-y-0 left-0 flex w-[min(360px,88vw)] flex-col overflow-y-auto overscroll-contain bg-white pb-[env(safe-area-inset-bottom)] shadow-[12px_0_32px_rgba(11,26,48,.18)] transition-transform ' + motion + (shown ? 'translate-x-0' : '-translate-x-full')}>
+      <div className="flex h-14 shrink-0 items-center justify-between border-b border-line-warm px-4">
         <span className="text-sm font-semibold text-muted">{user ? `Hi, ${user.fullName.split(' ')[0]}` : 'Welcome to VoxBooths'}</span>
-        <button type="button" aria-label="Close menu" className="btn-reset grid size-11 place-items-center rounded-lg text-ink hover:bg-[#EEF3FD]" onClick={() => { onClose(); returnFocus() }}><X size={22} /></button>
+        <button type="button" aria-label="Close menu" className="btn-reset grid size-11 place-items-center rounded-lg text-ink hover:bg-cream" onClick={close}><X size={22} /></button>
       </div>
       <nav aria-label="Menu" className="flex flex-col px-2 pb-6">
         {!user && <div className="grid grid-cols-2 gap-2 px-1 pt-4">
-          <a className="vbx-btn min-h-11 text-sm" href={href('/login')}>Sign in</a>
-          <a className="vbx-btn-outline" href={href('/register')}>Create account</a>
+          <a className="inline-flex min-h-11 items-center justify-center rounded-full bg-navy px-4 text-sm font-semibold text-white no-underline" href={href('/login')}>Sign in</a>
+          <a className="inline-flex min-h-11 items-center justify-center rounded-full border border-outline px-4 text-sm font-semibold text-ink no-underline" href={href('/register')}>Create account</a>
         </div>}
         <p className={heading}>Discover &amp; Shop</p>
-        <a className={link} href={href('/products')}>Shop All</a>
+        {navLinks.map((l) => <a key={l.path} className={link} href={href(l.path)}>{l.name}</a>)}
+        <p className={heading}>Shop by category</p>
         {browseEntries(categories).map((e) => <a key={e.key} className={link} href={href(browseHref(e))}>{e.name}</a>)}
-        <a className={link} href={href('/makers')}>Meet the Makers</a>
-        <a className={link} href={href('/local')}>Shop Local Makers</a>
         <p className={heading}>Your account</p>
         <a className={link} href={href(user ? '/account' : '/login?next=/account')}>My Orders</a>
         <a className={link} href={href(user ? '/account/messages' : '/login?next=/account/messages')}>Messages</a>
@@ -139,7 +149,7 @@ function MenuSheet({ open, onClose, categories, returnFocus }: { open: boolean; 
         <p className={heading}>Help</p>
         <a className={link} href={href('/help/buyer-promise')}>Buyer Promise</a>
         <a className={link} href={href('/help/shipping-returns')}>Shipping &amp; returns</a>
-        {user && <button type="button" className={'btn-reset mt-4 w-full border-t border-line pt-2 text-left ' + link} onClick={async () => { onClose(); if (await logout()) navigate('/') }}><LogOut size={17} className="mr-2" /> Sign out</button>}
+        {user && <button type="button" className={'btn-reset mt-4 w-full border-t border-line-warm pt-2 text-left ' + link} onClick={async () => { onClose(); if (await logout()) navigate('/') }}><LogOut size={17} className="mr-2" /> Sign out</button>}
       </nav>
     </div>
   </div>
@@ -147,7 +157,7 @@ function MenuSheet({ open, onClose, categories, returnFocus }: { open: boolean; 
 
 export function Header({ pathname, params }: { pathname: string; params: URLSearchParams }) {
   const [menu, setMenu] = useState(false)
-  const [hideSearch, setHideSearch] = useState(false)
+  const [phoneSearch, setPhoneSearch] = useState(false)
   const { count } = useCart()
   const saved = useSaved()
   const { user } = useSession()
@@ -156,90 +166,104 @@ export function Header({ pathname, params }: { pathname: string; params: URLSear
   const menuButton = useRef<HTMLButtonElement>(null)
   const q = params.get('q') || ''
   useEffect(() => { setSearch(q) }, [q])
-  useEffect(() => { setMenu(false) }, [pathname])
-
-  // Phones: the search row tucks away while scrolling down and returns when scrolling up.
-  useEffect(() => {
-    let last = window.scrollY
-    const onScroll = () => {
-      const y = window.scrollY
-      if (document.activeElement?.id === 'header-search-phone') return
-      if (Math.abs(y - last) < 8) return
-      setHideSearch(y > last && y > 140)
-      last = y
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
+  useEffect(() => { setMenu(false); setPhoneSearch(false) }, [pathname])
+  useEffect(() => { if (phoneSearch) document.getElementById('header-search-phone')?.focus() }, [phoneSearch])
 
   const submit = (e: FormEvent) => { e.preventDefault(); navigate('/products?q=' + encodeURIComponent(search.trim())) }
+  const closeMenu = useCallback(() => setMenu(false), [])
+  const focusMenuButton = useCallback(() => menuButton.current?.focus(), [])
   const ws = workspaceLink(user)
   const cats = categories.data || []
-  const iconLink = 'relative inline-flex size-11 items-center justify-center rounded-xl text-ink no-underline hover:bg-[#F0F4FA] hover:text-vb-link'
-  const barLink = (active: boolean) => 'flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-0.5 text-[13.5px] font-medium no-underline ' + (active ? 'border-vb-blue text-vb-link' : 'border-transparent text-[#33465F] hover:text-vb-link')
+  const iconLink = 'relative inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink no-underline hover:bg-cream hover:text-navy'
+  const navLink = (active: boolean) => 'flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 text-[14px] font-semibold no-underline ' + (active ? 'border-navy text-navy' : 'border-transparent text-ink-2 hover:text-navy')
+  const catLink = (active: boolean) => 'flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-0.5 text-[13.5px] font-medium no-underline ' + (active ? 'border-vb-blue text-vb-link' : 'border-transparent text-ink-2 hover:text-vb-link')
   const catActive = (slug: string) => pathname === '/products' && params.get('category') === slug
+  const primary = navLinks.map((l) => {
+    const active = l.path === '/products' ? pathname === '/products' && !params.get('category') && !params.get('tags') : !l.path.includes('#') && isCurrent(pathname, l.path)
+    return <a key={l.path} className={navLink(active)} href={href(l.path)} aria-current={active ? 'page' : undefined}>{l.name}</a>
+  })
 
   return <>
-    <header className="sticky top-0 z-30 border-b border-line bg-white">
-      <div className="vb-shell flex h-14 items-center gap-3 md:h-[68px] md:gap-5">
-        <Brand />
-        <SearchForm id="header-search" value={search} onChange={setSearch} onSubmit={submit} className="hidden max-w-[640px] flex-1 md:flex" />
-        <div className="ml-auto flex items-center gap-0.5 lg:gap-2">
-          <a className={iconLink} href={href('/account/saved')} aria-label={`Saved items (${saved.ids.length})`}><Bookmark size={20} /><CountBadge value={saved.ids.length} /></a>
-          <a className={iconLink + ' lg:w-auto lg:gap-2 lg:px-3'} href={href('/cart')} aria-label={`Bag with ${count} ${count === 1 ? 'item' : 'items'}`}>
-            <ShoppingBag size={20} /><span className="hidden text-sm font-semibold lg:inline">Bag</span><CountBadge value={count} />
-          </a>
-          <a className="vbx-btn-outline hidden lg:inline-flex" href={href(ws.path)}>{ws.label}</a>
+    <header className="sticky top-0 z-30 border-b border-line-warm bg-white">
+      <div className="vb-shell flex h-[60px] items-center gap-1 md:h-[68px] md:gap-4 lg:gap-6">
+        <button ref={menuButton} type="button" className="btn-reset -ml-2 grid size-11 shrink-0 place-items-center rounded-full text-ink hover:bg-cream lg:hidden" onClick={() => setMenu(true)} aria-label="Open menu" aria-expanded={menu} aria-haspopup="dialog"><Menu size={23} /></button>
+        <Brand compactFromXl />
+        <nav aria-label="Main" className="hidden shrink-0 items-center gap-5 xl:flex">{primary}</nav>
+        <div className="ml-auto flex min-w-0 items-center gap-0.5 md:flex-1 md:justify-end lg:gap-1.5">
+          <SearchForm id="header-search" value={search} onChange={setSearch} onSubmit={submit} className="hidden max-w-[320px] flex-1 md:flex xl:hidden min-[90rem]:flex min-[90rem]:min-w-[200px] min-[90rem]:max-w-[260px]" />
+          <button type="button" className={'btn-reset ' + iconLink + ' md:hidden xl:inline-flex min-[90rem]:hidden'} aria-label="Open search" aria-expanded={phoneSearch} aria-controls="phone-search" onClick={() => setPhoneSearch((v) => !v)}><Search size={20} /></button>
+          <a className={iconLink + ' max-md:hidden'} href={href('/account/saved')} aria-label={`Saved items (${saved.ids.length})`}><Heart size={20} /><CountBadge value={saved.ids.length} /></a>
+          <a className={iconLink} href={href('/cart')} aria-label={`Bag with ${count} ${count === 1 ? 'item' : 'items'}`}><ShoppingBag size={20} /><CountBadge value={count} /></a>
           <div className="hidden lg:block"><AccountMenu /></div>
-          <button ref={menuButton} type="button" className="btn-reset grid size-11 place-items-center rounded-xl text-ink hover:bg-[#F0F4FA] lg:hidden" onClick={() => setMenu(true)} aria-label="Open menu" aria-expanded={menu} aria-haspopup="dialog"><Menu size={23} /></button>
+          <a className="hidden min-h-11 shrink-0 items-center rounded-full bg-navy px-5 text-[13.5px] font-semibold whitespace-nowrap text-white no-underline hover:bg-[#1A2D4A] lg:inline-flex" href={href(ws.path)}>{ws.label}</a>
         </div>
       </div>
-      <div className={'grid transition-[grid-template-rows] duration-200 motion-reduce:transition-none md:hidden ' + (hideSearch ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]')}>
-        <div className="overflow-hidden"><div className="vb-shell pb-2.5"><SearchForm id="header-search-phone" value={search} onChange={setSearch} onSubmit={submit} /></div></div>
-      </div>
-      <nav aria-label="Shop by category" className="hidden border-t border-line md:block">
+      {phoneSearch && <div id="phone-search" className="vb-shell pb-2.5 md:hidden xl:block min-[90rem]:hidden"><SearchForm id="header-search-phone" value={search} onChange={setSearch} onSubmit={submit} /></div>}
+      {/* Below 1280px the main nav sits in this second row, before the categories; from 1280px it is in the top row. */}
+      <nav aria-label="Shop by category" className="hidden border-t border-line-warm md:block">
         <div className="vb-shell scroll-row flex items-center gap-6">
-          <a className={barLink(pathname === '/products' && !params.get('category') && !params.get('tags'))} href={href('/products')}>Shop All</a>
-          {browseEntries(cats).map((e) => { const active = e.tags.length ? pathname === '/products' && params.get('tags') === e.tags.join(',') : catActive(e.category); return <a key={e.key} className={barLink(active)} href={href(browseHref(e))} aria-current={active ? 'page' : undefined}>{e.name}</a> })}
-          <span aria-hidden="true" className="h-5 w-px shrink-0 bg-line" />
-          <a className={barLink(isCurrent(pathname, '/local'))} href={href('/local')} aria-current={isCurrent(pathname, '/local') ? 'page' : undefined}>Shop Local Makers</a>
-          <a className={barLink(isCurrent(pathname, '/makers'))} href={href('/makers')} aria-current={isCurrent(pathname, '/makers') ? 'page' : undefined}>Meet the Makers</a>
+          <span className="contents xl:hidden">{primary}<span aria-hidden="true" className="h-5 w-px shrink-0 bg-line-warm" /></span>
+          {browseEntries(cats).map((e) => { const active = e.tags.length ? pathname === '/products' && params.get('tags') === e.tags.join(',') : catActive(e.category); return <a key={e.key} className={catLink(active)} href={href(browseHref(e))} aria-current={active ? 'page' : undefined}>{e.name}</a> })}
         </div>
       </nav>
     </header>
-    <MenuSheet open={menu} onClose={() => setMenu(false)} categories={cats} returnFocus={() => menuButton.current?.focus()} />
+    <MenuSheet open={menu} onClose={closeMenu} categories={cats} returnFocus={focusMenuButton} />
   </>
 }
 
+const footerCols: { title: string; links: [string, string][] }[] = [
+  { title: 'Shop', links: [['Shop All', '/products'], ['Bazaar Days', BAZAAR_DAYS_PATH], ['Meet the Makers', '/makers'], ['Shop Local Makers', '/local'], ['Personalized gifts', '/products?tags=personalized']] },
+  { title: 'Sell', links: [['Open Your Shop', '/sell'], ['Founding Makers', '/sell#founding'], ['Seller policy', '/help/seller-policy'], ['My Shop Dashboard', '/studio']] },
+  { title: 'Help', links: [['Buyer Promise', '/help/buyer-promise'], ['Shipping & returns', '/help/shipping-returns'], ['Prohibited items', '/help/prohibited-items'], ['Report a listing', '/help/report'], ['Contact', '/help/contact']] },
+  { title: 'Account', links: [['Sign in', '/login'], ['Create account', '/register'], ['My Orders', '/account'], ['Saved items', '/account/saved']] },
+]
+const paymentMethods = ['Visa', 'Mastercard', 'Amex', 'Apple Pay', 'Google Pay']
+
 export function Footer() {
-  // Footer links get a 32px row height so each one is a comfortable touch target (WCAG 2.5.8).
-  return <footer className="vb-footer max-md:pb-[calc(68px+env(safe-area-inset-bottom))] md:pb-0 [&_.vb-footer-grid>div:not(:first-child)]:gap-1 [&_.vb-footer-grid>div:not(:first-child)>a]:inline-flex [&_.vb-footer-grid>div:not(:first-child)>a]:min-h-8 [&_.vb-footer-grid>div:not(:first-child)>a]:items-center [&_.vb-footer-grid>div:not(:first-child)>a]:text-[13px]">
-    <div className="vb-container vb-footer-grid vb-footer-grid-5">
-      <div><Brand /><p>Your Business. Your Booth. Your Marketplace. An independent marketplace where small businesses become discoverable, independent and ready to sell.</p></div>
-      <div><b>Shop</b><a href="/products">Shop All</a><a href="/makers">Meet the Makers</a><a href="/local">Shop Local Makers</a><a href="/products?tags=personalized">Personalized gifts</a></div>
-      <div><b>Sell</b><a href="/sell">Open Your Shop</a><a href="/sell#founding">Founding Makers</a><a href="/help/seller-policy">Seller policy</a><a href="/studio">My Shop Dashboard</a></div>
-      <div><b>Help</b><a href="/help/buyer-promise">Buyer Promise</a><a href="/help/shipping-returns">Shipping & returns</a><a href="/help/prohibited-items">Prohibited items</a><a href="/help/report">Report a listing</a></div>
-      <div><b>VoxBooths</b><a href="/help/about">About</a><a href="/help/privacy">Privacy</a><a href="/help/terms">Terms</a><a href="/help/contact">Contact</a></div>
+  const flink = 'inline-flex min-h-8 items-center text-[14px] text-[#C9D3E2] no-underline hover:text-white hover:underline focus-visible:outline-white'
+  // The phone bottom nav (below 640px) is fixed; the footer leaves room for it.
+  return <footer className="bg-navy text-[#C9D3E2] max-[39.99rem]:pb-[calc(64px+env(safe-area-inset-bottom))]">
+    <div className="mx-auto grid max-w-[1240px] grid-cols-2 gap-x-6 gap-y-8 px-4 pb-8 pt-10 md:px-6 md:py-12 lg:grid-cols-[1.6fr_repeat(4,1fr)] lg:gap-10">
+      <div className="col-span-2 lg:col-span-1">
+        <div className="flex items-center gap-2.5"><Brand onDark /><span className="text-[20px] font-semibold text-white">VoxBooths</span></div>
+        <p className="m-0 mt-3 max-w-[280px] text-[14px] leading-relaxed">The online market day for independent US makers. Your Business. Your Booth. Your Marketplace.</p>
+      </div>
+      {footerCols.map((c) => <div key={c.title} className="flex flex-col items-start gap-1">
+        <h2 className="m-0 mb-1.5 font-sans text-[12px] font-semibold uppercase tracking-[.1em] text-white">{c.title}</h2>
+        {c.links.map(([name, path]) => <a key={name} className={flink} href={href(path)}>{name}</a>)}
+      </div>)}
     </div>
-    <div className="vb-container vb-footer-bottom"><span>© {new Date().getFullYear()} VoxBooths · A Voxlumedia company</span><span>Made for independent makers across the United States</span></div>
+    <div className="mx-auto flex max-w-[1240px] flex-col gap-4 border-t border-[#22324A] px-4 pb-7 pt-5 text-[13px] md:px-6 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+      <ul aria-label="Payment methods" className="m-0 flex list-none flex-wrap gap-2 p-0">
+        {paymentMethods.map((m) => <li key={m} className="rounded-md border border-[#3A4A62] px-2.5 py-1 text-[#C9D3E2]">{m}</li>)}
+      </ul>
+      <span>United States · USD</span>
+      <span>© {new Date().getFullYear()} VoxBooths by Voxlumedia · <a className={flink + ' text-[13px]'} href={href('/help/about')}>About</a> · <a className={flink + ' text-[13px]'} href={href('/help/terms')}>Terms</a> · <a className={flink + ' text-[13px]'} href={href('/help/privacy')}>Privacy</a></span>
+    </div>
   </footer>
 }
 
-/** Phone-only tab bar (below 768px). Tablets and desktops use the full header. */
+/** Phone-only tab bar (below 640px) on buyer pages. Tablets and desktops use the full header. */
 export function BottomNav({ pathname }: { pathname: string }) {
-  const { count } = useCart()
+  const saved = useSaved()
+  const [hash, setHash] = useState('')
+  // The hash is read after mount and on hash changes, never during render (no hydration mismatch).
+  useEffect(() => { const read = () => setHash(window.location.hash); read(); window.addEventListener('hashchange', read); return () => window.removeEventListener('hashchange', read) }, [pathname])
+  const live = pathname === '/' && hash === '#open-now'
   const links = [
-    { name: 'Home', path: '/', icon: Home }, { name: 'Shop', path: '/products', icon: LayoutGrid }, { name: 'Makers', path: '/makers', icon: Store },
-    { name: 'Bag', path: '/cart', icon: ShoppingBag, badge: count }, { name: 'Account', path: '/account', icon: UserRound },
+    { name: 'Home', path: '/', icon: Home, current: pathname === '/' && !live },
+    { name: 'Shop', path: '/products', icon: LayoutGrid, current: isCurrent(pathname, '/products') },
+    { name: 'Live', path: LIVE_PATH, icon: Radio, current: live, live: true },
+    { name: 'Saved', path: '/account/saved', icon: Heart, current: isCurrent(pathname, '/account/saved'), badge: saved.ids.length },
+    { name: 'Account', path: '/account', icon: UserRound, current: isCurrent(pathname, '/account') && !isCurrent(pathname, '/account/saved') },
   ]
-  return <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-30 flex h-[calc(64px+env(safe-area-inset-bottom))] border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
-    {links.map(({ name, path, icon: Icon, badge }) => {
-      const current = isCurrent(pathname, path)
-      return <a key={name} href={href(path)} aria-current={current ? 'page' : undefined} aria-label={badge ? `${name}, ${badge} ${badge === 1 ? 'item' : 'items'}` : undefined}
-        className={'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold no-underline ' + (current ? 'text-vb-blue' : 'text-[#536276]')}>
-        <span className="relative"><Icon size={22} strokeWidth={1.9} aria-hidden="true" /><CountBadge value={badge || 0} /></span>{name}
-      </a>
-    })}
+  return <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-30 flex h-[calc(64px+env(safe-area-inset-bottom))] border-t border-line-warm bg-white pb-[env(safe-area-inset-bottom)] min-[40rem]:hidden">
+    {links.map(({ name, path, icon: Icon, badge, current, live: isLive }) =>
+      <a key={name} href={href(path)} aria-current={current ? 'page' : undefined} aria-label={badge ? `${name}, ${badge} ${badge === 1 ? 'item' : 'items'}` : undefined}
+        className={'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[12px] no-underline ' + (current ? 'font-bold text-navy' : isLive ? 'font-semibold text-live-ink' : 'font-medium text-[#5B6575]')}>
+        {current && <span aria-hidden="true" className="absolute inset-x-[22%] top-0 h-[3px] rounded-b-full bg-navy" />}
+        <span className="relative"><Icon size={22} strokeWidth={current ? 2.2 : 1.8} aria-hidden="true" />{isLive && <span aria-hidden="true" className="absolute -right-1 -top-0.5 size-2 rounded-full bg-live" />}<CountBadge value={badge || 0} /></span>{name}
+      </a>)}
   </nav>
 }
 

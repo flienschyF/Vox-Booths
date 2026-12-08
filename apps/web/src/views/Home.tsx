@@ -69,7 +69,7 @@ export function Home() {
 
     {b && <OpenNowRow booths={b.liveBooths} shops={shops} />}
 
-    <section aria-label="This month's Bazaar Days" className="mx-auto max-w-[1240px] px-4 pb-2 pt-[26px] md:px-6 md:py-12">
+    <section id="bazaar-days" aria-label="This month's Bazaar Days" className="scroll-mt-32 mx-auto max-w-[1240px] px-4 pb-2 pt-[26px] md:px-6 md:py-12">
       <div className="flex flex-col gap-[22px] md:flex-row md:flex-wrap md:gap-10">
         <div className="min-w-0 md:flex-[2_1_560px]">
           <h2 className="m-0 mb-3 font-display text-[26px] font-normal leading-tight text-navy md:mb-[18px] md:text-[34px]">This month's Bazaar Days</h2>
