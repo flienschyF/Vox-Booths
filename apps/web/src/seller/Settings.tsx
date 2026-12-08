@@ -6,7 +6,7 @@ import { api } from '../api'
 import { useResource } from '../lib/useResource'
 import { Async } from '../components/ui'
 import { useSession } from '../state/session'
-import { config } from '../config'
+import { boothAddress, useSiteOrigin } from '../lib/origin'
 import { href, navigate } from '../lib/router'
 import { PageHeader, Panel, StatusPill, payoutStatusLabel } from './ui'
 
@@ -15,6 +15,7 @@ const SHOP_STATUS: Record<string, string> = { approved: 'Live', pending: 'Under 
 export function SellerSettings() {
   const { user, logout } = useSession()
   const res = useResource<any>(() => api.seller.dashboard(), [])
+  const origin = useSiteOrigin() // the live origin, like Your Booth and Open Your Shop (lib/origin.ts)
   const row = 'flex min-h-14 items-center gap-3 border-b border-line text-sm no-underline last:border-0 hover:text-vb-link'
   return <div className="flex flex-col gap-5">
     <PageHeader title="Account" description="Your sign-in details and where to manage each part of your shop." />
@@ -39,7 +40,7 @@ export function SellerSettings() {
 
       <Async resource={res} skeleton="list">{(d) => <Panel title="Your shop">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-canvas px-3.5 py-3">
-          <span className="min-w-0"><b className="block text-sm text-ink">{d.shop.name}</b><small className="block break-all text-xs text-muted">{config.siteUrl.replace(/^https?:\/\//, '')}/shop/{d.shop.slug}</small></span>
+          <span className="min-w-0"><b className="block text-sm text-ink">{d.shop.name}</b><small className="block break-all text-xs text-muted">{boothAddress(origin, d.shop.slug)}</small></span>
           <StatusPill status={d.shop.status} label={SHOP_STATUS[d.shop.status] || d.shop.status} />
         </div>
         <ul className="m-0 flex list-none flex-col p-0">

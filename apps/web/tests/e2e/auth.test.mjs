@@ -124,4 +124,25 @@ describe('authentication (mock-backed)', { skip: suite.skip }, () => {
     assert.equal(api.stats.refresh - before, 2, 'one refresh per tab'); assert.equal(api.stats.refreshReuse, 0, 'no refresh token was sent twice')
     for (const p of [a, b]) assert.ok(await until(async () => /Avery/.test(await text(p.locator('header button[aria-haspopup=menu]')))), 'both tabs signed in')
   })
+
+  test('sign-in shows the site logo: in the brand panel on larger screens, above the form on phones', async () => {
+    // Live-site review (Dec 2): the sign-in page showed a text wordmark instead of the logo, and on phones, where the brand
+    // panel is hidden, it showed no brand at all.
+    for (const [width, height] of [[1280, 800], [390, 844]]) {
+      const { page } = await open('/login', { width, height })
+      const logos = page.locator('main a[aria-label$=" home"] img[alt$="by Voxlumedia"]')
+      let visible = 0
+      for (let i = 0; i < await logos.count(); i++) if (await logos.nth(i).isVisible()) visible++
+      assert.equal(visible, 1, `${width} px: one visible logo`)
+    }
+  })
+
+  test('/studio and /admin never start as a blank page: the server-rendered page says it is checking the account', async () => {
+    // Live-site review (Dec 2): /studio rendered a blank page. Once the app has loaded it redirects (see "protected areas
+    // redirect by role"); before that, the server-rendered page was empty.
+    for (const path of ['/studio', '/admin']) {
+      const html = await (await fetch(suite.url + path)).text()
+      assert.match(html, /Checking your account/, path)
+    }
+  })
 })
