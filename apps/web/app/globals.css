@@ -39,6 +39,14 @@
   --color-danger-wash: #FCE8EB;
   --color-star: #B7791F;
 
+  /* Editorial homepage tokens (docs/DESIGN_BRIEF.md). `live` is decorative only; orange text uses `live-ink`. */
+  --color-navy: #0B1A30;
+  --color-cream: #F5F1EA;
+  --color-line-warm: #ECE7DF;
+  --color-ink-2: #4F483F;
+  --color-live: #F26B1D;
+  --color-live-ink: #C2410C;
+
   /* Motion: one easing for the whole app (Tailwind utility: ease-vb). */
   --ease-vb: cubic-bezier(0.2, 0, 0, 1);
 }
