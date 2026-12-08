@@ -2,6 +2,7 @@
 // Marketplace Admin › Listings. Reads GET /api/admin/products (products:moderate, newest 500) and moderates with
 // PATCH /api/admin/products/:id { status: 'removed' | 'published', reason }, as before. The API requires a reason
 // for removal and emails the seller; restoring publishes the listing again.
+import { categoryLabel } from '@voxbazaar/shared'
 import { useRef, useState } from 'react'
 import { ExternalLink, Package, Search } from 'lucide-react'
 import { api } from '../api'
@@ -27,7 +28,7 @@ export function AdminProducts() {
   // The row that opened the dialog may move to another tab, so focus lands on the result message.
   const noticeRef = useRef<HTMLParagraphElement>(null)
   const announce = (msg: string) => { setNotice(msg); setTimeout(() => noticeRef.current?.focus(), 60) }
-  const catName = (slug: string) => cats.data?.find((c) => c.slug === slug)?.name || slug
+  const catName = (slug: string) => categoryLabel(slug, cats.data)
   return <div className="flex flex-col gap-5">
     <PageHeader overline="Marketplace Admin" title="Listings" description="Remove listings that break the Prohibited Items Policy, or restore them after review. Sellers are emailed the reason." />
     <p ref={noticeRef} tabIndex={-1} role="status" className={'m-0 rounded-xl bg-success-wash px-4 py-3 text-sm font-semibold text-success outline-offset-2 ' + (notice ? '' : 'sr-only')}>{notice}</p>

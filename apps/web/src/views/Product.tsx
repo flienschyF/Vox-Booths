@@ -11,6 +11,7 @@ import { useSaved } from '../state/saved'
 import { useSession } from '../state/session'
 import { arrivalWindow, formatCents, processingLabel } from '../lib/format'
 import { href } from '../lib/router'
+import { shippingNote } from '../lib/shipping'
 import { Stars, ReviewList, VerifiedBadge } from '../components/Reviews'
 
 type MediaItem = { type: 'image' | 'video'; src: string }
@@ -117,6 +118,7 @@ function ProductView({ product: p, shop, more = [], similar = [], reviews = [] }
           {qty > 1 && <small className="text-sm font-medium text-muted">({formatCents(unit)} each)</small>}
           {p.salePriceCents != null && !p.hasPriceRange && <s className="text-base font-medium text-muted">{formatCents(p.priceCents)}</s>}
         </p>
+        {shippingNote(p, shop) && <p className="m-0 mt-1.5 text-sm font-semibold text-muted">{shippingNote(p, shop)}</p>}
         <ul className="m-0 mt-3 flex list-none flex-wrap gap-2 p-0 text-xs font-semibold">
           <li className="rounded-full bg-vb-wash px-2.5 py-1 text-[#123E8C]">{p.tags.includes('vintage') ? 'Vintage' : 'Handmade'}</li>
           {madeToOrder && <li className="rounded-full bg-vb-wash px-2.5 py-1 text-[#123E8C]">Made to order</li>}
@@ -181,7 +183,19 @@ function ProductView({ product: p, shop, more = [], similar = [], reviews = [] }
           <Media src={shop.logo} alt="" className="size-14 shrink-0 rounded-full" fallback={<span aria-hidden="true" className="grid size-full place-items-center bg-vb-wash text-lg font-bold text-vb-link">{shop.name[0]}</span>} />
           <div><h2 id="meet-maker" className="m-0 font-display text-[22px] leading-tight">{shop.name}</h2><small className="text-[13px] text-muted">{shop.city}, {shop.state}</small></div>
         </div>
+        {shop.tagline && <p className="m-0 mt-3 text-[15px] font-semibold leading-snug text-ink">{shop.tagline}</p>}
         {shop.story && <p className="m-0 mt-4 text-[15px] leading-relaxed text-[#33465F]">{shop.story}</p>}
+        {more.length > 0 && <div className="mt-5">
+          <p className="m-0 mb-2 text-[13px] font-semibold text-muted">More from this maker</p>
+          <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0">
+            {more.slice(0, 3).map((x: any) => <li key={x.id}>
+              <a className="block no-underline" href={href('/product/' + x.slug)}>
+                <Media src={x.images?.[0]} alt="" className="aspect-square w-full rounded-xl" />
+                <small className="mt-1 block truncate text-[12px] text-ink">{x.title}</small>
+              </a>
+            </li>)}
+          </ul>
+        </div>}
         <a className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-vb-link no-underline hover:underline" href={href('/shop/' + shop.slug)}>Visit the booth <BadgeCheck size={16} aria-hidden="true" /></a>
       </section>
       <AskMaker ref={askRef} shop={shop} product={p} prefill={askPrefill} />

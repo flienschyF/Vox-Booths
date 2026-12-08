@@ -1,6 +1,7 @@
 'use client'
 // My Shop Dashboard › Products and the product editor. Request bodies are unchanged from the
 // previous version (see docs/API_CONTRACT.md); prices are typed in dollars and sent as integer cents.
+import { categoryLabel } from '@voxbazaar/shared'
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, ExternalLink, ImagePlus, Pencil, Plus, Search, Star, Trash2, Upload } from 'lucide-react'
 import { api } from '../api'
@@ -28,7 +29,7 @@ export function SellerProducts() {
   const [view, setView] = useState('all')
   const [confirm, setConfirm] = useState<any>(null)
   const [deleteError, setDeleteError] = useState<any>(null)
-  const catName = (slug: string) => cats.data?.find((c) => c.slug === slug)?.name || ''
+  const catName = (slug: string) => categoryLabel(slug, cats.data)
   const remove = async () => {
     setDeleteError(null)
     try { await api.seller.deleteProduct(confirm.id); setConfirm(null); res.reload() } catch (e) { setDeleteError(e) }

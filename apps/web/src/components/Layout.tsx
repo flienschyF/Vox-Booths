@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowRight, Bookmark, ChevronDown, Home, LayoutGrid, LogOut, Menu, Search, ShoppingBag, Store, UserRound, X } from 'lucide-react'
 import { api } from '../api'
+import { browseEntries, browseHref } from '../lib/browse'
 import { useResource } from '../lib/useResource'
 import { useCart } from '../state/cart'
 import { useSaved } from '../state/saved'
@@ -123,8 +124,7 @@ function MenuSheet({ open, onClose, categories, returnFocus }: { open: boolean; 
         </div>}
         <p className={heading}>Discover &amp; Shop</p>
         <a className={link} href={href('/products')}>Shop All</a>
-        {categories.map((c) => <a key={c.slug} className={link} href={href('/products?category=' + c.slug)}>{c.name}</a>)}
-        <a className={link} href={href('/products?tags=personalized')}>Personalized Gifts</a>
+        {browseEntries(categories).map((e) => <a key={e.key} className={link} href={href(browseHref(e))}>{e.name}</a>)}
         <a className={link} href={href('/makers')}>Meet the Makers</a>
         <a className={link} href={href('/local')}>Shop Local Makers</a>
         <p className={heading}>Your account</p>
@@ -197,8 +197,7 @@ export function Header({ pathname, params }: { pathname: string; params: URLSear
       <nav aria-label="Shop by category" className="hidden border-t border-line md:block">
         <div className="vb-shell scroll-row flex items-center gap-6">
           <a className={barLink(pathname === '/products' && !params.get('category') && !params.get('tags'))} href={href('/products')}>Shop All</a>
-          {cats.map((c) => <a key={c.slug} className={barLink(catActive(c.slug))} href={href('/products?category=' + c.slug)} aria-current={catActive(c.slug) ? 'page' : undefined}>{c.name}</a>)}
-          <a className={barLink(pathname === '/products' && params.get('tags') === 'personalized')} href={href('/products?tags=personalized')}>Personalized Gifts</a>
+          {browseEntries(cats).map((e) => { const active = e.tags.length ? pathname === '/products' && params.get('tags') === e.tags.join(',') : catActive(e.category); return <a key={e.key} className={barLink(active)} href={href(browseHref(e))} aria-current={active ? 'page' : undefined}>{e.name}</a> })}
           <span aria-hidden="true" className="h-5 w-px shrink-0 bg-line" />
           <a className={barLink(isCurrent(pathname, '/local'))} href={href('/local')} aria-current={isCurrent(pathname, '/local') ? 'page' : undefined}>Shop Local Makers</a>
           <a className={barLink(isCurrent(pathname, '/makers'))} href={href('/makers')} aria-current={isCurrent(pathname, '/makers') ? 'page' : undefined}>Meet the Makers</a>
