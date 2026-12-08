@@ -1,5 +1,5 @@
 {
-  "description": "PLANNED Bazaar Day routes (PR #118 rework, not merged yet). The web reaches them only through src/lib/bazaarDays.ts, which uses its mock until #118 merges. Replace this file with routes extracted from the merged API when wiring.",
+  "description": "PLANNED Bazaar Day routes (PR #118 rework, not merged yet). The web reaches them only through src/lib/bazaarDays.ts, which uses its mock until #118 merges. Replace this file with routes extracted from the merged API when wiring. Error codes as agreed for #118 on 2026-12-08.",
   "ref": "planned",
   "routes": [
     "GET /api/bazaar-days",
@@ -9,5 +9,24 @@
     "DELETE /api/bazaar-days/:id/booths/mine",
     "GET /api/me/bazaar-booths"
   ],
-  "errorCodes": {}
+  "errorCodes": {
+    "BAZAAR_FULL": [
+      409
+    ],
+    "BOOTH_ALREADY_CLAIMED": [
+      409
+    ],
+    "CLAIMING_CLOSED": [
+      409
+    ],
+    "BAZAAR_STARTED": [
+      409
+    ],
+    "BAZAAR_NOT_PUBLISHED": [
+      409
+    ],
+    "SHOP_NOT_APPROVED": [
+      403
+    ]
+  }
 }

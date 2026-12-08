@@ -23,14 +23,17 @@ export interface BazaarDay {
   claimClosesAt: string | null
 }
 
-/** GET /api/me/bazaar-booths: the caller's own booths, each with its Bazaar Day. */
+/** The Bazaar Day summary inside each of GET /api/me/bazaar-booths' booths. */
+export type BazaarDaySummary = Pick<BazaarDay, 'id' | 'slug' | 'name' | 'startsAt' | 'endsAt' | 'timeZone' | 'phase'> & { status?: BazaarDayStatus }
+
+/** GET /api/me/bazaar-booths: the caller's own booths, each with its Bazaar Day summary. */
 export interface MyBooth {
   id: string
   bazaarDayId: string
   status: BoothStatus
   claimedAt: string
   withdrawnAt: string | null
-  bazaarDay: BazaarDay
+  bazaarDay: BazaarDaySummary
 }
 
 export type BlockedReason = 'cancelled' | 'ended' | 'started' | 'shop' | 'closed' | 'full'
@@ -127,12 +130,23 @@ export const monthTitle = (key: string) => { const [y, m] = key.split('-').map(N
 
 // ---------- Errors ----------
 
+/** Error codes #118 returns for a claim or withdraw (409, and 403 for the shop), with the sentence the seller sees. */
+export const BAZAAR_ERROR_MESSAGES: Record<string, string> = {
+  BAZAAR_FULL: 'Every booth has just been claimed. This Bazaar Day is full.',
+  BOOTH_ALREADY_CLAIMED: 'Your shop already has a booth at this Bazaar Day.',
+  CLAIMING_CLOSED: 'The claim deadline for this Bazaar Day has passed.',
+  BAZAAR_STARTED: 'This Bazaar Day has already started, so booths can no longer be claimed or withdrawn.',
+  BAZAAR_NOT_PUBLISHED: 'This Bazaar Day is not open for booths.',
+  SHOP_NOT_APPROVED: 'Your shop must be approved before you can claim a booth.',
+}
+
 /**
- * A friendly sentence for a failed claim or withdraw. The page also reloads after a 409, so the card then shows the
- * exact reason (full, closed, started…) from claimState; this sentence only covers the moment in between.
+ * A friendly sentence for a failed claim or withdraw: the specific message for a known code, otherwise one by
+ * status. The page also reloads after any 409, so the card then shows the current reason from claimState.
  */
 export function actionErrorMessage(error: any, action: 'claim' | 'withdraw'): string {
-  const status = error?.status
+  const status = error?.status, known = typeof error?.code === 'string' ? BAZAAR_ERROR_MESSAGES[error.code] : undefined
+  if (known && (status === 409 || status === 403)) return known
   if (status === 403) return BLOCKED.shop.message
   if (status === 409) return action === 'claim'
     ? 'This booth can no longer be claimed. The Bazaar Day changed while you were looking; its card now shows why.'

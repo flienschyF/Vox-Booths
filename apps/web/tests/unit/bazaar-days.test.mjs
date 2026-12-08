@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 
 const src = (p) => readFileSync(new URL('../../src/' + p, import.meta.url), 'utf8')
 const {
-  BLOCKED, actionErrorMessage, addMonths, boothsLabel, claimDeadline, claimState, dayWhen, monthKey, monthTitle, phaseAt,
+  BAZAAR_ERROR_MESSAGES, BLOCKED, actionErrorMessage, addMonths, boothsLabel, claimDeadline, claimState, dayWhen, monthKey, monthTitle, phaseAt,
 } = await import('../../src/lib/bazaarDayRules.ts')
 
 // Sat Jan 16 2027, 10 am – 4 pm ET (EST, UTC-5); claims close two days before.
@@ -91,6 +91,17 @@ describe('API errors become friendly messages', () => {
     assert.equal(actionErrorMessage({ status: 422, details: [{ field: 'id', message: 'Unknown Bazaar Day' }] }, 'claim'), 'Unknown Bazaar Day')
     assert.match(actionErrorMessage({ status: 429 }, 'claim'), /Wait a minute/)
     assert.equal(actionErrorMessage(new Error('boom'), 'claim'), 'Something went wrong. Please try again.')
+  })
+  test('the codes #118 returns get their own message; unknown codes fall back to the status message', () => {
+    const m = (status, code) => actionErrorMessage({ status, code }, 'claim')
+    assert.match(m(409, 'BAZAAR_FULL'), /full/)
+    assert.match(m(409, 'BOOTH_ALREADY_CLAIMED'), /already has a booth/)
+    assert.match(m(409, 'CLAIMING_CLOSED'), /deadline/)
+    assert.match(m(409, 'BAZAAR_STARTED'), /already started/)
+    assert.match(m(409, 'BAZAAR_NOT_PUBLISHED'), /not open/)
+    assert.equal(m(403, 'SHOP_NOT_APPROVED'), 'Your shop must be approved before you can claim a booth.')
+    assert.match(m(409, 'SOMETHING_NEW'), /can no longer be claimed/)
+    assert.deepEqual(Object.keys(BAZAAR_ERROR_MESSAGES).sort(), ['BAZAAR_FULL', 'BAZAAR_NOT_PUBLISHED', 'BAZAAR_STARTED', 'BOOTH_ALREADY_CLAIMED', 'CLAIMING_CLOSED', 'SHOP_NOT_APPROVED'])
   })
 })
 

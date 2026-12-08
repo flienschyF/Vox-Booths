@@ -49,6 +49,7 @@ const months = () => { const now = monthKey(); return { [now]: build(now, false)
 let days: Record<string, BazaarDay[]> | null = null
 const booths = new Map<string, MyBooth>()
 const all = () => Object.values(days ??= months()).flat()
+const summary = (d: BazaarDay) => ({ id: d.id, slug: d.slug, name: d.name, startsAt: d.startsAt, endsAt: d.endsAt, timeZone: d.timeZone, phase: phaseAt(d), status: d.status })
 const fail = (status: number, code: string, message: string) => Object.assign(new Error(message), { status, code })
 const wait = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(structuredClone(v)), 120))
 const find = (id: string) => { const d = all().find((x) => x.id === id || x.slug === id); if (!d) throw fail(404, 'NOT_FOUND', 'Bazaar Day not found'); return d }
@@ -59,20 +60,23 @@ export const mockBazaarDays = {
   detail: (idOrSlug: string) => wait({ ...find(idOrSlug), booths: [] }),
   /** Mirrors the planned API: 409 when the state does not allow a claim. Shop approval (403) is checked by the page. */
   claim: (id: string) => {
-    const day = find(id), mine = booths.get(day.id)
-    if (claimState(day, { mine, shopApproved: true }).kind !== 'claimable') return Promise.reject(fail(409, 'CONFLICT', 'This booth can no longer be claimed.'))
+    const day = find(id), mine = booths.get(day.id), st = claimState(day, { mine, shopApproved: true })
+    if (st.kind !== 'claimable') {
+      const code = st.kind === 'claimed' ? 'BOOTH_ALREADY_CLAIMED' : { full: 'BAZAAR_FULL', closed: 'CLAIMING_CLOSED', started: 'BAZAAR_STARTED', ended: 'BAZAAR_STARTED', cancelled: 'BAZAAR_NOT_PUBLISHED', shop: 'SHOP_NOT_APPROVED' }[st.reason]
+      return Promise.reject(fail(code === 'SHOP_NOT_APPROVED' ? 403 : 409, code, 'This booth can no longer be claimed.'))
+    }
     day.claimedCount++
-    const booth: MyBooth = { id: mine?.id ?? 'bb_' + day.id, bazaarDayId: day.id, status: 'claimed', claimedAt: new Date().toISOString(), withdrawnAt: null, bazaarDay: day }
+    const booth: MyBooth = { id: mine?.id ?? 'bb_' + day.id, bazaarDayId: day.id, status: 'claimed', claimedAt: new Date().toISOString(), withdrawnAt: null, bazaarDay: summary(day) }
     booths.set(day.id, booth)
-    return wait({ ...booth, bazaarDay: day })
+    return wait({ ...booth, bazaarDay: summary(day) })
   },
   withdraw: (id: string) => {
     const day = find(id), mine = booths.get(day.id)
     if (!mine || mine.status !== 'claimed') return Promise.reject(fail(404, 'NOT_FOUND', 'You have no booth at this Bazaar Day'))
-    if (phaseAt(day) !== 'upcoming') return Promise.reject(fail(409, 'CONFLICT', 'This booth can no longer be withdrawn.'))
+    if (phaseAt(day) !== 'upcoming') return Promise.reject(fail(409, 'BAZAAR_STARTED', 'This booth can no longer be withdrawn.'))
     day.claimedCount--
     mine.status = 'withdrawn'; mine.withdrawnAt = new Date().toISOString()
-    return wait({ ...mine, bazaarDay: day })
+    return wait({ ...mine, bazaarDay: summary(day) })
   },
-  myBooths: () => wait([...booths.values()].map((b) => ({ ...b, bazaarDay: find(b.bazaarDayId) }))),
+  myBooths: () => wait([...booths.values()].map((b) => ({ ...b, bazaarDay: summary(find(b.bazaarDayId)) }))),
 }

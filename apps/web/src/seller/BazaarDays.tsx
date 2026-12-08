@@ -9,7 +9,7 @@ import { href } from '../lib/router'
 import { LiveBadge } from '../home/LiveBadge'
 import {
   actionErrorMessage, boothsLabel, claimBooth, claimDeadline, claimState, dayWhen, loadSellerBazaarDays, monthTitle, phaseAt,
-  withdrawBooth, type BazaarDay, type MyBooth, type SellerBazaarData,
+  withdrawBooth, type BazaarDay, type BazaarDaySummary, type MyBooth, type SellerBazaarData,
 } from '../lib/bazaarDays'
 import { PageHeader, Panel, StatusPill } from './ui'
 
@@ -47,7 +47,7 @@ function BazaarDaysView({ data, onChanged }: { data: SellerBazaarData; onChanged
   </>
 }
 
-function PhaseBadge({ day }: { day: BazaarDay }) {
+function PhaseBadge({ day }: { day: BazaarDay | BazaarDaySummary }) {
   if (day.status === 'cancelled') return <StatusPill status="cancelled" label="Cancelled" />
   const phase = phaseAt(day)
   if (phase === 'live') return <LiveBadge label="Live now" className="border border-line-warm" />
