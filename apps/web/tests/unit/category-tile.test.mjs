@@ -8,15 +8,14 @@ import { readFileSync } from 'node:fs'
 const src = (p) => readFileSync(new URL('../../src/' + p, import.meta.url), 'utf8')
 const cards = () => src('components/Cards.tsx')
 
-test('there is one category tile image component, and Home uses it', () => {
+test('there is one category tile image component, and Home\'s round category row never shows a bare gray box', () => {
   assert.match(cards(), /export function CategoryTileImage/)
-  const home = src('views/Home.tsx')
-  const row = home.slice(home.indexOf('Shop by category'), home.indexOf('New arrivals'))
-  const uses = (row.match(/<CategoryTileImage/g) || []).length
-  // The API categories and the Personalized Gifts tile beside them.
-  assert.equal(uses, 2, 'every tile in the row uses it')
-  assert.doesNotMatch(row, /<Media src=\{c\.image\}/, 'Home no longer wires Media for tiles itself')
-  assert.doesNotMatch(row, /<Media src=\{null\}/, 'the Personalized Gifts tile is not a bare gray box')
+  // The editorial homepage (docs/DESIGN_BRIEF.md) shows categories as round images in CategoryCircles.
+  assert.match(src('views/Home.tsx'), /<CategoryCircles categories=\{categories\.data\} \/>/)
+  const circles = src('home/CategoryCircles.tsx')
+  assert.match(circles, /<Media src=\{c\.image\}[^>]*fallback=\{/, 'a category without a photo gets a styled fallback')
+  assert.match(circles, /\{c\.name\}/, 'every tile is named')
+  assert.doesNotMatch(circles, /bg-gray|#(?:ccc|ddd|eee)\b/i)
 })
 
 test('the fallback is built from brand tokens and names the category', () => {
