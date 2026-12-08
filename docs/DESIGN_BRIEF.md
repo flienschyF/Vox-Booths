@@ -39,7 +39,7 @@ Rule: `live` (#F26B1D) is decorative only; any orange text uses `live-ink`.
 
 - No emoji in the UI.
 - No stock-photo hero: the hero shows a real maker from the platform.
-- No gradients, EXCEPT the hero photo fade into cream. No glassmorphism, no heavy shadows.
+- No gradients, EXCEPT the photo fade into cream in the hero and the sell band (nowhere else). No glassmorphism, no heavy shadows.
 - Cards are rounded 12–16px. Buttons are pills (`rounded-full`).
 - Tap targets are at least 44 x 44px.
 - Contrast meets WCAG AA (4.5:1 body, 3:1 large text and UI parts).
@@ -68,9 +68,14 @@ Rule: `live` (#F26B1D) is decorative only; any orange text uses `live-ink`.
    rating (count), ships-from state, price, Ready to ship / Made to order
 9. Meet the makers: cover, avatar, name, Live or "Opens <time>", state, tagline, 3 product thumbnails
 10. New makers this month (row of avatars)
-11. Sell band (cream card) "Open your booth. Sell live." and Become a Founding Maker (pricing text stays a placeholder
-    until Voxlumedia approves)
-12. Newsletter "Never miss a Bazaar Day"
+11. Sell band: a rounded cream card. Left: eyebrow "For makers", heading "Open your booth. Sell live.", the copy
+    "A store open 24/7, your own live store hours, and promoted Bazaar Days every month. We help you set up." and a
+    "Become a Founding Maker →" pill. Right ~45%: a maker-at-work photo that fades softly into the cream (same technique
+    as the hero, no hard edge). Phone: photo on top with a short vertical fade, text below. No pricing or offer text
+    until Voxlumedia approves it, and never visible "[…]" placeholders.
+12. Newsletter "Never miss a Bazaar Day": a bordered, very light cream card below the sell band (at least 32px
+    apart, 64px before the footer), with faint leaf line-art in the bottom-left and top-right corners (decorative,
+    aria-hidden, never lowering text contrast below AA)
 13. Dark footer: Shop / Sell / Help / Account columns, payment chips, "United States · USD", ©
 
 ## Phone (< 640px)

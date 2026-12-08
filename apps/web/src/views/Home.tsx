@@ -59,7 +59,7 @@ export function Home() {
   const heroShop = b?.heroMaker ? shops.get(b.heroMaker.shopSlug) : undefined
 
   // The reference page is white; the rest of the store keeps the canvas grey.
-  return <div className="bg-white">
+  return <div className="flow-root bg-white pb-16">
     <TopBar />
     {banner?.enabled && banner.title && <div className="vb-home-banner"><div className="vb-container"><b>{banner.title}</b>{banner.body && <span>{banner.body}</span>}{banner.linkUrl && <a href={banner.linkUrl}>{banner.linkText || 'Learn more'} <ArrowRight size={15} /></a>}</div></div>}
 

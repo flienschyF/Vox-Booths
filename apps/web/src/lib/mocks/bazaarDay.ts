@@ -84,7 +84,7 @@ export async function getHomepageBazaarData(now: Date = new Date()): Promise<Hom
   }))
   return {
     nextEvent: monthEvents[0] ?? null,
-    heroMaker: { shopSlug: 'blue-ridge-clayworks', photo: '/images/shops/cover-blue-ridge-clayworks.webp', alt: 'Blue Ridge Clayworks studio with handmade stoneware' },
+    heroMaker: { shopSlug: 'blue-ridge-clayworks', photo: '/images/hero/winter-makers-bazaar.webp', alt: 'A lantern-lit indoor winter makers market: booths of spices, textiles, ceramics and prints under a glass roof, with shoppers browsing' },
     liveBooths: [
       { shopSlug: 'blue-ridge-clayworks', activity: 'Throwing mugs' },
       { shopSlug: 'indigo-and-oak', activity: 'Dyeing linen' },
