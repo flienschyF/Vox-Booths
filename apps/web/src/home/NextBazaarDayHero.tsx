@@ -40,11 +40,11 @@ export function NextBazaarDayHero({ event, heroMaker, maker, morePhotos = [] }: 
     const dx = t.clientX - s.x, dy = t.clientY - s.y
     if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1)
   }
-  const arrow = 'btn-reset inline-flex size-11 items-center justify-center rounded-full bg-white/90 text-navy shadow-[0_4px_14px_rgba(11,26,48,.12)] hover:bg-white ' + focusRing
+  const arrow = 'btn-reset hidden size-11 items-center justify-center rounded-full bg-white/90 text-navy shadow-[0_4px_14px_rgba(11,26,48,.12)] hover:bg-white ' + focusRing
   const controls = slides.length > 1 && <div className="flex items-center gap-2">
-    <button type="button" className={arrow + ' hidden min-[40rem]:inline-flex'} aria-label="Previous photo" onClick={() => go(-1)}><ChevronLeft size={20} aria-hidden="true" /></button>
+    <button type="button" className={arrow + ' min-[40rem]:inline-flex'} aria-label="Previous photo" onClick={() => go(-1)}><ChevronLeft size={20} aria-hidden="true" /></button>
     <p className="m-0 rounded-full bg-white/90 px-3 py-1.5 text-[13px] font-semibold tabular-nums text-navy" aria-live="polite"><span className="vb-sr-only">Photo </span>{slide + 1}/{slides.length}</p>
-    <button type="button" className={arrow + ' hidden min-[40rem]:inline-flex'} aria-label="Next photo" onClick={() => go(1)}><ChevronRight size={20} aria-hidden="true" /></button>
+    <button type="button" className={arrow + ' min-[40rem]:inline-flex'} aria-label="Next photo" onClick={() => go(1)}><ChevronRight size={20} aria-hidden="true" /></button>
   </div>
   // One full-bleed photo behind the whole hero. From 640px a horizontal overlay fades it into cream behind
   // the text: solid cream to 30%, a soft transition to 55%, transparent from 60% (the one gradient the
@@ -71,7 +71,7 @@ export function NextBazaarDayHero({ event, heroMaker, maker, morePhotos = [] }: 
       {controls && <div className="absolute bottom-4 right-3 min-[40rem]:hidden">{controls}</div>}
     </div>
     <div className="relative mx-auto max-w-[1240px] min-[40rem]:flex min-[40rem]:min-h-[540px] min-[40rem]:items-center min-[40rem]:px-6">
-      {(card || controls) && <div className="absolute bottom-6 right-6 hidden flex-col items-end gap-3 min-[40rem]:flex">{card}{controls}</div>}
+      {(card || controls) && <div className="absolute bottom-14 right-6 hidden flex-col items-end gap-3 min-[40rem]:flex">{card}{controls}</div>}
       <div className="min-w-0 px-4 pb-[26px] pt-2 min-[40rem]:w-[58%] min-[40rem]:px-0 min-[40rem]:pb-24 min-[40rem]:pt-16 lg:w-[50%] lg:pb-[104px]">
         {event ? <>
           <p className={eyebrow}><span className="min-[40rem]:hidden">Next Bazaar Day · {shortDate(event.startsAt)}</span><span className="hidden min-[40rem]:inline">Next Bazaar Day · {longDate(event.startsAt)}</span></p>
