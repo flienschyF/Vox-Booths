@@ -8,11 +8,9 @@ import { eyebrow, pillPrimary } from './ui'
  * Phone: photo on top with a short vertical fade, copy below.
  * The photo is an AI-generated PLACEHOLDER: replace it with a real, licensed maker photo before launch.
  */
-const PLACEHOLDER = { src: '/images/placeholders/sell-band-maker.jpg', alt: 'A potter shaping a vase on a wheel in a sunny studio, with a camera on a tripod set up to stream her work' }
-
-/** `photo` comes from Marketplace Admin › Site images (slot home.sellerInvite); the placeholder is used until one is uploaded. */
-export function SellBand({ photo }: { photo?: { src: string | null; alt: string } } = {}) {
-  const img = photo?.src ? { src: photo.src, alt: photo.alt } : PLACEHOLDER
+/** The photo is Marketplace Admin › Site images, slot home.sellerInvite (the placeholder until one is uploaded). */
+export function SellBand({ photo }: { photo: { src: string | null; alt: string } }) {
+  const img = { src: photo.src || '/images/placeholders/sell-band-maker.jpg', alt: photo.alt }
   return <section aria-labelledby="sell-title" className="mx-auto mt-6 max-w-[1240px] px-4 md:mt-4 md:px-6">
     <div className="relative isolate flex flex-col overflow-hidden rounded-2xl bg-cream md:min-h-[340px] md:flex-row md:items-center">
       <div className="relative h-[200px] md:absolute md:inset-y-0 md:right-0 md:h-auto md:w-[45%]">

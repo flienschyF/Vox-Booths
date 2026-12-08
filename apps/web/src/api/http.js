@@ -98,10 +98,6 @@ export const httpApi = {
     resetSiteImage: (key) => http.del('/api/admin/site-images/' + encodeURIComponent(key)),
     saveProductImages: (id, body) => http.put(`/api/admin/products/${encodeURIComponent(id)}/images`, body),
     saveShopImages: (id, body) => http.put(`/api/admin/shops/${encodeURIComponent(id)}/images`, body),
-    // Marketplace Admin › Content management › Hero carousel (apps/api/src/routes/hero-carousel.ts).
-    heroCarousel: () => http.get('/api/admin/hero-carousel'),
-    saveHeroCarousel: (body) => http.put('/api/admin/hero-carousel/draft', body),
-    publishHeroCarousel: (body) => http.post('/api/admin/hero-carousel/publish', body),
   },
   reports: {
     create: (body) => http.post('/api/reports', body),

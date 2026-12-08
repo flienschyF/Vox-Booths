@@ -1,5 +1,5 @@
 // Site image slots: the fixed places on the public website whose photo Marketplace Admin can replace
-// (Marketplace Admin › Site images). The hero photos are managed separately (› Hero carousel, hero-carousel.ts).
+// (Marketplace Admin › Site images), e.g. to swap the temporary AI-generated hero and sell band photos for real ones.
 // The API stores only the slots that were replaced, in the `settings` row `siteImages`; a slot with no stored image shows the built-in default below, so the site never shows a gap.
 // To add a slot: add it here, then read it in the page with `siteImage(images, key)`. No database change is needed.
 
@@ -37,16 +37,16 @@ export const SITE_IMAGE_SLOTS: readonly SiteImageSlot[] = [
     fallback: { src: '/images/voxbooths-logo-header.png', alt: 'VoxBooths by Voxlumedia' },
   },
   {
-    key: 'home.personalizedGifts', section: 'Home page', label: '“Personalized Gifts” tile',
-    description: 'The last tile in the “Shop by category” row. It links to personalized products.',
-    aspect: 4 / 3, aspectLabel: '4:3', minWidth: 600, variantWidths: [],
-    fallback: { src: null, alt: '' },
+    key: 'home.hero', section: 'Home page', label: 'Next Bazaar Day hero photo',
+    description: 'The full-width photo behind the Next Bazaar Day hero at the top of the home page. It fades into cream on the left (on phones it sits on top of the text), so keep the subject in the right ~60%. Use a real maker or market photo, not a stock photo.',
+    aspect: 16 / 9, aspectLabel: '16:9', minWidth: 1600, variantWidths: [800, 1200],
+    fallback: { src: '/images/hero/winter-makers-bazaar.webp', alt: 'A lantern-lit indoor winter makers market: booths of spices, textiles, ceramics and prints under a glass roof, with shoppers browsing' },
   },
   {
     key: 'home.sellerInvite', section: 'Home page', label: '“Open your booth. Sell live.” band',
     description: 'The maker-at-work photo in the cream “For makers” band near the bottom of the home page. It fades into the cream on its left edge (top on phones), so keep the subject in the right half. Without an upload the built-in placeholder photo is shown.',
     aspect: 4 / 3, aspectLabel: '4:3', minWidth: 800, variantWidths: [],
-    fallback: { src: null, alt: '' },
+    fallback: { src: '/images/placeholders/sell-band-maker.jpg', alt: 'A potter shaping a vase on a wheel in a sunny studio, with a camera on a tripod set up to stream her work' },
   },
 ]
 

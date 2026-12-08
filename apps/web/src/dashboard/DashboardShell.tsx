@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { BadgeCheck, ClipboardCheck, CreditCard, DollarSign, ExternalLink, Flag, FolderKanban, GalleryHorizontal, Image as ImageIcon, LayoutDashboard, ListChecks, LogOut, Menu, MessageCircle, Package, ScrollText, ShieldCheck, SlidersHorizontal, Star, Store, Tags, Truck, UserRound, UserRoundCheck, Users, X } from 'lucide-react'
+import { BadgeCheck, ClipboardCheck, CreditCard, DollarSign, ExternalLink, Flag, FolderKanban, Image as ImageIcon, LayoutDashboard, ListChecks, LogOut, Menu, MessageCircle, Package, ScrollText, ShieldCheck, SlidersHorizontal, Star, Store, Tags, Truck, UserRound, UserRoundCheck, Users, X } from 'lucide-react'
 import { can, STAFF_ROLE_LABEL } from '@voxbazaar/shared'
 import { useSession } from '../state/session'
 import { href, navigate } from '../lib/router'
@@ -35,7 +35,6 @@ export const adminNavigation: NavItem[] = [
   { label: 'Reports & reviews', url: '/admin/reports', icon: Flag, perm: 'reports:manage' },
   { label: 'Users & staff', url: '/admin/users', icon: Users, perm: 'users:manage' },
   { label: 'Categories', url: '/admin/categories', icon: Tags, perm: 'categories:manage' },
-  { label: 'Hero carousel', url: '/admin/hero-carousel', icon: GalleryHorizontal, perm: 'hero:manage' },
   { label: 'Site images', url: '/admin/site-images', icon: ImageIcon, perm: 'settings:manage' },
   { label: 'Finance', url: '/admin/finance', icon: DollarSign, perm: 'finance:read' },
   { label: 'Settings', url: '/admin/settings', icon: SlidersHorizontal, perm: 'settings:manage' },
@@ -46,7 +45,7 @@ export const adminNavigation: NavItem[] = [
 const ADMIN_GROUPS: [string, string[]][] = [
   ['Marketplace', ['/admin']],
   ['Sellers & catalog', ['/admin/sellers', '/admin/products', '/admin/reports', '/admin/categories']],
-  ['Content management', ['/admin/hero-carousel', '/admin/site-images']],
+  ['Content management', ['/admin/site-images']],
   ['Orders & money', ['/admin/orders', '/admin/finance']],
   ['Administration', ['/admin/users', '/admin/settings', '/admin/audit']],
 ]

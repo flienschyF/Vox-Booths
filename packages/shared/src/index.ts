@@ -2,7 +2,6 @@
 // apps/api, apps/web and apps/mobile. Keep this package dependency-free.
 export { checkoutState } from './checkout'
 export * from './site-images'
-export * from './hero-carousel'
 
 export const US_STATES: Record<string, string> = {
   AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware',
@@ -31,8 +30,6 @@ export const PERMISSIONS = {
   'categories:manage': ['super_admin'],
   'finance:read': ['super_admin'],
   'settings:manage': ['super_admin'],
-  // Homepage hero carousel (Marketplace Admin › Content management › Hero carousel).
-  'hero:manage': ['super_admin'],
   'audit:read': ['super_admin'],
 } as const satisfies Record<string, readonly StaffRole[]>
 

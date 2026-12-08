@@ -120,21 +120,6 @@ const BUYER_ORDERS = [
   buyerOrder('VB-FXG001', null, 'guest@example.com', 'fixture-guest-key', ['prd_020']),
 ]
 const stripKey = ({ _accessKey, ...o }) => o
-// Mirrors HERO_CAROUSEL_DEFAULT in packages/shared/src/hero-carousel.ts (the three built-in slides: photo,
-// headline, description and button).
-const heroSlide = (name, alt, headline, description, cta) => ({ url: `/images/hero/${name}-1600.webp`, width: 1600, height: 900, alt,
-  variants: [{ url: `/images/hero/${name}-800.webp`, width: 800 }, { url: `/images/hero/${name}-1200.webp`, width: 1200 }], headline, description, cta })
-const HERO_DEFAULT = [
-  heroSlide('booth-bazaar-day', 'A robot assistant welcoming two shoppers to a lit maker booth with a Bazaar Day banner',
-    'Next Bazaar Day', 'One day, every booth open at once, with the makers live behind the counter.', { label: 'Explore the booths', url: '/makers' }),
-  heroSlide('booth-shelves', 'Two shoppers browsing lit wooden shelves of maker products at a booth',
-    'Every maker has a story.', 'Meet the people behind the products, and the craft behind every booth.', { label: 'Meet the Makers', url: '/makers' }),
-  heroSlide('booth-checkout', 'A robot assistant handing a shopping bag to two shoppers at a booth counter',
-    'Your Business. Your Booth. Your Marketplace.', 'Open your own shop and sell what you make to shoppers across the U.S.', { label: 'Open Your Shop', url: '/sell' }),
-]
-// isHeroCtaUrl in packages/shared/src/hero-carousel.ts: a page on this site or a full https:// address.
-const heroCtaUrlOk = (u) => typeof u === 'string' && u.length <= 300 && !/[\s\\\u0000-\u001f\u007f]/.test(u) &&
-  (u.startsWith('/') ? !u.startsWith('//') : (() => { try { const x = new URL(u); return x.protocol === 'https:' && !!x.hostname && !x.username && !x.password } catch { return false } })())
 
 export function startFixtureApi({ port = 4000 } = {}) {
   // ---- Mutable state, reset per scenario ----
@@ -144,12 +129,10 @@ export function startFixtureApi({ port = 4000 } = {}) {
   let seq = 0
   // H3 contracts (routes/admin.ts, routes/seller.ts on feature/h3-*): verification digests, staff enrollment tokens, conflicts.
   let digestVersions, conflictNext, verificationStatus, verifiedOnSubmit, enrollSeq, mfaEnrollment
-  let heroCarousel // routes/hero-carousel.ts: { version, draft, published, draftSavedAt, publishedAt }
   const reset = (s = 'seed') => {
     scenario = s; sellerEdits = null; versions = {}; noVersion = false; lastProductBody = null; orderEdits = {}; shopEdit = null; shippingEdit = null
     payoutOverride = null; adminShopEdits = {}; adminProductEdits = {}; failNext = []; reset3b(s)
     digestVersions = {}; conflictNext = null; verificationStatus = 'verified'; verifiedOnSubmit = false; enrollSeq = 0; mfaEnrollment = { begun: false, confirmed: false, wrong: 0 }
-    heroCarousel = { version: 0, draft: HERO_DEFAULT, published: HERO_DEFAULT, draftSavedAt: null, publishedAt: null }
   }
   // Synthetic stand-in for verification_digest(data): changes whenever the submission changes (changeVerification).
   const digestOf = (shopId) => createHash('sha256').update(`fixture-verification:${shopId}:${digestVersions[shopId] || 0}`).digest('hex')
@@ -289,34 +272,6 @@ export function startFixtureApi({ port = 4000 } = {}) {
       if (!/^\d{5}(-\d{4})?$/.test(String(a.zip || ''))) details.push({ field: 'zip', message: 'Enter a valid ZIP code' })
       if (details.length) return send(invalid(details))
       return send(err(503, 'PAYMENTS_NOT_CONFIGURED', 'Payments are not configured.'))
-    }
-
-    // ---- Hero carousel (routes/hero-carousel.ts): hero:manage is Super Admin only; draft, publish, version check ----
-    if (path.startsWith('/api/admin/hero-carousel')) {
-      if (!user) return send(err(401, 'UNAUTHENTICATED', 'Sign in to continue.'))
-      if (user.staffRole !== 'super_admin') return send(err(403, 'FORBIDDEN', 'You do not have access to this.'))
-      const view = () => ok({ ...heroCarousel, unpublishedChanges: JSON.stringify(heroCarousel.draft) !== JSON.stringify(heroCarousel.published), limits: { minImages: 1, maxImages: 6, imageMinWidth: 1200 } })
-      if (key === 'GET /api/admin/hero-carousel') return send(view())
-      if (!['PUT /api/admin/hero-carousel/draft', 'POST /api/admin/hero-carousel/publish'].includes(key)) return send(err(405, 'NOT_FOUND', 'Not available in the test fixture'))
-      if (body.version !== heroCarousel.version) return send(err(409, 'CONFLICT', 'Someone else changed the hero carousel since you opened it. Reload the page to see their changes, then try again.'))
-      const now = new Date().toISOString()
-      if (key.startsWith('PUT')) {
-        const images = Array.isArray(body.images) ? body.images : []
-        // lib/hero-carousel.ts parseCarouselImages: alt text required; a button needs both its text and a safe link.
-        const details = images.flatMap((i, n) => {
-          const out = String(i?.alt || '').trim() ? [] : [{ field: `images.${n}.alt`, message: `Slide ${n + 1}: describe the image for people using screen readers` }]
-          const label = String(i?.cta?.label || '').trim(), link = String(i?.cta?.url || '').trim()
-          if (label && !link) out.push({ field: `images.${n}.cta.url`, message: `Slide ${n + 1}: add the page the button opens, or remove the button text` })
-          else if (link && !label) out.push({ field: `images.${n}.cta.label`, message: `Slide ${n + 1}: add the button text, or remove the link` })
-          else if (link && !heroCtaUrlOk(link)) out.push({ field: `images.${n}.cta.url`, message: `Slide ${n + 1}: use a page on this site such as /makers, or a full address starting with https://` })
-          return out
-        })
-        if (!images.length || images.length > 6) details.push({ field: 'images', message: 'The carousel needs 1 to 6 slides' })
-        if (images.length && images.every((i) => i?.hidden)) details.push({ field: 'images', message: 'Show at least one slide on the homepage. Hidden slides stay in the list for later.' })
-        if (details.length) return send(invalid(details))
-        heroCarousel = { ...heroCarousel, version: heroCarousel.version + 1, draft: images, draftSavedAt: now }
-      } else heroCarousel = { ...heroCarousel, version: heroCarousel.version + 1, published: heroCarousel.draft, publishedAt: now }
-      return send(view())
     }
 
     // ---- Marketplace Admin data (orders, refunds, reports, reviews, audit, settings) ----
@@ -471,7 +426,7 @@ export function startFixtureApi({ port = 4000 } = {}) {
     if (key === 'GET /api/products') return send(products(q))
     const routes = {
       'GET /api/categories': () => cats(),
-      'GET /api/home': () => ({ banner: { enabled: false, title: '', body: '', linkText: '', linkUrl: '' }, featuredShops: SHOPS.filter((s) => s.founding).map(publicShop), featuredProducts: [], states: US_STATES, images: {}, heroCarousel: heroCarousel.published.some((i) => !i.hidden) ? heroCarousel.published.filter((i) => !i.hidden) : HERO_DEFAULT }),
+      'GET /api/home': () => ({ banner: { enabled: false, title: '', body: '', linkText: '', linkUrl: '' }, featuredShops: SHOPS.filter((s) => s.founding).map(publicShop), featuredProducts: [], states: US_STATES, images: {} }),
       'GET /api/site-images': () => ({ images: {} }),
       'GET /api/shops': () => SHOPS.filter((s) => !q.get('state') || s.state === q.get('state')).map(publicShop),
       'POST /api/checkout/quote': () => quote(body),
@@ -509,8 +464,6 @@ export function startFixtureApi({ port = 4000 } = {}) {
     ready: listening,
     get url() { return port === 0 ? `http://127.0.0.1:${listeningPort}` : `http://localhost:${port}` },
     close: () => Promise.all(servers.map((s) => new Promise((r) => { s.closeAllConnections?.(); s.close(r) }))),
-    /** Another admin's publish, for conflict tests: bumps the carousel version. */
-    otherAdminPublishesHero: () => { heroCarousel = { ...heroCarousel, version: heroCarousel.version + 1, publishedAt: new Date().toISOString() } },
     reset: (s) => { reset(s); role = null; access.clear(); refresh.clear(); requests.length = 0; for (const k in stats) stats[k] = 0 },
     setRole: (r) => { role = r || null },
     /** The next request matching method + path prefix fails with this error; apply=true lets it take effect first. */

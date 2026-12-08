@@ -60,16 +60,18 @@ describe('parseSiteImage', () => {
     expect(parseSiteImage('site.logo', { ...logo, alt: 'VoxBooths' }, rules).details).toEqual([])
     expect(siteImage({}, 'site.logo')).toMatchObject({ src: '/images/voxbooths-logo-header.png', alt: 'VoxBooths by Voxlumedia', replaced: false })
   })
-  test('decorative slots may have no description', () => {
-    expect(parseSiteImage('home.personalizedGifts', { url: own('t'), width: 800, height: 600, alt: '' }, rules).details).toEqual([])
+  test('the hero photo needs a description and a wide upload', () => {
+    const photo = { url: own('hero'), width: 1600, height: 900, alt: '', variants: [] }
+    expect(parseSiteImage('home.hero', photo, rules).details.map((d) => d.field)).toContain('alt')
+    expect(parseSiteImage('home.hero', { ...photo, alt: 'Makers at a market' }, rules).details).toEqual([])
   })
   test('unknown slot', () => { expect(parseSiteImage('home.nope', hero, rules).details[0]!.field).toBe('key') })
 })
 
 describe('siteImage (what the website shows)', () => {
   test('falls back to the built-in default', () => {
-    expect(siteImage({}, 'home.sellerInvite')).toMatchObject({ src: null, replaced: false })
-    expect(siteImage(null, 'home.personalizedGifts')).toMatchObject({ src: null, replaced: false })
+    expect(siteImage({}, 'home.sellerInvite')).toMatchObject({ src: '/images/placeholders/sell-band-maker.jpg', replaced: false })
+    expect(siteImage(null, 'home.hero')).toMatchObject({ src: '/images/hero/winter-makers-bazaar.webp', replaced: false })
   })
   test('uses the uploaded image and builds srcSet narrowest first', () => {
     const shown = siteImage({ 'home.sellerInvite': { url: own('h'), width: 2400, height: 1200, alt: 'A', variants: [{ url: own('h14'), width: 1400 }, { url: own('h9'), width: 900 }], updatedAt: '' } }, 'home.sellerInvite')

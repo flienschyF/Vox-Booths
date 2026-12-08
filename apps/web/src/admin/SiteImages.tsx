@@ -1,5 +1,5 @@
 'use client'
-// Marketplace Admin › Site images. One card per fixed image on the public website (site logo, banner and tile; the hero photos are in › Hero carousel; the
+// Marketplace Admin › Site images. One card per fixed image on the public website (site logo, Next Bazaar Day hero photo and sell band photo; the
 // list lives in packages/shared/src/site-images.ts). Choose → preview → Publish: the file is optimized in the browser,
 // uploaded with POST /api/media and saved with PUT /api/admin/site-images/:key. The website reads it from GET /api/home
 // on the next page load; no rebuild or code change. "Use default" (DELETE) brings back the built-in image.

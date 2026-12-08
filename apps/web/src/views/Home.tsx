@@ -6,7 +6,7 @@ import { useResource } from '../lib/useResource'
 import { href } from '../lib/router'
 import { ErrorState } from '../components/ui'
 import { getHomepageBazaarData, type HomepageBazaarData } from '../lib/mocks/bazaarDay'
-import { siteImage, type HeroSlide, type SiteImage } from '@voxbazaar/shared'
+import { siteImage, type SiteImage } from '@voxbazaar/shared'
 import type { HomeCategory, HomeProduct, HomeShop } from '../home/types'
 import { TopBar } from '../home/TopBar'
 import { NextBazaarDayHero } from '../home/NextBazaarDayHero'
@@ -31,7 +31,7 @@ function Skeletons({ count, className = '' }: { count: number; className?: strin
 
 const isThisMonth = (iso?: string, now = new Date()) => { if (!iso) return false; const d = new Date(iso); return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() }
 
-export function Home({ initialImages = null }: { initialImages?: Record<string, SiteImage> | null; initialHeroCarousel?: HeroSlide[] | null } = {}) {
+export function Home({ initialImages = null }: { initialImages?: Record<string, SiteImage> | null} = {}) {
   const categories = useResource<HomeCategory[]>(() => api.catalog.categories(), [])
   const home = useResource<any>(() => api.catalog.home(), [])
   const fresh = useResource<{ items: HomeProduct[] }>(() => api.catalog.products({ sort: 'newest', limit: 48 }), [])
@@ -59,6 +59,9 @@ export function Home({ initialImages = null }: { initialImages?: Record<string, 
 
   const loadError = categories.error || home.error || (fresh.error && !featured.length ? fresh.error : null)
   const retryFailed = () => { for (const r of [categories, fresh, home, allShops]) if (r.error) r.reload() }
+  // Marketplace Admin › Site images can replace the hero photo; until then the event's maker photo is shown.
+  const heroImg = siteImage(images, 'home.hero')
+  const heroMaker = b?.heroMaker && heroImg.replaced && heroImg.src ? { ...b.heroMaker, photo: heroImg.src, alt: heroImg.alt } : b?.heroMaker ?? null
   const heroShop = b?.heroMaker ? shops.get(b.heroMaker.shopSlug) : undefined
 
   // The reference page is white; the rest of the store keeps the canvas grey.
@@ -66,7 +69,7 @@ export function Home({ initialImages = null }: { initialImages?: Record<string, 
     <TopBar />
     {banner?.enabled && banner.title && <div className="vb-home-banner"><div className="vb-container"><b>{banner.title}</b>{banner.body && <span>{banner.body}</span>}{banner.linkUrl && <a href={banner.linkUrl}>{banner.linkText || 'Learn more'} <ArrowRight size={15} /></a>}</div></div>}
 
-    <NextBazaarDayHero event={b?.nextEvent ?? null} heroMaker={b?.heroMaker ?? null}
+    <NextBazaarDayHero event={b?.nextEvent ?? null} heroMaker={heroMaker}
       maker={heroShop ? { shop: heroShop, live: liveSlugs.has(heroShop.slug), activity: b?.liveBooths.find((x) => x.shopSlug === heroShop.slug)?.activity } : undefined} />
     <TrustBar />
 
