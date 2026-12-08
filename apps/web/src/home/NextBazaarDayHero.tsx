@@ -37,13 +37,16 @@ export function NextBazaarDayHero({ event, heroMaker, maker }: { event: BazaarEv
   </div>
   return <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-cream">
     <div className="relative h-[240px] min-[40rem]:absolute min-[40rem]:inset-0 min-[40rem]:h-auto">
+      {/* The photo box starts under the solid cream (from 640px), which shifts the market's centre into the right part. */}
+      <div className="absolute inset-0 min-[40rem]:left-[30%] lg:left-[24%]">
       {heroMaker ? <Image src={heroMaker.photo} alt={heroMaker.alt} fill priority sizes="100vw"
-        className="object-cover object-[70%_60%] min-[40rem]:object-[85%_55%] lg:object-[100%_55%]" /> : <div aria-hidden="true" className="absolute inset-0 bg-[#E6DCCD]" />}
+        className="object-cover object-[50%_60%] min-[40rem]:object-[48%_55%] lg:object-[50%_58%]" /> : <div aria-hidden="true" className="absolute inset-0 bg-[#E6DCCD]" />}
+      </div>
       <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-16 bg-[linear-gradient(to_bottom,rgba(245,241,234,0),#F5F1EA)] min-[40rem]:inset-0 min-[40rem]:h-auto min-[40rem]:bg-[linear-gradient(to_right,#F5F1EA_0%,#F5F1EA_45%,rgba(245,241,234,.85)_55%,rgba(245,241,234,.35)_64%,rgba(245,241,234,0)_72%)] lg:bg-[linear-gradient(to_right,#F5F1EA_0%,#F5F1EA_30%,rgba(245,241,234,.8)_40%,rgba(245,241,234,.3)_50%,rgba(245,241,234,0)_58%)]" />
-      {card && <div className="absolute bottom-6 left-4 min-[40rem]:hidden">{card}</div>}
+      {card && <div className="absolute left-3 top-3 min-[40rem]:hidden">{card}</div>}
     </div>
     <div className="relative mx-auto max-w-[1240px] min-[40rem]:flex min-[40rem]:min-h-[540px] min-[40rem]:items-center min-[40rem]:px-6">
-      {card && <div className="absolute bottom-14 right-6 hidden min-[40rem]:block lg:right-auto lg:left-[56%]">{card}</div>}
+      {card && <div className="absolute bottom-14 right-6 hidden min-[40rem]:block">{card}</div>}
       <div className="min-w-0 px-4 pb-[26px] pt-2 min-[40rem]:w-[58%] min-[40rem]:px-0 min-[40rem]:pb-24 min-[40rem]:pt-16 lg:w-[50%] lg:pb-[104px]">
         {event ? <>
           <p className={eyebrow}><span className="min-[40rem]:hidden">Next Bazaar Day · {shortDate(event.startsAt)}</span><span className="hidden min-[40rem]:inline">Next Bazaar Day · {longDate(event.startsAt)}</span></p>
