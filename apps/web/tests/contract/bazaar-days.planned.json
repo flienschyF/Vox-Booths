@@ -1,0 +1,13 @@
+{
+  "description": "PLANNED Bazaar Day routes (PR #118 rework, not merged yet). The web reaches them only through src/lib/bazaarDays.ts, which uses its mock until #118 merges. Replace this file with routes extracted from the merged API when wiring.",
+  "ref": "planned",
+  "routes": [
+    "GET /api/bazaar-days",
+    "GET /api/bazaar-days/next",
+    "GET /api/bazaar-days/:idOrSlug",
+    "POST /api/bazaar-days/:id/booths",
+    "DELETE /api/bazaar-days/:id/booths/mine",
+    "GET /api/me/bazaar-booths"
+  ],
+  "errorCodes": {}
+}
