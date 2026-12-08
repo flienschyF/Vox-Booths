@@ -60,7 +60,7 @@ export function StaffEnrollmentPage() {
     <a href={href('/login')} className="vbx-btn mt-6 w-full no-underline">Sign in</a>
   </Shell>
 
-  if (setup) return <Shell step={2} title="Add VoxBazaar to your authenticator" intro="Scan the QR code with your authenticator app, then enter the 6-digit code it shows.">
+  if (setup) return <Shell step={2} title="Add VoxBooths to your authenticator" intro="Scan the QR code with your authenticator app, then enter the 6-digit code it shows. Your app lists it under its earlier name, “VoxBazaar”.">
     <p className="m-0 mb-4 rounded-lg bg-warn-wash px-3 py-2 text-sm font-medium text-warn">This key is shown only once. Don’t close or reload this page until you finish.</p>
     <QrCode value={setup.otpauthUri} />
     <p className="m-0 mt-4 text-sm font-semibold text-ink">Can’t scan it? Enter this key manually</p>

@@ -1,7 +1,7 @@
 'use client'
 import { useMemo, useRef, useState } from 'react'
 import { Camera, Clock3, Globe2, MapPin, MessageCircle, Package, ShieldCheck, Store, Truck } from 'lucide-react'
-import { US_STATES } from '@voxbazaar/shared'
+import { US_STATES, categoryLabel } from '@voxbazaar/shared'
 import { api } from '../api'
 import { useResource } from '../lib/useResource'
 import { Media, ProductCard, ProductGrid, ShopCard } from '../components/Cards'
@@ -91,9 +91,9 @@ function ShopView({ shop, products = [], reviews = [] }: { shop: any; products?:
             {shop.verified && <li><VerifiedBadge /></li>}
             {shop.ratingCount > 0 && <li><a href="#reviews" className="no-underline"><Stars value={shop.ratingAvg} count={shop.ratingCount} size={13} /></a></li>}
             <li className="flex items-center gap-1"><MapPin size={14} aria-hidden="true" /> {shop.city}, {shop.stateName || STATES[shop.state] || shop.state}</li>
-            {shop.category && <li>{shop.category}</li>}
+            {shop.category && <li>{categoryLabel(shop.category)}</li>}
             <li>{products.length} {products.length === 1 ? 'item' : 'items'}</li>
-            {since && <li>On VoxBazaar since {since}</li>}
+            {since && <li>On VoxBooths since {since}</li>}
           </ul>
         </div>
         <div className="flex flex-wrap gap-2 md:col-span-2 lg:col-span-1 lg:justify-end lg:pb-1">
@@ -153,14 +153,14 @@ function ShopView({ shop, products = [], reviews = [] }: { shop: any; products?:
           <p className="m-0 mt-4 max-w-[40rem] whitespace-pre-line text-[16px] leading-relaxed text-[#33465F]">{shop.story || `${shop.name} is an independent maker in ${shop.city}, ${shop.stateName || shop.state}. Use “Message the maker” to ask about their work.`}</p>
           <dl className="m-0 mt-6 grid max-w-[40rem] grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
             <div><dt className="font-semibold text-ink">Based in</dt><dd className="m-0 text-muted">{shop.city}, {shop.stateName || shop.state}</dd></div>
-            {shop.category && <div><dt className="font-semibold text-ink">Makes</dt><dd className="m-0 text-muted">{shop.category}</dd></div>}
-            {since && <div><dt className="font-semibold text-ink">On VoxBazaar since</dt><dd className="m-0 text-muted">{since}</dd></div>}
+            {shop.category && <div><dt className="font-semibold text-ink">Makes</dt><dd className="m-0 text-muted">{categoryLabel(shop.category)}</dd></div>}
+            {since && <div><dt className="font-semibold text-ink">On VoxBooths since</dt><dd className="m-0 text-muted">{since}</dd></div>}
             {(site || insta) && <div><dt className="font-semibold text-ink">Find them online</dt><dd className="m-0 flex flex-wrap gap-x-3">
               {site && <a className="inline-flex min-h-6 items-center font-semibold text-vb-link underline" href={site} target="_blank" rel="noopener noreferrer">Website</a>}
               {insta && <a className="inline-flex min-h-6 items-center font-semibold text-vb-link underline" href={insta} target="_blank" rel="noopener noreferrer">Instagram</a>}
             </dd></div>}
           </dl>
-          <p className="m-0 mt-6 flex max-w-[40rem] items-start gap-2 text-[13px] leading-relaxed text-muted"><MapPin size={15} aria-hidden="true" className="mt-0.5 shrink-0" /> Location is shown at city level to protect home-based makers. VoxBazaar never shows a seller’s home address.</p>
+          <p className="m-0 mt-6 flex max-w-[40rem] items-start gap-2 text-[13px] leading-relaxed text-muted"><MapPin size={15} aria-hidden="true" className="mt-0.5 shrink-0" /> Location is shown at city level to protect home-based makers. VoxBooths never shows a seller’s home address.</p>
         </div>
         <div id="contact" className="min-w-0 scroll-mt-32"><AskMaker ref={contactRef} shop={shop} /></div>
       </div>
@@ -183,7 +183,7 @@ function ShopView({ shop, products = [], reviews = [] }: { shop: any; products?:
         </li>)}
       </ul>
       <p className="m-0 mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-        <ShieldCheck size={16} aria-hidden="true" className="text-vb-blue" /> Every purchase is covered by the <a className="inline-flex min-h-6 items-center font-semibold text-vb-link underline" href={href('/help/buyer-promise')}>VoxBazaar Buyer Promise</a>.
+        <ShieldCheck size={16} aria-hidden="true" className="text-vb-blue" /> Every purchase is covered by the <a className="inline-flex min-h-6 items-center font-semibold text-vb-link underline" href={href('/help/buyer-promise')}>VoxBooths Buyer Promise</a>.
       </p>
     </section>
 
@@ -192,7 +192,7 @@ function ShopView({ shop, products = [], reviews = [] }: { shop: any; products?:
       <p className={kicker + ' text-[var(--booth-accent)]'}>Verified purchases</p>
       <h2 id="reviews-title" className={sectionTitle}>Reviews{shop.ratingCount ? ` (${shop.ratingCount})` : ''}</h2>
       {shop.ratingCount > 0 && <div className="mt-3 flex items-center gap-2 [&_.vb-stars]:m-0"><Stars value={shop.ratingAvg} size={18} /><span className="text-sm text-muted">Only buyers who received their order can leave a review.</span></div>}
-      <div className="mt-4"><ReviewList reviews={reviews} showProduct empty={`${shop.name} is new on VoxBazaar. Reviews appear after buyers receive their orders.`} /></div>
+      <div className="mt-4"><ReviewList reviews={reviews} showProduct empty={`${shop.name} is new on VoxBooths. Reviews appear after buyers receive their orders.`} /></div>
       <p className="m-0 mt-6 text-sm text-muted"><ReportLink targetType="shop" targetId={shop.id} /></p>
     </section>
   </div>
@@ -211,7 +211,15 @@ export function Makers({ params }: { params: URLSearchParams }) {
 }
 
 /** Shop Local Makers with no shops in the chosen state: sellers can open the first one, buyers can Shop All. */
+/** The Northern Virginia pilot, as promised on the homepage's seller band and the Sell page's Founding Makers section. */
+export const PILOT_STATE = 'VA'
+
 export function NoLocalMakers({ state, compact = false }: { state: string; compact?: boolean }) {
+  // The pilot state never says "No makers in Virginia yet" next to a promised pilot: it explains the pilot and links to the
+  // Founding Makers offer (live-site review, Dec 2).
+  if (state === PILOT_STATE) return <EmptyState compact={compact} icon={Store} title="Our pilot starts in Northern Virginia"
+    body="Founding Makers here get free setup, a Founding Maker badge and featured placement at launch. Make something yourself? Open your shop, or Shop All handmade goods from makers in other states."
+    cta={{ ...EMPTY_CTA.openYourShop, href: '/sell#founding' }} secondary={EMPTY_CTA.shopAll} />
   return <EmptyState compact={compact} icon={Store} title={`No makers in ${STATES[state] || state} yet`}
     body="Make something yourself? Open the first shop here. Or Shop All handmade goods from makers in other states."
     cta={EMPTY_CTA.openYourShop} secondary={EMPTY_CTA.shopAll} />

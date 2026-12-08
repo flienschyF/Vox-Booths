@@ -6,7 +6,7 @@ import { api } from '../api'
 import { useResource } from '../lib/useResource'
 import { Async, EMPTY_CTA, EmptyState, statusLabel } from '../components/ui'
 import { Stars } from '../components/Reviews'
-import { config } from '../config'
+import { boothAddress, useSiteOrigin } from '../lib/origin'
 import { formatCents, formatDate } from '../lib/format'
 import { href } from '../lib/router'
 import { Panel, StatusPill, payoutStatusLabel } from './ui'
@@ -39,7 +39,9 @@ function OverviewView({ d, welcome }: { d: any; welcome: boolean }) {
   const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle')
   const shop = d.shop, stats = d.stats
   const boothPath = '/shop/' + shop.slug
-  const boothUrl = `${config.siteUrl.replace(/^https?:\/\//, '')}${boothPath}`
+  // The address on the origin this page is served from (lib/origin.ts), never the configured fallback domain.
+  const origin = useSiteOrigin()
+  const boothUrl = boothAddress(origin, shop.slug)
   const steps = [
     { done: !!shop.story && !!shop.logo, label: 'Personalize your booth', detail: 'Add your logo, cover photo and story.', url: '/studio/booth' },
     { done: ['verified', 'submitted'].includes(d.verification?.status), label: 'Verify your identity', detail: 'Our team reviews your details.', url: '/studio/verification' },
@@ -49,7 +51,7 @@ function OverviewView({ d, welcome }: { d: any; welcome: boolean }) {
   const doneCount = steps.filter((s) => s.done).length
   const drafts = stats.products - stats.published
   const copy = async () => {
-    try { await navigator.clipboard.writeText(`${config.siteUrl}${boothPath}`); setCopied('done') } catch { setCopied('failed') }
+    try { await navigator.clipboard.writeText(`${window.location.origin}${boothPath}`); setCopied('done') } catch { setCopied('failed') }
     setTimeout(() => setCopied('idle'), 2500)
   }
   const notice = 'flex items-start gap-2.5 rounded-xl px-4 py-3 text-sm leading-relaxed'
@@ -71,7 +73,7 @@ function OverviewView({ d, welcome }: { d: any; welcome: boolean }) {
       </div>
     </div>
 
-    {welcome && <div role="status" className={notice + ' bg-success-wash text-success'}><CheckCircle2 size={18} aria-hidden="true" className="mt-0.5 shrink-0" />Welcome to VoxBazaar! Finish the steps below and your booth will go live after review.</div>}
+    {welcome && <div role="status" className={notice + ' bg-success-wash text-success'}><CheckCircle2 size={18} aria-hidden="true" className="mt-0.5 shrink-0" />Welcome to VoxBooths! Finish the steps below and your booth will go live after review.</div>}
     {shop.status === 'pending' && <div className={notice + ' bg-warn-wash text-warn'}><AlertTriangle size={18} aria-hidden="true" className="mt-0.5 shrink-0" />Your shop is under review. You can set everything up now; buyers will see it once it’s approved.</div>}
     {['rejected', 'suspended'].includes(shop.status) && <div role="alert" className={notice + ' bg-danger-wash text-danger'}><AlertTriangle size={18} aria-hidden="true" className="mt-0.5 shrink-0" /><span>Your shop is {shop.status}.{shop.statusReason ? ` ${shop.statusReason}` : ''}</span></div>}
 

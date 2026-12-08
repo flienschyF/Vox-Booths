@@ -1,6 +1,7 @@
-# VoxBazaar: notes for Claude Code
+# VoxBooths (formerly VoxBazaar): notes for Claude Code
 
 US multi-vendor marketplace for independent makers ("Your Business. Your Booth. Your Marketplace."). Product owner: Voxlumedia.
+**Brand:** the public brand is **VoxBooths** (renamed from VoxBazaar on 2026-12-07). Internal names keep `voxbazaar` on purpose: the database schema `voxbazaar.*`, the `@voxbazaar/*` packages, storage and cookie keys, the `voxbazaar.com` domain and its email addresses, and the staff authenticator issuer (set in migration 0008). Changing those needs a migration or an infrastructure change, not a text edit.
 Requirements: `docs/VoxBazaar Recommendations.pdf` and `docs/VoxBazaar-Project-brief  (1).md` (two spaces before `(1)`).
 Out of scope: Semiramis Bazaar.
 Event Bazaar: approved by Voxlumedia on 2026-11-30, see `docs/proposals/EVENT_BAZAAR.md`.
@@ -52,6 +53,7 @@ Never use "Vendor Studio", "Admin Dashboard", "Create Bazaar Booth" or "Vendor O
 
 ## Web conventions
 
+- UI work follows docs/DESIGN_BRIEF.md.
 - Preserve the existing look. New UI uses Tailwind utilities mapped to the existing tokens (`--vb-blue #1B63E0`, `--vb-text #142033`, Inter body, Fraunces headings).
 - Convert a `.jsx` file to `.tsx` when it is next changed; don't mass-convert.
 - Styles: `app/globals.css` is the only stylesheet entry. Pre-Tailwind CSS sits in the `legacy` layer below Tailwind utilities (no Preflight), so utilities win over old element resets. Tokens: `vb-blue`, `ink`, `muted`, `line`, `outline`, `canvas`; helpers `vb-shell`, `btn-reset`, `scroll-row`, `.vbx-btn`, `.vbx-btn-outline`, `.vbx-chip`.

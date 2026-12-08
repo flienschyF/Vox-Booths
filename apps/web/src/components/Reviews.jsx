@@ -21,7 +21,7 @@ export function StarInput({ value, onChange }) {
 }
 
 export function VerifiedBadge({ compact = false }) {
-  return <span className="vb-verified" title="VoxBazaar verified this seller’s identity and business details"><BadgeCheck size={compact ? 13 : 15} /> {compact ? 'Verified' : 'Verified seller'}</span>
+  return <span className="vb-verified" title="VoxBooths verified this seller’s identity and business details"><BadgeCheck size={compact ? 13 : 15} /> {compact ? 'Verified' : 'Verified seller'}</span>
 }
 
 export function ReviewList({ reviews, showProduct = false, empty = 'No reviews yet.' }) {

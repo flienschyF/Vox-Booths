@@ -131,4 +131,26 @@ describe('buyer marketplace (mock-backed)', { skip: suite.skip }, () => {
       else { assert.match(body, /Sign in to see this order/, query || 'no key'); assert.doesNotMatch(body, /Shenandoah Basket Co\./) }
     }
   })
+
+  test('Shop Local Makers: an empty Virginia talks about the Northern Virginia pilot; other states keep "No makers in … yet"', async () => {
+    // Live-site review (Dec 2): the homepage promised a Northern Virginia pilot while the local section said "No makers in
+    // Virginia yet". The homepage no longer has a local makers block (PR #127); the state picker lives on /local.
+    // Virginia (and Texas) are answered empty here, as on the live site before the first makers join.
+    const { page, errors } = await open()
+    await page.route('**/api/shops?*', (route) => {
+      const state = new URL(route.request().url()).searchParams.get('state')
+      return ['VA', 'TX'].includes(state) ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }) : route.fallback()
+    })
+    await page.goto(suite.url + '/local', { waitUntil: 'networkidle' })
+    const local = page.locator('main section').filter({ hasText: 'Shops in' }).first()
+    await until(async () => /pilot starts|No makers in/.test(await text(local)))
+    assert.match(await text(local), /Our pilot starts in Northern Virginia/)
+    assert.doesNotMatch(await text(local), /No makers in Virginia yet/)
+    assert.equal(await local.getByRole('link', { name: 'Open Your Shop' }).getAttribute('href'), '/sell#founding')
+    await hydrated(page, 'main select')
+    await page.locator('main select').first().selectOption('TX')
+    await until(async () => /No makers in Texas yet/.test(await text(local)))
+    assert.match(await text(local), /No makers in Texas yet/)
+    assert.deepEqual(errors, [])
+  })
 })

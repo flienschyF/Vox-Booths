@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowUpRight, Bookmark, ImageIcon } from 'lucide-react'
+import { ArrowUpRight, Bookmark, ImageIcon, Tag } from 'lucide-react'
+import { shopMetaLine } from '@voxbazaar/shared'
 import { useSaved } from '../state/saved'
 import { formatCents } from '../lib/format'
 import { href } from '../lib/router'
@@ -89,6 +90,22 @@ export function ProductCard({ product: p, showShop = true, eager = false }: { pr
   </article>
 }
 
+/**
+ * The image of a Home "Shop by category" tile. A category without a photo gets a styled tile on the brand tokens
+ * carrying its own name, rather than the generic gray photo placeholder, which reads as a broken image in a row of
+ * five. Products keep the shared placeholder: a missing product photo is a missing photo.
+ */
+export function CategoryTileImage({ name, image }: { name: string; image?: string | null }) {
+  const motion = 'size-full transition-transform duration-(--vb-duration-slow) ease-vb group-hover:scale-[1.03] motion-reduce:transition-none'
+  return <div className="aspect-[4/3] overflow-hidden rounded-xl bg-photo">
+    <Media src={image} alt="" className={motion} fallback={
+      <div className="grid size-full place-content-center justify-items-center gap-1.5 bg-vb-wash px-3 text-center">
+        <Tag size={22} strokeWidth={1.5} aria-hidden="true" className="text-vb-blue" />
+        <span className="text-[13px] font-semibold leading-tight text-[#123E8C]">{name}</span>
+      </div>} />
+  </div>
+}
+
 export function ShopCard({ shop, eager = false }: { shop: any; eager?: boolean }) {
   return <article className="vb-booth-card">
     <a href={href('/shop/' + shop.slug)} aria-label={`Visit ${shop.name}`}><Media src={shop.cover} alt={`${shop.name} storefront`} eager={eager} className="vb-booth-image" /></a>
@@ -97,7 +114,7 @@ export function ShopCard({ shop, eager = false }: { shop: any; eager?: boolean }
       <div className="vb-shop-trust">{shop.verified && <VerifiedBadge compact />}{shop.ratingCount > 0 && <Stars value={shop.ratingAvg} count={shop.ratingCount} size={12} />}</div>
       <h3><a href={href('/shop/' + shop.slug)}>{shop.name}</a></h3>
       <p>{shop.tagline || shop.story}</p>
-      <span className="vb-shop-tag">{shop.category} · {shop.productCount} {shop.productCount === 1 ? 'item' : 'items'}{shop.shipping?.pickup ? ' · Local pickup' : ''}</span>
+      <span className="vb-shop-tag">{shopMetaLine(shop)}</span>
       <a className="vb-card-action" href={href('/shop/' + shop.slug)}><span>Visit booth</span><ArrowUpRight size={17} /></a>
     </div>
   </article>

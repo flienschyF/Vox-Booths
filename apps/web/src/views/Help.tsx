@@ -3,13 +3,13 @@ import { Search } from 'lucide-react'
 import { Breadcrumbs } from '../components/Layout'
 import { href } from '../lib/router'
 
-// Policy summaries. Final wording must be reviewed by VoxBazaar's legal counsel before launch.
+// Policy summaries. Final wording must be reviewed by VoxBooths's legal counsel before launch.
 const PAGES: Record<string, { title: string; body: string[] }> = {
-  'buyer-promise': { title: 'VoxBazaar Buyer Promise', body: [
-    'Every shop on VoxBazaar follows marketplace-wide minimum standards for shipping, returns and refunds, on top of its own shop policies.',
+  'buyer-promise': { title: 'VoxBooths Buyer Promise', body: [
+    'Every shop on VoxBooths follows marketplace-wide minimum standards for shipping, returns and refunds, on top of its own shop policies.',
     'If your order does not arrive, arrives damaged, or is not as described, contact the maker from your order page. If you can’t resolve it together within 3 business days, email support@voxbazaar.com and our team will step in.',
     'Makers must ship within the processing time shown on the listing. If an order will be late, the maker must tell you and offer a new date or a full refund.',
-    'Payments are processed by Stripe. VoxBazaar never sees or stores your card number.',
+    'Payments are processed by Stripe. VoxBooths never sees or stores your card number.',
   ] },
   'shipping-returns': { title: 'Shipping & returns', body: [
     'Each maker ships from their own studio, so an order from several shops arrives in separate packages with separate tracking numbers.',
@@ -17,20 +17,20 @@ const PAGES: Record<string, { title: string; body: string[] }> = {
     'Return windows are set by each shop and shown on every listing. Personalized and made-to-order items are usually final sale unless they arrive damaged or not as described.',
   ] },
   'prohibited-items': { title: 'Prohibited items', body: [
-    'VoxBazaar is a marketplace for handmade, personalized, vintage and independent products. The following are not allowed:',
+    'VoxBooths is a marketplace for handmade, personalized, vintage and independent products. The following are not allowed:',
     '• Counterfeit, trademark-infringing or intellectual-property-infringing items. • Illegal, unsafe or recalled products. • Restricted cosmetics and health products. • Alcohol, tobacco, weapons and other restricted goods. • Food products (not accepted at launch while state cottage-food rules are reviewed).',
     'Listings that break these rules are removed, and repeat violations can lead to shop suspension.',
   ] },
   'seller-policy': { title: 'Seller policy', body: [
-    'Sellers must be US-based at launch and submit their identity and business details in My Shop Dashboard, which the VoxBazaar team reviews. These include the details the INFORM Consumers Act requires of high-volume sellers.',
-    'Payouts are made through Stripe Connect to the seller’s verified bank account. VoxBazaar deducts its platform fee from each successful sale.',
+    'Sellers must be US-based at launch and submit their identity and business details in My Shop Dashboard, which the VoxBooths team reviews. These include the details the INFORM Consumers Act requires of high-volume sellers.',
+    'Payouts are made through Stripe Connect to the seller’s verified bank account. VoxBooths deducts its platform fee from each successful sale.',
     'Home-based sellers: your residential address is never displayed publicly. Buyers see your city and state only.',
     'Sellers must describe items accurately, ship within the stated processing time, and respond to buyer messages within 2 business days.',
   ] },
-  report: { title: 'Report a listing or shop', body: ['Use “Report this item” on any product page or “Report this shop” on a booth page. Reports are reviewed by the VoxBazaar trust and safety team, usually within 2 business days.'] },
-  about: { title: 'About VoxBazaar', body: ['VoxBazaar is an online marketplace where independent makers, home-based businesses and small brands open their own branded storefronts and reach buyers across the United States.', 'VoxBazaar is a Voxlumedia company based in Virginia.'] },
+  report: { title: 'Report a listing or shop', body: ['Use “Report this item” on any product page or “Report this shop” on a booth page. Reports are reviewed by the VoxBooths trust and safety team, usually within 2 business days.'] },
+  about: { title: 'About VoxBooths', body: ['VoxBooths is an online marketplace where independent makers, home-based businesses and small brands open their own branded storefronts and reach buyers across the United States.', 'VoxBooths is a Voxlumedia company based in Virginia.'] },
   privacy: { title: 'Privacy', body: ['We collect only what we need to process orders, protect accounts and comply with the law. Card data is handled by Stripe. We never sell your personal information.'] },
-  terms: { title: 'Terms of use', body: ['By using VoxBazaar you agree to our marketplace rules, Buyer Promise, Seller Policy and Prohibited Items Policy.'] },
+  terms: { title: 'Terms of use', body: ['By using VoxBooths you agree to our marketplace rules, Buyer Promise, Seller Policy and Prohibited Items Policy.'] },
   contact: { title: 'Contact', body: ['Questions about an order? Message the maker from your order page first. For anything else, email support@voxbazaar.com.'] },
 }
 

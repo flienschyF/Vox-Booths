@@ -6,12 +6,14 @@ import { fieldErrors } from '../lib/useResource'
 import { config } from '../config'
 import { href, navigate } from '../lib/router'
 import { safeNextPath } from '../lib/safeNext'
+import { Brand } from '../components/Layout'
 
 function AuthLayout({ title, subtitle, children }) {
   return <main className="vx-auth-page" id="main">
     <div className="vx-auth-shell">
       <aside className="vx-auth-aside">
-        <a href={href('/')} className="vx-auth-brand">VoxBazaar</a>
+        {/* The site logo (same component as the header), on a white plate: its wordmark is dark navy. */}
+        <div className="vx-auth-brand"><Brand /></div>
         <div className="vx-auth-aside-content">
           <span className="vx-eyebrow">YOUR BUSINESS. YOUR BOOTH. YOUR MARKETPLACE.</span>
           <h1>Every maker has a story.</h1>
@@ -20,9 +22,11 @@ function AuthLayout({ title, subtitle, children }) {
         <span className="vx-auth-caption">Made for independent makers across the United States.</span>
       </aside>
       <section className="vx-auth-content">
+        {/* Phones hide the brand panel, so the logo moves above the form there. */}
+        <div className="vx-auth-mobile-brand"><Brand /></div>
         <a href={href('/')} className="vx-back-link">← Back to marketplace</a>
         <div className="vx-auth-form-wrap">
-          <div className="vx-auth-heading"><span className="vx-eyebrow">VOXBAZAAR ACCOUNT</span><h2>{title}</h2><p>{subtitle}</p></div>
+          <div className="vx-auth-heading"><span className="vx-eyebrow">VOXBOOTHS ACCOUNT</span><h2>{title}</h2><p>{subtitle}</p></div>
           {children}
         </div>
       </section>
@@ -60,7 +64,7 @@ export function LoginPage({ params }) {
       {needsMfa && <Field label="Authenticator code" id="login-totp" inputMode="numeric" autoComplete="one-time-code" value={totp} onChange={(e) => setTotp(e.target.value)} required />}
       <button className="vx-button vx-button-primary" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
     </form>
-    <p className="vx-auth-switch">New to VoxBazaar? <a href={href('/register' + (nextPath(params) ? '?next=' + encodeURIComponent(nextPath(params)) : ''))}>Create an account</a></p>
+    <p className="vx-auth-switch">New to VoxBooths? <a href={href('/register' + (nextPath(params) ? '?next=' + encodeURIComponent(nextPath(params)) : ''))}>Create an account</a></p>
     {/* Inline NODE_ENV check so production bundles drop this development-only note entirely. */}
     {process.env.NODE_ENV !== 'production' && config.showDevAccounts && <p className="vx-demo-note">Development: sign in with the synthetic accounts in your local seed credentials file (created by the API seed and kept outside the repository).</p>}
   </AuthLayout>

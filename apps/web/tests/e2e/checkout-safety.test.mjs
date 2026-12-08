@@ -226,7 +226,7 @@ describe('checkout safety UI (offline browser)', { skip: suite.skip }, () => {
     const { page } = await prepare(), review = order(status); review.payment.reconciliationRequired = true
     await page.route(/\/api\/orders\/VB-OFFLINE(?:\?.*)?$/, route => fulfill(route, 200, { data: review }))
     await page.goto(suite.url + '/orders/VB-OFFLINE?placed=1&key=offline-access')
-    await page.getByText('This checkout needs a payment review. Please contact VoxBazaar support before starting another order.', { exact: true }).waitFor()
+    await page.getByText('This checkout needs a payment review. Please contact VoxBooths support before starting another order.', { exact: true }).waitFor()
     assert.equal(await page.getByText('Thank you, your order is in.', { exact: true }).count(), 0)
     assert.equal(await page.getByText('This checkout is no longer active. Check your order before starting another checkout.', { exact: true }).count(), 0)
     assert.equal(await page.getByRole('button', { name: 'Resume payment' }).count(), 0)

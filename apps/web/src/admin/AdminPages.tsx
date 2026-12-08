@@ -143,7 +143,7 @@ export function AdminFinance() {
     <Async resource={res} skeleton="list">{(f) => <>
       <div className="vb-dash-stats">
         <DashStat label="Gross merchandise value" value={formatCents(f.gmvCents)} detail={`${f.orders} ${f.orders === 1 ? 'order' : 'orders'} · items only`} icon={DollarSign} />
-        <DashStat label="Platform fees" value={formatCents(f.feesCents)} detail="VoxBazaar revenue" icon={ClipboardList} />
+        <DashStat label="Platform fees" value={formatCents(f.feesCents)} detail="VoxBooths revenue" icon={ClipboardList} />
         <DashStat label="Payable to sellers" value={formatCents(f.payableCents)} detail={`${formatCents(f.pendingPayoutCents)} pending delivery`} icon={Store} />
         <DashStat label="Refunds" value={formatCents(f.refundsCents)} detail={`Sales tax collected ${formatCents(f.taxCents)}`} icon={Flag} />
       </div>

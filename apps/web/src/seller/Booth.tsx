@@ -3,7 +3,8 @@
 // policies with the edited return policy ({ ...shop, policies: { ...shop.policies, returns } }).
 import { useRef, useState, type FormEvent } from 'react'
 import { ExternalLink, ImagePlus, Lock, MessageCircle, Store, Upload } from 'lucide-react'
-import { US_STATES } from '@voxbazaar/shared'
+import { US_STATES, cityLooksLikeState, CITY_NOT_STATE_MESSAGE } from '@voxbazaar/shared'
+import { boothAddress, useSiteOrigin } from '../lib/origin'
 import { api } from '../api'
 import { useResource, fieldErrors } from '../lib/useResource'
 import { Async, FormAlert } from '../components/ui'
@@ -16,7 +17,7 @@ import { Field, PageHeader, Panel, StatusPill, inputClass } from './ui'
 const STATES = US_STATES as Record<string, string>
 const VISIBILITY: Record<string, { label: string; body: string }> = {
   approved: { label: 'Live', body: 'Buyers can find your booth and published products.' },
-  pending: { label: 'Under review', body: 'Set everything up now. Buyers will see your booth once VoxBazaar approves it.' },
+  pending: { label: 'Under review', body: 'Set everything up now. Buyers will see your booth once VoxBooths approves it.' },
   rejected: { label: 'Not approved', body: 'Your booth isn’t visible to buyers.' },
   suspended: { label: 'Suspended', body: 'Your booth is hidden from buyers.' },
 }
@@ -31,14 +32,30 @@ function BoothForm({ shop }: { shop: any }) {
   const [state, setState] = useState<{ busy: boolean; error: any; saved: boolean }>({ busy: false, error: null, saved: false })
   const [uploading, setUploading] = useState<'' | 'logo' | 'cover'>('')
   const formRef = useRef<HTMLFormElement>(null)
-  const set = (k: string, v: unknown) => { setF((x: any) => ({ ...x, [k]: v })); setState((s) => (s.saved ? { ...s, saved: false } : s)) }
-  const errs = fieldErrors(state.error)
+  // Checks the form can make on its own, so the seller is told before a request goes out. The API applies the
+  // same rules server-side; these only save a round trip.
+  const [localErrs, setLocalErrs] = useState<Record<string, string>>({})
+  const set = (k: string, v: unknown) => {
+    setF((x: any) => ({ ...x, [k]: v }))
+    setLocalErrs(({ [k]: _cleared, ...rest }) => rest)
+    setState((s) => (s.saved ? { ...s, saved: false } : s))
+  }
+  const errs: Record<string, string> = { ...fieldErrors(state.error), ...localErrs }
   const upload = async (file: File, k: 'logo' | 'cover') => {
     setUploading(k); setState((s) => ({ ...s, error: null }))
-    try { const { url } = await api.media.upload(file); set(k, url) } catch (e) { setState((s) => ({ ...s, error: e })) } finally { setUploading('') }
+    try { const { url } = await api.media.upload(file, { maxEdge: k === 'cover' ? 2400 : 800 }); set(k, url) } catch (e) { setState((s) => ({ ...s, error: e })) } finally { setUploading('') }
   }
   const submit = async (e?: FormEvent) => {
-    e?.preventDefault(); setState({ busy: true, error: null, saved: false })
+    e?.preventDefault()
+    const bad: Record<string, string> = {}
+    if (cityLooksLikeState(f.city)) bad.city = CITY_NOT_STATE_MESSAGE
+    setLocalErrs(bad)
+    if (Object.keys(bad).length) {
+      setState({ busy: false, error: { message: 'Please fix the highlighted fields.' }, saved: false })
+      setTimeout(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid=\"true\"]')?.focus(), 30)
+      return
+    }
+    setState({ busy: true, error: null, saved: false })
     try { const s = await api.seller.updateShop({ ...f, policies: { ...shop.policies, returns: f.returns } }); setF({ ...s, returns: s.policies?.returns || '' }); setState({ busy: false, error: null, saved: true }) }
     catch (error) {
       setState({ busy: false, error, saved: false })
@@ -50,6 +67,7 @@ function BoothForm({ shop }: { shop: any }) {
   const color = /^#[0-9a-f]{6}$/i.test(f.brandColor || '') ? f.brandColor : '#1B63E0'
   const accent = readableAccent(color)
   const slugPreview = slugify(f.slug) || 'your-shop'
+  const origin = useSiteOrigin()
   const text = (k: string, label: string, opts: { max?: number; hint?: string; placeholder?: string; type?: string } = {}) =>
     <Field label={label} error={errs[k]} hint={opts.hint ?? (opts.max ? `${(f[k] || '').length}/${opts.max}` : undefined)}>{(a) =>
       <input id={a.id} className={inputClass} type={opts.type || 'text'} maxLength={opts.max} value={f[k] || ''} onChange={(e) => set(k, e.target.value)} placeholder={opts.placeholder} aria-describedby={a.describedBy} aria-invalid={a.invalid || undefined} />}</Field>
@@ -80,9 +98,9 @@ function BoothForm({ shop }: { shop: any }) {
         <Panel title="Identity">
           <div className="grid gap-4">
             {text('name', 'Shop name', { max: 80 })}
-            <Field label="Booth address" error={errs.slug} hint={<>Your booth: <b className="break-all text-ink">voxbazaar.com/shop/{slugPreview}</b>. 3–50 letters, numbers or dashes. Changing it breaks links you’ve already shared.</>}>{(a) =>
+            <Field label="Booth address" error={errs.slug} hint={<>Your booth: <b className="break-all text-ink">{boothAddress(origin, slugPreview)}</b>. 3–50 letters, numbers or dashes. Changing it breaks links you’ve already shared.</>}>{(a) =>
               <div className={'flex h-12 items-center rounded-xl border bg-white focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue ' + (a.invalid ? 'border-danger' : 'border-outline')}>
-                <span aria-hidden="true" className="hidden pl-3.5 text-[15px] text-muted sm:inline">voxbazaar.com/shop/</span>
+                <span aria-hidden="true" className="hidden pl-3.5 text-[15px] text-muted sm:inline">{origin}/shop/</span>
                 <input id={a.id} value={f.slug || ''} onChange={(e) => set('slug', e.target.value)} aria-describedby={a.describedBy} aria-invalid={a.invalid || undefined} autoCapitalize="none" spellCheck={false}
                   className="h-full min-w-0 flex-1 rounded-xl border-0 bg-transparent px-3.5 text-[16px] text-ink outline-none sm:pl-0.5 md:text-[15px]" />
               </div>}</Field>
@@ -127,7 +145,7 @@ function BoothForm({ shop }: { shop: any }) {
         </Panel>
 
         <Panel title="Policies">
-          <Field label="Return policy" hint="Shown on your booth and every product. The VoxBazaar Buyer Promise always applies.">{(a) =>
+          <Field label="Return policy" hint="Shown on your booth and every product. The VoxBooths Buyer Promise always applies.">{(a) =>
             <textarea id={a.id} rows={3} value={f.returns} onChange={(e) => set('returns', e.target.value)} aria-describedby={a.describedBy} className={inputClass.replace('h-12', 'min-h-24') + ' resize-y py-3'} />}</Field>
           <p className="m-0 mt-3 text-xs leading-relaxed text-muted">Shipping rates, processing time and local pickup are set in <a className="font-semibold text-vb-link underline" href={href('/studio/shipping')}>Shipping</a>.</p>
         </Panel>
