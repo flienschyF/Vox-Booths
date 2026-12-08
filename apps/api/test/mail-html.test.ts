@@ -12,7 +12,7 @@ const LINK = '<a href="https://evil.example">x</a>'
 const SCRIPT = '<script>alert(1)</script>'
 const EVIL = `${LINK}${SCRIPT}`
 const ESCAPED = '&lt;a href=&quot;https://evil.example&quot;&gt;x&lt;/a&gt;&lt;script&gt;alert(1)&lt;/script&gt;'
-const layout = (title: string, body: string) => mailLayout(title, body as SafeHtml)
+const layout = (title: string, body: string) => mailLayout(title, body as SafeHtml, W)
 const W = env.webUrl
 
 function expectEscaped(htmlOut: string, times = 1) {
@@ -36,6 +36,10 @@ describe('mail-html helpers', () => {
   })
   test('mailLayout escapes the title', () => {
     expect(mailLayout(SCRIPT, html`<p>ok</p>`)).toContain('<h2 style="font-family:Georgia,serif">&lt;script&gt;alert(1)&lt;/script&gt;</h2><p>ok</p>')
+  })
+  test('mailLayout shows the VoxBooths logo from the website when given its origin, and nothing extra without it', () => {
+    expect(mailLayout('Hi', html`<p>ok</p>`, 'https://voxbooths.example/')).toContain('<img src="https://voxbooths.example/images/voxbooths-logo-email.png" alt="VoxBooths by Voxlumedia"')
+    expect(mailLayout('Hi', html`<p>ok</p>`)).not.toContain('<img')
   })
   test('subjects lose CR/LF and other control characters and are cut to 200 characters', () => {
     expect(mailSubject('Order 1 confirmed\r\nBcc: victim@example.test')).toBe('Order 1 confirmed Bcc: victim@example.test')

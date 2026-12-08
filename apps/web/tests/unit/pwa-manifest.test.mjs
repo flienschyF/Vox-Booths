@@ -34,11 +34,12 @@ describe('web app manifest (installable, no service worker)', () => {
     const { signature, width, height } = png('app/apple-icon.png')
     assert.equal(signature, PNG_SIGNATURE); assert.equal(width, 180); assert.equal(height, 180)
   })
-  test('the icons are generated from the existing brand mark (app/icon.svg), with no external service', () => {
+  test('the icons are generated from the logo master (public/images/voxbooths-logo.png), with no external service', () => {
     const script = readFileSync(join(WEB, 'scripts/generate-pwa-icons.mjs'), 'utf8')
-    assert.match(script, /app', 'icon\.svg'/)
-    // The only URL is the SVG XML namespace (an identifier, not a request); nothing is fetched.
-    assert.deepEqual([...new Set(script.match(/https?:\/\/[^\s'"`]+/g))], ['http://www.w3.org/2000/svg'])
+    assert.match(script, /'images', 'voxbooths-logo\.png'/)
+    assert.ok(existsSync(join(WEB, 'public/images/voxbooths-logo.png')))
+    // No URL at all: nothing is fetched.
+    assert.deepEqual(script.match(/https?:\/\/[^\s'"`]+/g), null)
     assert.doesNotMatch(script, /\bfetch\(/)
   })
   test('there is no service worker', () => {

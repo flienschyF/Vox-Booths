@@ -24,8 +24,11 @@ const workspaceLink = (user: SessionUser | null) =>
 
 const isCurrent = (pathname: string, path: string) => (path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(path + '/'))
 
-export function Brand() {
-  return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><img src="/images/voxbooths-logo.svg" alt="VoxBooths by Voxlumedia" width={1296} height={265} fetchPriority="high" className="block h-auto w-[148px] min-[375px]:w-[176px] md:w-[224px]" /></a>
+// The VoxBooths by Voxlumedia logo (generated from public/images/voxbooths-logo.png by scripts/generate-pwa-icons.mjs).
+// Its wordmark is dark navy, so on a dark background pass onDark: only the "V" mark is shown until a white version exists.
+export function Brand({ onDark = false }: { onDark?: boolean } = {}) {
+  if (onDark) return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><picture><source srcSet="/images/voxbooths-mark.webp" type="image/webp" /><img src="/images/voxbooths-mark.png" alt="VoxBooths by Voxlumedia" width={256} height={256} className="block h-11 w-11" /></picture></a>
+  return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><picture><source srcSet="/images/voxbooths-logo-header.webp" type="image/webp" /><img src="/images/voxbooths-logo-header.png" alt="VoxBooths by Voxlumedia" width={480} height={120} fetchPriority="high" className="block h-auto w-[148px] min-[375px]:w-[176px] md:w-[224px]" /></picture></a>
 }
 
 function CountBadge({ value }: { value: number }) {

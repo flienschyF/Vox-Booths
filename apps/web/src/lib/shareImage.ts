@@ -14,6 +14,6 @@ const usable = (u: unknown): u is string => typeof u === 'string' && u.trim() !=
 type ShareImage = { url: string; alt: string; width?: number; height?: number }
 export function shareImageMetadata(candidates: Array<string | null | undefined>, alt: string): { openGraph: { images: ShareImage[] }; twitter: { card: 'summary_large_image'; images: ShareImage[] } } {
   const url = candidates.find(usable)
-  const image: ShareImage = url ? { url: absoluteUrl(url), alt } : { url: '/opengraph-image.png', width: 1200, height: 630, alt: 'VoxBazaar by Voxlumedia — Your Business. Your Booth. Your Marketplace.' }
+  const image: ShareImage = url ? { url: absoluteUrl(url), alt } : { url: '/opengraph-image.png', width: 1200, height: 630, alt: 'VoxBooths by Voxlumedia — Your Business. Your Booth. Your Marketplace.' }
   return { openGraph: { images: [image] }, twitter: { card: 'summary_large_image', images: [image] } }
 }

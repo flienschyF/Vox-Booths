@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
 
 // Installable web app manifest, served at /manifest.webmanifest and linked from every page by Next.js. Icons are made
-// from the brand mark (app/icon.svg) by scripts/generate-pwa-icons.mjs. There is no service worker: no offline mode.
+// from the logo master (public/images/voxbooths-logo.png) by scripts/generate-pwa-icons.mjs. There is no service worker: no offline mode.
 export const THEME_COLOR = '#1B63E0' // --vb-blue
 
 export default function manifest(): MetadataRoute.Manifest {

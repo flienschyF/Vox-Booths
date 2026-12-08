@@ -55,7 +55,7 @@ function Sidebar({ name, groups, isActive, onNavigate, onClose }: { name: string
   return <div className="flex h-full flex-col">
     <div className="flex items-center justify-between gap-2 px-5 pb-4 pt-5">
       <a href={href('/')} aria-label="VoxBooths marketplace home" className="flex items-center gap-2.5 no-underline">
-        <img src="/images/voxbooths-mark.svg" alt="" width={300} height={265} className="block h-auto w-10 shrink-0" />
+        <picture className="shrink-0"><source srcSet="/images/voxbooths-mark.webp" type="image/webp" /><img src="/images/voxbooths-mark.png" alt="" width={256} height={256} className="block h-10 w-10" /></picture>
         <span><b className="block font-display text-[19px] leading-none tracking-[-.04em] text-[#102448]">VoxBooths</b><small className="mt-1 block text-[11px] font-semibold uppercase tracking-[.1em] text-muted">{name}</small></span>
       </a>
       {onClose && <button type="button" onClick={onClose} aria-label="Close navigation" className="btn-reset grid size-11 place-items-center rounded-lg hover:bg-[#F0F4FA]"><X size={21} /></button>}
