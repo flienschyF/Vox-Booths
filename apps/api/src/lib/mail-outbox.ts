@@ -46,8 +46,8 @@ export function renderMail(mail: Pick<ClaimedMail, 'template' | 'payload'>, webU
   if (typeof token !== 'string' || !TOKEN.test(token)) return null
   const link = `${webUrl}/reset-password?token=${encodeURIComponent(token)}`
   return {
-    subject: mailSubject('Reset your VoxBazaar password'),
-    html: mailLayout('Reset your password', html`<p><a href="${link}">Choose a new password</a>. This link expires in 1 hour. If you didn’t ask for this, ignore this email.</p>`),
+    subject: mailSubject('Reset your VoxBooths password'),
+    html: mailLayout('Reset your password', html`<p><a href="${link}">Choose a new password</a>. This link expires in 1 hour. If you didn’t ask for this, ignore this email.</p>`, webUrl),
   }
 }
 const safeJson = (text: string) => { try { return JSON.parse(text) } catch { return null } }

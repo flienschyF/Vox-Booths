@@ -134,7 +134,7 @@ describe('claims', () => {
     const outbox = new FakeOutbox(); const id = outbox.add(); const t = outbox.row(id).payload.token
     const { sent } = await run(outbox, [200])
     expect(sent[0]!.headers['Idempotency-Key']).toBe(`vb-mail-outbox-${id}`)
-    expect(sent[0]!.body).toMatchObject({ to: EMAIL, from: ENV.MAIL_FROM, subject: 'Reset your VoxBazaar password' })
+    expect(sent[0]!.body).toMatchObject({ to: EMAIL, from: ENV.MAIL_FROM, subject: 'Reset your VoxBooths password' })
     expect(sent[0]!.body.html).toContain(`https://staging.example.test/reset-password?token=${t}`)
     expect(outbox.row(id).payload).toEqual({})
   })

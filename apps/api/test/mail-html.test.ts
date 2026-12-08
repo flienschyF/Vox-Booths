@@ -12,7 +12,7 @@ const LINK = '<a href="https://evil.example">x</a>'
 const SCRIPT = '<script>alert(1)</script>'
 const EVIL = `${LINK}${SCRIPT}`
 const ESCAPED = '&lt;a href=&quot;https://evil.example&quot;&gt;x&lt;/a&gt;&lt;script&gt;alert(1)&lt;/script&gt;'
-const layout = (title: string, body: string) => mailLayout(title, body as SafeHtml)
+const layout = (title: string, body: string) => mailLayout(title, body as SafeHtml, W)
 const W = env.webUrl
 
 function expectEscaped(htmlOut: string, times = 1) {
@@ -36,6 +36,10 @@ describe('mail-html helpers', () => {
   })
   test('mailLayout escapes the title', () => {
     expect(mailLayout(SCRIPT, html`<p>ok</p>`)).toContain('<h2 style="font-family:Georgia,serif">&lt;script&gt;alert(1)&lt;/script&gt;</h2><p>ok</p>')
+  })
+  test('mailLayout shows the VoxBooths logo from the website when given its origin, and nothing extra without it', () => {
+    expect(mailLayout('Hi', html`<p>ok</p>`, 'https://voxbooths.example/')).toContain('<img src="https://voxbooths.example/images/voxbooths-logo-email.png" alt="VoxBooths by Voxlumedia"')
+    expect(mailLayout('Hi', html`<p>ok</p>`)).not.toContain('<img')
   })
   test('subjects lose CR/LF and other control characters and are cut to 200 characters', () => {
     expect(mailSubject('Order 1 confirmed\r\nBcc: victim@example.test')).toBe('Order 1 confirmed Bcc: victim@example.test')
@@ -70,12 +74,12 @@ describe('sendMail cleans the subject it sends', () => {
 describe('every transactional email', () => {
   test('shop status (admin)', () => {
     const shop = { name: 'Clay & Co', slug: 'clay-co' }
-    expect(mail.shopStatus(shop, 'approved', '')).toEqual(['VoxBazaar: Clay & Co approved', layout('Shop approved', `<p>Your booth is live at ${W}/shop/clay-co.</p>`)])
+    expect(mail.shopStatus(shop, 'approved', '')).toEqual(['VoxBooths: Clay & Co approved', layout('Shop approved', `<p>Your booth is live at ${W}/shop/clay-co.</p>`)])
     expect(mail.shopStatus(shop, 'pending', '')[1]).toBe(layout('Shop pending', '<p>Your shop is back under review.</p>'))
     expectEscaped(mail.shopStatus(shop, 'rejected', EVIL)[1])
     expectEscaped(mail.shopStatus(shop, 'suspended', EVIL)[1])
     expect(mail.shopStatus({ name: 'x', slug: 'a b"<c>' }, 'approved', '')[1]).toContain(`${W}/shop/a%20b%22%3Cc%3E.`)
-    expect(mail.shopStatus({ name: EVIL, slug: 's' }, 'approved', '')[0]).toBe(`VoxBazaar: ${EVIL} approved`)
+    expect(mail.shopStatus({ name: EVIL, slug: 's' }, 'approved', '')[0]).toBe(`VoxBooths: ${EVIL} approved`)
   })
   test('listing removed (admin)', () => {
     expect(mail.listingRemoved('Mug', 'Not handmade')).toEqual(['Listing removed: Mug', layout('A listing was removed', '<p>“Mug” was removed: Not handmade. Reply to this email to appeal.</p>')])
@@ -86,19 +90,19 @@ describe('every transactional email', () => {
   })
   test('staff welcome (admin)', () => {
     const body = (existing: boolean) => `<p>You now have Support access to Marketplace Admin.</p>`
-      + `<p>Before you can use it, you must set up a second factor (an authenticator app). Your Super Admin will give you a one-time enrollment token in person or through another private channel. VoxBazaar never sends it by email.</p>`
+      + `<p>Before you can use it, you must set up a second factor (an authenticator app). Your Super Admin will give you a one-time enrollment token in person or through another private channel. VoxBooths never sends it by email.</p>`
       + `<p>Then sign in at <a href="${W}/login">${W}/login</a>${existing ? '' : ' with the temporary password you were given'} and enter your authenticator code.</p>`
-    expect(mail.staffWelcome('support', false)).toEqual(['You were added to VoxBazaar Marketplace Admin', layout('Welcome to the team', body(false))])
+    expect(mail.staffWelcome('support', false)).toEqual(['You were added to VoxBooths Marketplace Admin', layout('Welcome to the team', body(false))])
     expect(mail.staffWelcome('support', true)[1]).toBe(layout('Welcome to the team', body(true)))
     expect(mail.staffWelcome(EVIL, false)[1]).not.toContain('<script')
   })
   test('welcome (register)', () => {
-    expect(mail.welcome('Avery Buyer')).toEqual(['Welcome to VoxBazaar', layout('Welcome to VoxBazaar', '<p>Hi Avery Buyer, your account is ready.</p>')])
+    expect(mail.welcome('Avery Buyer')).toEqual(['Welcome to VoxBooths', layout('Welcome to VoxBooths', '<p>Hi Avery Buyer, your account is ready.</p>')])
     expectEscaped(mail.welcome(EVIL)[1])
   })
   test('authenticator set up (staff MFA)', () => {
     const at = new Date('2026-11-19T10:00:00Z')
-    expect(mail.mfaEnrolled(at)).toEqual(['A new authenticator was set up on your VoxBazaar staff account', layout('New authenticator',
+    expect(mail.mfaEnrolled(at)).toEqual(['A new authenticator was set up on your VoxBooths staff account', layout('New authenticator',
       `<p>A new authenticator was set up at ${at.toUTCString()}.</p><p>If this wasn't you, contact your Super Admin right away.</p>`)])
   })
   test('order confirmed (buyer)', () => {
@@ -127,7 +131,7 @@ describe('every transactional email', () => {
     expectEscaped(out, 2) // shop name in the title and the message body
   })
   test('seller welcome (Open Your Shop)', () => {
-    expect(mail.sellerWelcome('Clay Co')).toEqual(['Your VoxBazaar shop is being set up', layout('Welcome, maker!',
+    expect(mail.sellerWelcome('Clay Co')).toEqual(['Your VoxBooths shop is being set up', layout('Welcome, maker!',
       `<p>Clay Co is under review. Meanwhile, verify your identity, connect payouts and add products in <a href="${W}/studio">My Shop Dashboard</a>.</p>`)])
     expectEscaped(mail.sellerWelcome(EVIL)[1])
   })
