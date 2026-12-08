@@ -51,7 +51,12 @@ Rule: `live` (#F26B1D) is decorative only; any orange text uses `live-ink`.
 ## Homepage section order (Voxlumedia plan)
 
 1. Top bar: "Every booth is open 24/7 · Makers go live during their own store hours"
-2. Header: logo, Shop All, Bazaar Days, Meet the Makers, Shop Local, search, Saved, Bag, Sign in, Open Your Shop
+2. Header (all buyer pages): logo, Shop All, Bazaar Days, Meet the Makers, Shop Local Makers, search, Saved, Bag, Sign in
+   (account menu when signed in), Open Your Shop (My Shop / Marketplace Admin for sellers and staff). From 1280px the
+   main nav is in the top row; below 1280px it leads the second row. The category links always sit in that second row.
+   The full search field shows at 768–1279px and from 1440px; at 1280–1439px and on phones a search button opens it.
+   Phone: menu button, logo, search, Bag; everything else is in the slide-out menu (left, focus trap, Esc closes).
+   "Bazaar Days" points to `/#bazaar-days` until a `/bazaar-days` page exists (`BAZAAR_DAYS_PATH` in `Layout.tsx`).
 3. Hero = Next Bazaar Day: eyebrow date, event name, short text, countdown (days, hours, booths),
    "10 am – 4 pm ET", buttons Remind me / Add to calendar / See the booth map; right side maker photo
    with a small "<Maker> is live · Walk in" card. The maker photo is ONE full-bleed background for the
@@ -76,7 +81,8 @@ Rule: `live` (#F26B1D) is decorative only; any orange text uses `live-ink`.
 12. Newsletter "Never miss a Bazaar Day": a bordered, very light cream card below the sell band (at least 32px
     apart, 64px before the footer), with faint leaf line-art in the bottom-left and top-right corners (decorative,
     aria-hidden, never lowering text contrast below AA)
-13. Dark footer: Shop / Sell / Help / Account columns, payment chips, "United States · USD", ©
+13. Dark footer (navy, all buyer pages): V mark + "VoxBooths" + one line; Shop / Sell / Help / Account columns; payment
+    chips (Visa, Mastercard, Amex, Apple Pay, Google Pay); "United States · USD"; © with About, Terms, Privacy. Phone: 2-column grid.
 
 ## Phone (< 640px)
 
@@ -84,7 +90,9 @@ Rule: `live` (#F26B1D) is decorative only; any orange text uses `live-ink`.
 - Horizontal scroll rows for trust chips, Open now, categories, makers and new makers.
 - 2-column product grid.
 - Bazaar Days as a 4-row list.
-- Sticky bottom nav: Home, Shop, Live, Saved, Account.
+- Sticky bottom nav below 640px on buyer pages (not on product pages, which have a buy bar, and never in /studio or /admin):
+  Home, Shop, Live, Saved, Account. Live points to `/#open-now` until a Live page exists (`LIVE_PATH`). Active tab: navy,
+  bold, with a bar on top. The footer leaves room for it.
 
 ## Components
 

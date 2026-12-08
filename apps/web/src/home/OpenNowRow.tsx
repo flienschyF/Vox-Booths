@@ -7,7 +7,7 @@ import { focusRing, HomeHeading, ScrollRow } from './ui'
 /** Up to 3 live booths plus the "Booth closed?" card. Booths whose shop is unknown are skipped. */
 export function OpenNowRow({ booths, shops }: { booths: LiveBooth[]; shops: Map<string, HomeShop> }) {
   const live = booths.map((b) => ({ b, s: shops.get(b.shopSlug) })).filter((x): x is { b: LiveBooth; s: HomeShop } => !!x.s).slice(0, 3)
-  return <section aria-label="Open now" className="mx-auto max-w-[1240px] pb-2 pt-[26px] md:px-6 md:pb-4 md:pt-14">
+  return <section id="open-now" aria-label="Open now" className="scroll-mt-32 mx-auto max-w-[1240px] pb-2 pt-[26px] md:px-6 md:pb-4 md:pt-14">
     <div className="px-4 md:px-0">
       <HomeHeading dot title="Open now" body={<span className="hidden md:inline">Makers at their counter right now. Walk in, watch, and ask a question.</span>} link="/makers" linkText="All open booths" />
     </div>
