@@ -142,26 +142,7 @@ on Categories, Listings and Sellers & verification). Files go through `POST /api
 | PUT | `/api/admin/products/:id/images` | `products:moderate`. `{ images: string[1..8], updatedAt }`; 409 `CONFLICT` if the seller changed the listing since. |
 | PUT | `/api/admin/shops/:id/images` | `sellers:review`. `{ logo?, cover? }`; `''` clears one. |
 | PATCH | `/api/admin/categories/:slug` | `image` is now validated: an own upload, `''`, or the current value. |
-| GET | `/api/home` | Adds `images: { [slotKey]: SiteImage }` (replaced slots only). `/api/home` and `/api/categories` send `Cache-Control: no-cache`. |
-
-### Homepage hero carousel (additive)
-
-Marketplace Admin › Content management › Hero carousel. Stored in the existing `settings` table (key `heroCarousel`:
-`{ version, draft, published, draftSavedAt, publishedAt }`), so no migration. A slide (`HeroSlide`, formerly `HeroImage`,
-`packages/shared/src/hero-carousel.ts`) is
-`{ url, width, height, alt, variants: [{ url, width }], hidden?, focal?: { x, y }, headline?, description?, cta?: { label, url } }`.
-The text is stored next to the photo, never drawn into it. A hidden slide stays in the list but the homepage doesn't show
-it. `focal` is the point of the photo (percent from the left and top, whole numbers 0 to 100) that stays in view when
-the frame crops it; absent means the centre. Slides saved before slides had text are still valid (photo only).
-
-| Method | Path | Notes |
-| --- | --- | --- |
-| GET | `/api/admin/hero-carousel` | `hero:manage`. `{ version, draft, published, draftSavedAt, publishedAt, unpublishedChanges, limits }`. Before anything is saved: the three built-in slides (photo, headline, description and button), version 0. |
-| PUT | `/api/admin/hero-carousel/draft` | `hero:manage`. `{ images: HeroSlide[1..6], version }`. Own uploads (or images the carousel already has), 1200 to 2400 px wide, alt text required (≤ 200), at least one slide not hidden. Optional `headline` (≤ 80), `description` (≤ 200), `focal` and `cta`: a button needs both `label` (≤ 32) and `url` (≤ 300), and the URL must be a path on this site (`/makers`, not `//host`) or an `https://` address without credentials. Text is trimmed and empty fields are dropped. 422 with `details[].field` such as `images.1.cta.url`; 409 if `version` is not the current one. |
-| POST | `/api/admin/hero-carousel/publish` | `hero:manage`. `{ version }`: the saved draft becomes the published list. 409 as above. |
-| GET | `/api/home` | Adds `heroCarousel: HeroSlide[]` (the published slides that aren't hidden; the built-in slides until the first publish). |
-
-Every save and publish is written to the audit log.
+| GET | `/api/home` | Adds `images: { [slotKey]: SiteImage }` (replaced slots only; slots: `site.logo`, `home.hero`, `home.sellerInvite`). `/api/home` and `/api/categories` send `Cache-Control: no-cache`. |
 
 Uploaded files are never deleted or overwritten: each upload has its own name and is served `immutable`, so a replaced
 image can never be shown from a stale browser or CDN cache, and old references (orders, cached pages) keep working.
