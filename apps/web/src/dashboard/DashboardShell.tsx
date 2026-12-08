@@ -36,6 +36,7 @@ export const adminNavigation: NavItem[] = [
   { label: 'Reports & reviews', url: '/admin/reports', icon: Flag, perm: 'reports:manage' },
   { label: 'Users & staff', url: '/admin/users', icon: Users, perm: 'users:manage' },
   { label: 'Categories', url: '/admin/categories', icon: Tags, perm: 'categories:manage' },
+  { label: 'Bazaar Days', url: '/admin/bazaar-days', icon: CalendarDays, perm: 'settings:manage' },
   { label: 'Finance', url: '/admin/finance', icon: DollarSign, perm: 'finance:read' },
   { label: 'Settings', url: '/admin/settings', icon: SlidersHorizontal, perm: 'settings:manage' },
   { label: 'Audit log', url: '/admin/audit', icon: ScrollText, perm: 'audit:read' },
@@ -43,7 +44,7 @@ export const adminNavigation: NavItem[] = [
 
 // Admin sidebar groups; each item still needs its own permission, and empty groups are hidden.
 const ADMIN_GROUPS: [string, string[]][] = [
-  ['Marketplace', ['/admin']],
+  ['Marketplace', ['/admin', '/admin/bazaar-days']],
   ['Sellers & catalog', ['/admin/sellers', '/admin/products', '/admin/reports', '/admin/categories']],
   ['Orders & money', ['/admin/orders', '/admin/finance']],
   ['Administration', ['/admin/users', '/admin/settings', '/admin/audit']],

@@ -102,6 +102,14 @@ export const httpApi = {
     finance: (query) => http.get('/api/admin/finance', { query }),
     settings: () => http.get('/api/admin/settings'),
     saveSettings: (body) => http.put('/api/admin/settings', body),
+    // Bazaar Days (PLANNED in PR #118; tests/contract/bazaar-days.planned.json). Only src/lib/bazaarDays.ts calls these.
+    bazaarDays: (query) => http.get('/api/admin/bazaar-days', { query }),
+    bazaarDay: (id) => http.get('/api/admin/bazaar-days/' + encodeURIComponent(id)),
+    createBazaarDay: (body) => http.post('/api/admin/bazaar-days', body),
+    updateBazaarDay: (id, body) => http.put('/api/admin/bazaar-days/' + encodeURIComponent(id), body),
+    setBazaarDayStatus: (id, body) => http.patch('/api/admin/bazaar-days/' + encodeURIComponent(id), body),
+    bazaarDayBooths: (id) => http.get(`/api/admin/bazaar-days/${encodeURIComponent(id)}/booths`),
+    removeBazaarDayBooth: (id, boothId, body) => http.patch(`/api/admin/bazaar-days/${encodeURIComponent(id)}/booths/${encodeURIComponent(boothId)}`, body),
   },
   reports: {
     create: (body) => http.post('/api/reports', body),

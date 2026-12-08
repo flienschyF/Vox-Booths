@@ -1,13 +1,15 @@
 // The ONE place My Shop Dashboard gets Bazaar Day data from. Pages import from here, never from the API or the mock.
 //
-// Until PR #118 (Bazaar Day API) merges, SOURCE is the in-memory mock. To switch to the real API, change the one
-// line marked SWITCH below to `const SOURCE: Source = apiSource`; the shapes and functions stay the same.
+// Until PR #118 (Bazaar Day API) merges, the seller and Marketplace Admin functions use the mock. To switch to the
+// real API, set USE_API (the line marked SWITCH below) to true; the shapes and functions stay the same.
 import { api } from '../api'
-import { mockBazaarDays } from './mocks/bazaarDays'
+import { mockAdminBazaarDays, mockBazaarDays } from './mocks/bazaarDays'
 import type { BazaarDay, MyBooth } from './bazaarDayRules'
 import { addMonths, monthKey } from './bazaarDayRules'
 
 export * from './bazaarDayRules'
+export * from './bazaarDayAdminRules'
+import type { AdminBazaarDay, AdminBooth, BazaarDayInput } from './bazaarDayAdminRules'
 
 interface Source {
   month(key: string): Promise<BazaarDay[]>
@@ -27,10 +29,51 @@ const apiSource: Source = {
   withdraw: (id) => api.bazaarDays.withdraw(id),
   myBooths: () => api.bazaarDays.myBooths(),
 }
-void apiSource
 
-// SWITCH: replace mockBazaarDays with apiSource once #118 is merged and deployed.
-const SOURCE: Source = mockBazaarDays
+interface AdminSource {
+  list(query: { month: string; status?: string | null }): Promise<AdminBazaarDay[]>
+  get(id: string): Promise<AdminBazaarDay>
+  create(input: BazaarDayInput): Promise<AdminBazaarDay>
+  update(id: string, input: BazaarDayInput): Promise<AdminBazaarDay>
+  publish(id: string): Promise<AdminBazaarDay>
+  cancel(id: string, reason: string): Promise<AdminBazaarDay>
+  booths(id: string): Promise<AdminBooth[]>
+  removeBooth(id: string, boothId: string, reason: string): Promise<AdminBooth>
+}
+
+/** The planned Marketplace Admin endpoints (api.admin.* in src/api/http.js). */
+const adminApiSource: AdminSource = {
+  list: (query) => api.admin.bazaarDays(query),
+  get: (id) => api.admin.bazaarDay(id),
+  create: (input) => api.admin.createBazaarDay(input),
+  update: (id, input) => api.admin.updateBazaarDay(id, input),
+  publish: (id) => api.admin.setBazaarDayStatus(id, { status: 'published' }),
+  cancel: (id, reason) => api.admin.setBazaarDayStatus(id, { status: 'cancelled', reason }),
+  booths: (id) => api.admin.bazaarDayBooths(id),
+  removeBooth: (id, boothId, reason) => api.admin.removeBazaarDayBooth(id, boothId, { status: 'withdrawn', reason }),
+}
+
+// SWITCH: once #118 is merged and deployed, set USE_API to true. That is the only change needed.
+const USE_API = false
+const SOURCE: Source = USE_API ? apiSource : mockBazaarDays
+const ADMIN: AdminSource = USE_API ? adminApiSource : mockAdminBazaarDays
+
+/** GET /api/admin/bazaar-days?month=YYYY-MM[&status=] */
+export const adminListBazaarDays = (query: { month: string; status?: string | null }) => ADMIN.list(query)
+/** GET /api/admin/bazaar-days/:id */
+export const adminGetBazaarDay = (id: string) => ADMIN.get(id)
+/** POST /api/admin/bazaar-days (created as a draft) */
+export const adminCreateBazaarDay = (input: BazaarDayInput) => ADMIN.create(input)
+/** PUT /api/admin/bazaar-days/:id */
+export const adminUpdateBazaarDay = (id: string, input: BazaarDayInput) => ADMIN.update(id, input)
+/** PATCH /api/admin/bazaar-days/:id { status: 'published' } */
+export const adminPublishBazaarDay = (id: string) => ADMIN.publish(id)
+/** PATCH /api/admin/bazaar-days/:id { status: 'cancelled', reason } */
+export const adminCancelBazaarDay = (id: string, reason: string) => ADMIN.cancel(id, reason)
+/** GET /api/admin/bazaar-days/:id/booths */
+export const adminListBooths = (id: string) => ADMIN.booths(id)
+/** PATCH /api/admin/bazaar-days/:id/booths/:boothId { status: 'withdrawn', reason } */
+export const adminRemoveBooth = (id: string, boothId: string, reason: string) => ADMIN.removeBooth(id, boothId, reason)
 
 /** GET /api/bazaar-days?month=YYYY-MM (America/New_York month). */
 export const getBazaarDays = (month: string) => SOURCE.month(month)
