@@ -1,0 +1,151 @@
+# Output of docs/database/audit/tools/verify-bazaar-day.sh on a disposable PostgreSQL 16.15 cluster (Ubuntu 24.04 package).
+# NOT PostgreSQL 17.11: that server could not be installed in this sandbox. Re-run the script on 17.11 before this PR leaves draft.
+commit: working tree on top of 604f6f8 (see the PR for the commit)
+== step 1: build 0001-0014, fingerprint (state before Bazaar Day)
+applied 0014 0014_audit_log_email_privacy.sql
+fingerprint at 0014: 9ef7b3f09581318a25862ab791ff457e (274 catalog entries)
+== step 2: FORWARD, apply 0015-0016
+applied 0015 0015_bazaar_events.sql
+applied 0016 0016_event_booths_and_claims.sql
+fingerprint at 0016: c5c966d96e69e8d25f383d4c65a540f8 (321 catalog entries)
+== step 3: integration checks, first pass
+server_version_num 160015 :: PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+PASS organizer and tenant-application tables and functions do not exist; the four Bazaar Day tables do
+PASS insert without an actor is refused
+PASS a seller cannot create a Bazaar Day (guard trigger, before the policy)
+PASS a member posing as staff cannot create one
+PASS staff cannot set created_by or status on insert (column privileges)
+PASS staff cannot insert status directly
+PASS unknown time zone is refused
+PASS capacity must be above zero
+PASS ends_at must be after starts_at
+PASS claim_closes_at must not be after starts_at
+PASS staff creates a draft Bazaar Day
+PASS duplicate slug is refused
+PASS created_by is the acting staff member and status is draft
+PASS a draft is visible to staff only (RLS)
+PASS claiming a draft is refused
+PASS draft -> completed is refused (not a status)
+PASS staff publishes
+PASS a seller cannot change a published Bazaar Day (policy hides the row from UPDATE)
+PASS slug is locked after publish
+PASS published -> draft is refused
+PASS vb_app cannot change created_by
+PASS vb_app cannot delete a Bazaar Day
+PASS vb_app cannot write event history
+PASS claim without an actor is refused
+PASS claim as staff actor type is refused
+PASS a seller cannot claim for another seller's shop
+PASS a pending shop cannot claim
+PASS a disabled member cannot claim
+PASS unknown Bazaar Day is refused
+PASS claiming after claim_closes_at is refused
+PASS vb_app cannot insert a booth directly
+PASS vb_app cannot update a booth directly
+PASS approved seller claims a booth
+PASS claiming twice is refused
+PASS another seller cannot withdraw it
+PASS seller withdraws
+PASS withdrawing twice is refused
+PASS claiming again after withdraw reuses the same row
+PASS one row per (event, shop), status claimed, claimed_at renewed
+PASS booth history: claimed, withdrawn, claimed, each by the seller
+PASS event history: draft, published by staff
+PASS two more sellers claim: capacity 3 reached
+PASS the fourth claim is refused (quota)
+PASS claimed booths = capacity = 3
+PASS capacity cannot drop below the claimed booths
+PASS a withdrawal frees a place for another seller
+PASS capacity can be raised, and a new seller then claims
+PASS RLS: everyone sees claimed booths; a seller also sees their own withdrawn row; nobody sees another seller's withdrawn row
+PASS booth history is visible to staff only (RLS)
+PASS withdrawing after the Bazaar Day started is refused
+PASS staff cancels a Bazaar Day
+PASS claiming a cancelled Bazaar Day is refused
+PASS withdrawing from a cancelled Bazaar Day is refused
+PASS a cancelled Bazaar Day is terminal
+PASS concurrent claim for the last place: second session is blocked on the event row lock while the first is uncommitted
+PASS ...then the second claim is refused with VBX_CAPACITY_REACHED
+PASS ...and exactly one booth is claimed
+PASS stress: 9 simultaneous claims x5 rounds, capacity 3: always exactly 3 claimed, 6 refused, never above 3
+stress detail [{"round":0,"succeeded":3,"refused":6,"claimed":3},{"round":1,"succeeded":3,"refused":6,"claimed":3},{"round":2,"succeeded":3,"refused":6,"claimed":3},{"round":3,"succeeded":3,"refused":6,"claimed":3},{"round":4,"succeeded":3,"refused":6,"claimed":3}]
+PASS the same shop claiming twice at once: one succeeds, the other gets VBX_ALREADY_CLAIMED, one row
+PASS no PUBLIC EXECUTE on any voxbazaar function; RLS on (not forced) for the 4 tables; no access for vb_mailer/anon/authenticated; vb_app has no DELETE, and no INSERT/UPDATE on booths or history; every policy is vb_app-only; claim and withdraw are SECURITY DEFINER and executable by vb_app
+RESULT PASS passed=60 failed=0
+== step 4: REVERSE; the reverse scripts refuse while data exists, then run once it is exported (here: truncated)
+PASS 0016 reverse refused while booths exist
+PASS 0016 reversed
+PASS 0015 reverse refused while Bazaar Days exist
+PASS 0015 reversed
+migrations left: 0003,0004,0005,0006,0007,0008,0009,0010,0011,0012,0013,0014
+fingerprint after reverse: 9ef7b3f09581318a25862ab791ff457e (274 catalog entries)
+PASS reverse restored the exact 0014 catalog state
+== step 5: FORWARD AGAIN
+applied 0015 0015_bazaar_events.sql
+applied 0016 0016_event_booths_and_claims.sql
+fingerprint at 0016 again: c5c966d96e69e8d25f383d4c65a540f8 (321 catalog entries)
+PASS second forward reproduces the first forward exactly
+== step 6: integration checks, second pass (after reverse and forward again)
+server_version_num 160015 :: PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+PASS organizer and tenant-application tables and functions do not exist; the four Bazaar Day tables do
+PASS insert without an actor is refused
+PASS a seller cannot create a Bazaar Day (guard trigger, before the policy)
+PASS a member posing as staff cannot create one
+PASS staff cannot set created_by or status on insert (column privileges)
+PASS staff cannot insert status directly
+PASS unknown time zone is refused
+PASS capacity must be above zero
+PASS ends_at must be after starts_at
+PASS claim_closes_at must not be after starts_at
+PASS staff creates a draft Bazaar Day
+PASS duplicate slug is refused
+PASS created_by is the acting staff member and status is draft
+PASS a draft is visible to staff only (RLS)
+PASS claiming a draft is refused
+PASS draft -> completed is refused (not a status)
+PASS staff publishes
+PASS a seller cannot change a published Bazaar Day (policy hides the row from UPDATE)
+PASS slug is locked after publish
+PASS published -> draft is refused
+PASS vb_app cannot change created_by
+PASS vb_app cannot delete a Bazaar Day
+PASS vb_app cannot write event history
+PASS claim without an actor is refused
+PASS claim as staff actor type is refused
+PASS a seller cannot claim for another seller's shop
+PASS a pending shop cannot claim
+PASS a disabled member cannot claim
+PASS unknown Bazaar Day is refused
+PASS claiming after claim_closes_at is refused
+PASS vb_app cannot insert a booth directly
+PASS vb_app cannot update a booth directly
+PASS approved seller claims a booth
+PASS claiming twice is refused
+PASS another seller cannot withdraw it
+PASS seller withdraws
+PASS withdrawing twice is refused
+PASS claiming again after withdraw reuses the same row
+PASS one row per (event, shop), status claimed, claimed_at renewed
+PASS booth history: claimed, withdrawn, claimed, each by the seller
+PASS event history: draft, published by staff
+PASS two more sellers claim: capacity 3 reached
+PASS the fourth claim is refused (quota)
+PASS claimed booths = capacity = 3
+PASS capacity cannot drop below the claimed booths
+PASS a withdrawal frees a place for another seller
+PASS capacity can be raised, and a new seller then claims
+PASS RLS: everyone sees claimed booths; a seller also sees their own withdrawn row; nobody sees another seller's withdrawn row
+PASS booth history is visible to staff only (RLS)
+PASS withdrawing after the Bazaar Day started is refused
+PASS staff cancels a Bazaar Day
+PASS claiming a cancelled Bazaar Day is refused
+PASS withdrawing from a cancelled Bazaar Day is refused
+PASS a cancelled Bazaar Day is terminal
+PASS concurrent claim for the last place: second session is blocked on the event row lock while the first is uncommitted
+PASS ...then the second claim is refused with VBX_CAPACITY_REACHED
+PASS ...and exactly one booth is claimed
+PASS stress: 9 simultaneous claims x5 rounds, capacity 3: always exactly 3 claimed, 6 refused, never above 3
+stress detail [{"round":0,"succeeded":3,"refused":6,"claimed":3},{"round":1,"succeeded":3,"refused":6,"claimed":3},{"round":2,"succeeded":3,"refused":6,"claimed":3},{"round":3,"succeeded":3,"refused":6,"claimed":3},{"round":4,"succeeded":3,"refused":6,"claimed":3}]
+PASS the same shop claiming twice at once: one succeeds, the other gets VBX_ALREADY_CLAIMED, one row
+PASS no PUBLIC EXECUTE on any voxbazaar function; RLS on (not forced) for the 4 tables; no access for vb_mailer/anon/authenticated; vb_app has no DELETE, and no INSERT/UPDATE on booths or history; every policy is vb_app-only; claim and withdraw are SECURITY DEFINER and executable by vb_app
+RESULT PASS passed=60 failed=0

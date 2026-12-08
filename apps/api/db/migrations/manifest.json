@@ -71,12 +71,12 @@
   },
   {
     "id": "0015",
-    "name": "0015_event_organizers_and_events.sql",
-    "sha256": "b9119b8a1c43b611652c4cd2db0aeac89972ed9e9b2410df256b3a79486ddbdd"
+    "name": "0015_bazaar_events.sql",
+    "sha256": "53e731d0e8d05adc393119369b5714d1ff84ba8e11c856b20920fc284a88ae87"
   },
   {
     "id": "0016",
-    "name": "0016_event_applications_and_booths.sql",
-    "sha256": "53aede6f8683652f026cd13d631ed15963e86f6ef788e609e7369a59e6951f87"
+    "name": "0016_event_booths_and_claims.sql",
+    "sha256": "63b1ccf7aa2d3dd5fcb5928d304abf467fdc692f1a25f0a12dbbf29fc4ad5661"
   }
 ]

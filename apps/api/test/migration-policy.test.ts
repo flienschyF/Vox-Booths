@@ -79,8 +79,8 @@ describe('Migrations 0008-0013 (official since the migrations PR; previously can
     const migrations = await loadMigrations()
     expect(migrations.slice(7).map(m => m.name)).toEqual(['0008_staff_identity_additive.sql', '0009_session_lineage_auth_hardening.sql',
       '0010_revoke_direct_auth_writes.sql', '0011_password_reset_cutover.sql', '0012_connect_account_operations.sql',
-      '0013_staff_mfa_lock_and_row_validation.sql', '0014_audit_log_email_privacy.sql', '0015_event_organizers_and_events.sql',
-      '0016_event_applications_and_booths.sql'])
+      '0013_staff_mfa_lock_and_row_validation.sql', '0014_audit_log_email_privacy.sql', '0015_bazaar_events.sql',
+      '0016_event_booths_and_claims.sql'])
     for (const m of migrations) expect(() => assertMigrationPolicy(m.name, m.sql)).not.toThrow()
   })
 })
@@ -202,4 +202,56 @@ describe('SQL policy v4 (AI cross-session re-review finding L-1)', () => {
     ['TEMP table', 'CREATE TEMP TABLE foo (a int);'],
     ['table in pg_temp', 'CREATE TABLE pg_temp.foo (a int);'],
   ])('%s is refused', (_n, sql) => expect(() => assertMigrationPolicy('v4.sql', sql)).toThrow('Unsupported destructive/nontransactional migration'))
+})
+describe('Policy v5: CREATE POLICY only for vb_app on voxbazaar tables (Bazaar Day migrations 0015-0016)', () => {
+  test.each([
+    ['SELECT policy with a function call', 'CREATE POLICY p ON voxbazaar.t FOR SELECT TO vb_app USING (status <> \'draft\' OR voxbazaar.bazaar_staff_actor());'],
+    ['unqualified table, WITH CHECK', 'CREATE POLICY p ON t FOR INSERT TO vb_app WITH CHECK (voxbazaar.bazaar_staff_actor());'],
+    ['UPDATE with USING and WITH CHECK', 'CREATE POLICY p ON voxbazaar.t FOR UPDATE TO vb_app USING (true) WITH CHECK (true);'],
+    ['subquery in USING', 'CREATE POLICY p ON voxbazaar.t FOR SELECT TO vb_app USING (shop_id IN (SELECT s.id FROM voxbazaar.shops s WHERE s.owner_id = voxbazaar.bazaar_actor_id()));'],
+  ])('%s is supported', (_name, sql) => expect(() => assertMigrationPolicy('policy.sql', sql)).not.toThrow())
+  test.each([
+    ['no TO clause (defaults to PUBLIC)', 'CREATE POLICY p ON voxbazaar.t FOR SELECT USING (true);'],
+    ['TO PUBLIC', 'CREATE POLICY p ON voxbazaar.t FOR SELECT TO public USING (true);'],
+    ['another role', 'CREATE POLICY p ON voxbazaar.t FOR SELECT TO vb_mailer USING (true);'],
+    ['two roles', 'CREATE POLICY p ON voxbazaar.t FOR SELECT TO vb_app, vb_mailer USING (true);'],
+    ['vb_app then PUBLIC', 'CREATE POLICY p ON voxbazaar.t FOR SELECT TO vb_app, public USING (true);'],
+    ['CURRENT_USER', 'CREATE POLICY p ON voxbazaar.t FOR SELECT TO current_user USING (true);'],
+    ['another schema', 'CREATE POLICY p ON auth.users FOR SELECT TO vb_app USING (true);'],
+    ['forbidden keyword in the expression', 'CREATE POLICY p ON voxbazaar.t FOR SELECT TO vb_app USING (set_config(\'a\', \'b\', true) IS NULL);'],
+    ['ALTER POLICY', 'ALTER POLICY p ON voxbazaar.t TO vb_app;'],
+    ['DROP POLICY', 'DROP POLICY p ON voxbazaar.t;'],
+    ['CREATE VIEW stays refused', 'CREATE VIEW voxbazaar.v AS SELECT 1;'],
+  ])('%s is refused', (_name, sql) => expect(() => assertMigrationPolicy('policy.sql', sql)).toThrow('Unsupported destructive/nontransactional migration'))
+})
+describe('Bazaar Day migrations 0015-0016 (reworked from Event Bazaar)', () => {
+  const sqlOf = async (id: string) => (await loadMigrations()).find(m => m.id === id)!.sql
+  const code = (sql: string) => sql.split('\n').filter(l => !l.trimStart().startsWith('--')).join('\n')
+  test('no organizer or tenant-application objects remain, and the two Bazaar Day tables have the requested shape', async () => {
+    const all = code(await sqlOf('0015')) + code(await sqlOf('0016'))
+    expect(all).not.toMatch(/event_organizers|event_tenant_applications|event_actor_valid|event_organizer/)
+    const events = (await sqlOf('0015'))
+    for (const col of ['slug', 'name', 'theme', 'starts_at', 'ends_at', 'time_zone', 'capacity', 'claim_closes_at', 'status', 'created_by'])
+      expect(events).toMatch(new RegExp('\\n  ' + col + '\\s'))
+    expect(events).toContain("slug            text NOT NULL UNIQUE")
+    expect(events).toContain('CHECK (capacity > 0')
+    expect(events).toContain('CHECK (ends_at > starts_at)')
+    expect(events).toContain('CHECK (claim_closes_at <= starts_at)')
+    expect(events).toContain("CHECK (status IN ('draft', 'published', 'cancelled'))")
+    const booths = await sqlOf('0016')
+    expect(booths).toContain("CHECK (status IN ('claimed', 'withdrawn'))")
+    expect(booths).toContain('PRIMARY KEY (event_id, shop_id)')
+  })
+  test('claim locks the event row before counting claimed booths; every new function revokes EXECUTE from PUBLIC', async () => {
+    const claim = code(await sqlOf('0016')).match(/CREATE FUNCTION voxbazaar\.claim_bazaar_booth[\s\S]*?\$fn\$;/)![0]
+    const lock = claim.search(/FROM voxbazaar\.bazaar_events e WHERE e\.id = p_event_id FOR UPDATE/)
+    const count = claim.search(/SELECT count\(\*\) INTO claimed_now FROM voxbazaar\.event_booths b WHERE b\.event_id = p_event_id AND b\.status = 'claimed'/)
+    expect(lock).toBeGreaterThan(0); expect(count).toBeGreaterThan(lock)
+    for (const m of ['0015', '0016']) {
+      const c = code(await sqlOf(m))
+      const created = [...c.matchAll(/CREATE FUNCTION voxbazaar\.(\w+)\(([^)]*)\)/g)].map(x => x[1] + '(' + x[2].split(',').map(a => a.trim().split(/\s+/).slice(1).join(' ')).filter(Boolean).join(', ') + ')')
+      expect(created.length).toBe(5)
+      for (const f of created) expect(c).toContain('REVOKE EXECUTE ON FUNCTION voxbazaar.' + f + ' FROM PUBLIC;')
+    }
+  })
 })

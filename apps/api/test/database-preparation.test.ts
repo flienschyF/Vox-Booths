@@ -105,7 +105,7 @@ describe('seed/integration guards before any database import', () => {
 
 describe('offline migration plan/checksum and schema compatibility', () => {
   // Updated in the migrations PR 0008-0013 (owner approval 2026-11-21): 13 manifests; 0014 (mail outbox audit privacy,
-  // PR #93 review) makes 14; 0015-0016 (Event Bazaar, 2026-11-30) make 16. Table counts below per migration.
+  // PR #93 review) makes 14; 0015-0016 (Bazaar Day, reworked from Event Bazaar) make 16. Table counts below per migration.
   test('exactly the sixteen ordered manifests are loaded; original proposal/legacy SQL cannot be discovered', async () => {
     const migrations=await loadMigrations()
     expect(migrations.map(m=>m.id)).toEqual(['0001','0002','0003','0004','0005','0006','0007','0008','0009','0010','0011','0012','0013','0014','0015','0016'])
@@ -116,8 +116,8 @@ describe('offline migration plan/checksum and schema compatibility', () => {
     expect(migrations[4]!.sql.match(/CREATE TABLE voxbazaar\./g)).toEqual(['CREATE TABLE voxbazaar.'])
     expect(migrations[5]!.sql.match(/CREATE TABLE voxbazaar\./g)).toEqual(['CREATE TABLE voxbazaar.'])
     // 0008 staff_mfa, staff_sessions; 0009 login_sessions, login_throttle, password_resets, mail_outbox; 0012 connect_account_operations;
-    // 0015 event_organizers, events + 2 history; 0016 event_tenant_applications, event_booths + 2 history
-    expect(migrations.slice(7).map(m=>(m.sql.match(/CREATE TABLE voxbazaar\./g)||[]).length)).toEqual([2,4,0,0,1,0,0,4,4])
+    // 0015 bazaar_events + history; 0016 event_booths + history
+    expect(migrations.slice(7).map(m=>(m.sql.match(/CREATE TABLE voxbazaar\./g)||[]).length)).toEqual([2,4,0,0,1,0,0,2,2])
   })
   test('0005-0007 keep RLS off, grant vb_app read-only access to new tables and pin every function search_path', async () => {
     const later=(await loadMigrations()).slice(4,7).map(m=>m.sql).join('\n')
@@ -182,15 +182,19 @@ describe('offline migration plan/checksum and schema compatibility', () => {
       expect(() => assertMigrationPolicy('0005_probe.sql', '-- never DROP or TRUNCATE here; no BEGIN/COMMIT\nCREATE TABLE voxbazaar.t (id int);\n')).not.toThrow()
     })
   })
-  test('0008-0016 keep RLS off, never grant ALL or to PUBLIC, and pin every function search_path', async () => {
+  test('0008-0014 keep RLS off, 0015-0016 enable it with vb_app-only policies, never grant ALL or to PUBLIC, and pin every function search_path', async () => {
     const auth=(await loadMigrations()).slice(7)
     const code=auth.map(m=>m.sql.split('\n').filter(l=>!l.trimStart().startsWith('--')).join('\n')).join('\n')
-    expect(code).not.toMatch(/ROW LEVEL SECURITY/i)
+    // RLS appears only in the Bazaar Day migrations (0015-0016): every one of their four tables enables it, every policy is TO vb_app
+    expect(auth.slice(0,7).map(m=>m.sql).join('\n')).not.toMatch(/ROW LEVEL SECURITY|CREATE POLICY/i)
+    expect(code.match(/ENABLE ROW LEVEL SECURITY/g)).toHaveLength(4)
+    expect(code.match(/CREATE POLICY [^;]*;/g)!.every(p=>/ TO vb_app\s+(USING|WITH CHECK)/.test(p))).toBe(true)
+    expect(code.match(/CREATE POLICY/g)).toHaveLength(6)
     expect(code).not.toMatch(/GRANT\s+ALL|TO\s+PUBLIC|WITH\s+GRANT\s+OPTION/i)
     // 0014 adds mask_email, mask_emails, audit_log_mask_emails and outbox_health and replaces claim_outbox and fail_outbox
-    // (CREATE OR REPLACE, same pin). 0015 adds 5 event functions and 0016 adds 6.
+    // (CREATE OR REPLACE, same pin). 0015 adds 5 Bazaar Day functions and 0016 adds 5.
     const functions=code.split(/CREATE (?:OR REPLACE )?FUNCTION /).slice(1).map(f=>f.slice(0,f.search(/\bAS \$[a-z_]*\$/)))
-    expect(functions).toHaveLength(71)
+    expect(functions).toHaveLength(70)
     for (const f of functions) expect(f).toContain('SET search_path = pg_catalog, voxbazaar, pg_temp')
     for (const m of auth.slice(0, 6)) expect(m.sql).toContain('DO NOT APPLY before the\n-- backend chain #64-#78 is merged')
   })

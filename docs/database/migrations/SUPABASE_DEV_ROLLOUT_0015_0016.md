@@ -1,7 +1,8 @@
-# Supabase development rollout: Event Bazaar migrations 0015–0016 (plan only)
+# Supabase development rollout: Bazaar Day migrations 0015–0016 (plan only)
 
-**Status:** plan, reviewed by the owner on 2026-12-04 (decisions recorded below). Nothing here has been executed. Target window: January 2027, together
-with the Event Bazaar API (#118).
+**Status:** plan, reviewed by the owner on 2026-12-04 (decisions recorded below); **updated for Bazaar Day** (the migrations of #115 were reworked from
+Event Bazaar: staff create Bazaar Days, approved sellers claim a booth; no organizers or applications). Nothing here has been executed. Target window:
+January 2027, together with the Bazaar Day API (#118, which still describes the Event Bazaar routes and must be reworked to match #115 before it merges).
 **Same process as H1–H9** (`SUPABASE_DEV_ROLLOUT.md`, evidence in `../SUPABASE_DEV_ROLLOUT_EVIDENCE.md`):
 - Every hosted step needs the owner's **written approval on the day**. The approval names the step and the commit, digest
   or script SHA-256.
@@ -16,13 +17,13 @@ with the Event Bazaar API (#118).
 
 | # | Prerequisite | Who | Check |
 | --- | --- | --- | --- |
-| P1 | #115 and #118 merged to `main` (owner approval), CI green, **only after P6a** (Railway auto-deploy paused). The executor, the manifest and the reverse scripts are taken from that `main` commit only | owner | commit SHA recorded |
+| P1 | #115 and #118 (reworked for Bazaar Day) merged to `main` (owner approval), CI green, **only after P6a** (Railway auto-deploy paused). The executor, the manifest and the reverse scripts are taken from that `main` commit only | owner | commit SHA recorded |
 | P2 | **ADMIN/TEMP trust policy renewed** (`policies/dev-admin-temp-acceptance.json`). Owner decision 2026-12-04: the current record is left to expire on 2026-12-06T13:47:30Z; a renewal PR is prepared around mid-December with a **short validity, until one week after the rollout day**. The executor refuses with `TRUST_POLICY_NOT_ACTIVE` if it is not current on the day | DB team PR, owner | `expiresAt` = rollout day + 7 days |
-| P3 | Local rehearsal on a disposable PostgreSQL 17.11 cluster from the P1 commit: `verify-event-bazaar.sh` (SQL 75 + API 31), the staged executor rehearsal (`--to 0015`, then the rest), the checks in §3, and the reverse scripts 0016 → 0015 back to the 0014 state | DB team (no approval needed; recorded in the private evidence store) | all pass; after the reverse scripts the checks equal the 0014 state |
+| P3 | Local rehearsal on a disposable PostgreSQL 17.11 cluster from the P1 commit: `verify-bazaar-day.sh` (forward, reverse, forward again, 60 integration checks twice, including the quota race; the API tests of #118 once reworked), the staged executor rehearsal (`--to 0015`, then the rest), the checks in §3, and the reverse scripts 0016 → 0015 back to the 0014 state | DB team (no approval needed; recorded in the private evidence store) | all pass; after the reverse scripts the checks equal the 0014 state |
 | P4 | Backup tooling ready on the operator laptop (§2): `pg_dump` 17 built **with OpenSSL** (`pg_config --configure` shows `--with-openssl`), and **`age`** (owner decision 2026-12-04) with the owner's **public** key. The private key stays with the owner, in the password manager; the operator never holds it | DB team, owner provides the public key | `age --version`; recipient key recorded |
 | P5 | Review digest (H5 procedure, offline): `bun db/migrate-hosted.ts --dry-run --target-review-file <private review JSON>` at the P1 commit. It covers 16 migrations, so it differs from `6b7790df…0276` | DB team computes, **owner approves the digest** | digest recorded |
-| P6 | The Event Bazaar API must **not** run against the development database before 0015–0016 are applied: its routes would answer 500 without the tables. Railway deploys `main` automatically, so: **P6a** pause Railway auto-deploy for the API service **before** #118 is merged (P1); **P6b** turn it back on only **after S8** (S9). Between P1 and S9 the running API stays on the commit before the merge | owner (Railway) | auto-deploy shown as paused; deployed commit = the one before the merge |
-| P7 | Reverse scripts `0016_….down.sql.draft.txt` and `0015_….down.sql.draft.txt` at the P1 commit: SHA-256 printed and **approved in advance** as the rollback scripts, like `h1-cleanup.sql` | DB team, owner | SHA-256 recorded |
+| P6 | The Bazaar Day API must **not** run against the development database before 0015–0016 are applied: its routes would answer 500 without the tables. Railway deploys `main` automatically, so: **P6a** pause Railway auto-deploy for the API service **before** #118 is merged (P1); **P6b** turn it back on only **after S8** (S9). Between P1 and S9 the running API stays on the commit before the merge | owner (Railway) | auto-deploy shown as paused; deployed commit = the one before the merge |
+| P7 | Reverse scripts `0016_event_booths_and_claims.down.sql.draft.txt` and `0015_bazaar_events.down.sql.draft.txt` at the P1 commit: SHA-256 printed and **approved in advance** as the rollback scripts, like `h1-cleanup.sql` | DB team, owner | SHA-256 recorded |
 
 ## 2. Backup before the rollout
 
@@ -56,35 +57,39 @@ sha256sum <private dir>/dev-pre-0015.dump.age
 
 Command: `psql -X -v ON_ERROR_STOP=1 -q -At -F ' = ' -f event-rollout-checks.sql`
 
-**Expected values.** Verified locally on 2026-12-04 by applying 0015–0016, then the reverse scripts 0016 → 0015. A
-"+n" means the count relative to the S1 baseline. Absolute function counts on Supabase are compared with S1, not with
-the local cluster.
+**Expected values.** Produced on 2026-12-08 by running the checks file on a disposable local cluster at 0014, after 0015, after 0016 and after
+each reverse script (PostgreSQL 16.15; **repeat on 17.11 in P3**). Absolute function counts on Supabase are compared with S1, not with the local
+cluster; "+n" is relative to S1.
 
 | Key | S1 before (0014) | after 0015 | after 0016 |
 | --- | --- | --- | --- |
 | `migrations_applied` / `migrations_last` | 14 / 0014 | 15 / 0015 | 16 / 0016 |
-| `tables_voxbazaar` | 27 | 31 | 35 |
-| `tables_event` | 0 | 4 | 8 |
-| `functions_voxbazaar` | baseline | +5 | +11 |
+| `tables_voxbazaar` | 27 | 29 | 31 |
+| `tables_bazaar` | 0 | 2 | 4 |
+| `functions_voxbazaar` | baseline (65 locally) | +5 | +10 |
 | `functions_public_execute` | 0 | 0 | 0 |
-| `triggers_event_tables` | 0 | 4 | 10 |
+| `triggers_bazaar_tables` | 0 | 2 | 5 |
+| `rls_enabled_bazaar_tables` (on, not forced) | 0 | 2 | 4 |
+| `policies_bazaar_tables` | 0 | 4 | 6 |
+| `policies_not_vb_app_only` | 0 | 0 | 0 |
+| `claim_functions_definer_vb_app_only` | absent | absent | true |
 | `vb_migrator_can_login` | false | true (during S4–S6) | false after S7 |
 | `sessions_vb_migrator` | 0 | — | 0 after S7 |
 | `supabase_roles_with_schema_usage` | 0 | 0 | 0 |
 | `active_super_admins_with_mfa` | 1 | 1 | 1 |
-| `vb_app_can_delete_event_tables` | absent | false | false |
-| `vb_app_can_write_event_history` | absent | false | false |
-| `vb_mailer_or_supabase_roles_on_event_tables` | absent | false | false |
-| `vb_app_can_change_event_owner_columns` | absent | false | false |
+| `vb_app_can_delete_bazaar_tables` | absent | false | false |
+| `vb_app_can_write_booths_or_history` | absent | false | false |
+| `vb_mailer_or_supabase_roles_on_bazaar_tables` | absent | false | false |
+| `vb_app_can_change_bazaar_key_columns` | absent | false | false |
 | `rows <existing table>` | baseline | = baseline* | = baseline* |
-| `rows <event table>` | — | 0 | 0 |
+| `rows <bazaar table>` | — | 0 | 0 |
 
 \* The migrations do not touch existing rows. A difference can only come from the app writing during the session, so
 the API should be idle (no demo, no `demo:populate`) during S1–S8.
 
-**Stop in S1 if any of these is true:** migrations ≠ 14, any event table exists, `vb_migrator` can log in or has a
+**Stop in S1 if any of these is true:** migrations ≠ 14, any Bazaar Day table exists, `vb_migrator` can log in or has a
 session, the PUBLIC count ≠ 0, or there is no active Super Admin with a second factor. The Super Admin is needed later
-as the staff actor in `event_actor_valid`.
+as the staff actor in `bazaar_actor_valid` (only an active admin with a `staff_role` may create or change a Bazaar Day).
 
 ## 4. Steps on the day
 
@@ -101,8 +106,8 @@ as the staff actor in `event_actor_valid`.
 | S8 | Final checks (§3), evidence summary | `postgres`, read only | column "after 0016" | part of S6 |
 | S9 | After S8: **P6b** owner turns Railway auto-deploy back on and the API deploys the merged `main`; hosted credentials removed from the laptop; full restore test of the S2 backup (§2); summary for `SUPABASE_DEV_ROLLOUT_EVIDENCE.md` (PR, owner approval) | owner (Railway), operator | API on the merged commit; restore counts = S1 | P6b and PR approval |
 
-The API with the event routes is deployed against the database only after S8 (P6b in S9). The rollout writes **no** event data.
-A write smoke test through the API is a separate, approved step. Event rows would also block the reverse scripts.
+The API with the Bazaar Day routes is deployed against the database only after S8 (P6b in S9). The rollout writes **no** Bazaar Day data.
+A write smoke test through the API (create a Bazaar Day as staff, claim and withdraw as a seller) is a separate, approved step. Bazaar Day and booth rows would also block the reverse scripts.
 
 ## 5. If something fails
 
@@ -114,8 +119,8 @@ connecting on any mismatch (digest, pin, trust policy, privileges).
 | S4 refused or failed | still 0014 | Stop, S7 (`NOLOGIN`), S1 checks to confirm 14/27, report | S7 already approved |
 | S6 refused or failed | 0015 applied, 0016 rolled back | Stop, report. **Option A:** leave 0015. It is additive and unused until the API ships; fix 0016 and repeat S6 with a new approval. **Option B:** reverse 0015 (R2). Then S7 | owner chooses A or B |
 | Checks after S5 or S6 differ from §3 | 0015 or 0016 applied | Stop, report, owner decides on R1/R2 | each R step |
-| R1: reverse 0016 | 0016 → 0015 | `psql -X -v ON_ERROR_STOP=1 -q` as `vb_migrator`, one transaction: `BEGIN; SET LOCAL ROLE vb_owner; SET LOCAL search_path = pg_catalog, voxbazaar, pg_temp; \i 0016_event_applications_and_booths.down.sql.draft.txt; COMMIT;`. The script refuses if 0016 is not the latest migration or if any tenant application exists | **yes**, names the script SHA-256 (P7) |
-| R2: reverse 0015 | 0015 → 0014 | The same with `0015_event_organizers_and_events.down.sql.draft.txt`. It refuses while any organizer or event row exists, or if 0015 is not the latest migration | **yes**, names the script SHA-256 |
+| R1: reverse 0016 | 0016 → 0015 | `psql -X -v ON_ERROR_STOP=1 -q` as `vb_migrator`, one transaction: `BEGIN; SET LOCAL ROLE vb_owner; SET LOCAL search_path = pg_catalog, voxbazaar, pg_temp; \i 0016_event_booths_and_claims.down.sql.draft.txt; COMMIT;`. The script refuses if 0016 is not the latest migration or if any booth exists | **yes**, names the script SHA-256 (P7) |
+| R2: reverse 0015 | 0015 → 0014 | The same with `0015_bazaar_events.down.sql.draft.txt`. It refuses while any Bazaar Day row exists, or if 0015 is not the latest migration | **yes**, names the script SHA-256 |
 | After R1/R2 | 0014 | §3 checks must equal the S1 output exactly: rows, 27 tables, function count, PUBLIC 0. Then S7 | — |
 | Last resort | — | Restore from the S2 backup by the separate operator procedure in `DEV_BACKUP_PLAN.md` §4 (last paragraph) | **yes** |
 
@@ -126,7 +131,7 @@ connecting on any mismatch (digest, pin, trust policy, privileges).
 | # | Approval | When |
 | --- | --- | --- |
 | A0 | Pause Railway auto-deploy for the API (P6a) | before A1 |
-| A1 | Merge #115 and #118 (P1) | before the day, after A0 |
+| A1 | Merge #115 and #118, reworked for Bazaar Day (P1) | before the day, after A0 |
 | A2 | Trust policy renewal PR with a short validity, review and merge (P2) | around mid-December |
 | A3 | ~~Encryption tool~~: decided 2026-12-04, `age`, the owner holds the private key. Remaining: the owner sends the public key | before the day |
 | A4 | Review digest for 16 migrations (P5) | before or on the day |
