@@ -13,6 +13,7 @@ import { formatCents, formatDate } from '../lib/format'
 import { href, useRoute } from '../lib/router'
 import { PageHeader, Panel, StatusPill, inputClass } from '../seller/ui'
 import { ConfirmDialog } from './ui'
+import { ListingPhotosPanel } from './ImageEditors'
 
 const TABS: [string, string][] = [['published', 'Published'], ['removed', 'Removed'], ['draft', 'Drafts'], ['all', 'All']]
 const REASONS = ['Prohibited item', 'Intellectual property complaint', 'Food product (not accepted at launch)', 'Misleading description', 'Not handmade, vintage or independent']
@@ -25,6 +26,7 @@ export function AdminProducts() {
   const [q, setQ] = useState(''), [category, setCategory] = useState('')
   const [target, setTarget] = useState<{ p: any; status: 'removed' | 'published' } | null>(null)
   const [notice, setNotice] = useState('')
+  const [photosFor, setPhotosFor] = useState<any>(null)
   // The row that opened the dialog may move to another tab, so focus lands on the result message.
   const noticeRef = useRef<HTMLParagraphElement>(null)
   const announce = (msg: string) => { setNotice(msg); setTimeout(() => noticeRef.current?.focus(), 60) }
@@ -37,9 +39,11 @@ export function AdminProducts() {
       const needle = q.trim().toLowerCase()
       const shown = list.filter((p) => tab === 'all' || p.status === tab).filter((p) => !category || p.category === category)
         .filter((p) => !needle || `${p.title} ${p.shop?.name} ${p.id}`.toLowerCase().includes(needle))
-      const action = (p: any) => p.status === 'published' ? <button type="button" className="vbx-btn-outline min-h-10 text-danger hover:border-danger hover:text-danger" onClick={() => setTarget({ p, status: 'removed' })}>Remove<span className="sr-only"> {p.title}</span></button>
+      const photos = (p: any) => <button type="button" className="vbx-btn-outline min-h-10" onClick={() => setPhotosFor(p)}>Photos<span className="sr-only"> of {p.title}</span></button>
+      const moderate = (p: any) => p.status === 'published' ? <button type="button" className="vbx-btn-outline min-h-10 text-danger hover:border-danger hover:text-danger" onClick={() => setTarget({ p, status: 'removed' })}>Remove<span className="sr-only"> {p.title}</span></button>
         : p.status === 'removed' ? <button type="button" className="vbx-btn-outline min-h-10" onClick={() => setTarget({ p, status: 'published' })}>Restore<span className="sr-only"> {p.title}</span></button>
         : <span className="text-xs text-muted">Seller’s draft</span>
+      const action = (p: any) => <div className="flex flex-wrap justify-end gap-2">{photos(p)}{moderate(p)}</div>
       return <>
         <Panel>
           <div className="flex flex-col gap-3">
@@ -91,6 +95,7 @@ export function AdminProducts() {
             </ul>
           </>}
         </Panel>
+        {photosFor && <ListingPhotosPanel product={photosFor} onClose={() => setPhotosFor(null)} onSaved={(msg) => { setPhotosFor(null); announce(msg); res.reload() }} />}
         {target && <ModerateDialog {...target} onClose={() => setTarget(null)} onDone={(msg) => { setTarget(null); announce(msg); res.reload() }} />}
       </>
     }}</Async>

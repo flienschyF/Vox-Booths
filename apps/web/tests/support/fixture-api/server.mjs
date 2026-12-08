@@ -426,7 +426,8 @@ export function startFixtureApi({ port = 4000 } = {}) {
     if (key === 'GET /api/products') return send(products(q))
     const routes = {
       'GET /api/categories': () => cats(),
-      'GET /api/home': () => ({ banner: { enabled: false, title: '', body: '', linkText: '', linkUrl: '' }, featuredShops: SHOPS.filter((s) => s.founding).map(publicShop), featuredProducts: [], states: US_STATES }),
+      'GET /api/home': () => ({ banner: { enabled: false, title: '', body: '', linkText: '', linkUrl: '' }, featuredShops: SHOPS.filter((s) => s.founding).map(publicShop), featuredProducts: [], states: US_STATES, images: {} }),
+      'GET /api/site-images': () => ({ images: {} }),
       'GET /api/shops': () => SHOPS.filter((s) => !q.get('state') || s.state === q.get('state')).map(publicShop),
       'POST /api/checkout/quote': () => quote(body),
       'GET /api/messages/threads': () => [],

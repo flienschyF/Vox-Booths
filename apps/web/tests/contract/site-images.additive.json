@@ -1,0 +1,11 @@
+{
+  "description": "Marketplace Admin image management routes (apps/api/src/routes/site-images.ts)",
+  "routes": [
+    "GET /api/admin/site-images",
+    "PUT /api/admin/site-images/:key",
+    "DELETE /api/admin/site-images/:key",
+    "PUT /api/admin/products/:id/images",
+    "PUT /api/admin/shops/:id/images",
+    "GET /api/site-images"
+  ]
+}

@@ -100,4 +100,5 @@ export const http = {
   put: (p, body, o) => request('PUT', p, { ...o, body }).then((r) => r.data),
   patch: (p, body, o) => request('PATCH', p, { ...o, body }).then((r) => r.data),
   del: (p, o) => request('DELETE', p, o).then((r) => r.data),
+  del: (p, o) => request('DELETE', p, o).then((r) => r.data),
 }

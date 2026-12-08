@@ -8,11 +8,13 @@ import { eyebrow, pillPrimary } from './ui'
  * Phone: photo on top with a short vertical fade, copy below.
  * The photo is an AI-generated PLACEHOLDER: replace it with a real, licensed maker photo before launch.
  */
-export function SellBand() {
+/** The photo is Marketplace Admin › Site images, slot home.sellerInvite (the placeholder until one is uploaded). */
+export function SellBand({ photo }: { photo: { src: string | null; alt: string } }) {
+  const img = { src: photo.src || '/images/placeholders/sell-band-maker.jpg', alt: photo.alt }
   return <section aria-labelledby="sell-title" className="mx-auto mt-6 max-w-[1240px] px-4 md:mt-4 md:px-6">
     <div className="relative isolate flex flex-col overflow-hidden rounded-2xl bg-cream md:min-h-[340px] md:flex-row md:items-center">
       <div className="relative h-[200px] md:absolute md:inset-y-0 md:right-0 md:h-auto md:w-[45%]">
-        <Image src="/images/placeholders/sell-band-maker.jpg" alt="A potter shaping a vase on a wheel in a sunny studio, with a camera on a tripod set up to stream her work"
+        <Image src={img.src} alt={img.alt}
           fill sizes="(min-width: 1280px) 560px, (min-width: 768px) 45vw, 100vw" className="object-cover object-[60%_45%] md:object-[58%_50%]" />
         <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-14 bg-[linear-gradient(to_bottom,rgba(245,241,234,0),#F5F1EA)] md:inset-y-0 md:left-0 md:right-auto md:h-auto md:w-[45%] md:bg-[linear-gradient(to_right,#F5F1EA_0%,rgba(245,241,234,.7)_35%,rgba(245,241,234,0)_100%)]" />
       </div>

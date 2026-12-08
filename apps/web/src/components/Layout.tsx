@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowRight, Bookmark, ChevronDown, Home, LayoutGrid, LogOut, Menu, Search, ShoppingBag, Store, UserRound, X } from 'lucide-react'
 import { api } from '../api'
 import { browseEntries, browseHref } from '../lib/browse'
@@ -24,10 +24,18 @@ const workspaceLink = (user: SessionUser | null) =>
 
 const isCurrent = (pathname: string, path: string) => (path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(path + '/'))
 
-// The VoxBooths by Voxlumedia logo (generated from public/images/voxbooths-logo.png by scripts/generate-pwa-icons.mjs).
-// Its wordmark is dark navy, so on a dark background pass onDark: only the "V" mark is shown until a white version exists.
+/** The site logo uploaded in Marketplace Admin › Site images (null: the built-in logo). Set by StoreChrome. */
+export type SiteLogo = { src: string; alt: string; width: number; height: number }
+export const SiteLogoContext = createContext<SiteLogo | null>(null)
+
+// The built-in VoxBooths by Voxlumedia logo (generated from public/images/voxbooths-logo.png by scripts/generate-pwa-icons.mjs).
+// An uploaded logo replaces it. Its wordmark is dark navy, so on a dark background pass onDark: only the "V" mark is shown
+// until a white version exists.
 export function Brand({ onDark = false }: { onDark?: boolean } = {}) {
+  const custom = useContext(SiteLogoContext)
   if (onDark) return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><picture><source srcSet="/images/voxbooths-mark.webp" type="image/webp" /><img src="/images/voxbooths-mark.png" alt="VoxBooths by Voxlumedia" width={256} height={256} className="block h-11 w-11" /></picture></a>
+  // An uploaded logo of any shape fits the built-in logo's box: as wide as it at most, and no taller.
+  if (custom) return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><img src={custom.src} alt={custom.alt} width={custom.width} height={custom.height} fetchPriority="high" className="block h-auto w-auto max-h-[30px] max-w-[148px] min-[375px]:max-h-[36px] min-[375px]:max-w-[176px] md:max-h-[46px] md:max-w-[224px]" /></a>
   return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><picture><source srcSet="/images/voxbooths-logo-header.webp" type="image/webp" /><img src="/images/voxbooths-logo-header.png" alt="VoxBooths by Voxlumedia" width={480} height={120} fetchPriority="high" className="block h-auto w-[148px] min-[375px]:w-[176px] md:w-[224px]" /></picture></a>
 }
 

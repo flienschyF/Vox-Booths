@@ -10,6 +10,9 @@ import { formatCents, formatDate } from '../lib/format'
 import { can, STAFF_ROLE_LABEL } from '@voxbazaar/shared'
 import { useSession } from '../state/session'
 import { navigate } from '../lib/router'
+import { Media } from '../components/Cards'
+import { useAnnounce } from './ui'
+import { CategoryImagePanel } from './ImageEditors'
 
 // Overview, Sellers & verification, Orders & refunds, Listings, Reports & reviews, Audit log and Settings live in their own .tsx files.
 
@@ -109,22 +112,27 @@ function AddStaffModal({ onClose, onDone }: { onClose: () => void; onDone: (resu
 // ---------------- Categories ----------------
 export function AdminCategories() {
   const res = useResource<any[]>(() => api.admin.categories(), [])
+  const [photoFor, setPhotoFor] = useState<any>(null)
+  const [notice, announce] = useAnnounce()
   const [name, setName] = useState(''), [error, setError] = useState<any>(null)
   const add = async (e: FormEvent) => { e.preventDefault(); setError(null); try { await api.admin.addCategory({ name }); setName(''); res.reload() } catch (err) { setError(err) } }
   const patch = async (c: any, body: any) => { setError(null); try { await api.admin.updateCategory(c.slug, body); res.reload() } catch (err) { setError(err) } }
   return <>
     <DashTitle label="MARKETPLACE ADMIN / CATEGORIES" title="Categories" description="What buyers can browse by. Hidden categories keep their products but disappear from navigation and filters." />
+    {notice}
     {error && <FormAlert error={error} />}
     <DashCard title="Add a category"><form className="vb-admin-filters" onSubmit={add}><input className="vb-admin-search-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Personalized Gifts" aria-label="Category name" /><button className="vb-button" type="submit" disabled={!name.trim()}><Plus size={16} /> Add</button></form>
       <FieldError message={fieldErrors(error).name} /><p className="vb-dash-body-copy">Food categories are not accepted at launch.</p></DashCard>
     <Async resource={res} skeleton="list">{(list) => <DashCard title={`${list.length} categories`}><div className="vb-dash-table-wrap"><table className="vb-dash-table">
-      <thead><tr><th>Order</th><th>Name</th><th>Products</th><th>Visible</th><th><span className="vb-sr-only">Actions</span></th></tr></thead>
+      <thead><tr><th>Order</th><th>Photo</th><th>Name</th><th>Products</th><th>Visible</th><th><span className="vb-sr-only">Actions</span></th></tr></thead>
       <tbody>{list.map((c: any, i: number) => <tr key={c.slug}>
         <td><div className="vb-dash-row-actions"><button className="vb-outline-button" aria-label={`Move ${c.name} up`} disabled={i === 0} onClick={() => patch(c, { position: list[i - 1].position - 1 })}><ArrowUp size={14} /></button><button className="vb-outline-button" aria-label={`Move ${c.name} down`} disabled={i === list.length - 1} onClick={() => patch(c, { position: list[i + 1].position + 1 })}><ArrowDown size={14} /></button></div></td>
+        <td><button type="button" className="btn-reset block size-14 overflow-hidden rounded-lg bg-photo" onClick={() => setPhotoFor(c)} aria-label={`Change the ${c.name} tile photo`}><Media src={c.image || null} alt="" className="size-full" /></button></td>
         <td><b>{c.name}</b><small className="vb-dash-table-sub"> /{c.slug}</small></td><td>{c.productCount}</td>
         <td><DashBadge status={c.active ? 'active' : 'disabled'} label={c.active ? 'Visible' : 'Hidden'} /></td>
-        <td><div className="vb-dash-row-actions"><button className="vb-outline-button" onClick={() => { const n = window.prompt('Rename category', c.name); if (n && n.trim()) patch(c, { name: n.trim() }) }}>Rename</button><button className="vb-outline-button" onClick={() => patch(c, { active: !c.active })}>{c.active ? 'Hide' : 'Show'}</button></div></td>
+        <td><div className="vb-dash-row-actions"><button className="vb-outline-button" onClick={() => setPhotoFor(c)}>Photo</button><button className="vb-outline-button" onClick={() => { const n = window.prompt('Rename category', c.name); if (n && n.trim()) patch(c, { name: n.trim() }) }}>Rename</button><button className="vb-outline-button" onClick={() => patch(c, { active: !c.active })}>{c.active ? 'Hide' : 'Show'}</button></div></td>
       </tr>)}</tbody></table></div></DashCard>}</Async>
+    {photoFor && <CategoryImagePanel category={photoFor} onClose={() => setPhotoFor(null)} onSaved={(msg) => { setPhotoFor(null); announce(msg); res.reload() }} />}
   </>
 }
 

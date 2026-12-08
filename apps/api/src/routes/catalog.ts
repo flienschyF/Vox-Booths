@@ -3,13 +3,15 @@ import { Router, notFound, invalid } from '../lib/http'
 import { sql, getSettings } from '../lib/db'
 import { LISTING_SELECT, SHOP_COLUMNS, SHOP_PRODUCT_COUNT, toListing, publicShop, toProduct, totalStock, isFreeShipping, fromPrice } from '../lib/catalog'
 import { ok } from '../lib/http'
+import { getSiteImages } from './site-images'
 
 const LIVE = sql`p.status = 'published' and s.status = 'approved'`
 
 export const toReview = (r: any) => ({ id: r.id, productId: r.product_id, productTitle: r.product_title, shopId: r.shop_id, authorName: r.author_name, rating: r.rating, body: r.body, reply: r.reply, createdAt: r.created_at })
 
 export function catalogRoutes(r: Router) {
-  r.get('/api/categories', async () => {
+  r.get('/api/categories', async (ctx) => {
+    ctx.cacheControl = 'no-cache'
     const rows = await sql`select c.*, (select count(*) from products p join shops s on s.id = p.shop_id where p.category = c.slug and ${LIVE})::int as product_count
       from categories c where c.active order by c.position, c.name`
     return rows.map((c: any) => ({ slug: c.slug, name: c.name, image: c.image, productCount: c.product_count }))
@@ -82,14 +84,16 @@ export function catalogRoutes(r: Router) {
   })
 
   // Home page content managed in Marketplace Admin → Settings.
-  r.get('/api/home', async () => {
+  // Marketplace Admin can change these at any time, so browsers and CDNs must check back on every load (no-cache).
+  r.get('/api/home', async (ctx) => {
+    ctx.cacheControl = 'no-cache'
     const st = await getSettings()
     const featuredShops = st.featuredShopIds.length
       ? (await sql`select ${SHOP_COLUMNS()}, ${SHOP_PRODUCT_COUNT()} from shops s left join verifications v on v.shop_id = s.id where s.status = 'approved' and s.id in ${sql(st.featuredShopIds)}`).map(publicShop)
       : (await sql`select ${SHOP_COLUMNS()}, ${SHOP_PRODUCT_COUNT()} from shops s left join verifications v on v.shop_id = s.id where s.status = 'approved' and (s.featured or s.founding) order by s.created_at limit 6`).map(publicShop)
     const featuredProducts = st.featuredProductIds.length
       ? (await sql`${LISTING_SELECT()} where ${LIVE} and p.id in ${sql(st.featuredProductIds)}`).map(toListing) : []
-    return { banner: st.homeBanner, featuredShops, featuredProducts, states: US_STATES }
+    return { banner: st.homeBanner, featuredShops, featuredProducts, states: US_STATES, images: await getSiteImages() }
   })
 }
 
