@@ -1,12 +1,14 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowRight, ChevronDown, Heart, Home, LayoutGrid, LogOut, Menu, Radio, Search, ShoppingBag, UserRound, X } from 'lucide-react'
+import { ArrowRight, ChevronDown, Heart, Home, LayoutGrid, LogOut, Menu, Monitor, Moon, Radio, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react'
 import { api } from '../api'
 import { browseEntries, browseHref } from '../lib/browse'
 import { useResource } from '../lib/useResource'
 import { useCart } from '../state/cart'
 import { useSaved } from '../state/saved'
 import { useSession, type SessionUser } from '../state/session'
+import { useTheme } from '../state/theme'
+import { THEME_CHOICES } from '../lib/theme'
 import { href, navigate } from '../lib/router'
 
 interface Category { slug: string; name: string }
@@ -34,7 +36,12 @@ const isCurrent = (pathname: string, path: string) => (path === '/' ? pathname =
 // Its wordmark is dark navy, so on a dark background pass onDark: only the "V" mark is shown until a white version exists.
 export function Brand({ onDark = false, compactFromXl = false }: { onDark?: boolean; compactFromXl?: boolean } = {}) {
   if (onDark) return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><picture><source srcSet="/images/voxbooths-mark.webp" type="image/webp" /><img src="/images/voxbooths-mark.png" alt="VoxBooths by Voxlumedia" width={256} height={256} className="block h-11 w-11" /></picture></a>
-  return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><picture><source srcSet="/images/voxbooths-logo-header.webp" type="image/webp" /><img src="/images/voxbooths-logo-header.png" alt="VoxBooths by Voxlumedia" width={480} height={120} fetchPriority="high" className={'block h-auto w-[148px] min-[375px]:w-[176px] md:w-[224px]' + (compactFromXl ? ' xl:w-[176px]' : '')} /></picture></a>
+  // Light surfaces show the full logo; in dark mode CSS swaps it for the V mark (.vb-logo-light / .vb-logo-dark in globals.css),
+  // so the server and client render the same markup and the theme never has to be known during render.
+  return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home">
+    <picture className="vb-logo-light"><source srcSet="/images/voxbooths-logo-header.webp" type="image/webp" /><img src="/images/voxbooths-logo-header.png" alt="VoxBooths by Voxlumedia" width={480} height={120} fetchPriority="high" className={'block h-auto w-[148px] min-[375px]:w-[176px] md:w-[224px]' + (compactFromXl ? ' xl:w-[176px]' : '')} /></picture>
+    <picture className="vb-logo-dark"><source srcSet="/images/voxbooths-mark.webp" type="image/webp" /><img src="/images/voxbooths-mark.png" alt="VoxBooths by Voxlumedia" width={256} height={256} className="block size-11" /></picture>
+  </a>
 }
 
 function CountBadge({ value }: { value: number }) {
@@ -43,13 +50,36 @@ function CountBadge({ value }: { value: number }) {
 }
 
 function SearchForm({ id, value, onChange, onSubmit, className = '' }: { id: string; value: string; onChange: (v: string) => void; onSubmit: (e: FormEvent) => void; className?: string }) {
-  return <form role="search" onSubmit={onSubmit} className={'flex h-11 items-center gap-2 rounded-full border border-outline bg-white pl-4 pr-1 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue ' + className}>
+  return <form role="search" onSubmit={onSubmit} className={'flex h-11 items-center gap-2 rounded-full border border-outline bg-surface pl-4 pr-1 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue ' + className}>
     <label className="vb-sr-only" htmlFor={id}>Search handmade products, gifts and makers</label>
     <Search size={18} aria-hidden="true" className="shrink-0 text-muted" />
     <input id={id} value={value} onChange={(e) => onChange(e.target.value)} type="search" enterKeyHint="search" autoComplete="off"
-      placeholder="Search makers…" className="h-full min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-[#5B6B80] md:text-sm" />
+      placeholder="Search makers…" className="h-full min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-placeholder md:text-sm" />
     <button type="submit" aria-label="Search" className="btn-reset grid size-9 shrink-0 place-items-center rounded-full text-ink hover:bg-cream"><ArrowRight size={18} /></button>
   </form>
+}
+
+const themeIcons = { light: Sun, dark: Moon, system: Monitor }
+
+/**
+ * Light / Dark / System. In the account menu the options are menuitemradio items (arrow keys are not needed: each is a
+ * Tab stop like the other menu items); in the slide-out menu they are a labelled group of toggle buttons.
+ */
+export function ThemeToggle({ inMenu = false }: { inMenu?: boolean }) {
+  const { choice, setChoice, ready } = useTheme()
+  return <div role="group" aria-label="Theme" className="flex flex-col gap-1.5 px-3 py-2">
+    {inMenu && <span className="text-[12px] font-bold uppercase tracking-[.12em] text-muted" aria-hidden="true">Theme</span>}
+    <div className="grid grid-cols-3 gap-1 rounded-full border border-line p-1">
+      {THEME_CHOICES.map(({ value, label }) => {
+        const Icon = themeIcons[value], on = ready && choice === value
+        return <button key={value} type="button" data-theme-choice={value} onClick={() => setChoice(value)}
+          {...(inMenu ? { role: 'menuitemradio', 'aria-checked': on } : { 'aria-pressed': on })}
+          className={'btn-reset flex min-h-11 items-center justify-center gap-1.5 rounded-full px-2 text-[13px] font-semibold ' + (on ? 'bg-btn text-on-btn' : 'text-ink hover:bg-hover-wash')}>
+          <Icon size={15} aria-hidden="true" />{label}
+        </button>
+      })}
+    </div>
+  </div>
 }
 
 function AccountMenu() {
@@ -63,18 +93,19 @@ function AccountMenu() {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
   }, [])
   if (!user) return <a className="flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap px-1 text-sm font-semibold text-ink no-underline hover:text-vb-link" href={href('/login')}><UserRound size={19} /><span>Sign in</span></a>
-  const item = 'flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-ink no-underline hover:bg-[#EEF3FD] hover:text-vb-link'
+  const item = 'flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-ink no-underline hover:bg-hover-wash-2 hover:text-vb-link'
   const ws = workspaceLink(user)
   return <div className="relative" ref={ref}>
     <button type="button" className="btn-reset flex min-h-11 items-center gap-1.5 px-1 text-sm font-semibold text-ink hover:text-vb-link" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
       <UserRound size={19} /><span className="max-w-28 truncate whitespace-nowrap">{user.fullName.split(' ')[0]}</span><ChevronDown size={15} aria-hidden="true" />
     </button>
-    {open && <div role="menu" className="absolute right-0 top-[calc(100%+8px)] z-40 flex min-w-56 flex-col rounded-2xl border border-line bg-white p-1.5 shadow-[0_14px_34px_rgba(16,36,72,.12)]">
+    {open && <div role="menu" className="absolute right-0 top-[calc(100%+8px)] z-40 flex min-w-64 flex-col rounded-2xl border border-line bg-surface p-1.5 shadow-[0_14px_34px_rgba(16,36,72,.12)]">
       <a role="menuitem" className={item} href={href('/account')} onClick={() => setOpen(false)}>My Orders</a>
       <a role="menuitem" className={item} href={href('/account/messages')} onClick={() => setOpen(false)}>Messages</a>
       <a role="menuitem" className={item} href={href('/account/saved')} onClick={() => setOpen(false)}>Saved items</a>
       {user.role !== 'buyer' && <a role="menuitem" className={item} href={href(ws.path)} onClick={() => setOpen(false)}>{user.role === 'seller' ? 'My Shop Dashboard' : 'Marketplace Admin'}</a>}
-      <button role="menuitem" type="button" className={'btn-reset mt-1 border-t border-line ' + item} onClick={async () => { setOpen(false); if (await logout()) navigate('/') }}><LogOut size={16} /> Sign out</button>
+      <div className="mt-1 border-t border-line"><ThemeToggle inMenu /></div>
+      <button role="menuitem" type="button" className={'btn-reset border-t border-line ' + item} onClick={async () => { setOpen(false); if (await logout()) navigate('/') }}><LogOut size={16} /> Sign out</button>
     </div>}
   </div>
 }
@@ -120,20 +151,20 @@ function MenuSheet({ open, onClose, categories, returnFocus }: { open: boolean; 
   if (!open && !mounted) return null
   const ws = workspaceLink(user)
   const close = () => { onClose(); returnFocus() }
-  const link = 'flex min-h-12 items-center rounded-lg px-3 text-[15px] font-medium text-ink no-underline hover:bg-cream hover:text-navy'
+  const link = 'flex min-h-12 items-center rounded-lg px-3 text-[15px] font-medium text-ink no-underline hover:bg-cream hover:text-heading'
   const heading = 'px-3 pb-1 pt-4 text-[12px] font-bold uppercase tracking-[.12em] text-muted'
   const motion = 'duration-(--vb-duration-base) ease-vb motion-reduce:transition-none '
   return <div className={'fixed inset-0 z-50 lg:hidden' + (open ? '' : ' pointer-events-none')} aria-hidden={open ? undefined : true}>
     <button type="button" aria-label="Close menu" tabIndex={-1} className={'btn-reset absolute inset-0 bg-navy/45 transition-opacity ' + motion + (shown ? 'opacity-100' : 'opacity-0')} onClick={close} />
     <div ref={panel} role="dialog" aria-modal="true" aria-label="Menu"
-      className={'absolute inset-y-0 left-0 flex w-[min(360px,88vw)] flex-col overflow-y-auto overscroll-contain bg-white pb-[env(safe-area-inset-bottom)] shadow-[12px_0_32px_rgba(11,26,48,.18)] transition-transform ' + motion + (shown ? 'translate-x-0' : '-translate-x-full')}>
+      className={'absolute inset-y-0 left-0 flex w-[min(360px,88vw)] flex-col overflow-y-auto overscroll-contain bg-surface pb-[env(safe-area-inset-bottom)] shadow-[12px_0_32px_rgba(11,26,48,.18)] transition-transform ' + motion + (shown ? 'translate-x-0' : '-translate-x-full')}>
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-line-warm px-4">
         <span className="text-sm font-semibold text-muted">{user ? `Hi, ${user.fullName.split(' ')[0]}` : 'Welcome to VoxBooths'}</span>
         <button type="button" aria-label="Close menu" className="btn-reset grid size-11 place-items-center rounded-lg text-ink hover:bg-cream" onClick={close}><X size={22} /></button>
       </div>
       <nav aria-label="Menu" className="flex flex-col px-2 pb-6">
         {!user && <div className="grid grid-cols-2 gap-2 px-1 pt-4">
-          <a className="inline-flex min-h-11 items-center justify-center rounded-full bg-navy px-4 text-sm font-semibold text-white no-underline" href={href('/login')}>Sign in</a>
+          <a className="inline-flex min-h-11 items-center justify-center rounded-full bg-btn px-4 text-sm font-semibold text-on-btn no-underline" href={href('/login')}>Sign in</a>
           <a className="inline-flex min-h-11 items-center justify-center rounded-full border border-outline px-4 text-sm font-semibold text-ink no-underline" href={href('/register')}>Create account</a>
         </div>}
         <p className={heading}>Discover &amp; Shop</p>
@@ -149,6 +180,8 @@ function MenuSheet({ open, onClose, categories, returnFocus }: { open: boolean; 
         <p className={heading}>Help</p>
         <a className={link} href={href('/help/buyer-promise')}>Buyer Promise</a>
         <a className={link} href={href('/help/shipping-returns')}>Shipping &amp; returns</a>
+        <p className={heading}>Display</p>
+        <ThemeToggle />
         {user && <button type="button" className={'btn-reset mt-4 w-full border-t border-line-warm pt-2 text-left ' + link} onClick={async () => { onClose(); if (await logout()) navigate('/') }}><LogOut size={17} className="mr-2" /> Sign out</button>}
       </nav>
     </div>
@@ -174,8 +207,8 @@ export function Header({ pathname, params }: { pathname: string; params: URLSear
   const focusMenuButton = useCallback(() => menuButton.current?.focus(), [])
   const ws = workspaceLink(user)
   const cats = categories.data || []
-  const iconLink = 'relative inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink no-underline hover:bg-cream hover:text-navy'
-  const navLink = (active: boolean) => 'flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 text-[14px] font-semibold no-underline ' + (active ? 'border-navy text-navy' : 'border-transparent text-ink-2 hover:text-navy')
+  const iconLink = 'relative inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink no-underline hover:bg-cream hover:text-heading'
+  const navLink = (active: boolean) => 'flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 text-[14px] font-semibold no-underline ' + (active ? 'border-heading text-heading' : 'border-transparent text-ink-2 hover:text-heading')
   const catLink = (active: boolean) => 'flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-0.5 text-[13.5px] font-medium no-underline ' + (active ? 'border-vb-blue text-vb-link' : 'border-transparent text-ink-2 hover:text-vb-link')
   const catActive = (slug: string) => pathname === '/products' && params.get('category') === slug
   const primary = navLinks.map((l) => {
@@ -184,7 +217,7 @@ export function Header({ pathname, params }: { pathname: string; params: URLSear
   })
 
   return <>
-    <header className="sticky top-0 z-30 border-b border-line-warm bg-white">
+    <header className="sticky top-0 z-30 border-b border-line-warm bg-surface">
       <div className="vb-shell flex h-[60px] items-center gap-1 md:h-[68px] md:gap-4 lg:gap-6">
         <button ref={menuButton} type="button" className="btn-reset -ml-2 grid size-11 shrink-0 place-items-center rounded-full text-ink hover:bg-cream lg:hidden" onClick={() => setMenu(true)} aria-label="Open menu" aria-expanded={menu} aria-haspopup="dialog"><Menu size={23} /></button>
         <Brand compactFromXl />
@@ -195,7 +228,7 @@ export function Header({ pathname, params }: { pathname: string; params: URLSear
           <a className={iconLink + ' max-md:hidden'} href={href('/account/saved')} aria-label={`Saved items (${saved.ids.length})`}><Heart size={20} /><CountBadge value={saved.ids.length} /></a>
           <a className={iconLink} href={href('/cart')} aria-label={`Bag with ${count} ${count === 1 ? 'item' : 'items'}`}><ShoppingBag size={20} /><CountBadge value={count} /></a>
           <div className="hidden lg:block"><AccountMenu /></div>
-          <a className="hidden min-h-11 shrink-0 items-center rounded-full bg-navy px-5 text-[13.5px] font-semibold whitespace-nowrap text-white no-underline hover:bg-[#1A2D4A] lg:inline-flex" href={href(ws.path)}>{ws.label}</a>
+          <a className="hidden min-h-11 shrink-0 items-center rounded-full bg-btn px-5 text-[13.5px] font-semibold whitespace-nowrap text-on-btn no-underline hover:bg-btn-hover lg:inline-flex" href={href(ws.path)}>{ws.label}</a>
         </div>
       </div>
       {phoneSearch && <div id="phone-search" className="vb-shell pb-2.5 md:hidden xl:block min-[90rem]:hidden"><SearchForm id="header-search-phone" value={search} onChange={setSearch} onSubmit={submit} /></div>}
@@ -220,9 +253,9 @@ const footerCols: { title: string; links: [string, string][] }[] = [
 const paymentMethods = ['Visa', 'Mastercard', 'Amex', 'Apple Pay', 'Google Pay']
 
 export function Footer() {
-  const flink = 'inline-flex min-h-8 items-center text-[14px] text-[#C9D3E2] no-underline hover:text-white hover:underline focus-visible:outline-white'
+  const flink = 'inline-flex min-h-8 items-center text-[14px] text-on-navy no-underline hover:text-white hover:underline focus-visible:outline-white'
   // The phone bottom nav (below 640px) is fixed; the footer leaves room for it.
-  return <footer className="bg-navy text-[#C9D3E2] max-[39.99rem]:pb-[calc(64px+env(safe-area-inset-bottom))]">
+  return <footer className="bg-navy text-on-navy max-[39.99rem]:pb-[calc(64px+env(safe-area-inset-bottom))]">
     <div className="mx-auto grid max-w-[1240px] grid-cols-2 gap-x-6 gap-y-8 px-4 pb-8 pt-10 md:px-6 md:py-12 lg:grid-cols-[1.6fr_repeat(4,1fr)] lg:gap-10">
       <div className="col-span-2 lg:col-span-1">
         <div className="flex items-center gap-2.5"><Brand onDark /><span className="text-[20px] font-semibold text-white">VoxBooths</span></div>
@@ -233,9 +266,9 @@ export function Footer() {
         {c.links.map(([name, path]) => <a key={name} className={flink} href={href(path)}>{name}</a>)}
       </div>)}
     </div>
-    <div className="mx-auto flex max-w-[1240px] flex-col gap-4 border-t border-[#22324A] px-4 pb-7 pt-5 text-[13px] md:px-6 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+    <div className="mx-auto flex max-w-[1240px] flex-col gap-4 border-t border-navy-line px-4 pb-7 pt-5 text-[13px] md:px-6 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
       <ul aria-label="Payment methods" className="m-0 flex list-none flex-wrap gap-2 p-0">
-        {paymentMethods.map((m) => <li key={m} className="rounded-md border border-[#3A4A62] px-2.5 py-1 text-[#C9D3E2]">{m}</li>)}
+        {paymentMethods.map((m) => <li key={m} className="rounded-md border border-navy-line-2 px-2.5 py-1 text-on-navy">{m}</li>)}
       </ul>
       <span>United States · USD</span>
       <span>© {new Date().getFullYear()} VoxBooths by Voxlumedia · <a className={flink + ' text-[13px]'} href={href('/help/about')}>About</a> · <a className={flink + ' text-[13px]'} href={href('/help/terms')}>Terms</a> · <a className={flink + ' text-[13px]'} href={href('/help/privacy')}>Privacy</a></span>
@@ -257,11 +290,11 @@ export function BottomNav({ pathname }: { pathname: string }) {
     { name: 'Saved', path: '/account/saved', icon: Heart, current: isCurrent(pathname, '/account/saved'), badge: saved.ids.length },
     { name: 'Account', path: '/account', icon: UserRound, current: isCurrent(pathname, '/account') && !isCurrent(pathname, '/account/saved') },
   ]
-  return <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-30 flex h-[calc(64px+env(safe-area-inset-bottom))] border-t border-line-warm bg-white pb-[env(safe-area-inset-bottom)] min-[40rem]:hidden">
+  return <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-30 flex h-[calc(64px+env(safe-area-inset-bottom))] border-t border-line-warm bg-surface pb-[env(safe-area-inset-bottom)] min-[40rem]:hidden">
     {links.map(({ name, path, icon: Icon, badge, current, live: isLive }) =>
       <a key={name} href={href(path)} aria-current={current ? 'page' : undefined} aria-label={badge ? `${name}, ${badge} ${badge === 1 ? 'item' : 'items'}` : undefined}
-        className={'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[12px] no-underline ' + (current ? 'font-bold text-navy' : isLive ? 'font-semibold text-live-ink' : 'font-medium text-[#5B6575]')}>
-        {current && <span aria-hidden="true" className="absolute inset-x-[22%] top-0 h-[3px] rounded-b-full bg-navy" />}
+        className={'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[12px] no-underline ' + (current ? 'font-bold text-heading' : isLive ? 'font-semibold text-live-ink' : 'font-medium text-muted-3')}>
+        {current && <span aria-hidden="true" className="absolute inset-x-[22%] top-0 h-[3px] rounded-b-full bg-heading" />}
         <span className="relative"><Icon size={22} strokeWidth={current ? 2.2 : 1.8} aria-hidden="true" />{isLive && <span aria-hidden="true" className="absolute -right-1 -top-0.5 size-2 rounded-full bg-live" />}<CountBadge value={badge || 0} /></span>{name}
       </a>)}
   </nav>
@@ -270,7 +303,7 @@ export function BottomNav({ pathname }: { pathname: string }) {
 export function SectionHeading({ eyebrow, title, body, link, linkText = 'View all' }: { eyebrow?: ReactNode; title: ReactNode; body?: ReactNode; link?: string; linkText?: string }) {
   return <div className="mb-5 flex items-end justify-between gap-4 md:mb-6">
     <div className="min-w-0">
-      {eyebrow && <p className="m-0 mb-2 text-[11px] font-bold uppercase tracking-[.13em] text-vb-blue">{eyebrow}</p>}
+      {eyebrow && <p className="m-0 mb-2 text-[11px] font-bold uppercase tracking-[.13em] text-vb-accent">{eyebrow}</p>}
       <h2 className="m-0 font-display text-[24px] leading-tight md:text-[30px]">{title}</h2>
       {body && <p className="m-0 mt-1.5 text-sm leading-relaxed text-muted">{body}</p>}
     </div>

@@ -47,23 +47,23 @@ function Gallery({ media, title }: { media: MediaItem[]; title: string }) {
       {media.length > 1 && <>
         <span className="absolute right-3 top-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white md:right-[calc(50%-308px)]">{index + 1} / {media.length}</span>
         <div className="mt-2 flex justify-center gap-0.5">{media.map((_, i) => <button key={i} type="button" onClick={() => goTo(i)} aria-label={`Show ${media[i].type} ${i + 1}`} aria-current={i === index}
-          className="btn-reset grid size-6 place-items-center"><span className={'block size-2 rounded-full ' + (i === index ? 'bg-ink' : 'bg-[#B9C3CF]')} /></button>)}</div>
+          className="btn-reset grid size-6 place-items-center"><span className={'block size-2 rounded-full ' + (i === index ? 'bg-ink' : 'bg-dot')} /></button>)}</div>
       </>}
     </div>
     {/* Desktop */}
     <div className={'hidden gap-3 lg:grid ' + (media.length > 1 ? 'grid-cols-[64px_minmax(0,1fr)]' : '')}>
       {media.length > 1 && <div className="flex flex-col gap-2">{media.map((m, i) => <button key={i} type="button" onClick={() => setIndex(i)} aria-label={`Show ${m.type} ${i + 1}`} aria-pressed={i === index}
         className={'btn-reset size-16 overflow-hidden rounded-lg border-2 bg-photo ' + (i === index ? 'border-ink' : 'border-transparent hover:border-outline')}>
-        {m.type === 'video' ? <span className="grid size-full place-items-center bg-ink text-[11px] font-bold text-white">Video</span> : <Media src={m.src} alt="" eager className="size-full" />}
+        {m.type === 'video' ? <span className="grid size-full place-items-center bg-btn text-[11px] font-bold text-on-btn">Video</span> : <Media src={m.src} alt="" eager className="size-full" />}
       </button>)}</div>}
       <div className="relative aspect-square overflow-hidden rounded-2xl bg-photo">
         {slide(current || { type: 'image', src: '' }, index, true)}
-        {current?.type === 'image' && current.src && <button type="button" onClick={() => setZoom(true)} aria-label="Zoom photo" className="btn-reset absolute bottom-3 right-3 grid size-11 place-items-center rounded-full bg-white/95 text-ink shadow-sm hover:text-vb-link"><ZoomIn size={19} /></button>}
+        {current?.type === 'image' && current.src && <button type="button" onClick={() => setZoom(true)} aria-label="Zoom photo" className="btn-reset absolute bottom-3 right-3 grid size-11 place-items-center rounded-full bg-surface/95 text-ink shadow-sm hover:text-vb-link"><ZoomIn size={19} /></button>}
       </div>
     </div>
-    {zoom && current?.type === 'image' && <div role="dialog" aria-modal="true" aria-label={`${title}, enlarged photo`} className="fixed inset-0 z-50 grid place-items-center bg-[#0B1730]/90 p-4" onClick={() => setZoom(false)}>
+    {zoom && current?.type === 'image' && <div role="dialog" aria-modal="true" aria-label={`${title}, enlarged photo`} className="fixed inset-0 z-50 grid place-items-center bg-scrim/90 p-4" onClick={() => setZoom(false)}>
       <img src={current.src} alt={title} className="max-h-[90vh] max-w-full rounded-lg object-contain" />
-      <button type="button" autoFocus onClick={() => setZoom(false)} aria-label="Close enlarged photo" className="btn-reset absolute right-4 top-4 grid size-11 place-items-center rounded-full bg-white text-ink"><X size={22} /></button>
+      <button type="button" autoFocus onClick={() => setZoom(false)} aria-label="Close enlarged photo" className="btn-reset absolute right-4 top-4 grid size-11 place-items-center rounded-full bg-surface text-ink"><X size={22} /></button>
     </div>}
   </div>
 }
@@ -120,9 +120,9 @@ function ProductView({ product: p, shop, more = [], similar = [], reviews = [] }
         </p>
         {shippingNote(p, shop) && <p className="m-0 mt-1.5 text-sm font-semibold text-muted">{shippingNote(p, shop)}</p>}
         <ul className="m-0 mt-3 flex list-none flex-wrap gap-2 p-0 text-xs font-semibold">
-          <li className="rounded-full bg-vb-wash px-2.5 py-1 text-[#123E8C]">{p.tags.includes('vintage') ? 'Vintage' : 'Handmade'}</li>
-          {madeToOrder && <li className="rounded-full bg-vb-wash px-2.5 py-1 text-[#123E8C]">Made to order</li>}
-          {p.personalization && <li className="rounded-full bg-vb-wash px-2.5 py-1 text-[#123E8C]">Personalizable</li>}
+          <li className="rounded-full bg-vb-wash px-2.5 py-1 text-link-strong">{p.tags.includes('vintage') ? 'Vintage' : 'Handmade'}</li>
+          {madeToOrder && <li className="rounded-full bg-vb-wash px-2.5 py-1 text-link-strong">Made to order</li>}
+          {p.personalization && <li className="rounded-full bg-vb-wash px-2.5 py-1 text-link-strong">Personalizable</li>}
           {soldOut ? <li className="rounded-full bg-warn-wash px-2.5 py-1 text-warn">Sold out</li> : available != null && available <= 3 && <li className="rounded-full bg-warn-wash px-2.5 py-1 text-warn">Only {available} left</li>}
         </ul>
 
@@ -135,7 +135,7 @@ function ProductView({ product: p, shop, more = [], similar = [], reviews = [] }
         {p.personalization && <div className="mt-6">
           <label htmlFor="personalization" className="block text-sm font-semibold text-ink">Personalization <span className="font-normal text-muted">{p.personalization.required ? '(required)' : '(optional)'}</span></label>
           <p id="pers-help" className="m-0 mt-1 text-[13px] leading-relaxed text-muted">{p.personalization.label}. Personalized items are usually final sale, so please check spelling.</p>
-          <div className="mt-2 flex min-h-12 items-center rounded-xl border border-outline bg-white pr-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue">
+          <div className="mt-2 flex min-h-12 items-center rounded-xl border border-outline bg-surface pr-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue">
             <input id="personalization" maxLength={p.personalization.maxLength} value={pers} onChange={(e) => { setPers(e.target.value); setError('') }} aria-describedby="pers-help pers-count" aria-required={p.personalization.required || undefined}
               className="h-12 min-w-0 flex-1 rounded-xl border-0 bg-transparent px-3.5 text-[16px] text-ink outline-none" />
             <span id="pers-count" className="text-xs tabular-nums text-muted">{pers.length}/{p.personalization.maxLength}</span>
@@ -143,10 +143,10 @@ function ProductView({ product: p, shop, more = [], similar = [], reviews = [] }
         </div>}
 
         <div className="mt-6 flex gap-3">
-          <div className="inline-flex h-12 shrink-0 items-center rounded-xl border border-outline bg-white" role="group" aria-label="Quantity">
-            <button type="button" className="btn-reset grid h-full w-11 place-items-center rounded-l-xl hover:bg-[#F0F4FA] disabled:opacity-40" onClick={() => setQty(Math.max(1, qty - 1))} disabled={qty <= 1} aria-label="Decrease quantity"><Minus size={16} /></button>
+          <div className="inline-flex h-12 shrink-0 items-center rounded-xl border border-outline bg-surface" role="group" aria-label="Quantity">
+            <button type="button" className="btn-reset grid h-full w-11 place-items-center rounded-l-xl hover:bg-hover-wash disabled:opacity-40" onClick={() => setQty(Math.max(1, qty - 1))} disabled={qty <= 1} aria-label="Decrease quantity"><Minus size={16} /></button>
             <span className="w-8 text-center text-[15px] font-semibold tabular-nums" aria-live="polite">{qty}</span>
-            <button type="button" className="btn-reset grid h-full w-11 place-items-center rounded-r-xl hover:bg-[#F0F4FA] disabled:opacity-40" onClick={() => setQty(Math.min(maxQty, qty + 1))} disabled={qty >= maxQty} aria-label="Increase quantity"><Plus size={16} /></button>
+            <button type="button" className="btn-reset grid h-full w-11 place-items-center rounded-r-xl hover:bg-hover-wash disabled:opacity-40" onClick={() => setQty(Math.min(maxQty, qty + 1))} disabled={qty >= maxQty} aria-label="Increase quantity"><Plus size={16} /></button>
           </div>
           <button className="vbx-btn flex-1" type="button" onClick={add} disabled={soldOut}><ShoppingBag size={18} aria-hidden="true" /> {soldOut ? 'Sold out' : 'Add to bag'}</button>
         </div>
@@ -157,17 +157,17 @@ function ProductView({ product: p, shop, more = [], similar = [], reviews = [] }
           <button type="button" className={quiet} onClick={askCustom}><PenLine size={16} aria-hidden="true" /> Request a custom version</button>
         </div>
 
-        <ul className="m-0 mt-5 list-none divide-y divide-line rounded-2xl border border-line bg-white p-0">
+        <ul className="m-0 mt-5 list-none divide-y divide-line rounded-2xl border border-line bg-surface p-0">
           {[
             [Clock3, `${madeToOrder ? 'Made to order · ready' : 'Ready'} to ship in ${processingLabel(proc)}`, !soldOut && arrival ? `Estimated arrival ${arrival}` : null],
             [Truck, p.freeShipping ? 'Free shipping' : `Ships from ${shop.city}, ${shop.state}`, `${shop.shipping.flatRateCents === 0 ? 'Free shipping on every order' : `${formatCents(shop.shipping.flatRateCents)} per order from this shop${shop.shipping.freeOverCents != null ? `, free over ${formatCents(shop.shipping.freeOverCents)}` : ''}`}${shop.shipping.pickup ? ` · Free local pickup in ${shop.city}` : ''}`],
-          ].map(([Icon, title, detail]: any) => <li key={title} className="flex gap-3 px-4 py-3.5"><Icon size={19} aria-hidden="true" className="mt-0.5 shrink-0 text-vb-blue" /><span><b className="block text-sm text-ink">{title}</b>{detail && <small className="block text-[13px] leading-relaxed text-muted">{detail}</small>}</span></li>)}
-          <li className="flex gap-3 px-4 py-3.5"><ShieldCheck size={19} aria-hidden="true" className="mt-0.5 shrink-0 text-vb-blue" /><span><b className="block text-sm text-ink">VoxBooths Buyer Promise</b><small className="block text-[13px] leading-relaxed text-muted">{shop.policies?.returns} If your order doesn’t arrive or isn’t as described, we’ll help make it right. <a className="font-semibold text-vb-link underline" href={href('/help/buyer-promise')}>Learn more</a></small></span></li>
+          ].map(([Icon, title, detail]: any) => <li key={title} className="flex gap-3 px-4 py-3.5"><Icon size={19} aria-hidden="true" className="mt-0.5 shrink-0 text-vb-accent" /><span><b className="block text-sm text-ink">{title}</b>{detail && <small className="block text-[13px] leading-relaxed text-muted">{detail}</small>}</span></li>)}
+          <li className="flex gap-3 px-4 py-3.5"><ShieldCheck size={19} aria-hidden="true" className="mt-0.5 shrink-0 text-vb-accent" /><span><b className="block text-sm text-ink">VoxBooths Buyer Promise</b><small className="block text-[13px] leading-relaxed text-muted">{shop.policies?.returns} If your order doesn’t arrive or isn’t as described, we’ll help make it right. <a className="font-semibold text-vb-link underline" href={href('/help/buyer-promise')}>Learn more</a></small></span></li>
         </ul>
 
         <section className="mt-8 border-t border-line pt-6" aria-labelledby="about-item">
           <h2 id="about-item" className="m-0 font-display text-[22px] leading-tight">About this item</h2>
-          <p className="m-0 mt-3 whitespace-pre-line text-[15px] leading-relaxed text-[#33465F]">{p.description}</p>
+          <p className="m-0 mt-3 whitespace-pre-line text-[15px] leading-relaxed text-ink-soft">{p.description}</p>
           {(p.materials || p.dimensions) && <dl className="m-0 mt-5 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[auto_1fr]">
             {p.materials && <><dt className="font-semibold text-ink">Materials</dt><dd className="m-0 text-muted">{p.materials}</dd></>}
             {p.dimensions && <><dt className="font-semibold text-ink">Dimensions</dt><dd className="m-0 text-muted">{p.dimensions}</dd></>}
@@ -177,14 +177,14 @@ function ProductView({ product: p, shop, more = [], similar = [], reviews = [] }
     </div>
 
     <div className="mt-12 grid gap-5 lg:grid-cols-2">
-      <section className="rounded-2xl border border-line bg-white p-5 md:p-6" aria-labelledby="meet-maker">
-        <p className="m-0 mb-3 text-[11px] font-bold uppercase tracking-[.13em] text-vb-blue">Meet the maker</p>
+      <section className="rounded-2xl border border-line bg-surface p-5 md:p-6" aria-labelledby="meet-maker">
+        <p className="m-0 mb-3 text-[11px] font-bold uppercase tracking-[.13em] text-vb-accent">Meet the maker</p>
         <div className="flex items-center gap-3">
           <Media src={shop.logo} alt="" className="size-14 shrink-0 rounded-full" fallback={<span aria-hidden="true" className="grid size-full place-items-center bg-vb-wash text-lg font-bold text-vb-link">{shop.name[0]}</span>} />
           <div><h2 id="meet-maker" className="m-0 font-display text-[22px] leading-tight">{shop.name}</h2><small className="text-[13px] text-muted">{shop.city}, {shop.state}</small></div>
         </div>
         {shop.tagline && <p className="m-0 mt-3 text-[15px] font-semibold leading-snug text-ink">{shop.tagline}</p>}
-        {shop.story && <p className="m-0 mt-4 text-[15px] leading-relaxed text-[#33465F]">{shop.story}</p>}
+        {shop.story && <p className="m-0 mt-4 text-[15px] leading-relaxed text-ink-soft">{shop.story}</p>}
         {more.length > 0 && <div className="mt-5">
           <p className="m-0 mb-2 text-[13px] font-semibold text-muted">More from this maker</p>
           <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0">
@@ -213,7 +213,7 @@ function ProductView({ product: p, shop, more = [], similar = [], reviews = [] }
     {similar.length > 0 && <section className="mt-14"><SectionHeading title="You might also like" link="/products" linkText="Shop All" /><ProductGrid className="md:grid-cols-4">{similar.map((x) => <li key={x.id}><ProductCard product={x} /></li>)}</ProductGrid></section>}
 
     {/* Phones and tablets: buy bar stays in reach while reading. */}
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_rgba(16,36,72,.08)] lg:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_rgba(16,36,72,.08)] lg:hidden">
       <div className="vb-shell flex items-center justify-between gap-3 py-2.5">
         <div className="min-w-0"><b className="block text-[17px] text-ink">{formatCents(unit)}</b><small className="block truncate text-xs text-muted">{soldOut ? 'Sold out' : variant ? `${p.variants.name}: ${variant}` : `Ready in ${processingLabel(proc)}`}</small></div>
         <button className="vbx-btn shrink-0" type="button" onClick={add} disabled={soldOut}><ShoppingBag size={17} aria-hidden="true" /> {soldOut ? 'Sold out' : added ? 'Add another' : 'Add to bag'}</button>
@@ -234,9 +234,9 @@ export const AskMaker = forwardRef<HTMLElement, { shop: any; product?: any; pref
     try { await api.messages.send({ shopId: shop.id, productId: product?.id || null, body, email }); setState({ busy: false, error: null, sent: true }); setBody('') }
     catch (error) { setState({ busy: false, error, sent: false }) }
   }
-  const field = 'mt-1.5 w-full rounded-xl border border-outline bg-white px-3.5 text-[16px] text-ink'
-  return <section ref={ref} id="ask" className="rounded-2xl border border-line bg-white p-5 md:p-6" aria-labelledby="ask-title">
-    <p className="m-0 mb-3 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[.13em] text-vb-blue"><MessageCircle size={13} aria-hidden="true" /> Ask the maker</p>
+  const field = 'mt-1.5 w-full rounded-xl border border-outline bg-surface px-3.5 text-[16px] text-ink'
+  return <section ref={ref} id="ask" className="rounded-2xl border border-line bg-surface p-5 md:p-6" aria-labelledby="ask-title">
+    <p className="m-0 mb-3 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[.13em] text-vb-accent"><MessageCircle size={13} aria-hidden="true" /> Ask the maker</p>
     <h2 id="ask-title" className="m-0 font-display text-[22px] leading-tight">Questions before you buy?</h2>
     <p className="m-0 mt-2 text-[15px] leading-relaxed text-muted">Ask about size, materials, gift wrap or a custom order. {shop.name} will reply by message{user ? '' : ' and email'}.</p>
     {state.sent ? <div className="mt-4"><FormAlert success={<>Message sent. {user ? <a href={href('/account/messages')}>View your messages</a> : 'Check your email for the reply.'}</>} /></div> :

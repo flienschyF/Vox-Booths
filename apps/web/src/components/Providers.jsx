@@ -3,6 +3,7 @@ import { Suspense, useEffect } from 'react'
 import { SessionProvider } from '../state/session'
 import { CartProvider } from '../state/cart'
 import { SavedProvider } from '../state/saved'
+import { ThemeProvider } from '../state/theme'
 import { useRouterBridge } from '../lib/router'
 
 /** Upgrades plain internal <a href="/..."> clicks to client-side navigation. */
@@ -27,8 +28,8 @@ function LinkInterceptor() {
 }
 
 export function Providers({ children }) {
-  return <SessionProvider><CartProvider><SavedProvider>
+  return <ThemeProvider><SessionProvider><CartProvider><SavedProvider>
     <Suspense fallback={null}><LinkInterceptor /></Suspense>
     {children}
-  </SavedProvider></CartProvider></SessionProvider>
+  </SavedProvider></CartProvider></SessionProvider></ThemeProvider>
 }

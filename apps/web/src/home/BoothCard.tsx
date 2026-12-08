@@ -15,8 +15,8 @@ export interface BoothCardProps {
 
 /** A maker's booth: photo, Live badge, name, "activity · state". Generic: reused by the Bazaar Day pages. */
 export function BoothCard({ slug, name, cover, activity, state, live = false }: BoothCardProps) {
-  return <a href={href('/shop/' + slug)} className={'group block h-full overflow-hidden rounded-xl border-2 bg-white text-navy no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vb-blue md:rounded-[14px] ' + (live ? 'border-live' : 'border-line-warm')}>
-    <div className="relative h-[130px] bg-[#E6DCCD] md:aspect-[16/10] md:h-auto">
+  return <a href={href('/shop/' + slug)} className={'group block h-full overflow-hidden rounded-xl border-2 bg-surface text-heading no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vb-blue md:rounded-[14px] ' + (live ? 'border-live' : 'border-line-warm')}>
+    <div className="relative h-[130px] bg-sand md:aspect-[16/10] md:h-auto">
       <Media src={cover} alt="" className="size-full" />
       {live && <LiveBadge className="absolute left-2 top-2 md:left-2.5 md:top-2.5" />}
     </div>

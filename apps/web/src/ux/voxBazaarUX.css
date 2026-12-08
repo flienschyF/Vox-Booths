@@ -2,15 +2,15 @@
 
 .vx-auth-page {
   --vx-blue: #1B63E0;
-  --vx-text: #142033;
-  --vx-muted: #4E5F78;
-  --vx-border: #6E86A3;
+  --vx-text: var(--color-ink);
+  --vx-muted: var(--color-muted);
+  --vx-border: var(--vb-border);
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
   min-height: 100dvh;
   padding: 40px 24px;
-  background: #F4F4F4;
+  background: var(--lc-bg-f4f4f4);
   color: var(--vx-text);
   font-family: "Inter", Arial, sans-serif;
 }
@@ -28,9 +28,9 @@
   min-height: 680px;
   margin: 0 auto;
   overflow: hidden;
-  border: 1px solid #DDDDDD;
+  border: 1px solid var(--lc-line-dddddd);
   border-radius: 20px;
-  background: #FFFFFF;
+  background: var(--lc-bg-ffffff);
   box-shadow: 0 16px 48px rgba(20, 32, 51, 0.07);
 }
 
@@ -44,7 +44,7 @@
   background:
     radial-gradient(circle at 86% 16%, rgba(255,255,255,.12), transparent 34%),
     repeating-linear-gradient(135deg, transparent 0 22px, rgba(255,255,255,.035) 22px 24px),
-    linear-gradient(150deg, #142033, #203F70 65%, #315D91);
+    linear-gradient(150deg, var(--lc-bg-142033), var(--lc-bg-203f70) 65%, var(--lc-bg-315d91));
 }
 
 /* The site logo on a white plate (its wordmark is dark navy, the panel is too). */
@@ -53,7 +53,7 @@
   align-self: flex-start;
   padding: 6px 14px;
   border-radius: 14px;
-  background: #FFFFFF;
+  background: var(--lc-bg-ffffff);
   box-shadow: 0 8px 24px rgba(4, 12, 32, .28);
 }
 
@@ -74,13 +74,13 @@
 
 .vx-auth-aside-content p {
   max-width: 350px;
-  color: #E1E9F5;
+  color: var(--lc-text-e1e9f5);
   font-size: 15px;
   line-height: 1.8;
 }
 
 .vx-auth-caption {
-  color: #D6E1F0;
+  color: var(--lc-text-d6e1f0);
   font-size: 12px;
 }
 
@@ -93,7 +93,7 @@
 
 .vx-back-link {
   width: fit-content;
-  color: #155CBD;
+  color: var(--lc-text-155cbd);
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
@@ -107,14 +107,14 @@
 }
 
 .vx-eyebrow {
-  color: #155CBD;
+  color: var(--lc-text-155cbd);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 2px;
 }
 
 .vx-auth-aside .vx-eyebrow {
-  color: #C3D9FF;
+  color: var(--lc-text-c3d9ff);
 }
 
 .vx-auth-heading h2 {
@@ -161,7 +161,7 @@
 
 .vx-field-top a,
 .vx-auth-switch a {
-  color: #155CBD;
+  color: var(--lc-text-155cbd);
   font-size: 13px;
   font-weight: 600;
 }
@@ -174,7 +174,7 @@
   padding: 12px 15px;
   border: 1.5px solid var(--vx-border);
   border-radius: 12px;
-  background: #FFFFFF;
+  background: var(--lc-bg-ffffff);
   color: var(--vx-text);
   font: inherit;
   font-size: 14px;
@@ -182,7 +182,7 @@
 }
 
 .vx-input::placeholder {
-  color: #61718A;
+  color: var(--lc-text-61718a);
 }
 
 .vx-input:focus-visible,
@@ -209,7 +209,7 @@
   min-width: 60px;
   border: 0;
   background: transparent;
-  color: #155CBD;
+  color: var(--lc-text-155cbd);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -240,7 +240,7 @@
 }
 
 .vx-button-primary:hover {
-  background: #1555C3;
+  background: var(--lc-bg-1555c3);
 }
 
 .vx-auth-switch {
@@ -269,10 +269,10 @@
 
 .vx-error {
   padding: 14px;
-  border: 1px solid #B3261E;
+  border: 1px solid var(--lc-line-b3261e);
   border-radius: 10px;
-  background: #FDECEA;
-  color: #84241E;
+  background: var(--lc-bg-fdecea);
+  color: var(--lc-text-84241e);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -283,7 +283,7 @@
   gap: 16px;
   padding: 20px;
   border-radius: 14px;
-  background: #EFF4FF;
+  background: var(--lc-bg-eff4ff);
   color: var(--vx-text);
   font-size: 14px;
   line-height: 1.7;
@@ -322,7 +322,7 @@
   .vx-auth-page {
     padding: 0;
     min-height: 100dvh;
-    background: #FFFFFF;
+    background: var(--lc-bg-ffffff);
   }
 
   .vx-auth-shell {

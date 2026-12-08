@@ -7,19 +7,19 @@ export function MakerCard({ shop, live, opensLabel, products }: { shop: HomeShop
   const tagline = shop.tagline || shop.story
   // Only products that have a photo: never an empty grey box. No photos, no row.
   const thumbs = products.filter((p) => p.images?.[0]).slice(0, 3)
-  return <a href={href('/shop/' + shop.slug)} className="group block h-full overflow-hidden rounded-[14px] border border-line-warm bg-white text-navy no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vb-blue md:rounded-2xl">
-    <Media src={shop.cover} alt="" className="h-[90px] w-full bg-[#E6DCCD] md:h-[120px]" />
+  return <a href={href('/shop/' + shop.slug)} className="group block h-full overflow-hidden rounded-[14px] border border-line-warm bg-surface text-heading no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vb-blue md:rounded-2xl">
+    <Media src={shop.cover} alt="" className="h-[90px] w-full bg-sand md:h-[120px]" />
     <div className="px-3.5 pb-3.5 md:px-5 md:pb-5">
-      <Media src={shop.logo} alt="" className="-mt-[26px] size-[52px] overflow-hidden rounded-full border-[3px] border-white bg-cream md:-mt-8 md:size-16" />
+      <Media src={shop.logo} alt="" className="-mt-[26px] size-[52px] overflow-hidden rounded-full border-[3px] border-surface bg-cream md:-mt-8 md:size-16" />
       <div className="mt-2 flex items-baseline justify-between gap-2 md:mt-2.5">
         <h3 className="m-0 min-w-0 truncate text-[16px] font-semibold group-hover:underline md:text-[17px]">{shop.name}</h3>
         {live ? <span className="shrink-0 text-[13px] font-semibold text-live-ink"><span aria-hidden="true">● </span>Live</span>
           : opensLabel ? <span className="hidden shrink-0 text-[13px] text-ink-2 md:inline">Opens {opensLabel}</span> : null}
       </div>
       <p className="m-0 text-[13px] text-ink-2 md:text-[14px]">{shop.stateName || shop.state}{!live && opensLabel ? <span className="md:hidden"> · Opens {opensLabel}</span> : null}</p>
-      {tagline && <p className="m-0 mb-2.5 mt-2 line-clamp-2 text-[14px] leading-normal text-[#3D372F] md:mb-3.5 md:mt-2.5 md:text-[15px]">"{tagline}"</p>}
+      {tagline && <p className="m-0 mb-2.5 mt-2 line-clamp-2 text-[14px] leading-normal text-ink-3 md:mb-3.5 md:mt-2.5 md:text-[15px]">"{tagline}"</p>}
       {thumbs.length > 0 && <ul aria-label={`Products by ${shop.name}`} className="m-0 grid list-none grid-cols-3 gap-1.5 p-0 md:gap-2">
-        {thumbs.map((p) => <li key={p.id}><Media src={p.images?.[0]} alt={p.title} className="aspect-square overflow-hidden rounded-md bg-[#EFE7DD] md:rounded-lg" /></li>)}
+        {thumbs.map((p) => <li key={p.id}><Media src={p.images?.[0]} alt={p.title} className="aspect-square overflow-hidden rounded-md bg-sand-2 md:rounded-lg" /></li>)}
       </ul>}
     </div>
   </a>

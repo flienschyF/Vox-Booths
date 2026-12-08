@@ -42,7 +42,7 @@ function PaymentStep({ order, clientSecret, accessKey, contact, onComplete }: { 
     setState({ ready: false, busy: false, error: '' })
     loadStripe().then((stripe) => {
       if (!alive) return
-      const elements = stripe.elements({ clientSecret, appearance: { theme: 'stripe', variables: { colorPrimary: '#1B63E0', fontFamily: 'Inter, system-ui, sans-serif', borderRadius: '10px' } } })
+      const elements = stripe.elements({ clientSecret, appearance: { theme: document.documentElement.classList.contains('dark') ? 'night' : 'stripe', variables: { colorPrimary: getComputedStyle(document.documentElement).getPropertyValue('--color-vb-blue').trim() || '#1B63E0', fontFamily: 'Inter, system-ui, sans-serif', borderRadius: '10px' } } })
       el = elements.create('payment', { layout: 'tabs', defaultValues: { billingDetails: { name: contact.fullName, email: contact.email } } })
       el.mount(ref.current)
       el.on('ready', () => alive && setState((s) => ({ ...s, ready: true })))

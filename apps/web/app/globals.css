@@ -5,6 +5,7 @@
 @layer theme, base, legacy, components, utilities;
 
 @import "tailwindcss/theme.css" layer(theme);
+@import "../src/legacy-colors.css" layer(legacy);
 @import "../src/index.css" layer(legacy);
 @import "../src/dashboard/dashboard.css" layer(legacy);
 @import "../src/commerce/commerce.css" layer(legacy);
@@ -48,9 +49,111 @@
   --color-live-ink: #C2410C;
   --color-clay-ink: #8A4B1C;
 
+  /* Semantic tokens (docs/DESIGN_BRIEF.md, "Colour tokens"). Light values; dark values are in the block below.
+     Components use these names, never hex values. */
+  --color-heading: #0B1A30;      /* headings and strong text (was text-navy) */
+  --color-ink-3: #3D372F;        /* warm body text on cream and white */
+  --color-ink-soft: #33465F;
+  --color-cream-2: #FBF9F5;      /* very light cream cards */
+  --color-sand: #E6DCCD;         /* warm image placeholders */
+  --color-sand-2: #EFE6D9;
+  --color-line-sand: #E4DCCF;
+  --color-line-field: #DDD6CC;
+  --color-line-dashed: #CFC6B8;
+  --color-leaf: #D9CBB5;         /* decorative line-art */
+  --color-btn: #0B1A30;          /* primary pill background */
+  --color-btn-hover: #1A2B47;
+  --color-on-btn: #FFFFFF;
+  --color-on-navy: #C9D3E2;      /* text on navy bars and the footer (navy in both modes) */
+  --color-on-navy-live: #FFB27A;
+  --color-navy-line: #22324A;
+  --color-navy-line-2: #3A4A62;
+  --color-vb-accent: #1B63E0;    /* blue used as text (vb-blue stays the button/focus colour) */
+  --color-link-strong: #123E8C;
+  --color-link-pressed: #114BAB;
+  --color-rose: #AF2749;
+  --color-muted-2: #9AA6B5;
+  --color-muted-3: #5B6575;
+  --color-placeholder: #5B6B80;
+  --color-dot: #B9C3CF;
+  --color-skeleton: #E6E8EC;
+  --color-hover-wash: #F0F4FA;
+  --color-hover-wash-2: #EEF3FD;
+  --color-scrim: #0B1730;
+
   /* Motion: one easing for the whole app (Tailwind utility: ease-vb). */
   --ease-vb: cubic-bezier(0.2, 0, 0, 1);
 }
+
+/* Dark mode. The <html> element gets the `dark` class from the inline script in app/layout.tsx before first paint
+   (choice: Light / Dark / System, see src/lib/theme.ts). My Shop Dashboard and Marketplace Admin are not converted
+   yet: their layouts carry `.vb-force-light`, which keeps the whole page light.
+   Every text pair here meets WCAG AA (measured from rendered pixels; table in docs/DESIGN_BRIEF.md). */
+@custom-variant dark (&:where(html.dark:not(:has(.vb-force-light)), html.dark:not(:has(.vb-force-light)) *));
+html.dark:not(:has(.vb-force-light)) {
+  color-scheme: dark;
+  --color-surface: #111A29;
+  --color-canvas: #0B1220;
+  --color-ink: #EEE8DF;
+  --color-heading: #F6F1E8;
+  --color-ink-2: #CBC1B3;
+  --color-ink-3: #DCD3C6;
+  --color-ink-soft: #C3CDDA;
+  --color-muted: #A8B3C2;
+  --color-muted-2: #7D8A9B;
+  --color-muted-3: #A3AEBC;
+  --color-placeholder: #95A2B3;
+  --color-line: #2B3748;
+  --color-line-warm: #352E26;
+  --color-outline: #75869B;
+  --color-cream: #1D1913;
+  --color-cream-2: #1A1712;
+  --color-sand: #2E2820;
+  --color-sand-2: #2A241D;
+  --color-photo: #2A251F;
+  --color-line-sand: #3D352B;
+  --color-line-field: #6E6355;
+  --color-line-dashed: #5A5045;
+  --color-leaf: #4A4034;
+  --color-navy: #070D18;
+  --color-btn: #F1EBE1;
+  --color-btn-hover: #FFFFFF;
+  --color-on-btn: #0B1A30;
+  --color-live: #FF7A33;
+  --color-live-ink: #FF9B5E;
+  --color-clay-ink: #E2A774;
+  --color-vb-accent: #7FB0FF;
+  --color-vb-link: #8AB8FF;
+  --color-vb-wash: #18284A;
+  --color-link-strong: #A6C8FF;
+  --color-link-pressed: #9CC2FF;
+  --color-rose: #FF8FA5;
+  --color-dot: #4A5668;
+  --color-skeleton: #1F2937;
+  --color-hover-wash: #1A2638;
+  --color-hover-wash-2: #1A2740;
+  --color-scrim: #000000;
+  --color-success: #5BD39A;
+  --color-success-wash: #0E2A1F;
+  --color-warn: #F0C060;
+  --color-warn-wash: #33270F;
+  --color-danger: #FF8A96;
+  --color-danger-wash: #3A1519;
+  --color-star: #F2B84B;
+  /* Legacy --vb-* variables (src/index.css). --vb-blue stays: it is a button fill with white text. */
+  --vb-bg: #0B1220;
+  --vb-surface: #111A29;
+  --vb-alt: #1A2433;
+  --vb-text: #EEE8DF;
+  --vb-muted: #A8B3C2;
+  --vb-link: #8AB8FF;
+  --vb-line: #2B3748;
+  --vb-border: #75869B;
+}
+/* The default logo's wordmark is dark navy: on dark surfaces Brand shows the V mark (as <Brand onDark />). */
+.vb-logo-dark { display: none; }
+html.dark:not(:has(.vb-force-light)) .vb-logo-light { display: none; }
+html.dark:not(:has(.vb-force-light)) .vb-logo-dark { display: block; }
 
 /* Shared motion tokens. Maximum duration is 0.3s.
    Not applied to components yet; see docs/motion-audit-before.md.
@@ -110,14 +213,14 @@
   .vbx-btn-outline {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--color-outline);
-    background: #fff; color: var(--color-ink); font-size: 14px; font-weight: 600; line-height: 1.2; cursor: pointer; text-decoration: none;
+    background: var(--color-surface); color: var(--color-ink); font-size: 14px; font-weight: 600; line-height: 1.2; cursor: pointer; text-decoration: none;
   }
   .vbx-btn-outline:hover { border-color: var(--color-vb-blue); color: var(--color-vb-link); }
   .vbx-chip {
     display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px;
-    border: 1px solid var(--color-outline); background: #fff; color: var(--color-ink); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
+    border: 1px solid var(--color-outline); background: var(--color-surface); color: var(--color-ink); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
   }
-  .vbx-chip[aria-pressed="true"] { background: var(--color-vb-wash); border-color: var(--color-vb-blue); color: #114BAB; }
+  .vbx-chip[aria-pressed="true"] { background: var(--color-vb-wash); border-color: var(--color-vb-blue); color: var(--color-link-pressed); }
   .vbx-chip:disabled { opacity: .45; cursor: not-allowed; text-decoration: line-through; }
 }
 
@@ -147,3 +250,6 @@
   }
   .vb-spinner { animation-duration: 2.4s; animation-iteration-count: infinite; }
 }
+
+/* Pages that are not converted to dark mode stay light, even though the head script set color-scheme on <html>. */
+html:has(.vb-force-light) { color-scheme: light !important; }

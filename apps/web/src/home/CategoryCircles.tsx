@@ -8,8 +8,8 @@ import { focusRing } from './ui'
 export function CategoryCircles({ categories }: { categories: HomeCategory[] }) {
   return <ul aria-label="Categories" className="scroll-row m-0 -mx-4 flex list-none gap-3.5 px-4 md:mx-0 md:flex-wrap md:justify-between md:gap-5 md:overflow-visible md:px-0">
     {categories.map((c) => <li key={c.slug} className="w-[76px] shrink-0 md:w-[104px]">
-      <a href={href('/products?category=' + c.slug)} className={'group flex flex-col items-center gap-1.5 rounded-xl text-center text-[13px] font-medium text-navy no-underline md:gap-2.5 md:text-[14px] ' + focusRing}>
-        <Media src={c.image} alt="" className="size-[76px] overflow-hidden rounded-full bg-[#EFE6D9] md:size-[104px]"
+      <a href={href('/products?category=' + c.slug)} className={'group flex flex-col items-center gap-1.5 rounded-xl text-center text-[13px] font-medium text-heading no-underline md:gap-2.5 md:text-[14px] ' + focusRing}>
+        <Media src={c.image} alt="" className="size-[76px] overflow-hidden rounded-full bg-sand-2 md:size-[104px]"
           fallback={<div className="grid size-full place-items-center" aria-hidden="true"><Tag size={22} strokeWidth={1.5} className="text-ink-2" /></div>} />
         <span className="leading-tight group-hover:underline">{c.name}</span>
       </a>

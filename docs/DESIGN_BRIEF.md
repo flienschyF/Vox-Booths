@@ -14,20 +14,55 @@ Screenshots and link are to be attached by the product team; until then this bri
 
 ## Colors
 
-New Tailwind tokens (in `apps/web/app/globals.css` `@theme`). Existing tokens stay unchanged.
+All colours are CSS variable tokens in `apps/web/app/globals.css` (`@theme`, light values) with dark values in the
+`html.dark` block below it. Tailwind utilities use the tokens (`text-ink`, `bg-cream`, …). Components never hard-code
+hex colours: add a token instead. The legacy (pre-Tailwind) stylesheets use generated `--lc-*` variables
+(`apps/web/src/legacy-colors.css`), whose light values are the original colours.
 
-| Token | Hex | Use |
-| --- | --- | --- |
-| `navy` | #0B1A30 | Top bar, footer, primary pill buttons, highlighted Bazaar Day card |
-| `cream` | #F5F1EA | Hero band, sell band, warm section backgrounds |
-| `line-warm` | #ECE7DF | Borders and dividers on cream/white |
-| `ink-2` | #4F483F | Secondary text |
-| `live` | #F26B1D | Live dot and live booth border (never for text) |
-| `live-ink` | #C2410C | "Live" text (AA on white and cream) |
-| `vb-blue` | #1B63E0 | Text links such as "Walk in →" (existing `--vb-blue`) |
-| `clay-ink` | #8A4B1C | Eyebrow labels ("NEXT BAZAAR DAY", "FOR MAKERS") |
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `surface` | #FFFFFF | #111A29 | Page and card background (`bg-surface`, was `bg-white`) |
+| `canvas` | #F4F4F4 | #0B1220 | Grey store background |
+| `cream` | #F5F1EA | #1D1913 | Hero band, sell band, warm sections; the photo fades end in it |
+| `cream-2` | #FBF9F5 | #1A1712 | Very light cream cards (newsletter, Bazaar Day cards) |
+| `sand`, `sand-2`, `photo` | #E6DCCD, #EFE6D9, #EAE5DF | #2E2820, #2A241D, #2A251F | Image placeholders |
+| `navy` | #0B1A30 | #070D18 | Top bar, footer, highlighted Bazaar Day card (dark in both modes) |
+| `on-navy`, `on-navy-live` | #C9D3E2, #FFB27A | same | Text on navy |
+| `heading` | #0B1A30 | #F6F1E8 | Headings and strong text (was `text-navy`) |
+| `ink` | #142033 | #EEE8DF | Body text |
+| `ink-2` | #4F483F | #CBC1B3 | Secondary text |
+| `ink-3` | #3D372F | #DCD3C6 | Warm body text on cream |
+| `muted` | #4E5F78 | #A8B3C2 | Muted text |
+| `line`, `line-warm` | #DCE2EA, #ECE7DF | #2B3748, #352E26 | Borders and dividers |
+| `outline` | #8497AA | #75869B | Field and outline-button borders (3:1) |
+| `btn`, `on-btn` | #0B1A30, #FFFFFF | #F1EBE1, #0B1A30 | Primary pill (navy in light, warm off-white in dark) |
+| `live` | #F26B1D | #FF7A33 | Live dot and live border (decorative only) |
+| `live-ink` | #C2410C | #FF9B5E | "Live" / "Open now" text |
+| `clay-ink` | #8A4B1C | #E2A774 | Eyebrow labels ("NEXT BAZAAR DAY", "FOR MAKERS") |
+| `vb-blue` | #1B63E0 | #1B63E0 | Blue button fill (white text) and focus ring |
+| `vb-accent` | #1B63E0 | #7FB0FF | Blue used as text (eyebrows, icons) |
+| `vb-link` | #155CBD | #8AB8FF | Text links |
+| `success`, `warn`, `danger`, `star` | #0F7A4A, #8A5A00, #B42335, #B7791F | #5BD39A, #F0C060, #FF8A96, #F2B84B | Status text (each has a `-wash` background) |
 
-Rule: `live` (#F26B1D) is decorative only; any orange text uses `live-ink`.
+Rules:
+- `live` (#F26B1D / #FF7A33) is decorative only; any orange text uses `live-ink`.
+- Every text pair meets WCAG AA in both modes. The dark values were measured from rendered pixels on the buyer pages
+  at 390 and 1440 px (2,076 text elements, lowest 5.26:1).
+
+## Dark mode
+
+- Light / Dark / System. System (the default) follows `prefers-color-scheme`, live. The toggle is in the account menu
+  and in the phone slide-out menu; the choice is stored in `localStorage` (`voxbazaar-theme`; System stores nothing).
+- No flash and no hydration errors: a small inline script in `<head>` (`src/lib/theme.ts`) sets the `dark` class on
+  `<html>` before first paint. React code never reads `localStorage` during render.
+- Dark surfaces are deep navy/charcoal, text is warm off-white, cream sections become a dark warm surface.
+- Photos and images are never inverted or filtered. The hero and sell band photo fades end in the dark `cream`, with no
+  hard edge.
+- Logo: on dark surfaces the V mark is shown (as `<Brand onDark />`), because the wordmark is dark navy.
+- My Shop Dashboard and Marketplace Admin are not converted yet: their layouts carry `.vb-force-light`, which keeps
+  the whole page light even when dark mode is on.
+- Emails are not affected: they stay light.
+- Use `dark:` utilities only for the rare case a token can't express (they respect `.vb-force-light`).
 
 ## Type
 
@@ -39,7 +74,7 @@ Rule: `live` (#F26B1D) is decorative only; any orange text uses `live-ink`.
 
 - No emoji in the UI.
 - No stock-photo hero: the hero shows a real maker from the platform.
-- No gradients, EXCEPT the photo fade into cream in the hero and the sell band (nowhere else). No glassmorphism, no heavy shadows.
+- No gradients, EXCEPT the photo fade into cream in the hero and the sell band (nowhere else; in dark mode they fade into the dark cream). No glassmorphism, no heavy shadows.
 - Cards are rounded 12–16px. Buttons are pills (`rounded-full`).
 - Tap targets are at least 44 x 44px.
 - Contrast meets WCAG AA (4.5:1 body, 3:1 large text and UI parts).

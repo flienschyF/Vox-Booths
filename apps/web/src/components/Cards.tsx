@@ -68,10 +68,10 @@ export function ProductCard({ product: p, showShop = true, eager = false }: { pr
   return <article className="group relative flex h-full flex-col rounded-xl has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-4 has-[a:focus-visible]:outline-vb-blue">
     <div className="relative aspect-square overflow-hidden rounded-xl bg-photo">
       <Media src={p.images?.[0]} alt="" eager={eager} className="size-full transition-transform duration-(--vb-duration-slow) ease-vb group-hover:scale-[1.03] motion-reduce:transition-none" />
-      {badge && <span className={'absolute left-2 top-2 rounded-full px-2.5 py-1 text-[11px] font-bold leading-none shadow-sm ' + (badge.tone === 'warn' ? 'bg-warn-wash text-warn' : 'bg-white/95 text-[#123E8C]')}>{badge.label}</span>}
+      {badge && <span className={'absolute left-2 top-2 rounded-full px-2.5 py-1 text-[11px] font-bold leading-none shadow-sm ' + (badge.tone === 'warn' ? 'bg-warn-wash text-warn' : 'bg-surface/95 text-link-strong')}>{badge.label}</span>}
     </div>
     <button type="button" onClick={() => saved.toggle(p.slug)} aria-pressed={isSaved} aria-label={isSaved ? `Remove ${p.title} from saved items` : `Save ${p.title}`}
-      className={'btn-reset absolute right-1.5 top-1.5 z-10 grid size-11 place-items-center rounded-full bg-white/95 shadow-[0_1px_4px_rgba(16,36,72,.18)] hover:text-vb-link ' + (isSaved ? 'text-[#AF2749]' : 'text-ink')}>
+      className={'btn-reset absolute right-1.5 top-1.5 z-10 grid size-11 place-items-center rounded-full bg-surface/95 shadow-[0_1px_4px_rgba(16,36,72,.18)] hover:text-vb-link ' + (isSaved ? 'text-rose' : 'text-ink')}>
       <Bookmark size={18} fill={isSaved ? 'currentColor' : 'none'} />
     </button>
     <div className="flex flex-1 flex-col gap-1 px-0.5 pt-2.5 [&_.vb-stars]:m-0">
@@ -100,8 +100,8 @@ export function CategoryTileImage({ name, image }: { name: string; image?: strin
   return <div className="aspect-[4/3] overflow-hidden rounded-xl bg-photo">
     <Media src={image} alt="" className={motion} fallback={
       <div className="grid size-full place-content-center justify-items-center gap-1.5 bg-vb-wash px-3 text-center">
-        <Tag size={22} strokeWidth={1.5} aria-hidden="true" className="text-vb-blue" />
-        <span className="text-[13px] font-semibold leading-tight text-[#123E8C]">{name}</span>
+        <Tag size={22} strokeWidth={1.5} aria-hidden="true" className="text-vb-accent" />
+        <span className="text-[13px] font-semibold leading-tight text-link-strong">{name}</span>
       </div>} />
   </div>
 }

@@ -59,7 +59,7 @@ export function Home() {
   const heroShop = b?.heroMaker ? shops.get(b.heroMaker.shopSlug) : undefined
 
   // The reference page is white; the rest of the store keeps the canvas grey.
-  return <div className="flow-root bg-white pb-16">
+  return <div className="flow-root bg-surface pb-16">
     <TopBar />
     {banner?.enabled && banner.title && <div className="vb-home-banner"><div className="vb-container"><b>{banner.title}</b>{banner.body && <span>{banner.body}</span>}{banner.linkUrl && <a href={banner.linkUrl}>{banner.linkText || 'Learn more'} <ArrowRight size={15} /></a>}</div></div>}
 
@@ -72,7 +72,7 @@ export function Home() {
     <section id="bazaar-days" aria-label="This month's Bazaar Days" className="scroll-mt-32 mx-auto max-w-[1240px] px-4 pb-2 pt-[26px] md:px-6 md:py-12">
       <div className="flex flex-col gap-[22px] md:flex-row md:flex-wrap md:gap-10">
         <div className="min-w-0 md:flex-[2_1_560px]">
-          <h2 className="m-0 mb-3 font-display text-[26px] font-normal leading-tight text-navy md:mb-[18px] md:text-[34px]">This month's Bazaar Days</h2>
+          <h2 className="m-0 mb-3 font-display text-[26px] font-normal leading-tight text-heading md:mb-[18px] md:text-[34px]">This month's Bazaar Days</h2>
           {b ? <BazaarDaysMonth events={b.monthEvents} nextId={b.nextEvent?.id} /> : <Skeletons count={2} />}
         </div>
         {b && <div className="min-w-0 md:flex-[1_1_320px]"><StoreHoursToday hours={b.storeHoursToday} shops={shops} /></div>}
@@ -82,8 +82,8 @@ export function Home() {
     {loadError ? <HomeSection><ErrorState error={loadError} onRetry={retryFailed} /></HomeSection> : <>
       <section aria-labelledby="cat-title" className="mx-auto max-w-[1240px] px-4 pb-2 pt-[26px] md:px-6 md:pb-6 md:pt-4">
         <div className="mb-3.5 flex items-baseline justify-between md:mb-[22px]">
-          <h2 id="cat-title" className="m-0 text-[13px] font-semibold uppercase tracking-[.12em] text-navy md:text-[15px]">Shop by category</h2>
-          <a href={href('/products')} className="hidden min-h-11 items-center text-[14px] font-semibold text-navy no-underline hover:text-vb-blue md:inline-flex">View all →</a>
+          <h2 id="cat-title" className="m-0 text-[13px] font-semibold uppercase tracking-[.12em] text-heading md:text-[15px]">Shop by category</h2>
+          <a href={href('/products')} className="hidden min-h-11 items-center text-[14px] font-semibold text-heading no-underline hover:text-vb-accent md:inline-flex">View all →</a>
         </div>
         {categories.data ? (categories.data.length ? <CategoryCircles categories={categories.data} /> : <EmptyNote>Categories are on their way.</EmptyNote>) : <Skeletons count={4} className="md:grid-cols-6" />}
       </section>

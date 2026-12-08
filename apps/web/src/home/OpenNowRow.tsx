@@ -16,7 +16,7 @@ export function OpenNowRow({ booths, shops }: { booths: LiveBooth[]; shops: Map<
         <BoothCard live slug={s.slug} name={s.name} cover={s.cover} activity={b.activity} state={s.state} />
       </li>)}
       <li className={'w-[220px] shrink-0 snap-start md:w-auto' + (live.length ? ' max-md:hidden' : '')}>
-        <a href={href('/products')} className={'flex h-full min-h-32 flex-col justify-center gap-1.5 rounded-xl border border-dashed border-[#CFC6B8] bg-[#FBF9F5] p-[18px] text-navy no-underline hover:border-navy md:rounded-[14px] ' + focusRing}>
+        <a href={href('/products')} className={'flex h-full min-h-32 flex-col justify-center gap-1.5 rounded-xl border border-dashed border-line-dashed bg-cream-2 p-[18px] text-heading no-underline hover:border-heading md:rounded-[14px] ' + focusRing}>
           <span className="text-[15px] font-semibold">Booth closed?</span>
           <span className="text-[14px] leading-normal text-ink-2">It still sells 24/7. Shop any booth, any time.</span>
         </a>

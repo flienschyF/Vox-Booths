@@ -47,7 +47,7 @@ function FilterPanel({ filters, set, categories, idPrefix }: { filters: Filters;
     <PriceFilter filters={filters} set={set} idPrefix={idPrefix} legend={legend} />
     <div>
       <label htmlFor={idPrefix + '-state'} className={legend + ' block'}>Ships from</label>
-      <select id={idPrefix + '-state'} value={filters.state} onChange={(e) => set({ state: e.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-outline bg-white px-2.5 text-[15px] text-ink lg:text-sm">
+      <select id={idPrefix + '-state'} value={filters.state} onChange={(e) => set({ state: e.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-outline bg-surface px-2.5 text-[15px] text-ink lg:text-sm">
         <option value="">Anywhere in the US</option>
         {Object.entries(STATES).map(([c, n]) => <option key={c} value={c}>{n}</option>)}
       </select>
@@ -66,7 +66,7 @@ function PriceFilter({ filters, set, idPrefix, legend }: { filters: Filters; set
     if (lo != null && hi != null && lo > hi) return setError('The maximum must be at least the minimum.')
     setError(''); set({ minPriceCents: lo ?? undefined, maxPriceCents: hi ?? undefined })
   }
-  const input = 'mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-outline bg-white px-2.5 text-[15px] text-ink'
+  const input = 'mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-outline bg-surface px-2.5 text-[15px] text-ink'
   return <form onSubmit={apply} noValidate aria-labelledby={idPrefix + '-price'} className="m-0">
     <p id={idPrefix + '-price'} className={legend}>Price</p>
     <div className="flex items-end gap-2">
@@ -92,12 +92,12 @@ function FilterSheet({ open, onClose, total, children }: { open: boolean; onClos
   }, [open, onClose])
   if (!open) return null
   return <div className="fixed inset-0 z-50 lg:hidden">
-    <button type="button" tabIndex={-1} aria-label="Close filters" onClick={onClose} className="btn-reset absolute inset-0 bg-[#0B1730]/45" />
+    <button type="button" tabIndex={-1} aria-label="Close filters" onClick={onClose} className="btn-reset absolute inset-0 bg-scrim/45" />
     <div ref={panel} role="dialog" aria-modal="true" aria-labelledby="filter-sheet-title"
-      className="absolute inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-2xl bg-white shadow-[0_-12px_32px_rgba(16,36,72,.18)] md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[400px] md:rounded-none">
+      className="absolute inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-2xl bg-surface shadow-[0_-12px_32px_rgba(16,36,72,.18)] md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[400px] md:rounded-none">
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
         <h2 id="filter-sheet-title" className="m-0 font-sans text-base font-bold tracking-normal">Filters</h2>
-        <button type="button" onClick={onClose} aria-label="Close filters" className="btn-reset grid size-11 place-items-center rounded-lg hover:bg-[#EEF3FD]"><X size={22} /></button>
+        <button type="button" onClick={onClose} aria-label="Close filters" className="btn-reset grid size-11 place-items-center rounded-lg hover:bg-hover-wash-2"><X size={22} /></button>
       </div>
       <div className="flex-1 overflow-y-auto px-4 py-5">{children}</div>
       <div className="shrink-0 border-t border-line p-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
@@ -112,12 +112,12 @@ function Pagination({ page, pages, linkFor }: { page: number; pages: number; lin
   const nums = [...new Set([1, page - 1, page, page + 1, pages].filter((n) => n >= 1 && n <= pages))].sort((a, b) => a - b)
   const cell = 'grid min-w-11 h-11 place-items-center rounded-xl px-3 text-sm font-semibold no-underline'
   return <nav aria-label="Pages" className="mt-10 flex items-center justify-center gap-1.5">
-    {page > 1 ? <a className={cell + ' text-ink hover:bg-white'} href={href(linkFor(page - 1))} aria-label="Previous page"><ChevronLeft size={18} /></a> : <span className={cell + ' text-[#9AA6B5]'} aria-hidden="true"><ChevronLeft size={18} /></span>}
+    {page > 1 ? <a className={cell + ' text-ink hover:bg-surface'} href={href(linkFor(page - 1))} aria-label="Previous page"><ChevronLeft size={18} /></a> : <span className={cell + ' text-muted-2'} aria-hidden="true"><ChevronLeft size={18} /></span>}
     {nums.map((n, i) => <span key={n} className="flex items-center gap-1.5">
       {i > 0 && n - nums[i - 1] > 1 && <span aria-hidden="true" className="px-1 text-muted">…</span>}
-      {n === page ? <span aria-current="page" className={cell + ' bg-ink text-white'}>{n}</span> : <a className={cell + ' text-ink hover:bg-white'} href={href(linkFor(n))} aria-label={`Page ${n}`}>{n}</a>}
+      {n === page ? <span aria-current="page" className={cell + ' bg-btn text-on-btn'}>{n}</span> : <a className={cell + ' text-ink hover:bg-surface'} href={href(linkFor(n))} aria-label={`Page ${n}`}>{n}</a>}
     </span>)}
-    {page < pages ? <a className={cell + ' text-ink hover:bg-white'} href={href(linkFor(page + 1))} aria-label="Next page"><ChevronRight size={18} /></a> : <span className={cell + ' text-[#9AA6B5]'} aria-hidden="true"><ChevronRight size={18} /></span>}
+    {page < pages ? <a className={cell + ' text-ink hover:bg-surface'} href={href(linkFor(page + 1))} aria-label="Next page"><ChevronRight size={18} /></a> : <span className={cell + ' text-muted-2'} aria-hidden="true"><ChevronRight size={18} /></span>}
   </nav>
 }
 
@@ -149,7 +149,7 @@ export function Products({ params }: { params: URLSearchParams }) {
   const filterCount = active.filter((a) => a.key !== 'q').length
 
   return <div className="vb-shell pb-16 pt-6 md:pt-8">
-    <p className="m-0 mb-2 text-[11px] font-bold uppercase tracking-[.14em] text-vb-blue">Discover &amp; Shop</p>
+    <p className="m-0 mb-2 text-[11px] font-bold uppercase tracking-[.14em] text-vb-accent">Discover &amp; Shop</p>
     <h1 className="m-0 font-display text-[30px] font-semibold leading-tight tracking-[-.02em] [text-wrap:balance] md:text-[40px]">{title}</h1>
     <p className="m-0 mt-2 max-w-[42rem] text-[15px] leading-relaxed text-muted">Handmade, personalized and vintage goods from independent makers across the United States.</p>
 
@@ -169,14 +169,14 @@ export function Products({ params }: { params: URLSearchParams }) {
             </>}</span>
           </div>
           <label className="flex items-center gap-2 text-sm text-muted"><span className="max-sm:sr-only">Sort by</span>
-            <select value={filters.sort} onChange={(e) => set({ sort: e.target.value })} aria-label="Sort by" className="min-h-11 rounded-lg border border-outline bg-white px-2.5 text-sm font-medium text-ink">
+            <select value={filters.sort} onChange={(e) => set({ sort: e.target.value })} aria-label="Sort by" className="min-h-11 rounded-lg border border-outline bg-surface px-2.5 text-sm font-medium text-ink">
               {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </label>
         </div>
 
         {active.length > 0 && <ul aria-label="Active filters" className="m-0 mt-3 flex list-none flex-wrap items-center gap-2 p-0">
-          {active.map((a) => <li key={a.key}><button type="button" onClick={() => set(a.clear)} className="btn-reset vbx-chip border-vb-blue bg-vb-wash text-[#114BAB]" aria-label={`Remove filter: ${a.label}`}>{a.label} <X size={14} aria-hidden="true" /></button></li>)}
+          {active.map((a) => <li key={a.key}><button type="button" onClick={() => set(a.clear)} className="btn-reset vbx-chip border-vb-blue bg-vb-wash text-link-pressed" aria-label={`Remove filter: ${a.label}`}>{a.label} <X size={14} aria-hidden="true" /></button></li>)}
           <li><button type="button" onClick={() => navigate('/products', { replace: true })} className="btn-reset min-h-10 px-2 text-sm font-semibold text-vb-link underline">Clear all</button></li>
         </ul>}
 
