@@ -447,7 +447,7 @@ async function main() {
     await operatorStepsBetween0009And0010({migrator:rMigrator,app:rApp,mailer:mail})
     await executeMigrations(migrationDriver(rMigrator),migrations)
     const after0013=await fingerprint()
-    assert.deepEqual(await rollback0013To(rMigrator),['0016_event_applications_and_booths','0015_event_organizers_and_events','0014_audit_log_email_privacy','0013_staff_mfa_lock_and_row_validation','0012_connect_account_operations',
+    assert.deepEqual(await rollback0013To(rMigrator),['0016_event_booths_and_claims','0015_bazaar_events','0014_audit_log_email_privacy','0013_staff_mfa_lock_and_row_validation','0012_connect_account_operations',
       '0011_password_reset_cutover','0010_revoke_direct_auth_writes','0009_session_lineage_auth_hardening','0008_staff_identity_additive'])
     assert.equal((await owner`select max(id) as last from voxbazaar.schema_migrations`)[0].last,'0007')
     assert.equal(await fingerprint(),after0007)

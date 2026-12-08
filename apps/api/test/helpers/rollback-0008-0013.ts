@@ -5,8 +5,8 @@ import type { SQL } from 'bun'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-// 0016/0015 (Event Bazaar) and 0014 (mail outbox audit privacy, PR #93 review) are reversed first when they are applied.
-export const ROLLBACK_0013_TO_0008 = ['0016_event_applications_and_booths', '0015_event_organizers_and_events', '0014_audit_log_email_privacy', '0013_staff_mfa_lock_and_row_validation', '0012_connect_account_operations',
+// 0016/0015 (Bazaar Day) and 0014 (mail outbox audit privacy, PR #93 review) are reversed first when they are applied.
+export const ROLLBACK_0013_TO_0008 = ['0016_event_booths_and_claims', '0015_bazaar_events', '0014_audit_log_email_privacy', '0013_staff_mfa_lock_and_row_validation', '0012_connect_account_operations',
   '0011_password_reset_cutover', '0010_revoke_direct_auth_writes', '0009_session_lineage_auth_hardening',
   '0008_staff_identity_additive']
 const rollbackDir = resolve(import.meta.dir, '../../../../docs/database/rollback')
