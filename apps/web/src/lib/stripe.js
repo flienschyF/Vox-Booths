@@ -1,6 +1,6 @@
 'use client'
 // Loads Stripe.js from Stripe's CDN (required by Stripe for PCI compliance; it must not be
-// bundled). Card data is entered into Stripe's iframe and never touches VoxBazaar code.
+// bundled). Card data is entered into Stripe's iframe and never touches VoxBooths code.
 import { config } from '../config'
 import { hasSecurePaymentCrypto, SecureContextRequiredError } from './secureRandom'
 

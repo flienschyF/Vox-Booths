@@ -47,12 +47,19 @@
     linear-gradient(150deg, #142033, #203F70 65%, #315D91);
 }
 
+/* The site logo on a white plate (its wordmark is dark navy, the panel is too). */
 .vx-auth-brand {
-  color: #FFFFFF;
-  font-family: "Fraunces", Georgia, serif;
-  font-size: 26px;
-  font-weight: 700;
-  text-decoration: none;
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 6px 14px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  box-shadow: 0 8px 24px rgba(4, 12, 32, .28);
+}
+
+/* Phones hide the brand panel; this shows the same logo above the form instead. */
+.vx-auth-mobile-brand {
+  display: none;
 }
 
 .vx-auth-aside-content h1 {
@@ -324,6 +331,11 @@
     border: 0;
     border-radius: 0;
     box-shadow: none;
+  }
+
+  .vx-auth-mobile-brand {
+    display: block;
+    margin-bottom: 12px;
   }
 
   .vx-auth-aside {

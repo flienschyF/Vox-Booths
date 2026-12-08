@@ -1,4 +1,4 @@
-/* VoxBazaar dashboard • design references: Stitch Desktop ALL and Stitch Mobile */
+/* VoxBooths dashboard • design references: Stitch Desktop ALL and Stitch Mobile */
 .vb-dash-shell{--dash-blue:#1B63E0;--dash-deep:#142033;--dash-ink:#15263e;--dash-muted:#59697d;--dash-border:#e0e5eb;--dash-bg:#f4f4f4;display:flex;min-height:100vh;background:var(--dash-bg);color:var(--dash-ink);font-family:Inter,system-ui,sans-serif;font-size:14px}
 .vb-dash-shell h1,.vb-dash-shell h2,.vb-dash-shell h3{font-family:Inter,system-ui,sans-serif;letter-spacing:-.03em}
 .vb-dash-shell button,.vb-dash-shell a{transition:background var(--vb-duration-fast) var(--vb-ease),color var(--vb-duration-fast) var(--vb-ease),border-color var(--vb-duration-fast) var(--vb-ease);cursor:pointer}

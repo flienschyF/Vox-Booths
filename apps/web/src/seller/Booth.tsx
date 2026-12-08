@@ -17,7 +17,7 @@ import { Field, PageHeader, Panel, StatusPill, inputClass } from './ui'
 const STATES = US_STATES as Record<string, string>
 const VISIBILITY: Record<string, { label: string; body: string }> = {
   approved: { label: 'Live', body: 'Buyers can find your booth and published products.' },
-  pending: { label: 'Under review', body: 'Set everything up now. Buyers will see your booth once VoxBazaar approves it.' },
+  pending: { label: 'Under review', body: 'Set everything up now. Buyers will see your booth once VoxBooths approves it.' },
   rejected: { label: 'Not approved', body: 'Your booth isn’t visible to buyers.' },
   suspended: { label: 'Suspended', body: 'Your booth is hidden from buyers.' },
 }
@@ -43,7 +43,7 @@ function BoothForm({ shop }: { shop: any }) {
   const errs: Record<string, string> = { ...fieldErrors(state.error), ...localErrs }
   const upload = async (file: File, k: 'logo' | 'cover') => {
     setUploading(k); setState((s) => ({ ...s, error: null }))
-    try { const { url } = await api.media.upload(file); set(k, url) } catch (e) { setState((s) => ({ ...s, error: e })) } finally { setUploading('') }
+    try { const { url } = await api.media.upload(file, { maxEdge: k === 'cover' ? 2400 : 800 }); set(k, url) } catch (e) { setState((s) => ({ ...s, error: e })) } finally { setUploading('') }
   }
   const submit = async (e?: FormEvent) => {
     e?.preventDefault()
@@ -145,7 +145,7 @@ function BoothForm({ shop }: { shop: any }) {
         </Panel>
 
         <Panel title="Policies">
-          <Field label="Return policy" hint="Shown on your booth and every product. The VoxBazaar Buyer Promise always applies.">{(a) =>
+          <Field label="Return policy" hint="Shown on your booth and every product. The VoxBooths Buyer Promise always applies.">{(a) =>
             <textarea id={a.id} rows={3} value={f.returns} onChange={(e) => set('returns', e.target.value)} aria-describedby={a.describedBy} className={inputClass.replace('h-12', 'min-h-24') + ' resize-y py-3'} />}</Field>
           <p className="m-0 mt-3 text-xs leading-relaxed text-muted">Shipping rates, processing time and local pickup are set in <a className="font-semibold text-vb-link underline" href={href('/studio/shipping')}>Shipping</a>.</p>
         </Panel>

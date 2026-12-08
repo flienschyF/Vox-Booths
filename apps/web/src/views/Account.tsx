@@ -22,7 +22,7 @@ export function AccountOrders() {
   return <div className="vb-container vb-page vb-commerce-page">
     <PageIntro eyebrow="Your account" title={`Hi, ${user!.fullName.split(' ')[0]}`} description={user!.email} />
     <AccountTabs current="/account" />
-    {user!.role === 'buyer' && <div className="vb-commerce-banner"><Store size={18} /><span>Make something special? <a href={href('/sell')}>Open your own shop on VoxBazaar.</a></span></div>}
+    {user!.role === 'buyer' && <div className="vb-commerce-banner"><Store size={18} /><span>Make something special? <a href={href('/sell')}>Open your own shop on VoxBooths.</a></span></div>}
     <Async resource={res} skeleton={{ variant: 'list', count: 3 }}>{(orders) => orders.length ? <div className="vb-commerce-order-list">{orders.map((o: any) => <article className="vb-commerce-card" key={o.id}>
       <div className="vb-commerce-row between"><div><span className="vb-eyebrow">{o.id}</span><h2>{formatDate(o.createdAt)} · {o.vendorOrders.length} {o.vendorOrders.length === 1 ? 'shop' : 'shops'}</h2></div><strong>{formatCents(o.totalCents)}</strong></div>
       <div className="vb-commerce-tags">{o.vendorOrders.map((v: any) => <span key={v.id}>{v.shop.name}: {statusLabel(v.status)}{v.tracking ? ` · ${v.tracking}` : ''}</span>)}</div>

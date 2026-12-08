@@ -32,9 +32,9 @@ export const SITE_IMAGE_MAX_WIDTH = 2400
 export const SITE_IMAGE_SLOTS: readonly SiteImageSlot[] = [
   {
     key: 'site.logo', section: 'Brand', label: 'Site logo',
-    description: 'The logo at the top and bottom of every store page. Use a wide logo on a transparent or white background (PNG or WebP keeps transparency). Marketplace Admin and My Shop Dashboard keep the “V” mark.',
-    aspect: 1296 / 265, aspectLabel: 'about 5:1', minWidth: 600, variantWidths: [], fit: 'contain',
-    fallback: { src: '/images/voxbazaar-logo.svg', alt: 'VoxBazaar by Voxlumedia' },
+    description: 'The VoxBooths logo at the top and bottom of every store page. Use a wide logo on a transparent or white background (PNG or WebP keeps transparency). Marketplace Admin and My Shop Dashboard keep the “V” mark.',
+    aspect: 4 / 1, aspectLabel: 'about 4:1', minWidth: 600, variantWidths: [], fit: 'contain',
+    fallback: { src: '/images/voxbooths-logo-header.png', alt: 'VoxBooths by Voxlumedia' },
   },
   {
     key: 'home.personalizedGifts', section: 'Home page', label: '“Personalized Gifts” tile',

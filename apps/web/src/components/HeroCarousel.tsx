@@ -50,7 +50,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
 
 type Gesture = { id: number; x: number; y: number; dx: number; width: number; sideways: boolean; lastX: number; lastT: number; speed: number }
 
-export function HeroCarousel({ slides, sizes, label = 'Featured on VoxBazaar', layout = 'responsive', priority = false, activeIndex, className = '' }: {
+export function HeroCarousel({ slides, sizes, label = 'Featured on VoxBooths', layout = 'responsive', priority = false, activeIndex, className = '' }: {
   slides: HeroSlide[]
   /** The `sizes` attribute for the photos. */
   sizes?: string

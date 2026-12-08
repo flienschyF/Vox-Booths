@@ -1,52 +1,74 @@
-// Generates the favicon, the web app manifest icons and the Apple touch icon from the brand mark (app/icon.svg, the
-// vector redraw of the VoxBazaar "V" mark). No new artwork and no external service: the SVG is rendered by a local
-// Chrome through playwright-core. Re-run after changing app/icon.svg:
+// Generates every brand image from ONE master file: public/images/voxbooths-logo.png (the VoxBooths by Voxlumedia
+// logo, transparent PNG, 2000x501). Outputs: WebP and header/email-sized logos, the square "V" mark, the favicon,
+// the web app manifest icons, the Apple touch icon and the Open Graph / Twitter link-preview images.
+// No external service: the PNG is drawn and re-encoded by a local Chrome through playwright-core. Re-run after
+// replacing the master (and adjust MARK if the new artwork moves the "V"):
 //   node scripts/generate-pwa-icons.mjs          (Chrome from VB_CHROME_PATH, the Windows default path, or the "chrome" channel)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const WEB = fileURLToPath(new URL('..', import.meta.url))
-const mark = readFileSync(join(WEB, 'app', 'icon.svg'), 'utf8')
-const viewBox = mark.match(/viewBox="([^"]+)"/)?.[1]
-const art = mark.match(/<svg[^>]*>([\s\S]*)<\/svg>/)?.[1]
-if (!viewBox || !art) throw new Error('app/icon.svg no longer has the expected viewBox and artwork')
-const [vx, vy, vw] = viewBox.split(/\s+/).map(Number)
+const MASTER = join(WEB, 'public', 'images', 'voxbooths-logo.png')
+const master = readFileSync(MASTER)
+const W = master.readUInt32BE(16), H = master.readUInt32BE(20)
+// The "V" mark inside the master, in master pixels: everything left of the transparent gap before the wordmark.
+const MARK = { x: 0, y: 0, w: Math.round(W * 0.273), h: H }
 
-// The mark on the brand's white background. "scale" is the share of the tile the mark fills; "radius" rounds the tile.
-// any: rounded white tile. Maskable: full-bleed, mark inside the 80% safe zone. Apple: full-bleed (iOS applies its own mask).
-const tile = (scale, radius) => {
-  const size = vw / scale, off = (size - vw) / 2
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx - off} ${vy - off} ${size} ${size}">` +
-    `<rect x="${vx - off}" y="${vy - off}" width="${size}" height="${size}" rx="${size * radius}" fill="#FFFFFF"/>${art}</svg>`
-}
-
-const OUTPUTS = [
-  ['public/icons/icon-192.png', tile(0.8, 0.22), 192],
-  ['public/icons/icon-512.png', tile(0.8, 0.22), 512],
-  ['public/icons/maskable-512.png', tile(0.62, 0), 512],
-  ['app/apple-icon.png', tile(0.74, 0), 180],
-  [null, mark, 32], // favicon.ico only
-  [null, mark, 48],
+// Each job draws onto a canvas: [file, width, height, type, draw spec]. Specs are run in the page (see render below).
+// bg: tile colour or null (transparent). src: 'logo' or 'mark'. fit: share of the shorter side the artwork fills.
+const LOGO_W = (w) => [w, Math.round(w * H / W)]
+const JOBS = [
+  ['public/images/voxbooths-logo.webp', ...LOGO_W(W), 'image/webp', { src: 'logo', fit: 1 }],
+  ['public/images/voxbooths-logo-header.webp', ...LOGO_W(480), 'image/webp', { src: 'logo', fit: 1 }],  // 2x the 224 px header
+  ['public/images/voxbooths-logo-header.png', ...LOGO_W(480), 'image/png', { src: 'logo', fit: 1 }],
+  ['public/images/voxbooths-logo-email.png', ...LOGO_W(360), 'image/png', { src: 'logo', fit: 1 }],    // 2x 180 px; PNG for mail clients
+  ['public/images/voxbooths-mark.png', 256, 256, 'image/png', { src: 'mark', fit: 1 }],
+  ['public/images/voxbooths-mark.webp', 256, 256, 'image/webp', { src: 'mark', fit: 1 }],
+  ['app/icon.png', 192, 192, 'image/png', { src: 'mark', fit: 0.94 }],
+  ['public/icons/icon-192.png', 192, 192, 'image/png', { src: 'mark', fit: 0.78, bg: '#FFFFFF', radius: 0.22 }],
+  ['public/icons/icon-512.png', 512, 512, 'image/png', { src: 'mark', fit: 0.78, bg: '#FFFFFF', radius: 0.22 }],
+  // Maskable: full-bleed white, the mark inside the central 80% safe zone with margin to spare.
+  ['public/icons/maskable-512.png', 512, 512, 'image/png', { src: 'mark', fit: 0.6, bg: '#FFFFFF' }],
+  ['app/apple-icon.png', 180, 180, 'image/png', { src: 'mark', fit: 0.72, bg: '#FFFFFF' }],          // iOS applies its own mask
+  [null, 32, 32, 'image/png', { src: 'mark', fit: 1 }],                                              // favicon.ico only
+  [null, 48, 48, 'image/png', { src: 'mark', fit: 1 }],
+  ['app/opengraph-image.png', 1200, 630, 'image/png', { src: 'logo', fit: 0.78, bg: '#FFFFFF', tagline: true }],
+  ['app/twitter-image.png', 1200, 630, 'image/png', { src: 'logo', fit: 0.78, bg: '#FFFFFF', tagline: true }],
 ]
 
 const pw = await import('playwright-core')
-const executablePath = process.env.VB_CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find((p) => existsSync(p))
+const executablePath = process.env.VB_CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/opt/pw-browsers/chromium'].find((p) => existsSync(p))
 const browser = await pw.chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' })
 const rendered = {}
 try {
-  for (const [file, svg, size] of OUTPUTS) {
-    const page = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 })
-    await page.setContent(`<!doctype html><html><body style="margin:0;background:transparent">` +
-      `<img src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}" width="${size}" height="${size}" style="display:block"></body></html>`)
-    await page.locator('img').evaluate((img) => img.decode())
-    rendered[size] = await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } })
-    await page.close()
+  const page = await browser.newPage()
+  await page.setContent(`<!doctype html><img id="m" src="data:image/png;base64,${master.toString('base64')}">`)
+  await page.locator('#m').evaluate((img) => img.decode())
+  for (const [file, w, h, type, spec] of JOBS) {
+    const dataUrl = await page.evaluate(({ w, h, type, spec, MARK }) => {
+      const img = document.getElementById('m'), c = document.createElement('canvas'); c.width = w; c.height = h
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'
+      if (spec.bg) { const r = Math.min(w, h) * (spec.radius || 0); g.fillStyle = spec.bg; g.beginPath(); g.roundRect(0, 0, w, h, r); g.fill() }
+      const [sx, sy, sw, sh] = spec.src === 'mark' ? [MARK.x, MARK.y, MARK.w, MARK.h] : [0, 0, img.naturalWidth, img.naturalHeight]
+      const boxW = w * spec.fit, boxH = (spec.tagline ? h * 0.55 : h) * (spec.tagline ? 1 : spec.fit)
+      const s = Math.min(boxW / sw, boxH / sh), dw = sw * s, dh = sh * s
+      const dy = spec.tagline ? h * 0.36 - dh / 2 : (h - dh) / 2
+      g.drawImage(img, sx, sy, sw, sh, (w - dw) / 2, dy, dw, dh)
+      if (spec.tagline) {
+        g.fillStyle = '#142033'; g.textAlign = 'center'; g.font = '600 40px Inter, Arial, sans-serif'
+        g.fillText('Your Business. Your Booth. Your Marketplace.', w / 2, h * 0.78)
+        g.fillStyle = '#1B63E0'; g.fillRect(w / 2 - 60, h * 0.86, 120, 6)
+      }
+      return c.toDataURL(type, 0.9)
+    }, { w, h, type, spec, MARK })
+    const buf = Buffer.from(dataUrl.split(',')[1], 'base64')
+    if (w === h && !file) rendered[w] = buf
     if (!file) continue
     const target = join(WEB, file)
     mkdirSync(join(target, '..'), { recursive: true })
-    writeFileSync(target, rendered[size])
-    console.log(`${file} ${size}x${size}`)
+    writeFileSync(target, buf)
+    console.log(`${file} ${w}x${h}`)
   }
 } finally { await browser.close() }
 

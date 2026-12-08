@@ -8,6 +8,6 @@ import { serverGet } from '../../src/lib/server-api'
 export default async function StoreLayout({ children }: { children: ReactNode }) {
   const r = await serverGet('/api/site-images', 30)
   const img = r.data?.images?.['site.logo']
-  const logo = img?.url ? { src: img.url, alt: img.alt || 'VoxBazaar by Voxlumedia', width: img.width, height: img.height } : null
+  const logo = img?.url ? { src: img.url, alt: img.alt || 'VoxBooths by Voxlumedia', width: img.width, height: img.height } : null
   return <Suspense fallback={null}><StoreChrome logo={logo}>{children}</StoreChrome></Suspense>
 }
