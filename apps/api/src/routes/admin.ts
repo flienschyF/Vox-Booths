@@ -14,6 +14,8 @@ import { mail } from '../lib/mail-templates'
 import { refundVendorOrder } from './seller'
 import { toReview } from './catalog'
 import { mfaRoutes } from './mfa'
+import { parseOptionalImage } from '../lib/site-images'
+import { mediaRules } from './site-images'
 
 const SHOP_STATUSES = ['approved', 'rejected', 'suspended', 'pending']
 const STAFF_ROLES = ['super_admin', 'support', 'moderator']
@@ -283,19 +285,24 @@ export function adminRoutes(r: Router) {
     if (!name || !slug) invalid([{ field: 'name', message: 'Enter a category name' }])
     if (/food|edible|snack|bakery/i.test(name)) invalid([{ field: 'name', message: 'Food categories are not accepted at launch (see Prohibited Items).' }])
     if ((await sql`select 1 from categories where slug = ${slug}`).length) invalid([{ field: 'name', message: 'This category already exists' }])
+    const image = parseOptionalImage('image', ctx.body?.image, '', mediaRules())
+    if (image.details.length) invalid(image.details)
     const [{ n }] = await sql`select coalesce(max(position), -1)::int + 1 as n from categories`
-    await sql`insert into categories (slug, name, image, position) values (${slug}, ${name}, ${String(ctx.body?.image || '')}, ${n})`
+    await sql`insert into categories (slug, name, image, position) values (${slug}, ${name}, ${image.value ?? ''}, ${n})`
     await audit(me.email, `Category added: ${name}`)
-    return { slug, name, image: String(ctx.body?.image || ''), position: n, active: true, productCount: 0 }
+    return { slug, name, image: image.value ?? '', position: n, active: true, productCount: 0 }
   })
   r.patch('/api/admin/categories/:slug', async (ctx) => {
     const me = await requirePermission(ctx, 'categories:manage')
     const [c] = await sql`select * from categories where slug = ${ctx.params.slug}`
     if (!c) notFound('Category')
     const b = ctx.body || {}
-    const [row] = await sql`update categories set name = ${b.name !== undefined ? String(b.name).trim() || c.name : c.name}, image = ${b.image ?? c.image},
+    // Category tile photo: our own upload, empty (neutral placeholder), or the one it already has.
+    const image = parseOptionalImage('image', b.image, c.image, mediaRules())
+    if (image.details.length) invalid(image.details)
+    const [row] = await sql`update categories set name = ${b.name !== undefined ? String(b.name).trim() || c.name : c.name}, image = ${image.value ?? c.image},
       position = ${Number.isInteger(b.position) ? b.position : c.position}, active = ${b.active ?? c.active} where slug = ${c.slug} returning *`
-    await audit(me.email, `Category updated: ${row.name}`)
+    await audit(me.email, b.image !== undefined && image.value !== c.image ? `Category image ${image.value ? 'replaced' : 'removed'}: ${row.name}` : `Category updated: ${row.name}`)
     return { slug: row.slug, name: row.name, image: row.image, position: row.position, active: row.active }
   })
 

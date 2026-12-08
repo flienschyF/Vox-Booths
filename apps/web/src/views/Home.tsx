@@ -6,6 +6,7 @@ import { useResource } from '../lib/useResource'
 import { href } from '../lib/router'
 import { ErrorState } from '../components/ui'
 import { getHomepageBazaarData, type HomepageBazaarData } from '../lib/mocks/bazaarDay'
+import { siteImage, type SiteImage } from '@voxbazaar/shared'
 import type { HomeCategory, HomeProduct, HomeShop } from '../home/types'
 import { TopBar } from '../home/TopBar'
 import { NextBazaarDayHero } from '../home/NextBazaarDayHero'
@@ -30,13 +31,18 @@ function Skeletons({ count, className = '' }: { count: number; className?: strin
 
 const isThisMonth = (iso?: string, now = new Date()) => { if (!iso) return false; const d = new Date(iso); return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() }
 
-export function Home() {
+// Slide 2/2 of the hero (slide 1 is the event's maker photo or the admin's replacement).
+const HERO_MORE_PHOTOS = [{ src: '/images/hero/handmade-local-market.webp', alt: 'Shoppers walking between maker booths under a “Handmade & Local” sign in a sunlit market hall', position: 'object-[40%_55%]' }]
+
+export function Home({ initialImages = null }: { initialImages?: Record<string, SiteImage> | null} = {}) {
   const categories = useResource<HomeCategory[]>(() => api.catalog.categories(), [])
   const home = useResource<any>(() => api.catalog.home(), [])
   const fresh = useResource<{ items: HomeProduct[] }>(() => api.catalog.products({ sort: 'newest', limit: 48 }), [])
   const allShops = useResource<HomeShop[]>(() => api.catalog.shops({}), [])
   const bazaar = useResource<HomepageBazaarData>(() => getHomepageBazaarData(), [])
   const banner = home.data?.banner
+  // Photos managed in Marketplace Admin › Site images; the server-rendered copy is used until /api/home answers.
+  const images: Record<string, SiteImage> | null = home.data?.images ?? initialImages
 
   const shops = useMemo(() => {
     const m = new Map<string, HomeShop>()
@@ -56,6 +62,9 @@ export function Home() {
 
   const loadError = categories.error || home.error || (fresh.error && !featured.length ? fresh.error : null)
   const retryFailed = () => { for (const r of [categories, fresh, home, allShops]) if (r.error) r.reload() }
+  // Marketplace Admin › Site images can replace the hero photo; until then the event's maker photo is shown.
+  const heroImg = siteImage(images, 'home.hero')
+  const heroMaker = b?.heroMaker && heroImg.replaced && heroImg.src ? { ...b.heroMaker, photo: heroImg.src, alt: heroImg.alt } : b?.heroMaker ?? null
   const heroShop = b?.heroMaker ? shops.get(b.heroMaker.shopSlug) : undefined
 
   // The reference page is white; the rest of the store keeps the canvas grey.
@@ -63,7 +72,7 @@ export function Home() {
     <TopBar />
     {banner?.enabled && banner.title && <div className="vb-home-banner"><div className="vb-container"><b>{banner.title}</b>{banner.body && <span>{banner.body}</span>}{banner.linkUrl && <a href={banner.linkUrl}>{banner.linkText || 'Learn more'} <ArrowRight size={15} /></a>}</div></div>}
 
-    <NextBazaarDayHero event={b?.nextEvent ?? null} heroMaker={b?.heroMaker ?? null}
+    <NextBazaarDayHero event={b?.nextEvent ?? null} heroMaker={heroMaker} morePhotos={HERO_MORE_PHOTOS}
       maker={heroShop ? { shop: heroShop, live: liveSlugs.has(heroShop.slug), activity: b?.liveBooths.find((x) => x.shopSlug === heroShop.slug)?.activity } : undefined} />
     <TrustBar />
 
@@ -109,7 +118,7 @@ export function Home() {
       </section>}
     </>}
 
-    <SellBand />
+    <SellBand photo={siteImage(images, 'home.sellerInvite')} />
     <NewsletterBand />
   </div>
 }

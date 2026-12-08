@@ -44,3 +44,37 @@ export function isAllowedMediaUrl(value: unknown, rules: MediaUrlRules): boolean
   }
   return url.protocol === 'https:' && (rules.allowlist || []).includes(url.origin)
 }
+
+/** Pixel size read from the file's own header (PNG IHDR, JPEG SOF, WebP VP8/VP8L/VP8X). JPEG needs the bytes up to its
+ *  frame header, which can follow a large EXIF block, so pass the first 512 KB. Null when the header can't be read. */
+export function imageDimensions(b: Uint8Array, type: MediaType): { width: number; height: number } | null {
+  const u16be = (i: number) => (b[i]! << 8) | b[i + 1]!
+  const u16le = (i: number) => b[i]! | (b[i + 1]! << 8)
+  const u24le = (i: number) => b[i]! | (b[i + 1]! << 8) | (b[i + 2]! << 16)
+  const u32be = (i: number) => ((b[i]! << 24) >>> 0) + (b[i + 1]! << 16) + (b[i + 2]! << 8) + b[i + 3]!
+  const ok = (width: number, height: number) => width > 0 && height > 0 && width <= 65535 && height <= 65535 ? { width, height } : null
+  if (type === 'image/png') return b.length >= 24 && ascii(b, 12, 16) === 'IHDR' ? ok(u32be(16), u32be(20)) : null
+  if (type === 'image/webp') {
+    if (b.length < 30) return null
+    const chunk = ascii(b, 12, 16)
+    if (chunk === 'VP8X') return ok(u24le(24) + 1, u24le(27) + 1)
+    if (chunk === 'VP8L' && b[20] === 0x2f) { const bits = b[21]! | (b[22]! << 8) | (b[23]! << 16) | (b[24]! << 24); return ok((bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1) }
+    if (chunk === 'VP8 ' && startsWith(b, [0x9d, 0x01, 0x2a], 23)) return ok(u16le(26) & 0x3fff, u16le(28) & 0x3fff)
+    return null
+  }
+  if (type === 'image/jpeg') {
+    let i = 2
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) return null
+      const marker = b[i + 1]!
+      if (marker === 0xff) { i++; continue }
+      // Standalone markers have no length.
+      if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { i += 2; continue }
+      // SOF0–SOF15, except DHT (C4), JPG (C8) and DAC (CC).
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return ok(u16be(i + 7), u16be(i + 5))
+      i += 2 + u16be(i + 2)
+    }
+    return null
+  }
+  return null
+}

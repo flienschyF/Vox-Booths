@@ -92,6 +92,12 @@ export const httpApi = {
     finance: (query) => http.get('/api/admin/finance', { query }),
     settings: () => http.get('/api/admin/settings'),
     saveSettings: (body) => http.put('/api/admin/settings', body),
+    // Marketplace Admin › Site images, plus image edits on listings and shops (see apps/api/src/routes/site-images.ts).
+    siteImages: () => http.get('/api/admin/site-images'),
+    saveSiteImage: (key, body) => http.put('/api/admin/site-images/' + encodeURIComponent(key), body),
+    resetSiteImage: (key) => http.del('/api/admin/site-images/' + encodeURIComponent(key)),
+    saveProductImages: (id, body) => http.put(`/api/admin/products/${encodeURIComponent(id)}/images`, body),
+    saveShopImages: (id, body) => http.put(`/api/admin/shops/${encodeURIComponent(id)}/images`, body),
   },
   reports: {
     create: (body) => http.post('/api/reports', body),
