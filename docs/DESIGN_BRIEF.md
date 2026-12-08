@@ -39,7 +39,7 @@ Rule: `live` (#F26B1D) is decorative only; any orange text uses `live-ink`.
 
 - No emoji in the UI.
 - No stock-photo hero: the hero shows a real maker from the platform.
-- No gradients, no glassmorphism, no heavy shadows.
+- No gradients, EXCEPT the hero photo fade into cream. No glassmorphism, no heavy shadows.
 - Cards are rounded 12–16px. Buttons are pills (`rounded-full`).
 - Tap targets are at least 44 x 44px.
 - Contrast meets WCAG AA (4.5:1 body, 3:1 large text and UI parts).
@@ -54,10 +54,11 @@ Rule: `live` (#F26B1D) is decorative only; any orange text uses `live-ink`.
 2. Header: logo, Shop All, Bazaar Days, Meet the Makers, Shop Local, search, Saved, Bag, Sign in, Open Your Shop
 3. Hero = Next Bazaar Day: eyebrow date, event name, short text, countdown (days, hours, booths),
    "10 am – 4 pm ET", buttons Remind me / Add to calendar / See the booth map; right side maker photo
-   with a small "<Maker> is live · Walk in" card. The hero is ONE cream band: the photo fills its full
-   height and bleeds to the right edge of the viewport (no gap, border, rounded corners or panel), the
-   countdown/buttons panel reaches ~40px over the photo's left edge, and text and photo share the same
-   top and bottom. Phone: photo full width on top, text directly below on the same cream.
+   with a small "<Maker> is live · Walk in" card. The maker photo is ONE full-bleed background for the
+   whole hero (edge to edge, full height, subject in the right ~60%, `next/image` with `priority`). From
+   640px a horizontal overlay fades it into cream behind the text: solid cream 0–30%, soft transition
+   ~30–55%, transparent from ~60% (stronger cream on tablet so text stays AA). No box, panel or seam.
+   Phone: photo full width on top, a short vertical fade into cream, text below on cream.
 4. Trust bar: Real, reviewed makers · Talk to the maker live · Secure checkout · Buyer Promise
 5. Open now: up to 3 live booth cards (orange border, Live badge, maker, activity · state) and a
    "Booth closed? It still sells 24/7" card
