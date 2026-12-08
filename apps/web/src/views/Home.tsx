@@ -31,6 +31,9 @@ function Skeletons({ count, className = '' }: { count: number; className?: strin
 
 const isThisMonth = (iso?: string, now = new Date()) => { if (!iso) return false; const d = new Date(iso); return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() }
 
+// Slide 2/2 of the hero (slide 1 is the event's maker photo or the admin's replacement).
+const HERO_MORE_PHOTOS = [{ src: '/images/hero/handmade-local-market.webp', alt: 'Shoppers walking between maker booths under a “Handmade & Local” sign in a sunlit market hall', position: 'object-[40%_55%]' }]
+
 export function Home({ initialImages = null }: { initialImages?: Record<string, SiteImage> | null} = {}) {
   const categories = useResource<HomeCategory[]>(() => api.catalog.categories(), [])
   const home = useResource<any>(() => api.catalog.home(), [])
@@ -69,7 +72,7 @@ export function Home({ initialImages = null }: { initialImages?: Record<string, 
     <TopBar />
     {banner?.enabled && banner.title && <div className="vb-home-banner"><div className="vb-container"><b>{banner.title}</b>{banner.body && <span>{banner.body}</span>}{banner.linkUrl && <a href={banner.linkUrl}>{banner.linkText || 'Learn more'} <ArrowRight size={15} /></a>}</div></div>}
 
-    <NextBazaarDayHero event={b?.nextEvent ?? null} heroMaker={heroMaker}
+    <NextBazaarDayHero event={b?.nextEvent ?? null} heroMaker={heroMaker} morePhotos={HERO_MORE_PHOTOS}
       maker={heroShop ? { shop: heroShop, live: liveSlugs.has(heroShop.slug), activity: b?.liveBooths.find((x) => x.shopSlug === heroShop.slug)?.activity } : undefined} />
     <TrustBar />
 

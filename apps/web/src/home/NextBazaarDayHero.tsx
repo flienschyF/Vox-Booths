@@ -1,5 +1,6 @@
 'use client'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import Image from 'next/image'
 import { href } from '../lib/router'
 import type { BazaarEvent, HeroMaker } from '../lib/mocks/bazaarDay'
@@ -21,8 +22,30 @@ function icsHref(e: BazaarEvent) {
 
 export interface HeroLiveMaker { shop: HomeShop; live: boolean; activity?: string }
 
-export function NextBazaarDayHero({ event, heroMaker, maker }: { event: BazaarEvent | null; heroMaker: HeroMaker | null; maker?: HeroLiveMaker }) {
+/** An extra hero photo shown after the maker photo. `position` is Tailwind object-position classes (crop focus). */
+export interface HeroPhoto { src: string; alt: string; position?: string }
+const DEFAULT_POSITION = 'object-[50%_60%] min-[40rem]:object-[48%_55%] lg:object-[50%_58%]'
+
+export function NextBazaarDayHero({ event, heroMaker, maker, morePhotos = [] }: { event: BazaarEvent | null; heroMaker: HeroMaker | null; maker?: HeroLiveMaker; morePhotos?: HeroPhoto[] }) {
   const [note, setNote] = useState('')
+  // Slide 1 is the maker photo; further photos crossfade in the same full-bleed box (no layout change).
+  const slides: HeroPhoto[] = [...(heroMaker ? [{ src: heroMaker.photo, alt: heroMaker.alt }] : []), ...morePhotos]
+  const [slide, setSlide] = useState(0)
+  const go = (d: number) => setSlide((i) => (i + d + slides.length) % slides.length)
+  const touch = useRef<{ x: number; y: number } | null>(null)
+  const onTouchStart = (e: React.TouchEvent) => { const t = e.touches[0]; touch.current = t ? { x: t.clientX, y: t.clientY } : null }
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const s = touch.current, t = e.changedTouches[0]; touch.current = null
+    if (!s || !t) return
+    const dx = t.clientX - s.x, dy = t.clientY - s.y
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1)
+  }
+  const arrow = 'btn-reset inline-flex size-11 items-center justify-center rounded-full bg-white/90 text-navy shadow-[0_4px_14px_rgba(11,26,48,.12)] hover:bg-white ' + focusRing
+  const controls = slides.length > 1 && <div className="flex items-center gap-2">
+    <button type="button" className={arrow + ' hidden min-[40rem]:inline-flex'} aria-label="Previous photo" onClick={() => go(-1)}><ChevronLeft size={20} aria-hidden="true" /></button>
+    <p className="m-0 rounded-full bg-white/90 px-3 py-1.5 text-[13px] font-semibold tabular-nums text-navy" aria-live="polite"><span className="vb-sr-only">Photo </span>{slide + 1}/{slides.length}</p>
+    <button type="button" className={arrow + ' hidden min-[40rem]:inline-flex'} aria-label="Next photo" onClick={() => go(1)}><ChevronRight size={20} aria-hidden="true" /></button>
+  </div>
   // One full-bleed photo behind the whole hero. From 640px a horizontal overlay fades it into cream behind
   // the text: solid cream to 30%, a soft transition to 55%, transparent from 60% (the one gradient the
   // brief allows). The photo is positioned so the subject sits in the right ~60%. Phone: photo on top,
@@ -36,17 +59,19 @@ export function NextBazaarDayHero({ event, heroMaker, maker }: { event: BazaarEv
     <a href={href('/shop/' + maker.shop.slug)} className={'inline-flex min-h-11 items-center rounded text-[13px] font-semibold text-vb-blue no-underline hover:underline min-[40rem]:text-[14px] ' + focusRing}>Walk in →</a>
   </div>
   return <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-cream">
-    <div className="relative h-[240px] min-[40rem]:absolute min-[40rem]:inset-0 min-[40rem]:h-auto">
+    <div className="relative h-[240px] min-[40rem]:absolute min-[40rem]:inset-0 min-[40rem]:h-auto" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       {/* The photo box starts under the solid cream (from 640px), which shifts the market's centre into the right part. */}
       <div className="absolute inset-0 min-[40rem]:left-[30%] lg:left-[24%]">
-      {heroMaker ? <Image src={heroMaker.photo} alt={heroMaker.alt} fill priority sizes="100vw"
-        className="object-cover object-[50%_60%] min-[40rem]:object-[48%_55%] lg:object-[50%_58%]" /> : <div aria-hidden="true" className="absolute inset-0 bg-[#E6DCCD]" />}
+      {slides.length ? slides.map((s, i) => <Image key={s.src} src={s.src} alt={i === slide ? s.alt : ''} aria-hidden={i === slide ? undefined : true} fill priority={i === 0} sizes="100vw"
+        className={'object-cover transition-opacity duration-700 ease-out motion-reduce:transition-none ' + (s.position || DEFAULT_POSITION) + (i === slide ? ' opacity-100' : ' opacity-0')} />)
+        : <div aria-hidden="true" className="absolute inset-0 bg-[#E6DCCD]" />}
       </div>
       <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-16 bg-[linear-gradient(to_bottom,rgba(245,241,234,0),#F5F1EA)] min-[40rem]:inset-0 min-[40rem]:h-auto min-[40rem]:bg-[linear-gradient(to_right,#F5F1EA_0%,#F5F1EA_45%,rgba(245,241,234,.85)_55%,rgba(245,241,234,.35)_64%,rgba(245,241,234,0)_72%)] lg:bg-[linear-gradient(to_right,#F5F1EA_0%,#F5F1EA_30%,rgba(245,241,234,.8)_40%,rgba(245,241,234,.3)_50%,rgba(245,241,234,0)_58%)]" />
       {card && <div className="absolute left-3 top-3 min-[40rem]:hidden">{card}</div>}
+      {controls && <div className="absolute bottom-4 right-3 min-[40rem]:hidden">{controls}</div>}
     </div>
     <div className="relative mx-auto max-w-[1240px] min-[40rem]:flex min-[40rem]:min-h-[540px] min-[40rem]:items-center min-[40rem]:px-6">
-      {card && <div className="absolute bottom-14 right-6 hidden min-[40rem]:block">{card}</div>}
+      {(card || controls) && <div className="absolute bottom-6 right-6 hidden flex-col items-end gap-3 min-[40rem]:flex">{card}{controls}</div>}
       <div className="min-w-0 px-4 pb-[26px] pt-2 min-[40rem]:w-[58%] min-[40rem]:px-0 min-[40rem]:pb-24 min-[40rem]:pt-16 lg:w-[50%] lg:pb-[104px]">
         {event ? <>
           <p className={eyebrow}><span className="min-[40rem]:hidden">Next Bazaar Day · {shortDate(event.startsAt)}</span><span className="hidden min-[40rem]:inline">Next Bazaar Day · {longDate(event.startsAt)}</span></p>
