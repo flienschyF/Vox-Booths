@@ -46,6 +46,7 @@
   --color-ink-2: #4F483F;
   --color-live: #F26B1D;
   --color-live-ink: #C2410C;
+  --color-clay-ink: #8A4B1C;
 
   /* Motion: one easing for the whole app (Tailwind utility: ease-vb). */
   --ease-vb: cubic-bezier(0.2, 0, 0, 1);

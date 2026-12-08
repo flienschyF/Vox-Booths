@@ -1,25 +1,24 @@
 import { Media } from '../components/Cards'
 import { href } from '../lib/router'
 import type { HomeProduct, HomeShop } from './types'
-import { LiveBadge } from './LiveBadge'
 
 /** Meet the makers card: cover, avatar, name, Live or "Opens <time>", state, tagline, 3 thumbnails. */
 export function MakerCard({ shop, live, opensLabel, products }: { shop: HomeShop; live: boolean; opensLabel?: string; products: HomeProduct[] }) {
-  return <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-line-warm bg-white has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-vb-blue">
-    <Media src={shop.cover} alt="" className="aspect-[16/9] w-full bg-photo" />
-    <div className="flex flex-1 flex-col px-4 pb-4">
-      <Media src={shop.logo} alt="" className="-mt-7 size-14 overflow-hidden rounded-full border-[3px] border-white bg-cream" />
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <h3 className="m-0 min-w-0 truncate text-[17px] font-semibold text-ink">
-          <a href={href('/shop/' + shop.slug)} className="text-inherit no-underline outline-none after:absolute after:inset-0 after:content-[''] group-hover:underline">{shop.name}</a>
-        </h3>
-        {live ? <LiveBadge /> : opensLabel ? <span className="shrink-0 text-[13px] text-ink-2">Opens {opensLabel}</span> : null}
+  const tagline = shop.tagline || shop.story
+  return <a href={href('/shop/' + shop.slug)} className="group block h-full overflow-hidden rounded-[14px] border border-line-warm bg-white text-navy no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vb-blue md:rounded-2xl">
+    <Media src={shop.cover} alt="" className="h-[90px] w-full bg-[#E6DCCD] md:h-[120px]" />
+    <div className="px-3.5 pb-3.5 md:px-5 md:pb-5">
+      <Media src={shop.logo} alt="" className="-mt-[26px] size-[52px] overflow-hidden rounded-full border-[3px] border-white bg-cream md:-mt-8 md:size-16" />
+      <div className="mt-2 flex items-baseline justify-between gap-2 md:mt-2.5">
+        <h3 className="m-0 min-w-0 truncate text-[16px] font-semibold group-hover:underline md:text-[17px]">{shop.name}</h3>
+        {live ? <span className="shrink-0 text-[13px] font-semibold text-live-ink"><span aria-hidden="true">● </span>Live</span>
+          : opensLabel ? <span className="hidden shrink-0 text-[13px] text-ink-2 md:inline">Opens {opensLabel}</span> : null}
       </div>
-      <p className="m-0 mt-0.5 text-[13px] text-ink-2">{[shop.city, shop.state].filter(Boolean).join(', ')}</p>
-      {(shop.tagline || shop.story) && <p className="m-0 mt-2 line-clamp-2 text-[14px] leading-snug text-ink">{shop.tagline || shop.story}</p>}
-      {products.length > 0 && <ul aria-label={`Products by ${shop.name}`} className="m-0 mt-auto grid list-none grid-cols-3 gap-2 p-0 pt-4">
-        {products.slice(0, 3).map((p) => <li key={p.id}><Media src={p.images?.[0]} alt={p.title} className="aspect-square overflow-hidden rounded-xl bg-photo" /></li>)}
+      <p className="m-0 text-[13px] text-ink-2 md:text-[14px]">{shop.stateName || shop.state}{!live && opensLabel ? <span className="md:hidden"> · Opens {opensLabel}</span> : null}</p>
+      {tagline && <p className="m-0 mb-2.5 mt-2 line-clamp-2 text-[14px] leading-normal text-[#3D372F] md:mb-3.5 md:mt-2.5 md:text-[15px]">"{tagline}"</p>}
+      {products.length > 0 && <ul aria-label={`Products by ${shop.name}`} className="m-0 grid list-none grid-cols-3 gap-1.5 p-0 md:gap-2">
+        {products.slice(0, 3).map((p) => <li key={p.id}><Media src={p.images?.[0]} alt={p.title} className="aspect-square overflow-hidden rounded-md bg-[#EFE7DD] md:rounded-lg" /></li>)}
       </ul>}
     </div>
-  </article>
+  </a>
 }

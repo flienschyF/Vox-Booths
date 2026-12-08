@@ -1,28 +1,31 @@
 import type { BazaarEvent } from '../lib/mocks/bazaarDay'
 import { EmptyNote } from './ui'
 
-const parts = (iso: string) => {
-  const d = new Date(iso), tz = 'America/New_York'
-  return { day: d.toLocaleDateString('en-US', { day: 'numeric', timeZone: tz }), month: d.toLocaleDateString('en-US', { month: 'short', timeZone: tz }), weekday: d.toLocaleDateString('en-US', { weekday: 'long', timeZone: tz }) }
-}
+const tz = 'America/New_York'
+const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleDateString('en-US', { ...o, timeZone: tz })
 
-/** This month's Bazaar Days: a 4-row list on phones, 4 cards from md. The first (next) one is navy. */
-export function BazaarDaysMonth({ events }: { events: BazaarEvent[] }) {
+/**
+ * This month's Bazaar Days. Phone: a 4-row list. From md: 4 cards. The next one is navy.
+ * `nextId` marks the next event; events before it have ended.
+ */
+export function BazaarDaysMonth({ events, nextId }: { events: BazaarEvent[]; nextId?: string }) {
   if (!events.length) return <EmptyNote>This month's Bazaar Days will be announced soon.</EmptyNote>
-  return <ol className="m-0 grid list-none gap-2.5 p-0 md:grid-cols-2 md:gap-4 xl:grid-cols-4">
-    {events.slice(0, 4).map((e, i) => {
-      const p = parts(e.startsAt), next = i === 0
-      return <li key={e.id} className={'flex items-center gap-4 rounded-2xl border p-4 md:flex-col md:items-start md:gap-3 md:p-5 ' + (next ? 'border-navy bg-navy text-white' : 'border-line-warm bg-white text-ink')}>
-        <div className="w-14 shrink-0 text-center md:w-auto md:text-left">
-          <span className={'block text-[13px] font-semibold uppercase tracking-[.1em] ' + (next ? 'text-[#F8C9A8]' : 'text-live-ink')}>{p.month}</span>
-          <span className="block font-display text-[30px] leading-none">{p.day}</span>
-        </div>
-        <div className="min-w-0">
-          {next && <span className="mb-1 inline-block rounded-full bg-white px-2 py-0.5 text-[12px] font-bold text-navy">Next up</span>}
-          <h3 className="m-0 text-[16px] font-semibold leading-snug">{e.name}</h3>
-          <p className={'m-0 mt-0.5 text-[13px] ' + (next ? 'text-[#D7DEE9]' : 'text-ink-2')}>{p.weekday} · {e.timeLabel} · {e.boothCount} booths</p>
-        </div>
-      </li>
-    })}
-  </ol>
+  const list = events.slice(0, 4)
+  const nextIndex = Math.max(0, list.findIndex((e) => e.id === nextId))
+  const status = (i: number) => i < nextIndex ? 'Ended' : i === nextIndex ? 'Next' : 'Upcoming'
+  return <>
+    <ol className="m-0 list-none overflow-hidden rounded-xl border border-line-warm p-0 md:hidden">
+      {list.map((e, i) => { const next = i === nextIndex; return <li key={e.id} className={'flex justify-between gap-3 px-3.5 py-3 text-[14px] [&+&]:border-t [&+&]:border-line-warm ' + (next ? 'bg-navy text-white' : i < nextIndex ? 'text-ink-2' : 'text-navy')}>
+        <span className={next ? 'font-semibold' : ''}>{fmt(e.startsAt, { month: 'short', day: 'numeric' })} · {e.name}</span>
+        <span className={'shrink-0 ' + (next ? 'font-semibold text-[#FFB27A]' : 'text-ink-2')}>{status(i)}</span>
+      </li> })}
+    </ol>
+    <ol className="m-0 hidden list-none grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-3 p-0 md:grid">
+      {list.map((e, i) => { const next = i === nextIndex; return <li key={e.id} className={'rounded-[14px] p-4 ' + (next ? 'bg-navy text-white' : 'border border-line-warm bg-[#FBF9F5] text-navy')}>
+        <p className={'m-0 text-[13px] ' + (next ? 'font-semibold text-[#FFB27A]' : 'text-ink-2')}>{fmt(e.startsAt, { weekday: 'short' })} · {fmt(e.startsAt, { month: 'short', day: 'numeric' })}{next ? ' · Next' : ''}</p>
+        <h3 className="m-0 mt-1.5 text-[16px] font-semibold leading-snug">{e.name}</h3>
+        <p className={'m-0 mt-2.5 text-[13px] ' + (next ? 'text-[#C9D3E2]' : 'text-ink-2')}>{i < nextIndex ? 'Ended' : `${e.boothCount} booths · ${e.timeLabel}`}</p>
+      </li> })}
+    </ol>
+  </>
 }

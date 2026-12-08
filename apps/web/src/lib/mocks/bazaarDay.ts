@@ -86,7 +86,7 @@ export async function getHomepageBazaarData(now: Date = new Date()): Promise<Hom
     nextEvent: monthEvents[0] ?? null,
     heroMaker: { shopSlug: 'blue-ridge-clayworks', photo: '/images/shops/cover-blue-ridge-clayworks.webp', alt: 'Blue Ridge Clayworks studio with handmade stoneware' },
     liveBooths: [
-      { shopSlug: 'blue-ridge-clayworks', activity: 'Glazing mugs' },
+      { shopSlug: 'blue-ridge-clayworks', activity: 'Throwing mugs' },
       { shopSlug: 'indigo-and-oak', activity: 'Dyeing linen' },
       { shopSlug: 'loom-and-thread', activity: 'Weaving a throw' },
     ],
@@ -95,8 +95,8 @@ export async function getHomepageBazaarData(now: Date = new Date()): Promise<Hom
       { shopSlug: 'blue-ridge-clayworks', hoursLabel: '9 am – 1 pm ET', opensLabel: '9 am ET', liveNow: true },
       { shopSlug: 'indigo-and-oak', hoursLabel: '10 am – 3 pm ET', opensLabel: '10 am ET', liveNow: true },
       { shopSlug: 'loom-and-thread', hoursLabel: '11 am – 4 pm ET', opensLabel: '11 am ET', liveNow: true },
-      { shopSlug: 'green-mountain-woodshop', hoursLabel: '2 pm – 6 pm ET', opensLabel: '2 pm ET', liveNow: false },
-      { shopSlug: 'shenandoah-basket-co', hoursLabel: '5 pm – 8 pm ET', opensLabel: '5 pm ET', liveNow: false },
+      { shopSlug: 'green-mountain-woodshop', hoursLabel: '2 – 6 pm ET', opensLabel: '2 pm ET', liveNow: false },
+      { shopSlug: 'shenandoah-basket-co', hoursLabel: '5 – 8 pm ET', opensLabel: '5 pm ET', liveNow: false },
     ],
   }
 }
