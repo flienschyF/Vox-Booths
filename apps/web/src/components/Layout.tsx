@@ -200,7 +200,7 @@ export function Header({ pathname, params }: { pathname: string; params: URLSear
         <Brand compactFromXl />
         <nav aria-label="Main" className="hidden shrink-0 items-center gap-5 xl:flex">{primary}</nav>
         <div className="ml-auto flex min-w-0 items-center gap-0.5 md:flex-1 md:justify-end lg:gap-1.5">
-          <SearchForm id="header-search" value={search} onChange={setSearch} onSubmit={submit} className="hidden max-w-[320px] flex-1 md:flex xl:hidden min-[90rem]:flex min-[90rem]:min-w-[200px] min-[90rem]:max-w-[260px]" />
+          <SearchForm id="header-search" value={search} onChange={setSearch} onSubmit={submit} className="hidden max-w-[320px] flex-1 md:flex xl:hidden min-[90rem]:flex min-[90rem]:min-w-[160px] min-[90rem]:max-w-[260px]" />
           <button type="button" className={'btn-reset ' + iconLink + ' md:hidden xl:inline-flex min-[90rem]:hidden'} aria-label="Open search" aria-expanded={phoneSearch} aria-controls="phone-search" onClick={() => setPhoneSearch((v) => !v)}><Search size={20} /></button>
           <ThemeToggle className="max-md:hidden" />
           <a className={iconLink + ' max-md:hidden'} href={href('/account/saved')} aria-label={`Saved items (${saved.ids.length})`}><Heart size={20} /><CountBadge value={saved.ids.length} /></a>
