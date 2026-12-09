@@ -80,8 +80,8 @@ export function ListingPhotosPanel({ product: p, onClose, onSaved }: { product: 
         {photos.map((x, i) => <li key={x.key} className="flex flex-col gap-1.5">
           <div className="relative aspect-square overflow-hidden rounded-xl bg-photo">
             <img src={x.src} alt={`Photo ${i + 1}`} className="size-full object-cover" />
-            {i === 0 && <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-bold text-ink"><Star size={11} aria-hidden="true" /> Cover</span>}
-            {x.prepared && <span className="absolute bottom-1.5 left-1.5 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-bold text-ink">New · not saved</span>}
+            {i === 0 && <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-surface/95 px-2 py-0.5 text-[11px] font-bold text-ink"><Star size={11} aria-hidden="true" /> Cover</span>}
+            {x.prepared && <span className="absolute bottom-1.5 left-1.5 rounded-full bg-surface/95 px-2 py-0.5 text-[11px] font-bold text-ink">New · not saved</span>}
           </div>
           <div className="flex gap-1">
             <button type="button" className="vbx-btn-outline min-h-11 flex-1 px-0" aria-label={`Move photo ${i + 1} earlier`} disabled={i === 0 || busy} onClick={() => move(i, i - 1)}><ArrowLeft size={15} /></button>

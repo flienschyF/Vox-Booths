@@ -17,7 +17,7 @@ export function TrustBar() {
       </li>)}
     </ul>
     <div className="relative mx-auto -mt-7 hidden max-w-[1100px] px-6 md:block">
-      <ul aria-label="Why shop here" className="m-0 grid list-none grid-cols-2 rounded-2xl border border-line-warm bg-white p-0 shadow-[0_8px_24px_rgba(11,26,48,.06)] lg:grid-cols-4">
+      <ul aria-label="Why shop here" className="m-0 grid list-none grid-cols-2 rounded-2xl border border-line-warm bg-surface p-0 shadow-[0_8px_24px_rgba(11,26,48,.06)] lg:grid-cols-4">
         {ITEMS.map(({ icon: Icon, title, sub, path }) => <li key={title} className="flex items-center gap-3 px-5 py-[18px]">
           <Icon size={22} strokeWidth={1.6} aria-hidden="true" className="shrink-0 text-navy" />
           <div>

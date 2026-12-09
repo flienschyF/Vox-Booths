@@ -20,13 +20,13 @@ function QrCode({ value }: { value: string }) {
     return { size: count, path: d }
   }, [value])
   return <svg role="img" aria-label="QR code for your authenticator app" data-testid="enrollment-qr" viewBox={`${-QUIET_ZONE} ${-QUIET_ZONE} ${size + QUIET_ZONE * 2} ${size + QUIET_ZONE * 2}`}
-    shapeRendering="crispEdges" className="mx-auto block h-56 w-56 max-w-full rounded-xl border border-line bg-white"><path d={path} fill="#000" /></svg>
+    shapeRendering="crispEdges" className="mx-auto block h-56 w-56 max-w-full rounded-xl border border-line bg-surface"><path d={path} fill="#000" /></svg>
 }
 
 function Shell({ step, title, intro, children }: { step?: number; title: string; intro?: ReactNode; children: ReactNode }) {
   return <main id="main" className="flex min-h-dvh items-start justify-center bg-canvas px-4 py-8 sm:items-center sm:py-12">
-    <section className="w-full max-w-[480px] rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-8">
-      <p className="m-0 flex items-center gap-2 text-xs font-bold uppercase tracking-[.08em] text-vb-blue"><ShieldCheck size={16} aria-hidden="true" />Marketplace Admin{step ? ` · Step ${step} of 2` : ''}</p>
+    <section className="w-full max-w-[480px] rounded-2xl border border-line bg-surface p-5 shadow-sm sm:p-8">
+      <p className="m-0 flex items-center gap-2 text-xs font-bold uppercase tracking-[.08em] text-vb-blue-text"><ShieldCheck size={16} aria-hidden="true" />Marketplace Admin{step ? ` · Step ${step} of 2` : ''}</p>
       <h1 className="m-0 mt-3 font-display text-[28px] font-semibold leading-tight text-ink">{title}</h1>
       {intro && <p className="m-0 mt-2 text-[15px] leading-relaxed text-muted">{intro}</p>}
       <div className="mt-6">{children}</div>

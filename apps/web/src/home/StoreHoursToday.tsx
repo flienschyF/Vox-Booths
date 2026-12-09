@@ -13,7 +13,7 @@ export function StoreHoursToday({ hours, shops }: { hours: StoreHours[]; shops: 
       {rows.map((h) => { const s = shops.get(h.shopSlug)!; return <li key={h.shopSlug} className="md:[&+&]:border-t md:[&+&]:border-line-warm">
         <a href={href('/shop/' + s.slug)} className={'flex min-h-11 items-center justify-between gap-3 text-[14px] text-navy no-underline hover:underline md:px-4 md:py-3.5 ' + focusRing}>
           <span className="min-w-0 truncate md:font-semibold">{s.name}</span>
-          <span className={'shrink-0 ' + (h.liveNow ? 'font-semibold text-live-ink' : 'text-[#3D372F]')}>{h.liveNow ? <><span aria-hidden="true">● </span>Open now</> : h.hoursLabel}</span>
+          <span className={'shrink-0 ' + (h.liveNow ? 'font-semibold text-live-ink' : 'text-ink-warm')}>{h.liveNow ? <><span aria-hidden="true">● </span>Open now</> : h.hoursLabel}</span>
         </a>
       </li> })}
     </ul>}

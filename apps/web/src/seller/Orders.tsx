@@ -80,7 +80,7 @@ function OrderCard({ order: o, onChange, onSettled }: { order: any; onChange: (u
   const actions = NEXT[o.status] || []
   const canTrack = !pickup && ['awaiting_shipment', 'shipped'].includes(o.status)
 
-  return <article className="rounded-2xl border border-line bg-white" aria-labelledby={`order-${o.id}`}>
+  return <article className="rounded-2xl border border-line bg-surface" aria-labelledby={`order-${o.id}`}>
     <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-3.5 md:px-5">
       <div className="min-w-0">
         <h2 id={`order-${o.id}`} className="m-0 font-sans text-[15px] font-semibold tracking-normal text-ink">{o.id}</h2>
@@ -148,13 +148,13 @@ function CancelDialog({ id, onKeep, onCancel }: { id: string; onKeep: () => void
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [onKeep])
-  return <div className="vb-dialog-backdrop fixed inset-0 z-50 grid place-items-center bg-[#0B1730]/45 p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onKeep() }}>
-    <section role="alertdialog" aria-modal="true" aria-labelledby={`cancel-${id}`} aria-describedby={`cancel-${id}-d`} className="vb-dialog w-full max-w-md rounded-2xl bg-white p-5 shadow-[0_20px_50px_rgba(16,36,72,.25)]">
+  return <div className="vb-dialog-backdrop fixed inset-0 z-50 grid place-items-center bg-scrim p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onKeep() }}>
+    <section role="alertdialog" aria-modal="true" aria-labelledby={`cancel-${id}`} aria-describedby={`cancel-${id}-d`} className="vb-dialog w-full max-w-md rounded-2xl bg-surface p-5 shadow-[0_20px_50px_rgba(16,36,72,.25)]">
       <h2 id={`cancel-${id}`} className="m-0 font-sans text-lg font-bold tracking-normal text-ink">Cancel order {id}?</h2>
       <p id={`cancel-${id}-d`} className="m-0 mt-2 text-sm leading-relaxed text-muted">The buyer is refunded in full and notified by email, and the items go back into your stock. If the refund can’t be confirmed, the order stays open. This can’t be undone.</p>
       <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button ref={keep} type="button" className="vbx-btn-outline min-h-12" onClick={onKeep}>Keep order</button>
-        <button type="button" className="vbx-btn border-danger bg-danger hover:border-danger hover:bg-[#951c2c]" onClick={onCancel}>Cancel order</button>
+        <button type="button" className="vbx-btn border-danger bg-danger hover:border-danger hover:bg-danger-fill" onClick={onCancel}>Cancel order</button>
       </div>
     </section>
   </div>

@@ -73,7 +73,7 @@ function SettingsForm({ initial, onSaved }: { initial: any; onSaved: (s: any) =>
     <Panel title="Fees & programs">
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Platform fee" hint="Percent of each item’s price, 0–30%. Orders already placed keep the fee they were placed with." error={errs.platformFeeRate}>{({ id, describedBy, invalid }) =>
-          <div className={'flex h-12 items-center rounded-xl border bg-white focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue ' + (invalid ? 'border-danger' : 'border-outline')}>
+          <div className={'flex h-12 items-center rounded-xl border bg-surface focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue ' + (invalid ? 'border-danger' : 'border-outline')}>
             <input id={id} inputMode="decimal" value={f.fee} onChange={(e) => set({ fee: e.target.value })} aria-describedby={describedBy} aria-invalid={invalid || undefined} className="h-full min-w-0 flex-1 rounded-xl border-0 bg-transparent px-3.5 text-[16px] text-ink outline-none md:text-[15px]" />
             <span aria-hidden="true" className="pr-3.5 text-[15px] text-muted">%</span>
           </div>}</Field>
@@ -99,7 +99,7 @@ function SettingsForm({ initial, onSaved }: { initial: any; onSaved: (s: any) =>
     <FeaturedProducts value={f.featured} onChange={(featured) => set({ featured })} canList={can(user, 'products:moderate')} />
     <FeaturedShops ids={initial.featuredShopIds || []} canList={can(user, 'sellers:read')} />
 
-    <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-white/95 px-4 py-3 backdrop-blur md:mx-0 md:rounded-2xl md:border md:px-5">
+    <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur md:mx-0 md:rounded-2xl md:border md:px-5">
       <span className="text-sm text-muted" aria-live="polite">{dirty ? 'You have unsaved changes.' : 'All changes saved.'}</span>
       <div className="flex gap-2">
         {dirty && <button type="button" className="vbx-btn-outline" onClick={() => { setF(start); setError(null) }}>Discard</button>}
@@ -131,7 +131,7 @@ function FeaturedProducts({ value, onChange, canList }: { value: string[]; onCha
       <SearchField label="Find a listing to feature" value={q} onChange={setQ} placeholder="Search published listings by title or shop" />
       {needle && <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0" aria-live="polite">
         {matches.length ? matches.map((p) => <li key={p.id}>
-          <button type="button" onClick={() => { onChange([...value, p.id]); setQ('') }} className="btn-reset flex w-full items-center gap-3 rounded-xl border border-line bg-white p-2.5 text-left text-sm hover:border-vb-blue">
+          <button type="button" onClick={() => { onChange([...value, p.id]); setQ('') }} className="btn-reset flex w-full items-center gap-3 rounded-xl border border-line bg-surface p-2.5 text-left text-sm hover:border-vb-blue">
             <Media className="size-10 shrink-0 overflow-hidden rounded-lg bg-photo" src={p.images?.[0]} alt="" />
             <span className="min-w-0 flex-1"><b className="block truncate text-ink">{p.title}</b><small className="text-xs text-muted">{p.shop?.name}</small></span>
             <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-vb-link"><Plus size={15} aria-hidden="true" />Add</span>

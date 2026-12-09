@@ -70,7 +70,7 @@ function ShippingForm({ initial, shop }: { initial: any; shop: any }) {
         </Panel>
 
         <Panel title="Live carrier rates and labels">
-          <p className="m-0 flex items-start gap-2.5 text-sm leading-relaxed text-muted"><Info size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-vb-blue" />
+          <p className="m-0 flex items-start gap-2.5 text-sm leading-relaxed text-muted"><Info size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-vb-blue-text" />
             <span>Real-time USPS, UPS and FedEx rates and printable labels are planned with the Shippo integration. They aren’t available yet, so buyers pay your flat rate and you add tracking numbers from <a className="font-semibold text-vb-link underline" href={href('/studio/orders')}>Orders</a>.</span></p>
         </Panel>
       </div>
@@ -78,9 +78,9 @@ function ShippingForm({ initial, shop }: { initial: any; shop: any }) {
       <div className="flex min-w-0 flex-col gap-5">
         <Panel title="What buyers see">
           <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">
-            <li className="flex gap-3 py-3 first:pt-0"><Clock3 size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-vb-blue" /><span><b className="block text-sm text-ink">Ready to ship in {procOk ? processingLabel([min, max]) : '…'}</b><small className="text-xs text-muted">Unless a product sets its own time</small></span></li>
-            <li className="flex gap-3 py-3"><Truck size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-vb-blue" /><span><b className="block text-sm text-ink">Ships from {shop.city}, {shop.state}</b><small className="text-xs text-muted">{rateText}</small></span></li>
-            <li className="flex gap-3 py-3 last:pb-0"><MapPin size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-vb-blue" /><span><b className="block text-sm text-ink">Local pickup</b><small className="text-xs text-muted">{f.pickup ? `Free pickup in ${shop.city}` : 'Not offered'}</small></span></li>
+            <li className="flex gap-3 py-3 first:pt-0"><Clock3 size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-vb-blue-text" /><span><b className="block text-sm text-ink">Ready to ship in {procOk ? processingLabel([min, max]) : '…'}</b><small className="text-xs text-muted">Unless a product sets its own time</small></span></li>
+            <li className="flex gap-3 py-3"><Truck size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-vb-blue-text" /><span><b className="block text-sm text-ink">Ships from {shop.city}, {shop.state}</b><small className="text-xs text-muted">{rateText}</small></span></li>
+            <li className="flex gap-3 py-3 last:pb-0"><MapPin size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-vb-blue-text" /><span><b className="block text-sm text-ink">Local pickup</b><small className="text-xs text-muted">{f.pickup ? `Free pickup in ${shop.city}` : 'Not offered'}</small></span></li>
           </ul>
         </Panel>
         <Panel title="Ships from">
@@ -91,7 +91,7 @@ function ShippingForm({ initial, shop }: { initial: any; shop: any }) {
       </div>
     </div>
 
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(16,36,72,.08)] lg:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(16,36,72,.08)] lg:hidden">
       <div className="mx-auto flex max-w-[720px] items-center gap-3">
         <span className="min-w-0 flex-1 truncate text-sm text-muted" aria-hidden="true">{state.saved ? 'Saved' : 'Applies to new orders'}</span>
         <button className="vbx-btn shrink-0" type="submit" disabled={state.busy}>{state.busy ? 'Saving…' : 'Save shipping'}</button>

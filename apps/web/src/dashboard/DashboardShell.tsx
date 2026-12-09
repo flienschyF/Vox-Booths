@@ -4,6 +4,7 @@ import { BadgeCheck, ClipboardCheck, CreditCard, DollarSign, ExternalLink, Flag,
 import { can, STAFF_ROLE_LABEL } from '@voxbazaar/shared'
 import { useSession } from '../state/session'
 import { href, navigate } from '../lib/router'
+import { ThemeToggle } from '../components/ThemeToggle'
 
 type NavItem = { label: string; url: string; icon: ComponentType<any>; perm?: string }
 type NavGroup = { title: string; items: NavItem[] }
@@ -53,14 +54,14 @@ const ADMIN_GROUPS: [string, string[]][] = [
 function Sidebar({ name, groups, isActive, onNavigate, onClose }: { name: string; groups: NavGroup[]; isActive: (url: string) => boolean; onNavigate?: () => void; onClose?: () => void }) {
   const { user, logout } = useSession()
   const staff = user?.staffRole ? (STAFF_ROLE_LABEL as Record<string, string>)[user.staffRole] : null
-  const link = (active: boolean) => 'flex min-h-11 items-center gap-3 rounded-lg px-3 text-[14px] no-underline ' + (active ? 'bg-vb-wash font-semibold text-[#114BAB] shadow-[inset_3px_0_0_var(--color-vb-blue)]' : 'font-medium text-[#33465F] hover:bg-[#F0F4FA] hover:text-ink')
+  const link = (active: boolean) => 'flex min-h-11 items-center gap-3 rounded-lg px-3 text-[14px] no-underline ' + (active ? 'bg-vb-wash font-semibold text-chip-ink shadow-[inset_3px_0_0_var(--color-vb-blue)]' : 'font-medium text-ink-soft hover:bg-hover hover:text-ink')
   return <div className="flex h-full flex-col">
     <div className="flex items-center justify-between gap-2 px-5 pb-4 pt-5">
       <a href={href('/')} aria-label="VoxBooths marketplace home" className="flex items-center gap-2.5 no-underline">
         <picture className="shrink-0"><source srcSet="/images/voxbooths-mark.webp" type="image/webp" /><img src="/images/voxbooths-mark.png" alt="" width={256} height={256} className="block h-10 w-10" /></picture>
-        <span><b className="block font-display text-[19px] leading-none tracking-[-.04em] text-[#102448]">VoxBooths</b><small className="mt-1 block text-[11px] font-semibold uppercase tracking-[.1em] text-muted">{name}</small></span>
+        <span><b className="block font-display text-[19px] leading-none tracking-[-.04em] text-[light-dark(#102448,#ECEEF2)]">VoxBooths</b><small className="mt-1 block text-[11px] font-semibold uppercase tracking-[.1em] text-muted">{name}</small></span>
       </a>
-      {onClose && <button type="button" onClick={onClose} aria-label="Close navigation" className="btn-reset grid size-11 place-items-center rounded-lg hover:bg-[#F0F4FA]"><X size={21} /></button>}
+      {onClose && <button type="button" onClick={onClose} aria-label="Close navigation" className="btn-reset grid size-11 place-items-center rounded-lg hover:bg-hover"><X size={21} /></button>}
     </div>
     <div className="mx-4 mb-2 flex items-center gap-3 rounded-xl border border-line bg-canvas px-3 py-2.5">
       <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-vb-wash text-sm font-bold text-vb-link">{(user?.fullName || 'V')[0]}</span>
@@ -114,21 +115,22 @@ export function DashboardShell({ admin = false, pathname, children }: { admin?: 
   // `vb-dash-shell` / `vb-dash-inner` keep the legacy styles the not-yet-redesigned dashboard pages rely on.
   return <div className="vb-dash-shell block lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
     <a className="vb-skip-link" href="#dash-main">Skip to main content</a>
-    <aside className="sticky top-0 hidden h-screen border-r border-line bg-white lg:block"><Sidebar name={name} groups={groups} isActive={isActive} /></aside>
+    <aside className="sticky top-0 hidden h-screen border-r border-line bg-surface lg:block"><Sidebar name={name} groups={groups} isActive={isActive} /></aside>
     {open && <div className="fixed inset-0 z-50 lg:hidden">
-      <button type="button" tabIndex={-1} aria-label="Close navigation" onClick={close} className="btn-reset absolute inset-0 bg-[#0B1730]/45" />
-      <div ref={drawer} role="dialog" aria-modal="true" aria-label={name + ' navigation'} className="absolute inset-y-0 left-0 w-[min(300px,86vw)] bg-white pb-[env(safe-area-inset-bottom)] shadow-[12px_0_32px_rgba(16,36,72,.18)]">
+      <button type="button" tabIndex={-1} aria-label="Close navigation" onClick={close} className="btn-reset absolute inset-0 bg-scrim" />
+      <div ref={drawer} role="dialog" aria-modal="true" aria-label={name + ' navigation'} className="absolute inset-y-0 left-0 w-[min(300px,86vw)] bg-surface pb-[env(safe-area-inset-bottom)] shadow-[12px_0_32px_rgba(16,36,72,.18)]">
         <Sidebar name={name} groups={groups} isActive={isActive} onNavigate={() => setOpen(false)} onClose={close} />
       </div>
     </div>}
     <div className="min-w-0">
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-white px-2 md:h-16 md:px-4 lg:px-8">
-        <button ref={menuButton} type="button" onClick={() => setOpen(true)} aria-label="Open navigation" aria-expanded={open} aria-haspopup="dialog" className="btn-reset grid size-11 shrink-0 place-items-center rounded-lg hover:bg-[#F0F4FA] lg:hidden"><Menu size={22} /></button>
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-surface px-2 md:h-16 md:px-4 lg:px-8">
+        <button ref={menuButton} type="button" onClick={() => setOpen(true)} aria-label="Open navigation" aria-expanded={open} aria-haspopup="dialog" className="btn-reset grid size-11 shrink-0 place-items-center rounded-lg hover:bg-hover lg:hidden"><Menu size={22} /></button>
         <div className="min-w-0 flex-1">
           <b className="block truncate text-[15px] text-ink">{current?.label || name}</b>
           <small className="block truncate text-xs text-muted lg:hidden">{name}</small>
           <small className="hidden text-xs text-muted lg:block">{admin ? 'Run the marketplace' : 'Manage your booth, products and orders'}</small>
         </div>
+        <ThemeToggle />
         <a href={href('/')} className="vbx-btn-outline min-h-10 shrink-0 px-3 max-sm:size-11 max-sm:px-0" aria-label="View marketplace"><Store size={17} aria-hidden="true" /><span className="max-sm:hidden">Marketplace</span></a>
       </header>
       <main id="dash-main" tabIndex={-1} className="vb-dash-main"><div className="vb-dash-inner">{children}</div></main>

@@ -45,9 +45,9 @@ export function ImageDropzone({ label, previewSrc, aspect = 4 / 3, fit = 'cover'
   if (previewSrc) return <div className={'flex flex-col gap-2 ' + className} {...drag}>
     <div className={`relative overflow-hidden rounded-xl border-2 ${over ? 'border-vb-blue' : 'border-transparent'} bg-photo`} style={{ aspectRatio: String(aspect) }}>
       <img src={previewSrc} alt={`${label} preview`} className={`size-full ${fit === 'contain' ? 'object-contain' : 'object-cover'}`} />
-      {badge && <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-ink shadow-[0_2px_8px_rgba(0,0,0,.12)]">{badge}</span>}
+      {badge && <span className="absolute left-2 top-2 rounded-full bg-surface/95 px-2.5 py-1 text-xs font-bold text-ink shadow-[0_2px_8px_rgba(0,0,0,.12)]">{badge}</span>}
       {over && <span className="absolute inset-0 grid place-items-center bg-vb-blue/70 text-sm font-bold text-white">Drop to replace</span>}
-      {busy && <span role="status" className="absolute inset-0 grid place-items-center bg-white/70 text-sm font-bold text-ink">Working…</span>}
+      {busy && <span role="status" className="absolute inset-0 grid place-items-center bg-surface/70 text-sm font-bold text-ink">Working…</span>}
     </div>
     <div className="flex flex-wrap gap-2">
       <button type="button" className="vbx-btn-outline min-h-11 flex-1" onClick={open} disabled={off}><RefreshCw size={16} aria-hidden="true" /> Replace<span className="sr-only"> {label}</span></button>
@@ -61,7 +61,7 @@ export function ImageDropzone({ label, previewSrc, aspect = 4 / 3, fit = 'cover'
     <div {...drag} onClick={(e) => { if (e.target === e.currentTarget || !(e.target as HTMLElement).closest('button')) open() }}
       className={`flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-4 py-8 text-center transition-colors md:py-10 ${ring} ${off ? 'cursor-not-allowed opacity-60' : 'hover:border-vb-blue hover:bg-vb-wash'}`}
       style={{ minHeight: 180 }}>
-      <span aria-hidden="true" className="grid size-14 place-items-center rounded-full bg-vb-wash text-vb-blue"><ImageUp size={26} /></span>
+      <span aria-hidden="true" className="grid size-14 place-items-center rounded-full bg-vb-wash text-vb-blue-text"><ImageUp size={26} /></span>
       <p className="m-0 text-[15px] font-medium text-ink">{busy ? 'Preparing your image…' : 'Drag and drop your image here or'}</p>
       <button type="button" className="vbx-btn min-h-12" onClick={(e) => { e.stopPropagation(); open() }} disabled={off} aria-describedby={hint ? hintId : undefined}>
         Upload Your Image<span className="sr-only"> for {label}</span>

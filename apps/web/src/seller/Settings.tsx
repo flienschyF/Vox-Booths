@@ -50,7 +50,7 @@ export function SellerSettings() {
             [CreditCard, 'Payouts', 'Stripe Connect and earnings', '/studio/payouts', d.payouts?.status, payoutStatusLabel(d.payouts?.status)],
             [BadgeCheck, 'Verification', 'Seller identity (INFORM Consumers Act)', '/studio/verification', d.verification?.status],
           ].map(([Icon, title, sub, to, st, stLabel]: any) => <li key={to}><a href={href(to)} className={row}>
-            <Icon size={18} aria-hidden="true" className="shrink-0 text-vb-blue" />
+            <Icon size={18} aria-hidden="true" className="shrink-0 text-vb-blue-text" />
             <span className="min-w-0 flex-1"><b className="block text-ink">{title}</b><small className="block text-xs text-muted">{sub}</small></span>
             {st && <StatusPill status={st} label={stLabel} />}<ChevronRight size={16} aria-hidden="true" className="shrink-0 text-muted" />
           </a></li>)}

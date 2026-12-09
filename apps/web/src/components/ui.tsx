@@ -21,7 +21,7 @@ export function LoadingBlock({ label = 'Loading…' }: { label?: string }) {
 }
 
 // Same bone colour and pulse as the existing card skeletons; the pulse stops when "reduce motion" is on.
-const bone = 'rounded bg-[#E6E8EC]'
+const bone = 'rounded bg-bone'
 const pulse = 'animate-pulse motion-reduce:animate-none'
 
 export type SkeletonVariant = 'grid' | 'list' | 'detail'
@@ -34,23 +34,23 @@ export type SkeletonVariant = 'grid' | 'list' | 'detail'
  */
 export function Skeleton({ variant = 'grid', count, className = '', label = 'Loading…', plain = false }: { variant?: SkeletonVariant; count?: number; className?: string; label?: string; /** list only: no card border, for use inside a panel that already has one */ plain?: boolean }) {
   const status = <span className="sr-only">{label}</span>
-  if (variant === 'list') return <div role="status" aria-live="polite" className={(plain ? '' : 'overflow-hidden rounded-2xl border border-line bg-white ') + className}>{status}
+  if (variant === 'list') return <div role="status" aria-live="polite" className={(plain ? '' : 'overflow-hidden rounded-2xl border border-line bg-surface ') + className}>{status}
     <ul aria-hidden="true" className={'m-0 list-none p-0 ' + pulse}>{Array.from({ length: count ?? 5 }, (_, i) => <li key={i} className={'flex min-h-16 items-center gap-3 border-b border-line py-3 last:border-0 ' + (plain ? '' : 'px-4')}>
-      <div className={'size-10 shrink-0 rounded-lg bg-[#E6E8EC]'} />
+      <div className={'size-10 shrink-0 rounded-lg bg-bone'} />
       <div className="min-w-0 flex-1"><div className={'h-3 w-3/5 ' + bone} /><div className={'mt-2 h-3 w-2/5 ' + bone} /></div>
       <div className={'hidden h-3 w-16 sm:block ' + bone} />
     </li>)}</ul></div>
   if (variant === 'detail') return <div role="status" aria-live="polite" className={className}>{status}
     <div aria-hidden="true" className={'grid gap-6 md:grid-cols-2 md:gap-10 ' + pulse}>
-      <div className="aspect-square rounded-2xl bg-[#E6E8EC]" />
+      <div className="aspect-square rounded-2xl bg-bone" />
       <div><div className={'h-3 w-1/4 ' + bone} /><div className={'mt-4 h-7 w-4/5 ' + bone} /><div className={'mt-3 h-7 w-1/2 ' + bone} />
         <div className={'mt-6 h-5 w-1/4 ' + bone} />
         <div className={'mt-6 h-3 w-full ' + bone} /><div className={'mt-2 h-3 w-11/12 ' + bone} /><div className={'mt-2 h-3 w-3/4 ' + bone} />
-        <div className="mt-8 h-12 w-full rounded-xl bg-[#E6E8EC]" /></div>
+        <div className="mt-8 h-12 w-full rounded-xl bg-bone" /></div>
     </div></div>
   return <div role="status" aria-live="polite">{status}
     <ul aria-hidden="true" className={'m-0 grid list-none grid-cols-2 gap-x-3 gap-y-7 p-0 sm:gap-x-4 md:grid-cols-3 lg:grid-cols-4 ' + pulse + ' ' + className}>{Array.from({ length: count ?? 8 }, (_, i) => <li key={i}>
-      <div className="aspect-square rounded-xl bg-[#E6E8EC]" /><div className={'mt-3 h-3 w-4/5 ' + bone} /><div className={'mt-2 h-3 w-1/3 ' + bone} />
+      <div className="aspect-square rounded-xl bg-bone" /><div className={'mt-3 h-3 w-4/5 ' + bone} /><div className={'mt-2 h-3 w-1/3 ' + bone} />
     </li>)}</ul></div>
 }
 
@@ -88,7 +88,7 @@ type Cta = { label: string; href: string }
  */
 export function EmptyState({ icon: Icon = Search, title, body, cta, secondary, action, compact = false, className = '', children }: { icon?: ComponentType<any>; title: ReactNode; body?: ReactNode; cta?: Cta; secondary?: Cta; action?: ReactNode; compact?: boolean; className?: string; children?: ReactNode }) {
   if (compact) return <div className={'rounded-xl bg-canvas px-4 py-8 text-center ' + className}>
-    <Icon size={26} aria-hidden="true" className="mx-auto text-vb-blue" />
+    <Icon size={26} aria-hidden="true" className="mx-auto text-vb-blue-text" />
     <p className="m-0 mt-2 font-semibold text-ink">{title}</p>
     {body && <p className="m-0 mt-1 text-sm text-muted">{body}</p>}
     {(cta || secondary || action) && <div className="mt-4 flex flex-wrap justify-center gap-2">

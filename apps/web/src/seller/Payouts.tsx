@@ -30,7 +30,7 @@ export function SellerPayouts() {
     <PageHeader title="Payouts" description="Buyers pay VoxBooths once at checkout. Your share of each order is paid to your bank through Stripe Connect. VoxBooths never sees your bank details." />
     {!paymentsEnabled && <div className="flex items-start gap-2.5 rounded-xl bg-warn-wash px-4 py-3 text-sm leading-relaxed text-warn" role="note">
       <AlertTriangle size={18} aria-hidden="true" className="mt-0.5 shrink-0" /><span><b>Payments aren’t enabled in this environment.</b> In local testing, setting up payouts records a test status only; elsewhere payout setup stays unavailable until payments are switched on. No Stripe account or bank is connected and no money moves.</span></div>}
-    {params.get('return') === '1' && <div role="status" className="rounded-xl bg-vb-wash px-4 py-3 text-sm text-[#114BAB]">Welcome back from Stripe. It can take a few minutes for Stripe to confirm your details; refresh this page to see the latest status.</div>}
+    {params.get('return') === '1' && <div role="status" className="rounded-xl bg-vb-wash px-4 py-3 text-sm text-chip-ink">Welcome back from Stripe. It can take a few minutes for Stripe to confirm your details; refresh this page to see the latest status.</div>}
     {params.get('refresh') === '1' && <div role="status" className="rounded-xl bg-warn-wash px-4 py-3 text-sm text-warn">Your Stripe setup link expired. Choose “Continue setup” to get a new one.</div>}
     {error && <FormAlert error={error} />}
     <Async resource={res} skeleton="list">{(p) => <PayoutsView p={p} busy={busy} onConnect={connect} />}</Async>
@@ -70,7 +70,7 @@ function PayoutsView({ p, busy, onConnect }: { p: any; busy: boolean; onConnect:
           ['Delivered orders', formatCents(p.availableCents), 'Your earnings from delivered or picked-up orders'],
           ['In progress', formatCents(p.pendingCents), 'Orders not yet delivered or picked up'],
           ['Platform fee', feePct, 'Of the item price, per sale'],
-        ].map(([k, v, d], i) => <div key={k} className={'rounded-2xl border border-line bg-white p-4 ' + (i === 2 ? 'col-span-2 lg:col-span-1' : '')}>
+        ].map(([k, v, d], i) => <div key={k} className={'rounded-2xl border border-line bg-surface p-4 ' + (i === 2 ? 'col-span-2 lg:col-span-1' : '')}>
           <span className="text-[13px] font-medium text-muted">{k}</span><strong className="mt-1.5 block text-[22px] font-bold tabular-nums text-ink">{v}</strong><small className="mt-0.5 block text-xs leading-snug text-muted">{d}</small>
         </div>)}
       </div>
@@ -104,7 +104,7 @@ function PayoutsView({ p, busy, onConnect }: { p: any; busy: boolean; onConnect:
             </li>)}
           </ul>
         </> : <div className="rounded-xl bg-canvas px-4 py-8 text-center">
-          <CreditCard size={26} aria-hidden="true" className="mx-auto text-vb-blue" />
+          <CreditCard size={26} aria-hidden="true" className="mx-auto text-vb-blue-text" />
           <p className="m-0 mt-2 font-semibold text-ink">No earnings yet</p>
           <p className="m-0 mt-1 text-sm text-muted">Your first paid order will show here.</p>
         </div>}

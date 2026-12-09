@@ -68,7 +68,7 @@ export function Home({ initialImages = null }: { initialImages?: Record<string, 
   const heroShop = b?.heroMaker ? shops.get(b.heroMaker.shopSlug) : undefined
 
   // The reference page is white; the rest of the store keeps the canvas grey.
-  return <div className="flow-root bg-white pb-16">
+  return <div className="flow-root bg-surface pb-16">
     <TopBar />
     {banner?.enabled && banner.title && <div className="vb-home-banner"><div className="vb-container"><b>{banner.title}</b>{banner.body && <span>{banner.body}</span>}{banner.linkUrl && <a href={banner.linkUrl}>{banner.linkText || 'Learn more'} <ArrowRight size={15} /></a>}</div></div>}
 
@@ -92,7 +92,7 @@ export function Home({ initialImages = null }: { initialImages?: Record<string, 
       <section aria-labelledby="cat-title" className="mx-auto max-w-[1240px] px-4 pb-2 pt-[26px] md:px-6 md:pb-6 md:pt-4">
         <div className="mb-3.5 flex items-baseline justify-between md:mb-[22px]">
           <h2 id="cat-title" className="m-0 text-[13px] font-semibold uppercase tracking-[.12em] text-navy md:text-[15px]">Shop by category</h2>
-          <a href={href('/products')} className="hidden min-h-11 items-center text-[14px] font-semibold text-navy no-underline hover:text-vb-blue md:inline-flex">View all →</a>
+          <a href={href('/products')} className="hidden min-h-11 items-center text-[14px] font-semibold text-navy no-underline hover:text-vb-blue-text md:inline-flex">View all →</a>
         </div>
         {categories.data ? (categories.data.length ? <CategoryCircles categories={categories.data} /> : <EmptyNote>Categories are on their way.</EmptyNote>) : <Skeletons count={4} className="md:grid-cols-6" />}
       </section>

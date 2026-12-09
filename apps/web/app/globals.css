@@ -20,33 +20,55 @@
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Fraunces', Georgia, serif;
 
-  --color-vb-blue: #1B63E0;
-  --color-vb-blue-hover: #1552BC;
-  --color-vb-link: #155CBD;
-  --color-vb-wash: #E8F0FF;
-  --color-ink: #142033;
-  --color-muted: #4E5F78;
-  --color-canvas: #F4F4F4;
-  --color-surface: #FFFFFF;
-  --color-line: #DCE2EA;
-  --color-outline: #8497AA;
-  --color-photo: #EAE5DF;
-  --color-success: #0F7A4A;
-  --color-success-wash: #E3F4EC;
-  --color-warn: #8A5A00;
-  --color-warn-wash: #FFF2D6;
-  --color-danger: #B42335;
-  --color-danger-wash: #FCE8EB;
-  --color-star: #B7791F;
+  /* Every colour is light-dark(<light>, <dark>): the light value is the original token, the dark one is the
+     VoxBooths dark theme (near-black with the brand's cool navy undertone). The theme follows the device until
+     the buyer picks one in the header (see src/lib/theme.ts); <html data-theme> sets color-scheme, which picks the value. */
+  --color-vb-blue: light-dark(#1B63E0, #2F6FE4);
+  --color-vb-blue-hover: light-dark(#1552BC, #4A84EC);
+  --color-vb-link: light-dark(#155CBD, #7FAAF6);
+  --color-vb-blue-text: light-dark(#1B63E0, #7FAAF6); /* blue as text: in the dark theme the button blue is too dim for small text */
+  --color-vb-wash: light-dark(#E8F0FF, #16223A);
+  --color-ink: light-dark(#142033, #ECEEF2);
+  --color-ink-soft: light-dark(#33465F, #C3CAD5);
+  --color-muted: light-dark(#4E5F78, #A1A9B6);
+  --color-canvas: light-dark(#F4F4F4, #0A0B0D);
+  --color-surface: light-dark(#FFFFFF, #131417);
+  --color-raised: light-dark(#FFFFFF, #1B1D21);
+  --color-line: light-dark(#DCE2EA, #2A2D33);
+  --color-outline: light-dark(#8497AA, #5E6672);
+  --color-photo: light-dark(#EAE5DF, #22201D);
+  --color-success: light-dark(#0F7A4A, #5BCB8E);
+  --color-success-wash: light-dark(#E3F4EC, #12271D);
+  --color-warn: light-dark(#8A5A00, #EDB252);
+  --color-warn-wash: light-dark(#FFF2D6, #2A2112);
+  --color-danger: light-dark(#B42335, #FF8592);
+  --color-danger-wash: light-dark(#FCE8EB, #2E1519);
+  --color-danger-fill: light-dark(#951C2C, #C2283C);
+  --color-star: light-dark(#B7791F, #F0B54A);
+  --color-chip-ink: light-dark(#114BAB, #A9C6FA);
+  --color-chip-deep: light-dark(#123E8C, #A9C6FA);
 
-  /* Editorial homepage tokens (docs/DESIGN_BRIEF.md). `live` is decorative only; orange text uses `live-ink`. */
-  --color-navy: #0B1A30;
-  --color-cream: #F5F1EA;
-  --color-line-warm: #ECE7DF;
-  --color-ink-2: #4F483F;
+  /* Editorial homepage tokens (docs/DESIGN_BRIEF.md). `live` is decorative only; orange text uses `live-ink`.
+     `navy` is a text colour (light in the dark theme); navy panels and pills use `band` and `fill`. */
+  --color-navy: light-dark(#0B1A30, #F2F0EC);
+  --color-band: light-dark(#0B1A30, #000000);
+  --color-band-ink: light-dark(#C9D3E2, #A1A9B6);
+  --color-fill: light-dark(#0B1A30, #F5F1EA);
+  --color-fill-hover: light-dark(#1A2B47, #FFFFFF);
+  --color-on-fill: light-dark(#FFFFFF, #0A0B0D);
+  --color-on-fill-muted: light-dark(#C9D3E2, #4F483F);
+  --color-cream: light-dark(#F5F1EA, #12110F);
+  --color-cream-card: light-dark(#FBF9F5, #1A1815);
+  --color-line-warm: light-dark(#ECE7DF, #2B2824);
+  --color-ink-2: light-dark(#4F483F, #BDB5AA);
+  --color-ink-warm: light-dark(#3D372F, #CFC7BC);
   --color-live: #F26B1D;
-  --color-live-ink: #C2410C;
-  --color-clay-ink: #8A4B1C;
+  --color-live-ink: light-dark(#C2410C, #FF9A5C);
+  --color-clay-ink: light-dark(#8A4B1C, #E3A777);
+  --color-hover: light-dark(#F0F4FA, #1E2126);
+  --color-bone: light-dark(#E6E8EC, #202227);
+  --color-track: light-dark(#E6EBF2, #24272C);
+  --color-scrim: light-dark(rgb(11 23 48 / .45), rgb(0 0 0 / .65));
 
   /* Motion: one easing for the whole app (Tailwind utility: ease-vb). */
   --ease-vb: cubic-bezier(0.2, 0, 0, 1);
@@ -55,6 +77,11 @@
 /* Shared motion tokens. Maximum duration is 0.3s.
    Not applied to components yet; see docs/motion-audit-before.md.
    Usage: transition: color var(--vb-duration-fast) var(--vb-ease); */
+:root { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+/* Swap images that have a light and a dark version: <img class="theme-light"> + <img class="theme-dark">. */
+:root:not([data-theme="dark"]) .theme-dark, :root[data-theme="dark"] .theme-light { display: none !important; }
+
 :root {
   --vb-ease: cubic-bezier(0.2, 0, 0, 1);
   --vb-duration-fast: 120ms;   /* colour, border, background on hover/focus */
@@ -110,14 +137,14 @@
   .vbx-btn-outline {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--color-outline);
-    background: #fff; color: var(--color-ink); font-size: 14px; font-weight: 600; line-height: 1.2; cursor: pointer; text-decoration: none;
+    background: var(--color-surface); color: var(--color-ink); font-size: 14px; font-weight: 600; line-height: 1.2; cursor: pointer; text-decoration: none;
   }
   .vbx-btn-outline:hover { border-color: var(--color-vb-blue); color: var(--color-vb-link); }
   .vbx-chip {
     display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px;
-    border: 1px solid var(--color-outline); background: #fff; color: var(--color-ink); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
+    border: 1px solid var(--color-outline); background: var(--color-surface); color: var(--color-ink); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
   }
-  .vbx-chip[aria-pressed="true"] { background: var(--color-vb-wash); border-color: var(--color-vb-blue); color: #114BAB; }
+  .vbx-chip[aria-pressed="true"] { background: var(--color-vb-wash); border-color: var(--color-vb-blue); color: var(--color-chip-ink); }
   .vbx-chip:disabled { opacity: .45; cursor: not-allowed; text-decoration: line-through; }
 }
 
