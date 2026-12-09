@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { BadgeCheck, ClipboardCheck, CreditCard, DollarSign, ExternalLink, Flag, FolderKanban, Image as ImageIcon, LayoutDashboard, ListChecks, LogOut, Menu, MessageCircle, Package, ScrollText, ShieldCheck, SlidersHorizontal, Star, Store, Tags, Truck, UserRound, UserRoundCheck, Users, X } from 'lucide-react'
+import { BadgeCheck, CalendarDays, ClipboardCheck, CreditCard, DollarSign, ExternalLink, Flag, FolderKanban, Image as ImageIcon, LayoutDashboard, ListChecks, LogOut, Menu, MessageCircle, Package, ScrollText, ShieldCheck, SlidersHorizontal, Star, Store, Tags, Truck, UserRound, UserRoundCheck, Users, X } from 'lucide-react'
 import { can, STAFF_ROLE_LABEL } from '@voxbazaar/shared'
 import { useSession } from '../state/session'
 import { href, navigate } from '../lib/router'
@@ -15,6 +15,7 @@ const sellerNavigation: NavGroup[] = [
     { label: 'Overview', url: '/studio', icon: LayoutDashboard },
     { label: 'Your Booth', url: '/studio/booth', icon: Store },
     { label: 'Products', url: '/studio/products', icon: Package },
+    { label: 'Bazaar Days', url: '/studio/bazaar-days', icon: CalendarDays },
   ] },
   { title: 'Sales', items: [
     { label: 'Orders', url: '/studio/orders', icon: ListChecks },
@@ -37,6 +38,7 @@ export const adminNavigation: NavItem[] = [
   { label: 'Users & staff', url: '/admin/users', icon: Users, perm: 'users:manage' },
   { label: 'Categories', url: '/admin/categories', icon: Tags, perm: 'categories:manage' },
   { label: 'Site images', url: '/admin/site-images', icon: ImageIcon, perm: 'settings:manage' },
+  { label: 'Bazaar Days', url: '/admin/bazaar-days', icon: CalendarDays, perm: 'settings:manage' },
   { label: 'Finance', url: '/admin/finance', icon: DollarSign, perm: 'finance:read' },
   { label: 'Settings', url: '/admin/settings', icon: SlidersHorizontal, perm: 'settings:manage' },
   { label: 'Audit log', url: '/admin/audit', icon: ScrollText, perm: 'audit:read' },
@@ -44,7 +46,7 @@ export const adminNavigation: NavItem[] = [
 
 // Admin sidebar groups; each item still needs its own permission, and empty groups are hidden.
 const ADMIN_GROUPS: [string, string[]][] = [
-  ['Marketplace', ['/admin']],
+  ['Marketplace', ['/admin', '/admin/bazaar-days']],
   ['Sellers & catalog', ['/admin/sellers', '/admin/products', '/admin/reports', '/admin/categories']],
   ['Content management', ['/admin/site-images']],
   ['Orders & money', ['/admin/orders', '/admin/finance']],
