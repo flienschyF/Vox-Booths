@@ -99,7 +99,7 @@ function BoothForm({ shop }: { shop: any }) {
           <div className="grid gap-4">
             {text('name', 'Shop name', { max: 80 })}
             <Field label="Booth address" error={errs.slug} hint={<>Your booth: <b className="break-all text-ink">{boothAddress(origin, slugPreview)}</b>. 3–50 letters, numbers or dashes. Changing it breaks links you’ve already shared.</>}>{(a) =>
-              <div className={'flex h-12 items-center rounded-xl border bg-white focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue ' + (a.invalid ? 'border-danger' : 'border-outline')}>
+              <div className={'flex h-12 items-center rounded-xl border bg-surface focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue ' + (a.invalid ? 'border-danger' : 'border-outline')}>
                 <span aria-hidden="true" className="hidden pl-3.5 text-[15px] text-muted sm:inline">{origin}/shop/</span>
                 <input id={a.id} value={f.slug || ''} onChange={(e) => set('slug', e.target.value)} aria-describedby={a.describedBy} aria-invalid={a.invalid || undefined} autoCapitalize="none" spellCheck={false}
                   className="h-full min-w-0 flex-1 rounded-xl border-0 bg-transparent px-3.5 text-[16px] text-ink outline-none sm:pl-0.5 md:text-[15px]" />
@@ -118,7 +118,7 @@ function BoothForm({ shop }: { shop: any }) {
           <div className="mt-5">
             <Field label="Brand color" error={errs.brandColor} hint={accent.toLowerCase() !== color.toLowerCase() ? <>Buttons use a slightly darker shade (<span className="font-mono">{accent}</span>) so white text stays readable.</> : 'Used for buttons, highlights and the edge of your cover photo.'}>{(a) =>
               <div className="flex items-center gap-2">
-                <input type="color" value={color} onChange={(e) => set('brandColor', e.target.value)} aria-label="Pick brand color" className="h-12 w-14 shrink-0 cursor-pointer rounded-xl border border-outline bg-white p-1" />
+                <input type="color" value={color} onChange={(e) => set('brandColor', e.target.value)} aria-label="Pick brand color" className="h-12 w-14 shrink-0 cursor-pointer rounded-xl border border-outline bg-surface p-1" />
                 <input id={a.id} className={inputClass + ' max-w-40 font-mono'} value={f.brandColor || ''} onChange={(e) => set('brandColor', e.target.value)} placeholder="#1B63E0" maxLength={7} spellCheck={false} aria-describedby={a.describedBy} aria-invalid={a.invalid || undefined} />
               </div>}</Field>
           </div>
@@ -157,10 +157,10 @@ function BoothForm({ shop }: { shop: any }) {
           <div className="overflow-hidden rounded-xl border border-line" aria-hidden="true">
             <div className="relative aspect-[3/1] bg-photo"><Media src={f.cover} alt="" className="size-full" /><div className="absolute inset-x-0 bottom-0 h-1" style={{ background: accent }} /></div>
             <div className="px-4 pb-4">
-              <div className="relative -mt-7 size-14 overflow-hidden rounded-xl border-[3px] border-white bg-white shadow"><Media src={f.logo} alt="" className="size-full" fallback={<span aria-hidden="true" className="grid size-full place-items-center font-display text-xl font-semibold text-white" style={{ background: accent }}>{(f.name || 'V')[0]}</span>} /></div>
+              <div className="relative -mt-7 size-14 overflow-hidden rounded-xl border-[3px] border-surface bg-surface shadow"><Media src={f.logo} alt="" className="size-full" fallback={<span aria-hidden="true" className="grid size-full place-items-center font-display text-xl font-semibold text-white" style={{ background: accent }}>{(f.name || 'V')[0]}</span>} /></div>
               <p className="m-0 mt-2 flex items-center gap-1 text-[10px] font-bold uppercase tracking-[.13em]" style={{ color: accent }}><Store size={11} /> {shop.founding ? 'Founding Maker' : 'Independent maker'}</p>
               <p className="m-0 font-display text-[22px] font-semibold leading-tight text-ink">{f.name || 'Your shop name'}</p>
-              <p className="m-0 mt-1 text-[13px] text-[#33465F]">{f.tagline || 'Your tagline'}</p>
+              <p className="m-0 mt-1 text-[13px] text-ink-soft">{f.tagline || 'Your tagline'}</p>
               <p className="m-0 mt-1 text-xs text-muted">{f.city || 'City'}, {f.state}</p>
               <span className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold text-white" style={{ background: accent }}><MessageCircle size={14} /> Message the maker</span>
             </div>
@@ -170,7 +170,7 @@ function BoothForm({ shop }: { shop: any }) {
       </aside>
     </div>
 
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(16,36,72,.08)] lg:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(16,36,72,.08)] lg:hidden">
       <div className="mx-auto flex max-w-[720px] items-center gap-3">
         <span className="min-w-0 flex-1 truncate text-sm text-muted" aria-hidden="true">{state.saved ? 'Saved' : uploading ? 'Uploading…' : status.label}</span>
         <button className="vbx-btn shrink-0" type="submit" disabled={state.busy || !!uploading}>{state.busy ? 'Saving…' : 'Save booth'}</button>

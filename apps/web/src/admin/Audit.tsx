@@ -92,12 +92,12 @@ function AuditPage() {
                   <th scope="col" className="py-2 pr-3 font-semibold max-lg:hidden">Affected</th><th scope="col" className="py-2 pr-3 font-semibold">By</th><th scope="col" className="w-12 py-2"><span className="sr-only">Details</span></th>
                 </tr></thead>
                 <tbody>{groups.map(([d, rows]) => <Fragment key={d}>
-                  <tr><th scope="rowgroup" colSpan={5} className="bg-canvas px-3 py-1.5 text-xs font-bold text-[#33465F]">{d}</th></tr>
+                  <tr><th scope="rowgroup" colSpan={5} className="bg-canvas px-3 py-1.5 text-xs font-bold text-ink-soft">{d}</th></tr>
                   {rows.map((a) => { const K = KINDS[a.kind as Kind]; return <tr key={a.id} className="border-b border-line align-top last:border-0">
                     <td className="whitespace-nowrap py-2.5 pr-3 tabular-nums text-muted">{time(a.at)}</td>
-                    <td className="py-2.5 pr-3"><span className="flex gap-2"><K.icon size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-vb-blue" /><span className="min-w-0 break-words text-ink">{a.action}<small className="block text-xs text-muted">{K.label}</small></span></span></td>
-                    <td className="py-2.5 pr-3 text-[#33465F] max-lg:hidden"><span className="break-words">{a.entity || '—'}</span></td>
-                    <td className="py-2.5 pr-3"><span title={a.actor} className="block max-w-[15rem] truncate text-[#33465F]">{actorLabel(a.actor)}</span></td>
+                    <td className="py-2.5 pr-3"><span className="flex gap-2"><K.icon size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-vb-blue-text" /><span className="min-w-0 break-words text-ink">{a.action}<small className="block text-xs text-muted">{K.label}</small></span></span></td>
+                    <td className="py-2.5 pr-3 text-ink-soft max-lg:hidden"><span className="break-words">{a.entity || '—'}</span></td>
+                    <td className="py-2.5 pr-3"><span title={a.actor} className="block max-w-[15rem] truncate text-ink-soft">{actorLabel(a.actor)}</span></td>
                     <td className="py-1.5 text-right"><button type="button" onClick={() => setOpenId(a.id)} className="btn-reset grid size-10 place-items-center rounded-lg text-muted hover:bg-canvas hover:text-vb-link"><ChevronRight size={17} aria-hidden="true" /><span className="sr-only">Details for entry {a.id}</span></button></td>
                   </tr> })}
                 </Fragment>)}</tbody>
@@ -105,11 +105,11 @@ function AuditPage() {
             </div>
             <div className="mt-2 flex flex-col gap-3 md:hidden">
               {groups.map(([d, rows]) => <section key={d} aria-label={d}>
-                <h2 className="m-0 mb-1.5 font-sans text-xs font-bold tracking-normal text-[#33465F]">{d}</h2>
+                <h2 className="m-0 mb-1.5 font-sans text-xs font-bold tracking-normal text-ink-soft">{d}</h2>
                 <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                   {rows.map((a) => { const K = KINDS[a.kind as Kind]; return <li key={a.id}>
-                    <button type="button" onClick={() => setOpenId(a.id)} className="btn-reset flex w-full items-start gap-3 rounded-xl border border-line bg-white p-3 text-left text-sm hover:border-vb-blue">
-                      <K.icon size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-vb-blue" />
+                    <button type="button" onClick={() => setOpenId(a.id)} className="btn-reset flex w-full items-start gap-3 rounded-xl border border-line bg-surface p-3 text-left text-sm hover:border-vb-blue">
+                      <K.icon size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-vb-blue-text" />
                       <span className="min-w-0 flex-1"><span className="block break-words text-ink">{a.action}</span><small className="block break-all text-xs text-muted">{time(a.at)} · {actorLabel(a.actor)}</small></span>
                       <ChevronRight size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-muted" />
                     </button>

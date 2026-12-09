@@ -80,13 +80,13 @@ function ShopView({ shop, products = [], reviews = [] }: { shop: any; products?:
       </div>
 
       <div className="grid gap-x-6 gap-y-4 md:grid-cols-[auto_minmax(0,1fr)] lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-end">
-        <div className="relative -mt-10 ml-1 size-20 shrink-0 overflow-hidden rounded-2xl border-4 border-white bg-white shadow-[0_6px_20px_rgba(16,36,72,.14)] md:-mt-14 md:ml-6 md:size-28">
+        <div className="relative -mt-10 ml-1 size-20 shrink-0 overflow-hidden rounded-2xl border-4 border-surface bg-surface shadow-[0_6px_20px_rgba(16,36,72,.14)] md:-mt-14 md:ml-6 md:size-28">
           <Media src={shop.logo} alt={`${shop.name} logo`} eager className="size-full" fallback={<span aria-hidden="true" className="grid size-full place-items-center bg-[var(--booth-accent)] font-display text-3xl font-semibold text-white">{shop.name[0]}</span>} />
         </div>
         <div className="min-w-0 md:pt-4">
           <p className={kicker + ' flex items-center gap-1.5 text-[var(--booth-accent)]'}><Store size={13} aria-hidden="true" /> {shop.founding ? 'Founding Maker' : 'Independent maker'}</p>
           <h1 className="m-0 font-display text-[30px] font-semibold leading-[1.1] tracking-[-.02em] [text-wrap:balance] md:text-[40px]">{shop.name}</h1>
-          {shop.tagline && <p className="m-0 mt-2 max-w-[44rem] text-[16px] leading-relaxed text-[#33465F]">{shop.tagline}</p>}
+          {shop.tagline && <p className="m-0 mt-2 max-w-[44rem] text-[16px] leading-relaxed text-ink-soft">{shop.tagline}</p>}
           <ul className="m-0 mt-3 flex list-none flex-wrap items-center gap-x-4 gap-y-2 p-0 text-[13px] text-muted [&_.vb-stars]:m-0">
             {shop.verified && <li><VerifiedBadge /></li>}
             {shop.ratingCount > 0 && <li><a href="#reviews" className="no-underline"><Stars value={shop.ratingAvg} count={shop.ratingCount} size={13} /></a></li>}
@@ -105,7 +105,7 @@ function ShopView({ shop, products = [], reviews = [] }: { shop: any; products?:
 
       <nav aria-label="Booth sections" className="mt-6 border-b border-line md:mt-8">
         <ul className="scroll-row m-0 flex list-none gap-6 p-0">
-          {sectionNav.map(([id, label]) => <li key={id} className="shrink-0"><a href={'#' + id} className="flex min-h-12 items-center whitespace-nowrap border-b-2 border-transparent text-[14px] font-semibold text-[#33465F] no-underline hover:border-[var(--booth-accent)] hover:text-ink">{label}</a></li>)}
+          {sectionNav.map(([id, label]) => <li key={id} className="shrink-0"><a href={'#' + id} className="flex min-h-12 items-center whitespace-nowrap border-b-2 border-transparent text-[14px] font-semibold text-ink-soft no-underline hover:border-[var(--booth-accent)] hover:text-ink">{label}</a></li>)}
         </ul>
       </nav>
     </div>
@@ -124,7 +124,7 @@ function ShopView({ shop, products = [], reviews = [] }: { shop: any; products?:
           <ul aria-label="Collections" className="scroll-row m-0 -mx-4 flex list-none gap-2 px-4 pb-1 lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0">
             {filters.map((f) => { const n = products.filter(f.test).length, on = f.key === active.key
               return <li key={f.key} className="shrink-0"><button type="button" aria-pressed={on} onClick={() => setFilter(f.key)}
-                className={'btn-reset flex min-h-11 items-center justify-between gap-3 whitespace-nowrap rounded-full border px-4 text-sm font-semibold lg:w-full lg:rounded-lg lg:border-0 lg:px-3 lg:text-left ' + (on ? 'border-[var(--booth-accent)] bg-[var(--booth-accent)] text-white lg:bg-vb-wash lg:text-ink lg:shadow-[inset_3px_0_0_var(--booth-accent)]' : 'border-outline bg-white text-ink hover:text-vb-link lg:bg-transparent')}>
+                className={'btn-reset flex min-h-11 items-center justify-between gap-3 whitespace-nowrap rounded-full border px-4 text-sm font-semibold lg:w-full lg:rounded-lg lg:border-0 lg:px-3 lg:text-left ' + (on ? 'border-[var(--booth-accent)] bg-[var(--booth-accent)] text-white lg:bg-vb-wash lg:text-ink lg:shadow-[inset_3px_0_0_var(--booth-accent)]' : 'border-outline bg-surface text-ink hover:text-vb-link lg:bg-transparent')}>
                 <span>{f.label}</span><span className={'text-xs font-medium ' + (on ? 'opacity-90 lg:text-muted' : 'text-muted')}>{n}</span></button></li> })}
           </ul>
         </div>
@@ -132,25 +132,25 @@ function ShopView({ shop, products = [], reviews = [] }: { shop: any; products?:
           <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
             <span aria-live="polite" className="text-sm text-muted">{visible.length} {visible.length === 1 ? 'item' : 'items'}{active.key !== 'all' ? ` in ${active.label}` : ''}</span>
             <label className="flex items-center gap-2 text-sm text-muted"><span className="max-sm:sr-only">Sort by</span>
-              <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort booth items" className="min-h-11 rounded-lg border border-outline bg-white px-2.5 text-sm font-medium text-ink">
+              <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort booth items" className="min-h-11 rounded-lg border border-outline bg-surface px-2.5 text-sm font-medium text-ink">
                 {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
             </label>
           </div>
           {visible.length
             ? <ProductGrid className="mt-5 lg:grid-cols-3 xl:grid-cols-4">{visible.map((p, i) => <li key={p.id}><ProductCard product={p} showShop={false} eager={i < 2} /></li>)}</ProductGrid>
-            : <div className="mt-5 flex items-center gap-3 rounded-2xl border border-line bg-white p-6 text-muted"><Package size={20} aria-hidden="true" /> {products.length ? 'No items in this collection yet.' : `${shop.name} hasn’t listed any items yet.`}</div>}
+            : <div className="mt-5 flex items-center gap-3 rounded-2xl border border-line bg-surface p-6 text-muted"><Package size={20} aria-hidden="true" /> {products.length ? 'No items in this collection yet.' : `${shop.name} hasn’t listed any items yet.`}</div>}
         </div>
       </div>
     </section>
 
     {/* About the Maker + contact */}
-    <section id="about" className="mt-14 scroll-mt-32 border-y border-line bg-white py-10 md:py-14" aria-labelledby="about-title">
+    <section id="about" className="mt-14 scroll-mt-32 border-y border-line bg-surface py-10 md:py-14" aria-labelledby="about-title">
       <div className="vb-shell grid gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-14">
         <div className="min-w-0">
           <p className={kicker + ' text-[var(--booth-accent)]'}>Behind the brand</p>
           <h2 id="about-title" className={sectionTitle}>About the Maker</h2>
-          <p className="m-0 mt-4 max-w-[40rem] whitespace-pre-line text-[16px] leading-relaxed text-[#33465F]">{shop.story || `${shop.name} is an independent maker in ${shop.city}, ${shop.stateName || shop.state}. Use “Message the maker” to ask about their work.`}</p>
+          <p className="m-0 mt-4 max-w-[40rem] whitespace-pre-line text-[16px] leading-relaxed text-ink-soft">{shop.story || `${shop.name} is an independent maker in ${shop.city}, ${shop.stateName || shop.state}. Use “Message the maker” to ask about their work.`}</p>
           <dl className="m-0 mt-6 grid max-w-[40rem] grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
             <div><dt className="font-semibold text-ink">Based in</dt><dd className="m-0 text-muted">{shop.city}, {shop.stateName || shop.state}</dd></div>
             {shop.category && <div><dt className="font-semibold text-ink">Makes</dt><dd className="m-0 text-muted">{categoryLabel(shop.category)}</dd></div>}
@@ -176,14 +176,14 @@ function ShopView({ shop, products = [], reviews = [] }: { shop: any; products?:
           [Truck, 'Shipping', s.flatRateCents === 0 ? `Free shipping on every order from ${shop.city}, ${shop.state}.` : `${formatCents(s.flatRateCents)} per order from ${shop.city}, ${shop.state}${s.freeOverCents != null ? `, free on orders over ${formatCents(s.freeOverCents)}` : ''}.`],
           [MapPin, 'Local pickup', s.pickup ? `Free pickup in ${shop.city}. The maker messages you a time and place.` : 'Not offered by this maker.'],
           [Package, 'Returns', shop.policies?.returns || 'See each listing for return details.'],
-        ].map(([Icon, title, body]: any) => <li key={title} className="rounded-2xl border border-line bg-white p-5">
+        ].map(([Icon, title, body]: any) => <li key={title} className="rounded-2xl border border-line bg-surface p-5">
           <Icon size={20} aria-hidden="true" className="text-[var(--booth-accent)]" />
           <h3 className="m-0 mt-3 text-[15px] font-semibold tracking-normal text-ink">{title}</h3>
           <p className="m-0 mt-1.5 text-sm leading-relaxed text-muted">{body}</p>
         </li>)}
       </ul>
       <p className="m-0 mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-        <ShieldCheck size={16} aria-hidden="true" className="text-vb-blue" /> Every purchase is covered by the <a className="inline-flex min-h-6 items-center font-semibold text-vb-link underline" href={href('/help/buyer-promise')}>VoxBooths Buyer Promise</a>.
+        <ShieldCheck size={16} aria-hidden="true" className="text-vb-blue-text" /> Every purchase is covered by the <a className="inline-flex min-h-6 items-center font-semibold text-vb-link underline" href={href('/help/buyer-promise')}>VoxBooths Buyer Promise</a>.
       </p>
     </section>
 

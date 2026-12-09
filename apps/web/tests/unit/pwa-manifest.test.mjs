@@ -15,8 +15,8 @@ describe('web app manifest (installable, no service worker)', () => {
     assert.equal(m.name, 'VoxBooths'); assert.equal(m.short_name, 'VoxBooths')
     assert.equal(m.start_url, '/'); assert.equal(m.scope, '/'); assert.equal(m.display, 'standalone')
   })
-  test('theme color is the --vb-blue design token', () => {
-    const token = /--color-vb-blue:\s*(#[0-9A-Fa-f]{6})/.exec(readFileSync(join(WEB, 'app/globals.css'), 'utf8'))?.[1]
+  test('theme color is the --vb-blue design token (its light-theme value)', () => {
+    const token = /--color-vb-blue:\s*(?:light-dark\()?(#[0-9A-Fa-f]{6})/.exec(readFileSync(join(WEB, 'app/globals.css'), 'utf8'))?.[1]
     assert.equal(THEME_COLOR, token); assert.equal(m.theme_color, token)
   })
   test('every icon exists in public/ as a PNG of the declared size; "any" and "maskable" are both present', () => {

@@ -51,7 +51,7 @@ export function AdminProducts() {
               {TABS.map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className="vbx-chip shrink-0">{l}<span className="text-xs font-medium opacity-75">{counts[k]}</span></button>)}
             </div>
             <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,220px)]">
-              <label className="flex h-11 items-center gap-2 rounded-xl border border-outline bg-white px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue">
+              <label className="flex h-11 items-center gap-2 rounded-xl border border-outline bg-surface px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue">
                 <Search size={17} aria-hidden="true" className="shrink-0 text-muted" /><span className="sr-only">Search listings</span>
                 <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, shop or listing ID" className="h-full min-w-0 flex-1 border-0 bg-transparent text-[15px] outline-none" />
               </label>
@@ -114,7 +114,7 @@ export function ModerateDialog({ p, status, onClose, onDone }: { p: any; status:
   }
   return <ConfirmDialog title={removing ? `Remove “${p.title}”?` : `Restore “${p.title}”?`} onClose={onClose}
     actions={<><button type="button" className="vbx-btn-outline min-h-12" onClick={onClose} data-autofocus>Cancel</button>
-      <button type="button" disabled={busy} onClick={confirm} className={removing ? 'vbx-btn border-danger bg-danger hover:border-danger hover:bg-[#951c2c]' : 'vbx-btn'}>{busy ? 'Saving…' : removing ? 'Remove listing' : 'Restore listing'}</button></>}>
+      <button type="button" disabled={busy} onClick={confirm} className={removing ? 'vbx-btn border-danger bg-danger hover:border-danger hover:bg-danger-fill' : 'vbx-btn'}>{busy ? 'Saving…' : removing ? 'Remove listing' : 'Restore listing'}</button></>}>
     <div className="flex gap-3 rounded-xl border border-line p-2.5">
       <Media className="size-20 shrink-0 overflow-hidden rounded-lg bg-photo" src={p.images?.[0]} alt={p.title} />
       <span className="min-w-0 text-sm"><b className="block text-ink">{p.title}</b><span className="block text-muted">{p.shop?.name}</span><span className="block tabular-nums text-muted">{formatCents(p.salePriceCents ?? p.priceCents)}</span></span>

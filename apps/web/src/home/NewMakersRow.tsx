@@ -15,6 +15,6 @@ export function NewMakersRow({ shops }: { shops: HomeShop[] }) {
         </a>
       </li>)}
     </ul>
-    <a href={href('/makers')} className={'hidden min-h-11 items-center rounded text-[14px] font-semibold text-navy no-underline hover:text-vb-blue md:ml-auto md:inline-flex ' + focusRing}>See all →</a>
+    <a href={href('/makers')} className={'hidden min-h-11 items-center rounded text-[14px] font-semibold text-navy no-underline hover:text-vb-blue-text md:ml-auto md:inline-flex ' + focusRing}>See all →</a>
   </div>
 }

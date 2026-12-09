@@ -8,6 +8,7 @@ import { useCart } from '../state/cart'
 import { useSaved } from '../state/saved'
 import { useSession, type SessionUser } from '../state/session'
 import { href, navigate } from '../lib/router'
+import { ThemeToggle } from './ThemeToggle'
 
 interface Category { slug: string; name: string }
 
@@ -36,13 +37,13 @@ export const SiteLogoContext = createContext<SiteLogo | null>(null)
 
 // The built-in VoxBooths by Voxlumedia logo (generated from public/images/voxbooths-logo.png by scripts/generate-pwa-icons.mjs).
 // An uploaded logo replaces it. Its wordmark is dark navy, so on a dark background pass onDark: only the "V" mark is shown
-// until a white version exists.
+// until a white version exists. In the dark theme the header shows voxbooths-logo-header-dark (wordmark recoloured light).
 export function Brand({ onDark = false, compactFromXl = false }: { onDark?: boolean; compactFromXl?: boolean } = {}) {
   const custom = useContext(SiteLogoContext)
   if (onDark) return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><picture><source srcSet="/images/voxbooths-mark.webp" type="image/webp" /><img src="/images/voxbooths-mark.png" alt="VoxBooths by Voxlumedia" width={256} height={256} className="block h-11 w-11" /></picture></a>
   // An uploaded logo of any shape fits the built-in logo's box: as wide as it at most, and no taller.
   if (custom) return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><img src={custom.src} alt={custom.alt} width={custom.width} height={custom.height} fetchPriority="high" className={'block h-auto w-auto max-h-[30px] max-w-[148px] min-[375px]:max-h-[36px] min-[375px]:max-w-[176px] md:max-h-[46px] md:max-w-[224px]' + (compactFromXl ? ' xl:max-h-[36px] xl:max-w-[176px]' : '')} /></a>
-  return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><picture><source srcSet="/images/voxbooths-logo-header.webp" type="image/webp" /><img src="/images/voxbooths-logo-header.png" alt="VoxBooths by Voxlumedia" width={480} height={120} fetchPriority="high" className={'block h-auto w-[148px] min-[375px]:w-[176px] md:w-[224px]' + (compactFromXl ? ' xl:w-[176px]' : '')} /></picture></a>
+  return <a className="vb-brand min-h-11" href={href('/')} aria-label="VoxBooths home"><picture className="theme-light"><source srcSet="/images/voxbooths-logo-header.webp" type="image/webp" /><img src="/images/voxbooths-logo-header.png" alt="VoxBooths by Voxlumedia" width={480} height={120} fetchPriority="high" className={'block h-auto w-[148px] min-[375px]:w-[176px] md:w-[224px]' + (compactFromXl ? ' xl:w-[176px]' : '')} /></picture><picture className="theme-dark"><source srcSet="/images/voxbooths-logo-header-dark.webp" type="image/webp" /><img src="/images/voxbooths-logo-header-dark.png" alt="VoxBooths by Voxlumedia" width={480} height={120} loading="lazy" className={'block h-auto w-[148px] min-[375px]:w-[176px] md:w-[224px]' + (compactFromXl ? ' xl:w-[176px]' : '')} /></picture></a>
 }
 
 function CountBadge({ value }: { value: number }) {
@@ -51,11 +52,11 @@ function CountBadge({ value }: { value: number }) {
 }
 
 function SearchForm({ id, value, onChange, onSubmit, className = '' }: { id: string; value: string; onChange: (v: string) => void; onSubmit: (e: FormEvent) => void; className?: string }) {
-  return <form role="search" onSubmit={onSubmit} className={'flex h-11 items-center gap-2 rounded-full border border-outline bg-white pl-4 pr-1 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue ' + className}>
+  return <form role="search" onSubmit={onSubmit} className={'flex h-11 items-center gap-2 rounded-full border border-outline bg-surface pl-4 pr-1 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue ' + className}>
     <label className="vb-sr-only" htmlFor={id}>Search handmade products, gifts and makers</label>
     <Search size={18} aria-hidden="true" className="shrink-0 text-muted" />
     <input id={id} value={value} onChange={(e) => onChange(e.target.value)} type="search" enterKeyHint="search" autoComplete="off"
-      placeholder="Search makers…" className="h-full min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-[#5B6B80] md:text-sm" />
+      placeholder="Search makers…" className="h-full min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-[light-dark(#5B6B80,#8790A0)] md:text-sm" />
     <button type="submit" aria-label="Search" className="btn-reset grid size-9 shrink-0 place-items-center rounded-full text-ink hover:bg-cream"><ArrowRight size={18} /></button>
   </form>
 }
@@ -71,13 +72,13 @@ function AccountMenu() {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
   }, [])
   if (!user) return <a className="flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap px-1 text-sm font-semibold text-ink no-underline hover:text-vb-link" href={href('/login')}><UserRound size={19} /><span>Sign in</span></a>
-  const item = 'flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-ink no-underline hover:bg-[#EEF3FD] hover:text-vb-link'
+  const item = 'flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-ink no-underline hover:bg-hover hover:text-vb-link'
   const ws = workspaceLink(user)
   return <div className="relative" ref={ref}>
     <button type="button" className="btn-reset flex min-h-11 items-center gap-1.5 px-1 text-sm font-semibold text-ink hover:text-vb-link" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
       <UserRound size={19} /><span className="max-w-28 truncate whitespace-nowrap">{user.fullName.split(' ')[0]}</span><ChevronDown size={15} aria-hidden="true" />
     </button>
-    {open && <div role="menu" className="absolute right-0 top-[calc(100%+8px)] z-40 flex min-w-56 flex-col rounded-2xl border border-line bg-white p-1.5 shadow-[0_14px_34px_rgba(16,36,72,.12)]">
+    {open && <div role="menu" className="absolute right-0 top-[calc(100%+8px)] z-40 flex min-w-56 flex-col rounded-2xl border border-line bg-surface p-1.5 shadow-[0_14px_34px_rgba(16,36,72,.12)]">
       <a role="menuitem" className={item} href={href('/account')} onClick={() => setOpen(false)}>My Orders</a>
       <a role="menuitem" className={item} href={href('/account/messages')} onClick={() => setOpen(false)}>Messages</a>
       <a role="menuitem" className={item} href={href('/account/saved')} onClick={() => setOpen(false)}>Saved items</a>
@@ -132,16 +133,17 @@ function MenuSheet({ open, onClose, categories, returnFocus }: { open: boolean; 
   const heading = 'px-3 pb-1 pt-4 text-[12px] font-bold uppercase tracking-[.12em] text-muted'
   const motion = 'duration-(--vb-duration-base) ease-vb motion-reduce:transition-none '
   return <div className={'fixed inset-0 z-50 lg:hidden' + (open ? '' : ' pointer-events-none')} aria-hidden={open ? undefined : true}>
-    <button type="button" aria-label="Close menu" tabIndex={-1} className={'btn-reset absolute inset-0 bg-navy/45 transition-opacity ' + motion + (shown ? 'opacity-100' : 'opacity-0')} onClick={close} />
+    <button type="button" aria-label="Close menu" tabIndex={-1} className={'btn-reset absolute inset-0 bg-scrim transition-opacity ' + motion + (shown ? 'opacity-100' : 'opacity-0')} onClick={close} />
     <div ref={panel} role="dialog" aria-modal="true" aria-label="Menu"
-      className={'absolute inset-y-0 left-0 flex w-[min(360px,88vw)] flex-col overflow-y-auto overscroll-contain bg-white pb-[env(safe-area-inset-bottom)] shadow-[12px_0_32px_rgba(11,26,48,.18)] transition-transform ' + motion + (shown ? 'translate-x-0' : '-translate-x-full')}>
+      className={'absolute inset-y-0 left-0 flex w-[min(360px,88vw)] flex-col overflow-y-auto overscroll-contain bg-surface pb-[env(safe-area-inset-bottom)] shadow-[12px_0_32px_rgba(11,26,48,.18)] transition-transform ' + motion + (shown ? 'translate-x-0' : '-translate-x-full')}>
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-line-warm px-4">
         <span className="text-sm font-semibold text-muted">{user ? `Hi, ${user.fullName.split(' ')[0]}` : 'Welcome to VoxBooths'}</span>
-        <button type="button" aria-label="Close menu" className="btn-reset grid size-11 place-items-center rounded-lg text-ink hover:bg-cream" onClick={close}><X size={22} /></button>
+        <span className="flex items-center gap-1"><ThemeToggle />
+        <button type="button" aria-label="Close menu" className="btn-reset grid size-11 place-items-center rounded-lg text-ink hover:bg-cream" onClick={close}><X size={22} /></button></span>
       </div>
       <nav aria-label="Menu" className="flex flex-col px-2 pb-6">
         {!user && <div className="grid grid-cols-2 gap-2 px-1 pt-4">
-          <a className="inline-flex min-h-11 items-center justify-center rounded-full bg-navy px-4 text-sm font-semibold text-white no-underline" href={href('/login')}>Sign in</a>
+          <a className="inline-flex min-h-11 items-center justify-center rounded-full bg-fill px-4 text-sm font-semibold text-on-fill no-underline" href={href('/login')}>Sign in</a>
           <a className="inline-flex min-h-11 items-center justify-center rounded-full border border-outline px-4 text-sm font-semibold text-ink no-underline" href={href('/register')}>Create account</a>
         </div>}
         <p className={heading}>Discover &amp; Shop</p>
@@ -192,7 +194,7 @@ export function Header({ pathname, params }: { pathname: string; params: URLSear
   })
 
   return <>
-    <header className="sticky top-0 z-30 border-b border-line-warm bg-white">
+    <header className="sticky top-0 z-30 border-b border-line-warm bg-surface">
       <div className="vb-shell flex h-[60px] items-center gap-1 md:h-[68px] md:gap-4 lg:gap-6">
         <button ref={menuButton} type="button" className="btn-reset -ml-2 grid size-11 shrink-0 place-items-center rounded-full text-ink hover:bg-cream lg:hidden" onClick={() => setMenu(true)} aria-label="Open menu" aria-expanded={menu} aria-haspopup="dialog"><Menu size={23} /></button>
         <Brand compactFromXl />
@@ -200,10 +202,11 @@ export function Header({ pathname, params }: { pathname: string; params: URLSear
         <div className="ml-auto flex min-w-0 items-center gap-0.5 md:flex-1 md:justify-end lg:gap-1.5">
           <SearchForm id="header-search" value={search} onChange={setSearch} onSubmit={submit} className="hidden max-w-[320px] flex-1 md:flex xl:hidden min-[90rem]:flex min-[90rem]:min-w-[200px] min-[90rem]:max-w-[260px]" />
           <button type="button" className={'btn-reset ' + iconLink + ' md:hidden xl:inline-flex min-[90rem]:hidden'} aria-label="Open search" aria-expanded={phoneSearch} aria-controls="phone-search" onClick={() => setPhoneSearch((v) => !v)}><Search size={20} /></button>
+          <ThemeToggle className="max-md:hidden" />
           <a className={iconLink + ' max-md:hidden'} href={href('/account/saved')} aria-label={`Saved items (${saved.ids.length})`}><Heart size={20} /><CountBadge value={saved.ids.length} /></a>
           <a className={iconLink} href={href('/cart')} aria-label={`Bag with ${count} ${count === 1 ? 'item' : 'items'}`}><ShoppingBag size={20} /><CountBadge value={count} /></a>
           <div className="hidden lg:block"><AccountMenu /></div>
-          <a className="hidden min-h-11 shrink-0 items-center rounded-full bg-navy px-5 text-[13.5px] font-semibold whitespace-nowrap text-white no-underline hover:bg-[#1A2D4A] lg:inline-flex" href={href(ws.path)}>{ws.label}</a>
+          <a className="hidden min-h-11 shrink-0 items-center rounded-full bg-fill px-5 text-[13.5px] font-semibold whitespace-nowrap text-on-fill no-underline hover:bg-fill-hover lg:inline-flex" href={href(ws.path)}>{ws.label}</a>
         </div>
       </div>
       {phoneSearch && <div id="phone-search" className="vb-shell pb-2.5 md:hidden xl:block min-[90rem]:hidden"><SearchForm id="header-search-phone" value={search} onChange={setSearch} onSubmit={submit} /></div>}
@@ -228,9 +231,9 @@ const footerCols: { title: string; links: [string, string][] }[] = [
 const paymentMethods = ['Visa', 'Mastercard', 'Amex', 'Apple Pay', 'Google Pay']
 
 export function Footer() {
-  const flink = 'inline-flex min-h-8 items-center text-[14px] text-[#C9D3E2] no-underline hover:text-white hover:underline focus-visible:outline-white'
+  const flink = 'inline-flex min-h-8 items-center text-[14px] text-band-ink no-underline hover:text-white hover:underline focus-visible:outline-white'
   // The phone bottom nav (below 640px) is fixed; the footer leaves room for it.
-  return <footer className="bg-navy text-[#C9D3E2] max-[39.99rem]:pb-[calc(64px+env(safe-area-inset-bottom))]">
+  return <footer className="bg-band text-band-ink max-[39.99rem]:pb-[calc(64px+env(safe-area-inset-bottom))]">
     <div className="mx-auto grid max-w-[1240px] grid-cols-2 gap-x-6 gap-y-8 px-4 pb-8 pt-10 md:px-6 md:py-12 lg:grid-cols-[1.6fr_repeat(4,1fr)] lg:gap-10">
       <div className="col-span-2 lg:col-span-1">
         <div className="flex items-center gap-2.5"><Brand onDark /><span className="text-[20px] font-semibold text-white">VoxBooths</span></div>
@@ -241,9 +244,9 @@ export function Footer() {
         {c.links.map(([name, path]) => <a key={name} className={flink} href={href(path)}>{name}</a>)}
       </div>)}
     </div>
-    <div className="mx-auto flex max-w-[1240px] flex-col gap-4 border-t border-[#22324A] px-4 pb-7 pt-5 text-[13px] md:px-6 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+    <div className="mx-auto flex max-w-[1240px] flex-col gap-4 border-t border-[light-dark(#22324A,#1F2227)] px-4 pb-7 pt-5 text-[13px] md:px-6 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
       <ul aria-label="Payment methods" className="m-0 flex list-none flex-wrap gap-2 p-0">
-        {paymentMethods.map((m) => <li key={m} className="rounded-md border border-[#3A4A62] px-2.5 py-1 text-[#C9D3E2]">{m}</li>)}
+        {paymentMethods.map((m) => <li key={m} className="rounded-md border border-[light-dark(#3A4A62,#33373E)] px-2.5 py-1 text-band-ink">{m}</li>)}
       </ul>
       <span>United States · USD</span>
       <span>© {new Date().getFullYear()} VoxBooths by Voxlumedia · <a className={flink + ' text-[13px]'} href={href('/help/about')}>About</a> · <a className={flink + ' text-[13px]'} href={href('/help/terms')}>Terms</a> · <a className={flink + ' text-[13px]'} href={href('/help/privacy')}>Privacy</a></span>
@@ -265,10 +268,10 @@ export function BottomNav({ pathname }: { pathname: string }) {
     { name: 'Saved', path: '/account/saved', icon: Heart, current: isCurrent(pathname, '/account/saved'), badge: saved.ids.length },
     { name: 'Account', path: '/account', icon: UserRound, current: isCurrent(pathname, '/account') && !isCurrent(pathname, '/account/saved') },
   ]
-  return <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-30 flex h-[calc(64px+env(safe-area-inset-bottom))] border-t border-line-warm bg-white pb-[env(safe-area-inset-bottom)] min-[40rem]:hidden">
+  return <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-30 flex h-[calc(64px+env(safe-area-inset-bottom))] border-t border-line-warm bg-surface pb-[env(safe-area-inset-bottom)] min-[40rem]:hidden">
     {links.map(({ name, path, icon: Icon, badge, current, live: isLive }) =>
       <a key={name} href={href(path)} aria-current={current ? 'page' : undefined} aria-label={badge ? `${name}, ${badge} ${badge === 1 ? 'item' : 'items'}` : undefined}
-        className={'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[12px] no-underline ' + (current ? 'font-bold text-navy' : isLive ? 'font-semibold text-live-ink' : 'font-medium text-[#5B6575]')}>
+        className={'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[12px] no-underline ' + (current ? 'font-bold text-navy' : isLive ? 'font-semibold text-live-ink' : 'font-medium text-[light-dark(#5B6575,#A1A9B6)]')}>
         {current && <span aria-hidden="true" className="absolute inset-x-[22%] top-0 h-[3px] rounded-b-full bg-navy" />}
         <span className="relative"><Icon size={22} strokeWidth={current ? 2.2 : 1.8} aria-hidden="true" />{isLive && <span aria-hidden="true" className="absolute -right-1 -top-0.5 size-2 rounded-full bg-live" />}<CountBadge value={badge || 0} /></span>{name}
       </a>)}
@@ -278,7 +281,7 @@ export function BottomNav({ pathname }: { pathname: string }) {
 export function SectionHeading({ eyebrow, title, body, link, linkText = 'View all' }: { eyebrow?: ReactNode; title: ReactNode; body?: ReactNode; link?: string; linkText?: string }) {
   return <div className="mb-5 flex items-end justify-between gap-4 md:mb-6">
     <div className="min-w-0">
-      {eyebrow && <p className="m-0 mb-2 text-[11px] font-bold uppercase tracking-[.13em] text-vb-blue">{eyebrow}</p>}
+      {eyebrow && <p className="m-0 mb-2 text-[11px] font-bold uppercase tracking-[.13em] text-vb-blue-text">{eyebrow}</p>}
       <h2 className="m-0 font-display text-[24px] leading-tight md:text-[30px]">{title}</h2>
       {body && <p className="m-0 mt-1.5 text-sm leading-relaxed text-muted">{body}</p>}
     </div>

@@ -42,7 +42,7 @@ export function SellerProducts() {
       const views = VIEWS.filter(([k]) => k !== 'removed' || counts.removed > 0)
       const shown = list.filter(VIEWS.find(([k]) => k === view)![2]).filter((p) => !q || p.title.toLowerCase().includes(q.toLowerCase()))
       if (!list.length) return <Panel><div className="py-8 text-center">
-        <ImagePlus size={28} aria-hidden="true" className="mx-auto text-vb-blue" />
+        <ImagePlus size={28} aria-hidden="true" className="mx-auto text-vb-blue-text" />
         <p className="m-0 mt-2 font-semibold text-ink">No products yet</p>
         <p className="m-0 mt-1 text-sm text-muted">Add your first product with photos, a price and shipping details.</p>
         <a className="vbx-btn mt-4" href={href('/studio/products/new')}><Plus size={17} aria-hidden="true" /> Add product</a>
@@ -53,7 +53,7 @@ export function SellerProducts() {
             {views.map(([k, label]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className="vbx-chip shrink-0">
               {label}<span className="text-xs font-medium opacity-75">{counts[k]}</span></button>)}
           </div>
-          <label className="flex h-11 items-center gap-2 rounded-xl border border-outline bg-white px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue md:w-64">
+          <label className="flex h-11 items-center gap-2 rounded-xl border border-outline bg-surface px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue md:w-64">
             <Search size={17} aria-hidden="true" className="shrink-0 text-muted" /><span className="sr-only">Search your products</span>
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your products" className="h-full min-w-0 flex-1 border-0 bg-transparent text-[15px] outline-none" />
           </label>
@@ -199,7 +199,7 @@ function ProductForm({ initial, onReload }: { initial: Form; onReload: () => voi
     {state.saved && <div role="status" className="rounded-xl bg-success-wash px-4 py-3 text-sm font-semibold text-success">Product saved.</div>}
     {state.error && VERSION_CONFLICTS.includes(state.error.code) ? <div id="editor-alert" tabIndex={-1} role="alert" className="rounded-xl border border-warn bg-warn-wash px-4 py-3 text-sm text-ink">
       <b className="block">{state.error.code === 'PRODUCT_CHANGED' ? 'This listing changed since you opened it' : 'This listing needs to be reloaded'}</b>
-      <p className="m-0 mt-1 text-[#33465F]">{state.error.code === 'PRODUCT_CHANGED' ? 'Something updated it in the meantime, for example an item sold, so saving now could overwrite the current stock.' : state.error.message} Your changes on this page haven’t been saved. Load the latest version, then make your changes again.</p>
+      <p className="m-0 mt-1 text-ink-soft">{state.error.code === 'PRODUCT_CHANGED' ? 'Something updated it in the meantime, for example an item sold, so saving now could overwrite the current stock.' : state.error.message} Your changes on this page haven’t been saved. Load the latest version, then make your changes again.</p>
       <button type="button" className="vbx-btn-outline mt-3 min-h-11" onClick={reloadLatest}>Load latest version</button>
     </div>
       : state.error && <div id="editor-alert" tabIndex={-1}><FormAlert error={Object.keys(errs).length ? { message: 'Please fix the highlighted fields.' } : state.error} /></div>}
@@ -227,10 +227,10 @@ function ProductForm({ initial, onReload }: { initial: Form; onReload: () => voi
           <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0 sm:grid-cols-4">
             {f.images.map((src, i) => <li key={src + i} className="relative aspect-square overflow-hidden rounded-xl border border-line bg-photo">
               <Media src={src} alt={`Photo ${i + 1}${i === 0 ? ', main photo' : ''}`} className="size-full" />
-              {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-bold text-[#123E8C]">Main</span>}
+              {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-full bg-surface/95 px-2 py-0.5 text-[11px] font-bold text-chip-deep">Main</span>}
               <div className="absolute inset-x-1.5 bottom-1.5 flex justify-end gap-1">
-                {i > 0 && <button type="button" onClick={() => set('images', [src, ...f.images.filter((_, j) => j !== i)])} aria-label={`Make photo ${i + 1} the main photo`} className="btn-reset grid size-9 place-items-center rounded-full bg-white/95 text-ink shadow-sm hover:text-vb-link"><Star size={15} /></button>}
-                <button type="button" onClick={() => set('images', f.images.filter((_, j) => j !== i))} aria-label={`Remove photo ${i + 1}`} className="btn-reset grid size-9 place-items-center rounded-full bg-white/95 text-ink shadow-sm hover:text-danger"><Trash2 size={15} /></button>
+                {i > 0 && <button type="button" onClick={() => set('images', [src, ...f.images.filter((_, j) => j !== i)])} aria-label={`Make photo ${i + 1} the main photo`} className="btn-reset grid size-9 place-items-center rounded-full bg-surface/95 text-ink shadow-sm hover:text-vb-link"><Star size={15} /></button>}
+                <button type="button" onClick={() => set('images', f.images.filter((_, j) => j !== i))} aria-label={`Remove photo ${i + 1}`} className="btn-reset grid size-9 place-items-center rounded-full bg-surface/95 text-ink shadow-sm hover:text-danger"><Trash2 size={15} /></button>
               </div>
             </li>)}
             {f.images.length < 8 && <li><label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-outline bg-canvas text-center text-sm font-semibold text-vb-link focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue hover:border-vb-blue">
@@ -288,7 +288,7 @@ function ProductForm({ initial, onReload }: { initial: Form; onReload: () => voi
               <p className="m-0 text-[11px] font-bold uppercase tracking-[.1em] text-muted">Buyers will see</p>
               <p className="m-0 mt-2 text-sm font-semibold text-ink">Personalization <span className="font-normal text-muted">{f.persRequired ? '(required)' : '(optional)'}</span></p>
               <p className="m-0 mt-0.5 text-[13px] text-muted">{f.persLabel.trim() || 'Personalization'}. Personalized items are usually final sale, so please check spelling.</p>
-              <div className="mt-2 flex h-11 items-center justify-end rounded-lg border border-outline bg-white px-3 text-xs text-muted" aria-hidden="true">0/{Math.max(1, Math.min(200, Number(f.persMax) || 20))}</div>
+              <div className="mt-2 flex h-11 items-center justify-end rounded-lg border border-outline bg-surface px-3 text-xs text-muted" aria-hidden="true">0/{Math.max(1, Math.min(200, Number(f.persMax) || 20))}</div>
             </div>
           </div>}
         </Panel>
@@ -338,7 +338,7 @@ function ProductForm({ initial, onReload }: { initial: Form; onReload: () => voi
     </div>
 
     {/* Phones and tablets: save stays in reach */}
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(16,36,72,.08)] lg:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(16,36,72,.08)] lg:hidden">
       <div className="mx-auto flex max-w-[720px] items-center gap-3">
         <span className="min-w-0 flex-1 truncate text-sm text-muted" aria-live="polite">{state.saved ? 'Saved' : uploading ? 'Uploading…' : f.status === 'draft' ? 'Draft · hidden from buyers' : 'Published when saved'}</span>
         <button className="vbx-btn shrink-0" type="submit" disabled={state.busy || !!uploading}>{saveLabel}</button>

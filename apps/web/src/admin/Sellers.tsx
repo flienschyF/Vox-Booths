@@ -53,7 +53,7 @@ export function AdminSellers() {
             <div role="group" aria-label="Filter sellers by status" className="scroll-row -mx-4 flex gap-2 px-4 md:mx-0 md:px-0">
               {TABS.map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className="vbx-chip shrink-0">{l}<span className="text-xs font-medium opacity-75">{counts[k]}</span></button>)}
             </div>
-            <label className="flex h-11 items-center gap-2 rounded-xl border border-outline bg-white px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue md:w-72">
+            <label className="flex h-11 items-center gap-2 rounded-xl border border-outline bg-surface px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vb-blue md:w-72">
               <Search size={17} aria-hidden="true" className="shrink-0 text-muted" /><span className="sr-only">Search sellers</span>
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search shop, owner or email" className="h-full min-w-0 flex-1 border-0 bg-transparent text-[15px] outline-none" />
             </label>
@@ -172,7 +172,7 @@ function ActionDialog({ action, verified, onClose, onDone, onStale }: { action: 
   const verb = s.status !== 'pending' && action.kind === 'approved' ? 'Reinstate' : copy.verb
   return <ConfirmDialog title={`${verb} ${s.name}?`} onClose={onClose}
     actions={<><button type="button" className="vbx-btn-outline min-h-12" onClick={onClose} data-autofocus>Cancel</button>
-      <button type="button" disabled={busy} onClick={confirm} className={copy.danger ? 'vbx-btn border-danger bg-danger hover:border-danger hover:bg-[#951c2c]' : 'vbx-btn'}>{busy ? 'Saving…' : verb}</button></>}>
+      <button type="button" disabled={busy} onClick={confirm} className={copy.danger ? 'vbx-btn border-danger bg-danger hover:border-danger hover:bg-danger-fill' : 'vbx-btn'}>{busy ? 'Saving…' : verb}</button></>}>
     {action.kind === 'approved' && <p className="m-0">The booth and its published listings go live immediately{verified ? ', and submitted verification is marked verified' : ''}. The seller is emailed.</p>}
     {action.kind === 'approved' && !verified && <p className="m-0 mt-2 flex items-start gap-2 rounded-lg bg-warn-wash px-3 py-2 text-warn"><AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />This seller hasn’t submitted verification details yet.</p>}
     {copy.needsReason && <>

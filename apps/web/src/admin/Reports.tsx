@@ -34,10 +34,10 @@ function ReportsPage() {
   const openCount = reports.data?.filter((r) => r.status === 'open').length
   return <div className="flex flex-col gap-5">
     <PageHeader overline="Marketplace Admin" title="Reports & reviews" description="Listings, shops and reviews flagged by buyers. Aim to review each report within 2 business days." />
-    <div role="group" aria-label="Choose what to review" className="flex gap-1 self-start rounded-xl border border-line bg-white p-1">
+    <div role="group" aria-label="Choose what to review" className="flex gap-1 self-start rounded-xl border border-line bg-surface p-1">
       {([['reports', 'Reports', openCount], ['reviews', 'Reviews', null]] as const).map(([k, l, n]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)}
-        className={'btn-reset inline-flex min-h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold ' + (view === k ? 'bg-vb-blue text-white' : 'text-[#33465F] hover:bg-canvas')}>
-        {l}{n != null && n > 0 && <span className={'rounded-full px-1.5 text-xs ' + (view === k ? 'bg-white/20' : 'bg-warn-wash text-warn')}>{n}<span className="sr-only"> open</span></span>}
+        className={'btn-reset inline-flex min-h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold ' + (view === k ? 'bg-vb-blue text-white' : 'text-ink-soft hover:bg-canvas')}>
+        {l}{n != null && n > 0 && <span className={'rounded-full px-1.5 text-xs ' + (view === k ? 'bg-surface/20' : 'bg-warn-wash text-warn')}>{n}<span className="sr-only"> open</span></span>}
       </button>)}
     </div>
     {view === 'reports' ? <ReportList res={reports} /> : <ReviewList />}
@@ -81,11 +81,11 @@ function ReportList({ res }: { res: Resource<any[]> }) {
             {tab === 'open' && !needle && !type && <span>Reports from buyers show up here.</span>}
           </div> : <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0">
             {shown.map((r) => { const T = TYPE[r.targetType] || TYPE.product; return <li key={r.id} className="flex flex-col gap-3 rounded-xl border border-line p-3.5 md:flex-row md:items-center">
-              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-vb-wash text-vb-blue max-md:hidden"><T.icon size={18} aria-hidden="true" /></span>
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-vb-wash text-vb-blue-text max-md:hidden"><T.icon size={18} aria-hidden="true" /></span>
               <div className="min-w-0 flex-1">
                 <small className="block text-xs font-bold uppercase tracking-[.08em] text-muted">{T.label} · {formatDate(r.at)}</small>
                 <b className="block break-words text-ink">{r.target}</b>
-                <p className="m-0 text-sm text-[#33465F]"><span className="font-semibold">{r.reason}</span>{r.details ? <span className="text-muted"> · {r.details.length > 140 ? r.details.slice(0, 140) + '…' : r.details}</span> : ''}</p>
+                <p className="m-0 text-sm text-ink-soft"><span className="font-semibold">{r.reason}</span>{r.details ? <span className="text-muted"> · {r.details.length > 140 ? r.details.slice(0, 140) + '…' : r.details}</span> : ''}</p>
               </div>
               <div className="flex shrink-0 items-center justify-between gap-3 md:justify-end">
                 <StatusPill status={r.status} />
@@ -124,9 +124,9 @@ function ReportPanel({ report: r, listing, shop, review, canListings, contextLoa
       <section aria-labelledby="rp-report">
         <h3 id="rp-report" className="m-0 mb-2 font-sans text-[13px] font-bold uppercase tracking-[.08em] text-muted">What was reported</h3>
         <div className="flex flex-wrap items-center gap-2"><StatusPill status={r.status} /><b className="text-ink">{r.reason}</b></div>
-        {r.details ? <p className="m-0 mt-2 whitespace-pre-line break-words rounded-xl bg-canvas px-3 py-2.5 text-[#33465F]">{r.details}</p> : <p className="m-0 mt-2 text-muted">No details given.</p>}
+        {r.details ? <p className="m-0 mt-2 whitespace-pre-line break-words rounded-xl bg-canvas px-3 py-2.5 text-ink-soft">{r.details}</p> : <p className="m-0 mt-2 text-muted">No details given.</p>}
         <p className="m-0 mt-2 text-xs text-muted">Reported by <span className="break-all">{r.reporter === 'anonymous' ? 'a signed-out visitor' : r.reporter}</span></p>
-        {r.status !== 'open' && <div className="mt-3 rounded-xl border border-line px-3 py-2.5"><b className="block text-ink">Outcome: {statusLabel(r.status)}</b><span className="text-[#33465F]">{r.note || 'No note was added.'}</span></div>}
+        {r.status !== 'open' && <div className="mt-3 rounded-xl border border-line px-3 py-2.5"><b className="block text-ink">Outcome: {statusLabel(r.status)}</b><span className="text-ink-soft">{r.note || 'No note was added.'}</span></div>}
       </section>
 
       <section aria-labelledby="rp-target">
@@ -151,7 +151,7 @@ function ReportPanel({ report: r, listing, shop, review, canListings, contextLoa
         {r.targetType === 'review' && (review ? <div className="rounded-xl border border-line p-3">
           <div className="flex flex-wrap items-center gap-2"><Stars value={review.rating} label={false} /><b className="text-ink">{review.authorName}</b><StatusPill status={review.status} /></div>
           <small className="mt-1 block text-xs text-muted">{review.productTitle} · {formatDate(review.createdAt)}</small>
-          {review.body && <p className="m-0 mt-2 whitespace-pre-line break-words text-[#33465F]">{review.body}</p>}
+          {review.body && <p className="m-0 mt-2 whitespace-pre-line break-words text-ink-soft">{review.body}</p>}
           <div className="mt-3 flex justify-end"><button type="button" className={'vbx-btn-outline min-h-10 ' + (review.status === 'removed' ? '' : 'text-danger hover:border-danger hover:text-danger')} onClick={() => setToggleReview(true)}>{review.status === 'removed' ? 'Restore review' : 'Remove review'}</button></div>
         </div> : missing)}
         <p className="m-0 mt-2 text-xs text-muted">Acting on the item doesn’t close the report. Mark it resolved when you’re done.</p>
@@ -177,7 +177,7 @@ function OutcomeDialog({ report: r, status, onClose, onDone }: { report: any; st
     <p className="m-0">{copy[1]}</p>
     {status !== 'open' && <>
       <label htmlFor="report-note" className="mt-3 block text-sm font-semibold text-ink">Note for staff (optional)</label>
-      <textarea id="report-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={500} placeholder="What you checked and what you did" className="mt-1.5 w-full rounded-xl border border-outline bg-white px-3.5 py-2.5 text-[16px] text-ink md:text-[15px]" />
+      <textarea id="report-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={500} placeholder="What you checked and what you did" className="mt-1.5 w-full rounded-xl border border-outline bg-surface px-3.5 py-2.5 text-[16px] text-ink md:text-[15px]" />
       <small className="block text-xs">Only Marketplace Admin staff see this note. The reporter isn’t notified.</small>
     </>}
     {error && <div className="mt-3"><FormAlert error={errs.status ? { message: errs.status } : error} /></div>}
@@ -194,9 +194,9 @@ function ReviewDialog({ review: r, onClose, onDone }: { review: any; onClose: ()
   }
   return <ConfirmDialog title={removing ? 'Remove this review?' : 'Restore this review?'} onClose={onClose}
     actions={<><button type="button" className="vbx-btn-outline min-h-12" onClick={onClose} data-autofocus>Cancel</button>
-      <button type="button" disabled={busy} onClick={confirm} className={removing ? 'vbx-btn border-danger bg-danger hover:border-danger hover:bg-[#951c2c]' : 'vbx-btn'}>{busy ? 'Saving…' : removing ? 'Remove review' : 'Restore review'}</button></>}>
+      <button type="button" disabled={busy} onClick={confirm} className={removing ? 'vbx-btn border-danger bg-danger hover:border-danger hover:bg-danger-fill' : 'vbx-btn'}>{busy ? 'Saving…' : removing ? 'Remove review' : 'Restore review'}</button></>}>
     <div className="rounded-xl border border-line p-3"><div className="flex flex-wrap items-center gap-2"><Stars value={r.rating} label={false} /><b className="text-ink">{r.authorName}</b></div>
-      <small className="block text-xs">{r.productTitle}</small>{r.body && <p className="m-0 mt-1.5 line-clamp-4 text-[#33465F]">{r.body}</p>}</div>
+      <small className="block text-xs">{r.productTitle}</small>{r.body && <p className="m-0 mt-1.5 line-clamp-4 text-ink-soft">{r.body}</p>}</div>
     <p className="m-0 mt-3">{removing ? 'Buyers will no longer see this review.' : 'Buyers will see this review again.'}</p>
     {error && <div className="mt-3"><FormAlert error={error} /></div>}
   </ConfirmDialog>
@@ -227,8 +227,8 @@ function ReviewList() {
             {shown.map((r) => <li key={r.id} className="rounded-xl border border-line p-3.5">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><Stars value={r.rating} label={false} /><b className="text-ink">{r.authorName}</b><small className="text-xs text-muted">{formatDate(r.createdAt)}</small><span className="ml-auto"><StatusPill status={r.status} /></span></div>
               <small className="mt-0.5 block text-xs text-muted">{r.productTitle}</small>
-              {r.body && <p className="m-0 mt-2 whitespace-pre-line break-words text-sm text-[#33465F]">{r.body}</p>}
-              {r.reply && <p className="m-0 mt-2 rounded-lg bg-canvas px-3 py-2 text-xs text-[#33465F]"><b>Seller reply:</b> {r.reply}</p>}
+              {r.body && <p className="m-0 mt-2 whitespace-pre-line break-words text-sm text-ink-soft">{r.body}</p>}
+              {r.reply && <p className="m-0 mt-2 rounded-lg bg-canvas px-3 py-2 text-xs text-ink-soft"><b>Seller reply:</b> {r.reply}</p>}
               <div className="mt-3 flex justify-end"><button type="button" className={'vbx-btn-outline min-h-10 ' + (r.status === 'removed' ? '' : 'text-danger hover:border-danger hover:text-danger')} onClick={() => setTarget(r)}>{r.status === 'removed' ? 'Restore' : 'Remove'}<span className="sr-only"> review by {r.authorName}</span></button></div>
             </li>)}
           </ul>}

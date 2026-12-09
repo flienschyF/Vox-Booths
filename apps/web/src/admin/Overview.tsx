@@ -15,22 +15,22 @@ import { PageHeader, Panel, StatusPill } from '../seller/ui'
 const skip = () => Promise.resolve(null)
 
 function Stat({ label, value, detail, icon: Icon, to }: { label: string; value: ReactNode; detail: ReactNode; icon: ComponentType<any>; to?: string | null }) {
-  const body = <><div className="flex items-center justify-between gap-2 text-[13px] font-medium text-muted"><span>{label}</span><Icon size={17} aria-hidden="true" className="text-vb-blue" /></div>
+  const body = <><div className="flex items-center justify-between gap-2 text-[13px] font-medium text-muted"><span>{label}</span><Icon size={17} aria-hidden="true" className="text-vb-blue-text" /></div>
     <strong className="mt-2 block text-[22px] font-bold tabular-nums tracking-[-.01em] text-ink md:text-[26px]">{value}</strong><small className="mt-0.5 block text-xs text-muted">{detail}</small></>
-  return to ? <a href={href(to)} className="block rounded-2xl border border-line bg-white p-4 no-underline hover:border-vb-blue md:p-5">{body}</a> : <div className="rounded-2xl border border-line bg-white p-4 md:p-5">{body}</div>
+  return to ? <a href={href(to)} className="block rounded-2xl border border-line bg-surface p-4 no-underline hover:border-vb-blue md:p-5">{body}</a> : <div className="rounded-2xl border border-line bg-surface p-4 md:p-5">{body}</div>
 }
 
 /** Horizontal breakdown bar with a legend; counts only, no estimates. */
 function Breakdown({ parts, label }: { parts: { key: string; label: string; n: number; color: string; to?: string }[]; label: string }) {
   const total = parts.reduce((a, p) => a + p.n, 0)
   return <div>
-    <div className="flex h-2.5 overflow-hidden rounded-full bg-[#E6EBF2]" role="img" aria-label={`${label}: ${parts.map((p) => `${p.n} ${p.label}`).join(', ')}`}>
+    <div className="flex h-2.5 overflow-hidden rounded-full bg-track" role="img" aria-label={`${label}: ${parts.map((p) => `${p.n} ${p.label}`).join(', ')}`}>
       {total > 0 && parts.filter((p) => p.n).map((p) => <span key={p.key} style={{ width: `${(p.n / total) * 100}%`, background: p.color }} />)}
     </div>
     <ul className="m-0 mt-3 grid list-none grid-cols-2 gap-x-4 gap-y-1 p-0 text-sm">
       {parts.map((p) => <li key={p.key}>{p.to ? <a href={href(p.to)} className="flex min-h-9 items-center gap-2 no-underline hover:text-vb-link hover:underline">
-        <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: p.color }} /><span className="flex-1 text-[#33465F]">{p.label}</span><b className="tabular-nums text-ink">{p.n}</b></a>
-        : <span className="flex min-h-9 items-center gap-2"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: p.color }} /><span className="flex-1 text-[#33465F]">{p.label}</span><b className="tabular-nums text-ink">{p.n}</b></span>}</li>)}
+        <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: p.color }} /><span className="flex-1 text-ink-soft">{p.label}</span><b className="tabular-nums text-ink">{p.n}</b></a>
+        : <span className="flex min-h-9 items-center gap-2"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: p.color }} /><span className="flex-1 text-ink-soft">{p.label}</span><b className="tabular-nums text-ink">{p.n}</b></span>}</li>)}
     </ul>
   </div>
 }
@@ -111,7 +111,7 @@ export function AdminOverview() {
             <Panel title="Sections">
               <div className="grid grid-cols-2 gap-2">
                 {[[UserRoundCheck, 'Sellers', '/admin/sellers', perms.sellers], [Package, 'Listings', '/admin/products', perms.products], [Flag, 'Reports', '/admin/reports', perms.reports], [ClipboardCheck, 'Orders', '/admin/orders', perms.orders], [Users, 'Users', '/admin/users', can(user, 'users:manage')], [DollarSign, 'Finance', '/admin/finance', perms.finance]]
-                  .filter(([, , , ok]) => ok).map(([Icon, label, to]: any) => <a key={to} href={href(to)} className="flex min-h-12 items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold text-ink no-underline hover:border-vb-blue hover:text-vb-link"><Icon size={17} aria-hidden="true" className="shrink-0 text-vb-blue" />{label}</a>)}
+                  .filter(([, , , ok]) => ok).map(([Icon, label, to]: any) => <a key={to} href={href(to)} className="flex min-h-12 items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold text-ink no-underline hover:border-vb-blue hover:text-vb-link"><Icon size={17} aria-hidden="true" className="shrink-0 text-vb-blue-text" />{label}</a>)}
               </div>
             </Panel>
           </div>

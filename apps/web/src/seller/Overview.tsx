@@ -16,8 +16,8 @@ const SHOP_STATUS: Record<string, string> = { approved: 'Live', pending: 'Under 
 const PanelLink = ({ to, children }: { to: string; children: ReactNode }) => <a href={href(to)} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-vb-link no-underline hover:underline">{children} <ArrowRight size={15} aria-hidden="true" /></a>
 
 function Stat({ label, value, detail, icon: Icon }: { label: string; value: ReactNode; detail: string; icon: ComponentType<any> }) {
-  return <div className="rounded-2xl border border-line bg-white p-4 md:p-5">
-    <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-muted"><span>{label}</span><Icon size={17} aria-hidden="true" className="text-vb-blue" /></div>
+  return <div className="rounded-2xl border border-line bg-surface p-4 md:p-5">
+    <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-muted"><span>{label}</span><Icon size={17} aria-hidden="true" className="text-vb-blue-text" /></div>
     <strong className="mt-2 block text-[22px] font-bold tabular-nums tracking-[-.01em] text-ink md:text-[26px]">{value}</strong>
     <small className="mt-0.5 block text-xs text-muted">{detail}</small>
   </div>
@@ -60,7 +60,7 @@ function OverviewView({ d, welcome }: { d: any; welcome: boolean }) {
     {/* Heading */}
     <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div className="min-w-0">
-        <p className="m-0 mb-1.5 text-[11px] font-bold uppercase tracking-[.13em] text-vb-blue">My Shop Dashboard</p>
+        <p className="m-0 mb-1.5 text-[11px] font-bold uppercase tracking-[.13em] text-vb-blue-text">My Shop Dashboard</p>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h1 className="m-0 font-sans text-[26px] font-bold leading-tight tracking-[-.02em] text-ink md:text-[30px]">{shop.name}</h1>
           <StatusPill status={shop.status} label={SHOP_STATUS[shop.status] || statusLabel(shop.status)} />
@@ -79,7 +79,7 @@ function OverviewView({ d, welcome }: { d: any; welcome: boolean }) {
 
     {/* Setup checklist, until every step is done */}
     {doneCount < steps.length && <Panel title="Get your booth ready" action={<span className="text-sm font-medium text-muted">{doneCount} of {steps.length} done</span>}>
-      <div className="mb-4 h-2 overflow-hidden rounded-full bg-[#E6EBF2]" role="progressbar" aria-label="Booth setup progress" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneCount}>
+      <div className="mb-4 h-2 overflow-hidden rounded-full bg-track" role="progressbar" aria-label="Booth setup progress" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneCount}>
         <div className="h-full rounded-full bg-vb-blue" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
       </div>
       <ol className="m-0 grid list-none gap-2 p-0 md:grid-cols-2">
@@ -115,7 +115,7 @@ function OverviewView({ d, welcome }: { d: any; welcome: boolean }) {
                 </tr></thead>
                 <tbody>{d.recentOrders.map((o: any) => <tr key={o.id} className="border-b border-line last:border-0">
                   <td className="py-3 pr-3 align-top"><b className="block whitespace-nowrap text-ink">{o.id}</b><small className="text-xs text-muted">{formatDate(o.createdAt)}</small></td>
-                  <td className="max-w-[16rem] py-3 pr-3 align-top text-[#33465F]">{itemsSummary(o.items)}</td>
+                  <td className="max-w-[16rem] py-3 pr-3 align-top text-ink-soft">{itemsSummary(o.items)}</td>
                   <td className="py-3 pr-3 align-top">{o.delivery === 'pickup' ? 'Local pickup' : 'Ship'}</td>
                   <td className="py-3 pr-3 align-top"><StatusPill status={o.status} /></td>
                   <td className="py-3 text-right align-top font-semibold tabular-nums">{formatCents(o.payoutCents)}</td>
@@ -126,7 +126,7 @@ function OverviewView({ d, welcome }: { d: any; welcome: boolean }) {
             <ul className="m-0 flex list-none flex-col gap-2 p-0 md:hidden">
               {d.recentOrders.map((o: any) => <li key={o.id} className="rounded-xl border border-line p-3.5">
                 <div className="flex items-start justify-between gap-2"><span><b className="block text-sm text-ink">{o.id}</b><small className="text-xs text-muted">{formatDate(o.createdAt)} · {o.delivery === 'pickup' ? 'Local pickup' : 'Ship'}</small></span><StatusPill status={o.status} /></div>
-                <p className="m-0 mt-2 text-sm text-[#33465F]">{itemsSummary(o.items)}</p>
+                <p className="m-0 mt-2 text-sm text-ink-soft">{itemsSummary(o.items)}</p>
                 <p className="m-0 mt-1 text-sm">You earn <b className="tabular-nums">{formatCents(o.payoutCents)}</b></p>
               </li>)}
             </ul>
@@ -152,9 +152,9 @@ function OverviewView({ d, welcome }: { d: any; welcome: boolean }) {
       <div className="flex min-w-0 flex-col gap-5 lg:gap-6">
         <Panel title="Needs attention">
           <ul className="m-0 flex list-none flex-col p-0">
-            {doneCount < steps.length && <li><a href={href(steps.find((x) => !x.done)!.url)} className="flex min-h-12 items-center gap-3 border-b border-line text-sm no-underline hover:text-vb-link"><Circle size={17} aria-hidden="true" className="text-vb-blue" /><span className="flex-1"><b className="block text-ink">Finish setting up your booth</b><small className="text-xs text-muted">{steps.length - doneCount} of {steps.length} steps left</small></span><ChevronRight size={16} aria-hidden="true" /></a></li>}
-            {stats.openOrders > 0 && <li><a href={href('/studio/orders')} className="flex min-h-12 items-center gap-3 border-b border-line text-sm no-underline hover:text-vb-link"><Truck size={17} aria-hidden="true" className="text-vb-blue" /><span className="flex-1 font-semibold text-ink">{stats.openOrders} {stats.openOrders === 1 ? 'order' : 'orders'} to ship or hand over</span><ChevronRight size={16} aria-hidden="true" /></a></li>}
-            {d.unreadThreads > 0 && <li><a href={href('/studio/messages')} className="flex min-h-12 items-center gap-3 border-b border-line text-sm no-underline hover:text-vb-link"><MessageCircle size={17} aria-hidden="true" className="text-vb-blue" /><span className="flex-1"><b className="block text-ink">{d.unreadThreads} buyer {d.unreadThreads === 1 ? 'question' : 'questions'}</b><small className="text-xs text-muted">Reply within 2 business days</small></span><ChevronRight size={16} aria-hidden="true" /></a></li>}
+            {doneCount < steps.length && <li><a href={href(steps.find((x) => !x.done)!.url)} className="flex min-h-12 items-center gap-3 border-b border-line text-sm no-underline hover:text-vb-link"><Circle size={17} aria-hidden="true" className="text-vb-blue-text" /><span className="flex-1"><b className="block text-ink">Finish setting up your booth</b><small className="text-xs text-muted">{steps.length - doneCount} of {steps.length} steps left</small></span><ChevronRight size={16} aria-hidden="true" /></a></li>}
+            {stats.openOrders > 0 && <li><a href={href('/studio/orders')} className="flex min-h-12 items-center gap-3 border-b border-line text-sm no-underline hover:text-vb-link"><Truck size={17} aria-hidden="true" className="text-vb-blue-text" /><span className="flex-1 font-semibold text-ink">{stats.openOrders} {stats.openOrders === 1 ? 'order' : 'orders'} to ship or hand over</span><ChevronRight size={16} aria-hidden="true" /></a></li>}
+            {d.unreadThreads > 0 && <li><a href={href('/studio/messages')} className="flex min-h-12 items-center gap-3 border-b border-line text-sm no-underline hover:text-vb-link"><MessageCircle size={17} aria-hidden="true" className="text-vb-blue-text" /><span className="flex-1"><b className="block text-ink">{d.unreadThreads} buyer {d.unreadThreads === 1 ? 'question' : 'questions'}</b><small className="text-xs text-muted">Reply within 2 business days</small></span><ChevronRight size={16} aria-hidden="true" /></a></li>}
             {d.lowStock.length > 0 && <li><a href={href('/studio/products')} className="flex min-h-12 items-center gap-3 border-b border-line text-sm no-underline hover:text-vb-link"><AlertTriangle size={17} aria-hidden="true" className="text-warn" /><span className="flex-1 font-semibold text-ink">{d.lowStock.length} low-stock {d.lowStock.length === 1 ? 'item' : 'items'}</span><ChevronRight size={16} aria-hidden="true" /></a></li>}
           </ul>
           {doneCount === steps.length && !stats.openOrders && !d.unreadThreads && !d.lowStock.length && <p className="m-0 flex items-center gap-2 text-sm text-muted"><CheckCircle2 size={17} aria-hidden="true" className="text-success" /> You’re all caught up.</p>}
@@ -168,7 +168,7 @@ function OverviewView({ d, welcome }: { d: any; welcome: boolean }) {
               ['Payouts', <StatusPill key="p" status={d.payouts?.status} label={payoutStatusLabel(d.payouts?.status)} />, '/studio/payouts'],
               ['Rating', stats.ratingCount > 0 ? <span key="r" className="[&_.vb-stars]:m-0"><Stars value={stats.ratingAvg} count={stats.ratingCount} size={13} /></span> : <span key="r" className="text-sm text-muted">No reviews yet</span>, '/studio/reviews'],
             ].map(([label, value, to]: any) => <div key={label} className="flex min-h-12 items-center justify-between gap-3 border-b border-line last:border-0">
-              <dt className="text-sm font-medium text-[#33465F]"><a href={href(to)} className="inline-flex min-h-11 items-center no-underline hover:text-vb-link hover:underline">{label}</a></dt><dd className="m-0">{value}</dd>
+              <dt className="text-sm font-medium text-ink-soft"><a href={href(to)} className="inline-flex min-h-11 items-center no-underline hover:text-vb-link hover:underline">{label}</a></dt><dd className="m-0">{value}</dd>
             </div>)}
           </dl>
         </Panel>
@@ -176,7 +176,7 @@ function OverviewView({ d, welcome }: { d: any; welcome: boolean }) {
         <Panel title="Quick actions">
           <div className="grid grid-cols-2 gap-2">
             {[[Plus, 'Add product', '/studio/products/new'], [ClipboardList, 'Manage orders', '/studio/orders'], [Store, 'Edit Your Booth', '/studio/booth'], [ExternalLink, 'View booth', boothPath]].map(([Icon, label, to]: any) =>
-              <a key={label} href={href(to)} className="flex min-h-14 items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold text-ink no-underline hover:border-vb-blue hover:text-vb-link"><Icon size={17} aria-hidden="true" className="shrink-0 text-vb-blue" />{label}</a>)}
+              <a key={label} href={href(to)} className="flex min-h-14 items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold text-ink no-underline hover:border-vb-blue hover:text-vb-link"><Icon size={17} aria-hidden="true" className="shrink-0 text-vb-blue-text" />{label}</a>)}
           </div>
         </Panel>
       </div>

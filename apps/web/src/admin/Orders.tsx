@@ -90,7 +90,7 @@ function OrdersPage() {
             </div>
             <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0 lg:hidden">
               {shown.map((o) => { const refunded = refundedOn(o); return <li key={o.id}>
-                <button type="button" onClick={() => setOpenId(o.id)} className="btn-reset flex w-full items-start gap-3 rounded-xl border border-line bg-white p-3.5 text-left hover:border-vb-blue">
+                <button type="button" onClick={() => setOpenId(o.id)} className="btn-reset flex w-full items-start gap-3 rounded-xl border border-line bg-surface p-3.5 text-left hover:border-vb-blue">
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-baseline justify-between gap-x-3"><b className="text-ink">{o.id}</b><b className="tabular-nums text-ink">{formatCents(o.totalCents)}</b></span>
                     <small className="block text-xs text-muted">{formatDate(o.createdAt)} · {o.contact?.fullName || 'Buyer'} · {o.vendorOrders.length} {o.vendorOrders.length === 1 ? 'shop' : 'shops'}{refunded > 0 && <> · <span className="whitespace-nowrap">−{formatCents(refunded)} refunded</span></>}</small>
@@ -143,7 +143,7 @@ function OrderPanel({ order: o, canRefund, onClose, onRefunded }: { order: any; 
         <p className="m-0 mt-1 text-xs text-muted">{o.buyerId ? 'Signed-in account' : 'Guest checkout'}</p>
         {ships && <details className="mt-2 rounded-xl border border-line px-3 py-2">
           <summary className="flex min-h-9 cursor-pointer items-center font-semibold text-ink">Shipping address</summary>
-          <address className="pb-1 not-italic text-[#33465F]">{o.address.line1}{o.address.line2 && <><br />{o.address.line2}</>}<br />{o.address.city}, {o.address.state} {o.address.zip}</address>
+          <address className="pb-1 not-italic text-ink-soft">{o.address.line1}{o.address.line2 && <><br />{o.address.line2}</>}<br />{o.address.city}, {o.address.state} {o.address.zip}</address>
         </details>}
       </section>
 
@@ -155,14 +155,14 @@ function OrderPanel({ order: o, canRefund, onClose, onRefunded }: { order: any; 
             const refunds = o.refunds.filter((r: any) => r.vendorOrderId === v.id)
             return <li key={v.id} className="rounded-xl border border-line p-3.5">
               <div className="flex items-start gap-3">
-                {v.shop?.logo ? <Media className="size-10 shrink-0 overflow-hidden rounded-lg bg-photo" src={v.shop.logo} alt="" /> : <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-vb-wash text-vb-blue"><Store size={18} aria-hidden="true" /></span>}
+                {v.shop?.logo ? <Media className="size-10 shrink-0 overflow-hidden rounded-lg bg-photo" src={v.shop.logo} alt="" /> : <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-vb-wash text-vb-blue-text"><Store size={18} aria-hidden="true" /></span>}
                 <div className="min-w-0 flex-1">
                   <a href={href('/shop/' + v.shop?.slug)} target="_blank" rel="noopener" className="inline-flex min-h-6 items-center gap-1 font-semibold text-ink no-underline hover:text-vb-link hover:underline">{v.shop?.name}<ExternalLink size={12} aria-hidden="true" /></a>
                   <small className="block text-xs text-muted">{v.shop?.city}, {v.shop?.state} · {v.id}</small>
                 </div>
                 <StatusPill status={v.status} />
               </div>
-              <p className="m-0 mt-2.5 flex items-start gap-2 text-[#33465F]">{v.delivery === 'pickup' ? <><Store size={15} aria-hidden="true" className="mt-0.5 shrink-0" />Local pickup</> : <><Truck size={15} aria-hidden="true" className="mt-0.5 shrink-0" />{v.tracking ? <span>Shipped with {v.carrier} · <span className="break-all">{v.tracking}</span></span> : 'Shipping · no tracking yet'}</>}</p>
+              <p className="m-0 mt-2.5 flex items-start gap-2 text-ink-soft">{v.delivery === 'pickup' ? <><Store size={15} aria-hidden="true" className="mt-0.5 shrink-0" />Local pickup</> : <><Truck size={15} aria-hidden="true" className="mt-0.5 shrink-0" />{v.tracking ? <span>Shipped with {v.carrier} · <span className="break-all">{v.tracking}</span></span> : 'Shipping · no tracking yet'}</>}</p>
               <ul className="m-0 mt-2.5 flex list-none flex-col gap-1.5 border-t border-line p-0 pt-2.5">
                 {(v.items || []).map((it: any, i: number) => <li key={i} className="flex justify-between gap-3">
                   <span className="min-w-0"><span className="text-ink">{it.quantity} × {it.title}</span>{it.variant && <small className="block text-xs text-muted">{it.variant}</small>}{it.personalization && <small className="block text-xs text-muted">Personalization: {it.personalization}</small>}</span>
@@ -177,7 +177,7 @@ function OrderPanel({ order: o, canRefund, onClose, onRefunded }: { order: any; 
                 {refunds.map((r: any) => <li key={r.id}><b>−{formatCents(r.amountCents)}</b> · {r.reason} · {formatDate(r.at)}</li>)}
               </ul>}
               {(v.history || []).length > 0 && <details className="mt-2">
-                <summary className="flex min-h-9 cursor-pointer items-center text-xs font-semibold text-[#33465F]">Status history ({v.history.length})</summary>
+                <summary className="flex min-h-9 cursor-pointer items-center text-xs font-semibold text-ink-soft">Status history ({v.history.length})</summary>
                 <ol className="m-0 flex list-none flex-col gap-1 border-l-2 border-line py-1 pl-3 text-xs">
                   {v.history.map((h: any, i: number) => <li key={i}><b className="text-ink">{statusLabel(h.status)}</b> <span className="text-muted">· {formatDate(h.at, dateTime)}</span></li>)}
                 </ol>
@@ -215,7 +215,7 @@ function RefundDialog({ order, vo, max, onClose, onDone, onFlagged }: { order: a
   }
   return <ConfirmDialog title={`Refund ${vo.shop?.name}?`} onClose={onClose}
     actions={<><button type="button" className="vbx-btn-outline min-h-12" onClick={onClose} data-autofocus>Cancel</button>
-      <button type="button" disabled={busy} onClick={confirm} className="vbx-btn border-danger bg-danger hover:border-danger hover:bg-[#951c2c]">{busy ? 'Refunding…' : cents > 0 ? `Refund ${formatCents(cents)}` : 'Refund'}</button></>}>
+      <button type="button" disabled={busy} onClick={confirm} className="vbx-btn border-danger bg-danger hover:border-danger hover:bg-danger-fill">{busy ? 'Refunding…' : cents > 0 ? `Refund ${formatCents(cents)}` : 'Refund'}</button></>}>
     <p className="m-0">Shop order {vo.id} · up to <b className="text-ink">{formatCents(max)}</b> can be refunded. Refunding the full amount marks it Refunded.</p>
     <div className="mt-3 grid gap-3 text-left">
       <Field label="Amount (USD)" error={errs.amountCents}>{({ id, describedBy, invalid }) => <MoneyInput id={id} value={amount} onChange={(v) => { setAmount(v); setError(null) }} describedBy={describedBy} invalid={invalid} />}</Field>

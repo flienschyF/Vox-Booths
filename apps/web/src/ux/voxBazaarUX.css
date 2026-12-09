@@ -1,16 +1,16 @@
 
 
 .vx-auth-page {
-  --vx-blue: #1B63E0;
-  --vx-text: #142033;
-  --vx-muted: #4E5F78;
-  --vx-border: #6E86A3;
+  --vx-blue: var(--color-vb-blue);
+  --vx-text: var(--color-ink);
+  --vx-muted: var(--color-muted);
+  --vx-border: light-dark(#6E86A3, #5E6672);
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
   min-height: 100dvh;
   padding: 40px 24px;
-  background: #F4F4F4;
+  background: light-dark(#F4F4F4, #181818);
   color: var(--vx-text);
   font-family: "Inter", Arial, sans-serif;
 }
@@ -28,10 +28,10 @@
   min-height: 680px;
   margin: 0 auto;
   overflow: hidden;
-  border: 1px solid #DDDDDD;
+  border: 1px solid light-dark(#DDDDDD, #333333);
   border-radius: 20px;
-  background: #FFFFFF;
-  box-shadow: 0 16px 48px rgba(20, 32, 51, 0.07);
+  background: light-dark(#FFFFFF, #151515);
+  box-shadow: 0 16px 48px light-dark(rgba(20, 32, 51, 0.07), rgb(0 0 0 / 0.254));
 }
 
 .vx-auth-aside {
@@ -42,9 +42,9 @@
   padding: 40px;
   color: white;
   background:
-    radial-gradient(circle at 86% 16%, rgba(255,255,255,.12), transparent 34%),
-    repeating-linear-gradient(135deg, transparent 0 22px, rgba(255,255,255,.035) 22px 24px),
-    linear-gradient(150deg, #142033, #203F70 65%, #315D91);
+    radial-gradient(circle at 86% 16%, light-dark(rgba(255,255,255,.12), rgb(21 21 21 / 0.12)), transparent 34%),
+    repeating-linear-gradient(135deg, transparent 0 22px, light-dark(rgba(255,255,255,.035), rgb(21 21 21 / 0.035)) 22px 24px),
+    linear-gradient(150deg, light-dark(#142033, #0f141d), #203F70 65%, #315D91);
 }
 
 /* The site logo on a white plate (its wordmark is dark navy, the panel is too). */
@@ -53,8 +53,8 @@
   align-self: flex-start;
   padding: 6px 14px;
   border-radius: 14px;
-  background: #FFFFFF;
-  box-shadow: 0 8px 24px rgba(4, 12, 32, .28);
+  background: light-dark(#FFFFFF, #151515);
+  box-shadow: 0 8px 24px light-dark(rgba(4, 12, 32, .28), rgb(0 0 0 / 0.716));
 }
 
 /* Phones hide the brand panel; this shows the same logo above the form instead. */
@@ -93,7 +93,7 @@
 
 .vx-back-link {
   width: fit-content;
-  color: #155CBD;
+  color: light-dark(#155CBD, #75b4ff);
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
@@ -107,7 +107,7 @@
 }
 
 .vx-eyebrow {
-  color: #155CBD;
+  color: light-dark(#155CBD, #75b4ff);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 2px;
@@ -161,7 +161,7 @@
 
 .vx-field-top a,
 .vx-auth-switch a {
-  color: #155CBD;
+  color: light-dark(#155CBD, #75b4ff);
   font-size: 13px;
   font-weight: 600;
 }
@@ -174,7 +174,7 @@
   padding: 12px 15px;
   border: 1.5px solid var(--vx-border);
   border-radius: 12px;
-  background: #FFFFFF;
+  background: light-dark(#FFFFFF, #151515);
   color: var(--vx-text);
   font: inherit;
   font-size: 14px;
@@ -182,7 +182,7 @@
 }
 
 .vx-input::placeholder {
-  color: #61718A;
+  color: light-dark(#61718A, #97a8c3);
 }
 
 .vx-input:focus-visible,
@@ -209,7 +209,7 @@
   min-width: 60px;
   border: 0;
   background: transparent;
-  color: #155CBD;
+  color: light-dark(#155CBD, #75b4ff);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -271,8 +271,8 @@
   padding: 14px;
   border: 1px solid #B3261E;
   border-radius: 10px;
-  background: #FDECEA;
-  color: #84241E;
+  background: light-dark(#FDECEA, #241514);
+  color: light-dark(#84241E, #ffa395);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -283,7 +283,7 @@
   gap: 16px;
   padding: 20px;
   border-radius: 14px;
-  background: #EFF4FF;
+  background: light-dark(#EFF4FF, #141822);
   color: var(--vx-text);
   font-size: 14px;
   line-height: 1.7;
@@ -322,7 +322,7 @@
   .vx-auth-page {
     padding: 0;
     min-height: 100dvh;
-    background: #FFFFFF;
+    background: light-dark(#FFFFFF, #151515);
   }
 
   .vx-auth-shell {
