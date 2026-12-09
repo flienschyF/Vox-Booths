@@ -106,10 +106,11 @@ describe('API errors become friendly messages', () => {
 })
 
 describe('wiring', () => {
-  test('the page gets data only from src/lib/bazaarDays.ts, and switching to the API is one line there', () => {
-    const page = src('seller/BazaarDays.tsx'), data = src('lib/bazaarDays.ts')
-    assert.doesNotMatch(page, /from '\.\.\/api'|mocks\//)
-    assert.match(data, /^const USE_API = false$/m)
+  test('the pages get data only from src/lib/bazaarDays.ts, which calls the API (no mock left)', () => {
+    const data = src('lib/bazaarDays.ts')
+    for (const page of [src('seller/BazaarDays.tsx'), src('admin/BazaarDays.tsx')]) assert.doesNotMatch(page, /from '\.\.\/api'|mocks\//)
+    assert.doesNotMatch(data, /USE_API|mock/i)
+    assert.doesNotMatch(src('api/http.js'), /removeBazaarDayBooth/, 'staff booth removal is not offered (API: 409 NOT_SUPPORTED)')
     for (const p of ["'/api/bazaar-days'", "'/api/bazaar-days/next'", '/booths`', '/booths/mine`', "'/api/me/bazaar-booths'"]) assert.ok(src('api/http.js').includes(p), p)
   })
   test('withdraw asks in the page, never with a browser dialog; required states are present', () => {

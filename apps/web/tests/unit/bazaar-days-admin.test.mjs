@@ -43,7 +43,7 @@ describe('form validation mirrors the database', () => {
   test('a valid form becomes the API body, in UTC', () => {
     const { errors, input } = validateForm({ ...FORM, theme: ' Woodwork ', claimDate: '2027-01-14', claimTime: '23:59' })
     assert.deepEqual(errors, {})
-    assert.deepEqual(input, { name: 'January Makers Day', slug: 'january-makers-day', theme: 'Woodwork', description: '', startsAt: '2027-01-16T15:00:00.000Z',
+    assert.deepEqual(input, { name: 'January Makers Day', slug: 'january-makers-day', theme: 'Woodwork', startsAt: '2027-01-16T15:00:00.000Z',
       endsAt: '2027-01-16T21:00:00.000Z', timeZone: 'America/New_York', capacity: 24, claimClosesAt: '2027-01-15T04:59:00.000Z' })
     assert.equal(validateForm(FORM).input.claimClosesAt, null, 'no deadline: claims run until the start')
   })
@@ -82,6 +82,14 @@ describe('form validation mirrors the database', () => {
   test('editing fills the form in ET', () => {
     const f = formFromDay({ name: 'X', slug: 'x-day', theme: null, description: '', startsAt: '2027-02-01T03:00:00.000Z', endsAt: '2027-02-01T04:30:00.000Z', timeZone: 'America/New_York', capacity: 5, claimClosesAt: null })
     assert.deepEqual([f.date, f.startTime, f.endTime, f.claimDate, f.theme, f.capacity], ['2027-01-31', '22:00', '23:30', '', '', '5'])
+  })
+  test('a deadline equal to the start (the API’s "until the start") shows as empty and saves again', () => {
+    const day = { name: 'Makers Day', slug: 'makers-day', theme: null, description: '', startsAt: '2027-01-15T15:00:00.000Z', endsAt: '2027-01-15T21:00:00.000Z', timeZone: 'America/New_York', capacity: 5, claimClosesAt: '2027-01-15T15:00:00.000Z' }
+    const f = formFromDay(day)
+    assert.deepEqual([f.claimDate, f.claimTime], ['', ''])
+    const { errors, input } = validateForm(f, { status: 'draft', claimedCount: 0 })
+    assert.deepEqual(errors, {}); assert.equal(input.claimClosesAt, null)
+    assert.equal(formFromDay({ ...day, claimClosesAt: '2027-01-13T15:00:00.000Z' }).claimDate, '2027-01-13')
   })
 })
 

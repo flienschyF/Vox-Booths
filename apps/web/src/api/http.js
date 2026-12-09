@@ -48,8 +48,8 @@ export const httpApi = {
     threads: () => http.get('/api/messages/threads'),
     reply: (threadId, body) => http.post(`/api/messages/threads/${threadId}`, { body }),
   },
-  // Bazaar Days (PLANNED in PR #118; tests/contract/bazaar-days.planned.json). Only src/lib/bazaarDays.ts calls these,
-  // and it uses its mock until #118 merges. No field here is a money field.
+  // Bazaar Days (apps/api/src/routes/bazaar-days.ts; tests/contract/bazaar-days.additive.json). Only
+  // src/lib/bazaarDays.ts calls these. No field here is a money field.
   bazaarDays: {
     month: (month) => http.get('/api/bazaar-days', { query: { month } }),
     next: () => http.get('/api/bazaar-days/next'),
@@ -108,14 +108,13 @@ export const httpApi = {
     resetSiteImage: (key) => http.del('/api/admin/site-images/' + encodeURIComponent(key)),
     saveProductImages: (id, body) => http.put(`/api/admin/products/${encodeURIComponent(id)}/images`, body),
     saveShopImages: (id, body) => http.put(`/api/admin/shops/${encodeURIComponent(id)}/images`, body),
-    // Bazaar Days (PLANNED in PR #118; tests/contract/bazaar-days.planned.json). Only src/lib/bazaarDays.ts calls these.
+    // Bazaar Days (apps/api/src/routes/bazaar-days.ts). Only src/lib/bazaarDays.ts calls these.
     bazaarDays: (query) => http.get('/api/admin/bazaar-days', { query }),
     bazaarDay: (id) => http.get('/api/admin/bazaar-days/' + encodeURIComponent(id)),
     createBazaarDay: (body) => http.post('/api/admin/bazaar-days', body),
     updateBazaarDay: (id, body) => http.put('/api/admin/bazaar-days/' + encodeURIComponent(id), body),
     setBazaarDayStatus: (id, body) => http.patch('/api/admin/bazaar-days/' + encodeURIComponent(id), body),
     bazaarDayBooths: (id) => http.get(`/api/admin/bazaar-days/${encodeURIComponent(id)}/booths`),
-    removeBazaarDayBooth: (id, boothId, body) => http.patch(`/api/admin/bazaar-days/${encodeURIComponent(id)}/booths/${encodeURIComponent(boothId)}`, body),
   },
   reports: {
     create: (body) => http.post('/api/reports', body),

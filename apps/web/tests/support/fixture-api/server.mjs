@@ -9,6 +9,7 @@
 import http from 'node:http'
 import { createHash } from 'node:crypto'
 import { handle3b, reset3b, openReports3b } from './admin-data.mjs'
+import { handleBazaarDays, resetBazaarDays } from './bazaar-days.mjs'
 // Synthetic catalog owned by the tests (regenerate with snapshot-catalog.mjs); the API's seed is never imported here.
 import catalog from './catalog.json' with { type: 'json' }
 
@@ -131,7 +132,7 @@ export function startFixtureApi({ port = 4000 } = {}) {
   let digestVersions, conflictNext, verificationStatus, verifiedOnSubmit, enrollSeq, mfaEnrollment
   const reset = (s = 'seed') => {
     scenario = s; sellerEdits = null; versions = {}; noVersion = false; lastProductBody = null; orderEdits = {}; shopEdit = null; shippingEdit = null
-    payoutOverride = null; adminShopEdits = {}; adminProductEdits = {}; failNext = []; reset3b(s)
+    payoutOverride = null; adminShopEdits = {}; adminProductEdits = {}; failNext = []; reset3b(s); resetBazaarDays()
     digestVersions = {}; conflictNext = null; verificationStatus = 'verified'; verifiedOnSubmit = false; enrollSeq = 0; mfaEnrollment = { begun: false, confirmed: false, wrong: 0 }
   }
   // Synthetic stand-in for verification_digest(data): changes whenever the submission changes (changeVerification).
@@ -273,6 +274,9 @@ export function startFixtureApi({ port = 4000 } = {}) {
       if (details.length) return send(invalid(details))
       return send(err(503, 'PAYMENTS_NOT_CONFIGURED', 'Payments are not configured.'))
     }
+
+    // ---- Bazaar Days (apps/api/src/routes/bazaar-days.ts) ----
+    const bz = handleBazaarDays(req.method, url, raw, user, () => currentShop().status === 'approved'); if (bz) return send(bz)
 
     // ---- Marketplace Admin data (orders, refunds, reports, reviews, audit, settings) ----
     const h3 = handle3b(req.method, url, raw, user?.email || 'anonymous'); if (h3) return send(h3)

@@ -1,7 +1,7 @@
-// MOCK-BACKED browser test for Marketplace Admin › Bazaar Days. Bazaar Day data comes from src/lib/mocks/bazaarDays.ts
-// (kept in sessionStorage, so it survives switching the signed-in user in the same tab, as the fixture API allows).
-// Path: create draft → publish → seller sees it as claimable → seller claims → admin sees the booth → admin removes it
-// with a reason → admin cancels the Bazaar Day with a reason. Plus: roles without access can't open the page.
+// Browser test for Marketplace Admin › Bazaar Days against the fixture API (tests/support/fixture-api/bazaar-days.mjs,
+// in the shapes of apps/api/src/routes/bazaar-days.ts).
+// Path: create draft → publish → seller sees it as claimable → seller claims → admin sees the booth → seller withdraws
+// → admin cancels the Bazaar Day with a reason. Plus: roles without access can't open the page.
 import { after, beforeEach, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { hydrated, setupBrowserSuite, text } from '../support/browser.mjs'
@@ -14,10 +14,10 @@ const { api, open, until, url } = suite
 const monthOf = (() => { const [y, m] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit' }).format(new Date()).split('-').map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}` })()
 const ahead = monthOf + '-15'
 
-describe('Marketplace Admin › Bazaar Days (mock-backed)', { skip: suite.skip }, () => {
+describe('Marketplace Admin › Bazaar Days', { skip: suite.skip }, () => {
   beforeEach(() => { api.reset('busy') })
 
-  test('draft → publish → seller claims → admin removes the booth → admin cancels', async () => {
+  test('draft → publish → seller claims → admin sees the booth → admin cancels', async () => {
     api.setRole('admin')
     const { page, errors } = await open('/admin/bazaar-days/new')
     const dialogs = []; page.on('dialog', (d) => { dialogs.push(d.type()); d.dismiss() })
@@ -44,7 +44,7 @@ describe('Marketplace Admin › Bazaar Days (mock-backed)', { skip: suite.skip }
     await page.getByLabel('Claims close at (ET)').fill('')
     await page.getByLabel('Theme (optional)').fill('Test theme')
     await page.getByRole('button', { name: 'Save as draft' }).click()
-    await until(() => /\/admin\/bazaar-days\/bd_/.test(page.url()))
+    await until(() => /\/admin\/bazaar-days\/bzd_/.test(page.url()))
     await until(async () => (await text(page.locator('main'))).includes('saved as a draft'))
     const id = new URL(page.url()).pathname.split('/').pop()
     await until(async () => (await text(page.locator('main'))).includes('Save and publish'))
@@ -73,25 +73,15 @@ describe('Marketplace Admin › Bazaar Days (mock-backed)', { skip: suite.skip }
     await until(async () => (await text(card)).includes('Booth claimed'))
     assert.match(await text(card), /1\/2 booths/)
 
-    // Admin sees the booth (shop name, city/state only) and removes it with a reason.
+    // Admin sees the booth (shop name, city/state only). Removing it isn't offered (API: 409 NOT_SUPPORTED).
     api.setRole('admin')
     await page.goto(url + `/admin/bazaar-days/${id}?tab=booths`)
     await until(async () => (await text(page.locator('main'))).includes('Blue Ridge Clayworks'))
     const booths = await text(page.locator('main'))
     assert.match(booths, /Asheville, NC/)
     assert.doesNotMatch(booths, /@example\.com|seller\.a/, 'no seller emails')
-    await page.getByRole('button', { name: 'Remove booth of Blue Ridge Clayworks' }).click()
-    const dialog = page.getByRole('alertdialog')
-    await dialog.getByRole('button', { name: 'Remove booth' }).click()
-    assert.match(await text(dialog), /Enter a reason/, 'the reason is required')
-    await dialog.getByLabel('Reason (required)').fill('Duplicate shop listing')
-    await dialog.getByRole('button', { name: 'Remove booth' }).click()
-    await until(async () => (await text(page.locator('main'))).includes('Removed by Marketplace Admin: Duplicate shop listing'))
-
-    // The seller's booth is gone.
-    api.setRole('seller')
-    await page.goto(url + '/studio/bazaar-days'); await hydrated(page, 'main article')
-    assert.match(await text(page.locator('#my-booths')), /You haven’t claimed a booth yet/)
+    assert.equal(await page.getByRole('button', { name: /Remove booth/ }).count(), 0, 'no remove action')
+    assert.match(booths, /ask the seller to withdraw it/)
 
     // Cancel with a reason.
     api.setRole('admin')
@@ -99,7 +89,7 @@ describe('Marketplace Admin › Bazaar Days (mock-backed)', { skip: suite.skip }
     await page.getByRole('button', { name: 'Cancel Bazaar Day' }).click()
     await page.getByRole('alertdialog').getByLabel('Reason (required)').fill('Weather warning')
     await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel Bazaar Day' }).click()
-    await until(async () => (await text(page.locator('main'))).includes('This Bazaar Day was cancelled: Weather warning'))
+    await until(async () => (await text(page.locator('main'))).includes('This Bazaar Day was cancelled. The reason is in the Audit log.'))
 
     api.setRole('seller')
     await page.goto(url + '/studio/bazaar-days'); await hydrated(page, 'main article')

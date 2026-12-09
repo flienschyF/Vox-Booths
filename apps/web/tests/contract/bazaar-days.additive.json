@@ -1,6 +1,5 @@
 {
-  "description": "PLANNED Bazaar Day routes (PR #118 rework, not merged yet). The web reaches them only through src/lib/bazaarDays.ts, which uses its mock until #118 merges. Replace this file with routes extracted from the merged API when wiring. Error codes as agreed for #118 on 2026-12-08.",
-  "ref": "planned",
+  "description": "Bazaar Day routes (apps/api/src/routes/bazaar-days.ts, schema 0015-0016). The web reaches them only through src/lib/bazaarDays.ts. PATCH \u2026/booths/:boothId always answers 409 NOT_SUPPORTED until the schema lets staff remove a booth; the web does not call it.",
   "routes": [
     "GET /api/bazaar-days",
     "GET /api/bazaar-days/next",
@@ -34,6 +33,9 @@
     ],
     "SHOP_NOT_APPROVED": [
       403
+    ],
+    "NOT_SUPPORTED": [
+      409
     ]
   }
 }

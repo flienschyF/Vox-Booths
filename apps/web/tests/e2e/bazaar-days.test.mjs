@@ -1,5 +1,5 @@
-// MOCK-BACKED browser test for My Shop Dashboard › Bazaar Days (production build + fixture API, signed in as a
-// seller). Bazaar Day data comes from src/lib/mocks/bazaarDays.ts until PR #118 merges.
+// Browser test for My Shop Dashboard › Bazaar Days (production build + fixture API, signed in as a seller). Bazaar Day
+// data comes from the fixture API (tests/support/fixture-api/bazaar-days.mjs, in the API's shapes).
 // Main path: Claim your booth → Booth claimed (and listed in My booths) → Withdraw → confirm in the page → claimable again.
 import { after, beforeEach, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,7 +9,7 @@ const suite = await setupBrowserSuite()
 after(() => suite.close?.())
 const { api, open, until } = suite
 
-describe('Bazaar Days in My Shop Dashboard (mock-backed)', { skip: suite.skip }, () => {
+describe('Bazaar Days in My Shop Dashboard', { skip: suite.skip }, () => {
   beforeEach(() => { api.reset('busy'); api.setRole('seller') })
 
   test('claim → booth claimed → withdraw with an in-page confirm', async () => {
@@ -21,7 +21,7 @@ describe('Bazaar Days in My Shop Dashboard (mock-backed)', { skip: suite.skip },
     assert.match(main, /\d+\/24 booths/)
     assert.match(main, / ET/, 'times are shown in ET')
     assert.match(main, /Claim by /)
-    assert.match(main, /Full/, 'the mock has a full Bazaar Day next month')
+    assert.match(main, /Full/, 'the fixture has a full Bazaar Day next month')
     assert.match(main, /Cancelled/)
     assert.match(main, /You haven’t claimed a booth yet/)
 

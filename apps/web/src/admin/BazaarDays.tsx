@@ -1,6 +1,6 @@
 'use client'
 // Marketplace Admin › Bazaar Days: schedule about four Bazaar Days a month, publish or cancel them, and look after
-// their booths. All data goes through src/lib/bazaarDays.ts (the mock until #118 merges). Times are entered and
+// their booths. All data goes through src/lib/bazaarDays.ts (the Bazaar Day API). Times are entered and
 // shown in ET; the API receives UTC. Confirmations are in-page dialogs, never browser alert/confirm.
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Plus, Tent } from 'lucide-react'
@@ -10,7 +10,7 @@ import { href, navigate, useRoute } from '../lib/router'
 import { formatDate } from '../lib/format'
 import {
   BAZAAR_TIME_ZONE, EMPTY_FORM, LIMITS, PLANNED_PER_MONTH, STATUS_LABEL, addMonths, adminCancelBazaarDay, adminCreateBazaarDay, adminErrorMessage,
-  adminGetBazaarDay, adminListBazaarDays, adminListBooths, adminPublishBazaarDay, adminRemoveBooth, adminUpdateBazaarDay, boothsLabel, canTransition,
+  adminGetBazaarDay, adminListBazaarDays, adminListBooths, adminPublishBazaarDay, adminUpdateBazaarDay, boothsLabel, canTransition,
   claimDeadline, dayWhen, formFromDay, monthKey, monthTitle, phaseAt, publishedCount, serverFieldErrors, slugify, validateForm,
   type AdminBazaarDay, type AdminBooth, type BazaarDayForm, type FormErrors,
 } from '../lib/bazaarDays'
@@ -145,9 +145,9 @@ function Detail({ id }: { id: string }) {
     <nav aria-label="Bazaar Day sections" className="flex gap-1 border-b border-line">{tabLink('details', 'Details')}{tabLink('booths', day ? `Booths (${day.claimedCount})` : 'Booths')}</nav>
     <Async resource={res} skeleton="detail" errorTitle="This Bazaar Day isn’t available">
       {(d) => tab === 'booths'
-        ? <BoothsTab day={d} onChanged={async (msg) => { await res.reload(); announce(msg) }} />
+        ? <BoothsTab day={d} />
         : d.status === 'cancelled'
-          ? <Panel title="Cancelled"><p className="m-0 text-sm text-ink">This Bazaar Day was cancelled{d.cancelReason ? `: ${d.cancelReason}` : '.'} Sellers see it as cancelled and can’t claim booths.</p><p className="m-0 mt-2 text-sm text-muted">{dayWhen(d)} · {boothsLabel(d)}</p></Panel>
+          ? <Panel title="Cancelled"><p className="m-0 text-sm text-ink">This Bazaar Day was cancelled{d.cancelReason ? `: ${d.cancelReason}` : '. The reason is in the Audit log.'} Sellers see it as cancelled and can’t claim booths.</p><p className="m-0 mt-2 text-sm text-muted">{dayWhen(d)} · {boothsLabel(d)}</p></Panel>
           : <DayForm key={d.id + d.status} initial={formFromDay(d)} existing={d} onSaved={async (_d, msg) => { await res.reload(); announce(msg) }} />}
     </Async>
     {cancelling && day && <CancelDialog day={day} onClose={() => setCancelling(false)} onDone={async (msg) => { setCancelling(false); await res.reload(); announce(msg) }} />}
@@ -196,7 +196,6 @@ function DayForm({ initial, existing, onSaved }: { initial: BazaarDayForm; exist
         <TextField name="theme" label="Theme (optional)" value={f.theme} error={errors.theme} onChange={set} maxLength={LIMITS.theme} />
         <TextField name="capacity" label="Booths (capacity)" type="number" value={f.capacity} error={errors.capacity} onChange={set}
           hint={existing && existing.status !== 'draft' ? `At least ${Math.max(1, existing.claimedCount)} (already claimed).` : 'How many shops can claim a booth.'} />
-        <TextField name="description" label="Description (optional)" multiline value={f.description} error={errors.description} onChange={set} maxLength={LIMITS.description} className="md:col-span-2" />
       </div>
     </Panel>
     <Panel title="When (Eastern Time, ET)">
@@ -258,10 +257,8 @@ function CancelDialog({ day, onClose, onDone }: { day: AdminBazaarDay; onClose: 
     onConfirm={async (reason) => { await adminCancelBazaarDay(day.id, reason); onDone(`${day.name} was cancelled.`) }} />
 }
 
-function BoothsTab({ day, onChanged }: { day: AdminBazaarDay; onChanged: (message: string) => Promise<void> }) {
+function BoothsTab({ day }: { day: AdminBazaarDay }) {
   const res = useResource<AdminBooth[]>(() => adminListBooths(day.id), [day.id, day.claimedCount])
-  const [removing, setRemoving] = useState<AdminBooth | null>(null)
-  const canRemove = day.status !== 'cancelled' && phaseAt(day) !== 'ended'
   return <Panel title={`${boothsLabel(day)} claimed`}>
     <Async resource={res} skeleton={{ variant: 'list', count: 4, plain: true }} errorTitle="Booths couldn’t load">
       {(booths) => booths.length
@@ -269,16 +266,13 @@ function BoothsTab({ day, onChanged }: { day: AdminBazaarDay; onChanged: (messag
           <div className="min-w-0">
             <p className={'m-0 font-semibold ' + (b.status === 'withdrawn' ? 'text-muted line-through' : 'text-ink')}>{b.shopName}</p>
             <p className="m-0 text-sm text-muted">{b.city}, {b.state} · claimed {formatDate(b.claimedAt, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York', timeZoneName: 'short' })}</p>
-            {b.status === 'withdrawn' && <p className="m-0 text-sm text-muted">{b.removedReason ? `Removed by Marketplace Admin: ${b.removedReason}` : 'Withdrawn by the seller'}</p>}
+            {b.status === 'withdrawn' && <p className="m-0 text-sm text-muted">Withdrawn by the seller</p>}
           </div>
-          {b.status === 'claimed'
-            ? canRemove && <button type="button" className="vbx-btn-outline min-h-11 shrink-0 rounded-full px-4" onClick={() => setRemoving(b)} aria-label={`Remove booth of ${b.shopName}`}>Remove booth</button>
-            : <StatusPill status="withdrawn" label="Withdrawn" />}
+          {b.status === 'withdrawn' && <StatusPill status="withdrawn" label="Withdrawn" />}
         </li>)}</ul>
         : <EmptyState compact icon={Tent} title="No booths claimed yet" body={day.status === 'draft' ? 'Publish this Bazaar Day so approved shops can claim booths.' : 'Approved shops can claim a booth from My Shop Dashboard.'} />}
     </Async>
-    {removing && <ReasonDialog title={`Remove the booth of ${removing.shopName}?`} confirmLabel="Remove booth" onClose={() => setRemoving(null)}
-      intro="The seller loses this booth and sees your reason. Another shop can then claim the free booth."
-      onConfirm={async (reason) => { await adminRemoveBooth(day.id, removing.id, reason); setRemoving(null); await onChanged(`The booth of ${removing.shopName} was removed.`) }} />}
+    {/* Marketplace Admin can't remove a booth yet: the 0016 schema lets only the seller withdraw (API: 409 NOT_SUPPORTED). */}
+    <p className="m-0 mt-3 text-sm text-muted">To free a booth, ask the seller to withdraw it from My Shop Dashboard. Removing booths from here isn’t available yet.</p>
   </Panel>
 }

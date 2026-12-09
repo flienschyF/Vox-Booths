@@ -5,13 +5,15 @@ import type { BazaarDay, BazaarDayStatus } from './bazaarDayRules'
 
 export const BAZAAR_TIME_ZONE = 'America/New_York'
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-export const LIMITS = { name: 80, theme: 60, description: 1000, slugMin: 3, slugMax: 60, capacityMax: 500 } as const
+export const LIMITS = { name: 80, theme: 60, slugMin: 3, slugMax: 60, capacityMax: 500 } as const
 /** Voxlumedia plans about four Bazaar Days a month; the list hints when fewer are published. */
 export const PLANNED_PER_MONTH = 4
 
 /** A Bazaar Day as Marketplace Admin sees it (GET /api/admin/bazaar-days…). */
 export interface AdminBazaarDay extends BazaarDay {
+  /** Always '' for now: the 0015 schema has no description column (docs/API_CONTRACT.md). */
   description: string
+  /** Always null for now: the API writes the cancel reason to the audit log (no column yet). */
   cancelReason: string | null
   createdBy: string | null
 }
@@ -37,7 +39,6 @@ export interface BazaarDayInput {
   name: string
   slug: string
   theme: string | null
-  description: string
   startsAt: string
   endsAt: string
   timeZone: string
@@ -50,7 +51,6 @@ export interface BazaarDayForm {
   name: string
   slug: string
   theme: string
-  description: string
   date: string        // YYYY-MM-DD (ET)
   startTime: string   // HH:MM (ET, 24 h)
   endTime: string
@@ -59,7 +59,7 @@ export interface BazaarDayForm {
   claimTime: string
 }
 
-export const EMPTY_FORM: BazaarDayForm = { name: '', slug: '', theme: '', description: '', date: '', startTime: '10:00', endTime: '16:00', capacity: '24', claimDate: '', claimTime: '' }
+export const EMPTY_FORM: BazaarDayForm = { name: '', slug: '', theme: '', date: '', startTime: '10:00', endTime: '16:00', capacity: '24', claimDate: '', claimTime: '' }
 
 /** "Spring Makers Bazaar!" → "spring-makers-bazaar" (lowercase letters, digits and single hyphens). */
 export function slugify(text: string): string {
@@ -92,8 +92,10 @@ export function utcToZoned(iso: string | null | undefined, timeZone: string = BA
 }
 
 export function formFromDay(day: AdminBazaarDay): BazaarDayForm {
-  const s = utcToZoned(day.startsAt, day.timeZone), e = utcToZoned(day.endsAt, day.timeZone), c = utcToZoned(day.claimClosesAt, day.timeZone)
-  return { name: day.name, slug: day.slug, theme: day.theme ?? '', description: day.description ?? '', date: s.date, startTime: s.time, endTime: e.time,
+  // The API stores "claims stay open until the start" as claimClosesAt = startsAt; the form shows that as empty.
+  const untilStart = !day.claimClosesAt || Date.parse(day.claimClosesAt) === Date.parse(day.startsAt)
+  const s = utcToZoned(day.startsAt, day.timeZone), e = utcToZoned(day.endsAt, day.timeZone), c = utcToZoned(untilStart ? null : day.claimClosesAt, day.timeZone)
+  return { name: day.name, slug: day.slug, theme: day.theme ?? '', date: s.date, startTime: s.time, endTime: e.time,
     capacity: String(day.capacity), claimDate: c.date, claimTime: c.time }
 }
 
@@ -105,14 +107,13 @@ export type FormErrors = Partial<Record<keyof BazaarDayForm, string>>
  */
 export function validateForm(f: BazaarDayForm, existing?: Pick<AdminBazaarDay, 'status' | 'claimedCount'> | null): { errors: FormErrors; input: BazaarDayInput | null } {
   const errors: FormErrors = {}
-  const name = f.name.trim(), slug = f.slug.trim(), theme = f.theme.trim(), description = f.description.trim()
+  const name = f.name.trim(), slug = f.slug.trim(), theme = f.theme.trim()
   if (name.length < 2) errors.name = 'Enter a name (at least 2 characters).'
   else if (name.length > LIMITS.name) errors.name = `Use at most ${LIMITS.name} characters.`
   if (!slug) errors.slug = 'Enter a web address name.'
   else if (!SLUG_PATTERN.test(slug)) errors.slug = 'Use lowercase letters, numbers and single hyphens, for example december-makers-day.'
   else if (slug.length < LIMITS.slugMin || slug.length > LIMITS.slugMax) errors.slug = `Use ${LIMITS.slugMin} to ${LIMITS.slugMax} characters.`
   if (theme.length > LIMITS.theme) errors.theme = `Use at most ${LIMITS.theme} characters.`
-  if (description.length > LIMITS.description) errors.description = `Use at most ${LIMITS.description} characters.`
 
   const start = zonedToUtc(f.date, f.startTime), end = zonedToUtc(f.date, f.endTime)
   if (!DATE.test(f.date) || !zonedToUtc(f.date, '12:00')) errors.date = 'Choose the date.'
@@ -137,12 +138,12 @@ export function validateForm(f: BazaarDayForm, existing?: Pick<AdminBazaarDay, '
   }
 
   if (Object.keys(errors).length) return { errors, input: null }
-  return { errors, input: { name, slug, theme: theme || null, description, startsAt: start!.toISOString(), endsAt: end!.toISOString(), timeZone: BAZAAR_TIME_ZONE, capacity, claimClosesAt } }
+  return { errors, input: { name, slug, theme: theme || null, startsAt: start!.toISOString(), endsAt: end!.toISOString(), timeZone: BAZAAR_TIME_ZONE, capacity, claimClosesAt } }
 }
 
 /** Server 422 details → form fields (API field names to the form's). */
 const FIELD_MAP: Record<string, keyof BazaarDayForm> = {
-  name: 'name', slug: 'slug', theme: 'theme', description: 'description', startsAt: 'startTime', endsAt: 'endTime', timeZone: 'date',
+  name: 'name', slug: 'slug', theme: 'theme', startsAt: 'startTime', endsAt: 'endTime', timeZone: 'date',
   capacity: 'capacity', claimClosesAt: 'claimDate',
 }
 export function serverFieldErrors(error: any): FormErrors {

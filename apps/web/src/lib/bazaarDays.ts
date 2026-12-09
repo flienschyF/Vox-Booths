@@ -1,9 +1,6 @@
-// The ONE place My Shop Dashboard gets Bazaar Day data from. Pages import from here, never from the API or the mock.
-//
-// Until PR #118 (Bazaar Day API) merges, the seller and Marketplace Admin functions use the mock. To switch to the
-// real API, set USE_API (the line marked SWITCH below) to true; the shapes and functions stay the same.
+// The ONE place My Shop Dashboard and Marketplace Admin get Bazaar Day data from. Pages import from here, never from
+// the API client directly. Routes: apps/api/src/routes/bazaar-days.ts; contract: docs/API_CONTRACT.md "Bazaar Days".
 import { api } from '../api'
-import { mockAdminBazaarDays, mockBazaarDays } from './mocks/bazaarDays'
 import type { BazaarDay, MyBooth } from './bazaarDayRules'
 import { addMonths, monthKey } from './bazaarDayRules'
 
@@ -20,8 +17,7 @@ interface Source {
   myBooths(): Promise<MyBooth[]>
 }
 
-/** The planned endpoints (docs: PR #118; contract: tests/contract/bazaar-days.planned.json). */
-const apiSource: Source = {
+const SOURCE: Source = {
   month: (key) => api.bazaarDays.month(key),
   next: () => api.bazaarDays.next(),
   detail: (idOrSlug) => api.bazaarDays.detail(idOrSlug),
@@ -38,11 +34,9 @@ interface AdminSource {
   publish(id: string): Promise<AdminBazaarDay>
   cancel(id: string, reason: string): Promise<AdminBazaarDay>
   booths(id: string): Promise<AdminBooth[]>
-  removeBooth(id: string, boothId: string, reason: string): Promise<AdminBooth>
 }
 
-/** The planned Marketplace Admin endpoints (api.admin.* in src/api/http.js). */
-const adminApiSource: AdminSource = {
+const ADMIN: AdminSource = {
   list: (query) => api.admin.bazaarDays(query),
   get: (id) => api.admin.bazaarDay(id),
   create: (input) => api.admin.createBazaarDay(input),
@@ -50,13 +44,7 @@ const adminApiSource: AdminSource = {
   publish: (id) => api.admin.setBazaarDayStatus(id, { status: 'published' }),
   cancel: (id, reason) => api.admin.setBazaarDayStatus(id, { status: 'cancelled', reason }),
   booths: (id) => api.admin.bazaarDayBooths(id),
-  removeBooth: (id, boothId, reason) => api.admin.removeBazaarDayBooth(id, boothId, { status: 'withdrawn', reason }),
 }
-
-// SWITCH: once #118 is merged and deployed, set USE_API to true. That is the only change needed.
-const USE_API = false
-const SOURCE: Source = USE_API ? apiSource : mockBazaarDays
-const ADMIN: AdminSource = USE_API ? adminApiSource : mockAdminBazaarDays
 
 /** GET /api/admin/bazaar-days?month=YYYY-MM[&status=] */
 export const adminListBazaarDays = (query: { month: string; status?: string | null }) => ADMIN.list(query)
@@ -68,12 +56,10 @@ export const adminCreateBazaarDay = (input: BazaarDayInput) => ADMIN.create(inpu
 export const adminUpdateBazaarDay = (id: string, input: BazaarDayInput) => ADMIN.update(id, input)
 /** PATCH /api/admin/bazaar-days/:id { status: 'published' } */
 export const adminPublishBazaarDay = (id: string) => ADMIN.publish(id)
-/** PATCH /api/admin/bazaar-days/:id { status: 'cancelled', reason } */
+/** PATCH /api/admin/bazaar-days/:id { status: 'cancelled', reason }. The API keeps the reason in the audit log. */
 export const adminCancelBazaarDay = (id: string, reason: string) => ADMIN.cancel(id, reason)
 /** GET /api/admin/bazaar-days/:id/booths */
 export const adminListBooths = (id: string) => ADMIN.booths(id)
-/** PATCH /api/admin/bazaar-days/:id/booths/:boothId { status: 'withdrawn', reason } */
-export const adminRemoveBooth = (id: string, boothId: string, reason: string) => ADMIN.removeBooth(id, boothId, reason)
 
 /** GET /api/bazaar-days?month=YYYY-MM (America/New_York month). */
 export const getBazaarDays = (month: string) => SOURCE.month(month)

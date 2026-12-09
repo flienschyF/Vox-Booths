@@ -6,7 +6,7 @@ export type BazaarDayStatus = 'draft' | 'published' | 'cancelled'
 export type BazaarDayPhase = 'upcoming' | 'live' | 'ended'
 export type BoothStatus = 'claimed' | 'withdrawn'
 
-/** GET /api/bazaar-days, /next and /:idOrSlug (planned in #118). */
+/** GET /api/bazaar-days, /next and /:idOrSlug (apps/api/src/routes/bazaar-days.ts). */
 export interface BazaarDay {
   id: string
   slug: string
@@ -130,7 +130,7 @@ export const monthTitle = (key: string) => { const [y, m] = key.split('-').map(N
 
 // ---------- Errors ----------
 
-/** Error codes #118 returns for a claim or withdraw (409, and 403 for the shop), with the sentence the seller sees. */
+/** Error codes the Bazaar Day API returns for a claim or withdraw (409, and 403 for the shop), with the sentence the seller sees. */
 export const BAZAAR_ERROR_MESSAGES: Record<string, string> = {
   BAZAAR_FULL: 'Every booth has just been claimed. This Bazaar Day is full.',
   BOOTH_ALREADY_CLAIMED: 'Your shop already has a booth at this Bazaar Day.',
