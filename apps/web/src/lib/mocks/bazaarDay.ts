@@ -1,12 +1,10 @@
 /**
- * TEMPORARY mock data for the homepage Bazaar Day sections.
- *
- * Bazaar Day events (bazaar_events / event_booths, PR #118), live status and store hours have no API yet.
- * Everything the homepage needs that the API cannot give today comes from getHomepageBazaarData().
- * To switch to the real API, replace the body of that one function; the shape (HomepageBazaarData) stays.
+ * Homepage Bazaar Day data. Bazaar Days come from the API; live status, store hours and the hero maker are still
+ * TEMPORARY mock data (no API yet). The shape (HomepageBazaarData) stays when those get an API.
  * Shops are referenced by slug and joined with real /api/shops data on the page, so unknown slugs are skipped.
  * No prices here: prices only ever come from the backend.
  */
+import { dayWhen, getBazaarDays, getNextBazaarDay, monthKey, type BazaarDay } from '../bazaarDays'
 
 export interface BazaarEvent {
   id: string
@@ -54,36 +52,35 @@ export interface HomepageBazaarData {
   storeHoursToday: StoreHours[]
 }
 
-/** Next `count` Saturdays from `from` at 10:00–16:00 America/New_York (fixed -05:00 offset in the mock). */
-function nextSaturdays(from: Date, count: number) {
-  const days: Date[] = []
-  const d = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate()))
-  while (days.length < count) {
-    d.setUTCDate(d.getUTCDate() + 1)
-    if (d.getUTCDay() === 6) days.push(new Date(d))
-  }
-  return days
-}
+/** "10 AM – 4 PM ET" from dayWhen's "Sat, Dec 12 · 10 AM – 4 PM ET". */
+const timeOnly = (day: BazaarDay) => { const w = dayWhen(day); const i = w.indexOf(' · '); return i < 0 ? w : w.slice(i + 3) }
 
-const iso = (day: Date, hourEt: number) => new Date(day.getTime() + (hourEt + 5) * 3600_000).toISOString()
-
-const EVENT_NAMES = ['Winter Makers Bazaar', 'Handmade Holiday Market', 'Last-Minute Gift Bazaar', 'New Year Studio Sale']
-
-// MOCK: replace with GET /api/bazaar-days/home (or the endpoints listed in the PR checklist) once #118 merges.
-export async function getHomepageBazaarData(now: Date = new Date()): Promise<HomepageBazaarData> {
-  const monthEvents: BazaarEvent[] = nextSaturdays(now, 4).map((day, i) => ({
-    id: 'mock-event-' + i,
-    name: EVENT_NAMES[i],
-    startsAt: iso(day, 10),
-    endsAt: iso(day, 16),
-    timeLabel: '10 am – 4 pm ET',
-    boothCount: [48, 36, 52, 30][i],
-    blurb: i === 0 ? 'Walk the booths, talk to the makers live and shop one-of-a-kind pieces straight from their studios.' : undefined,
+/** A published Bazaar Day from the API in the shape the homepage sections render. */
+export function toHomepageEvent(day: BazaarDay): BazaarEvent {
+  return {
+    id: day.id,
+    name: day.name,
+    startsAt: day.startsAt,
+    endsAt: day.endsAt,
+    timeLabel: timeOnly(day),
+    boothCount: day.claimedCount,
+    blurb: day.theme ?? undefined,
     boothMapUrl: null,
     calendarUrl: null,
-  }))
+  }
+}
+
+// Bazaar Days come from the API (GET /api/bazaar-days/next and ?month=). Live status, store hours and the hero photo
+// have no API yet and stay mocked below.
+export async function getHomepageBazaarData(now: Date = new Date()): Promise<HomepageBazaarData> {
+  const [next, month] = await Promise.all([
+    getNextBazaarDay().catch((e: any) => { if (e?.status === 404) return null; throw e }),
+    getBazaarDays(monthKey(now)),
+  ])
+  const monthEvents = [...month].filter((d) => d.status === 'published')
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)).map(toHomepageEvent)
   return {
-    nextEvent: monthEvents[0] ?? null,
+    nextEvent: next ? toHomepageEvent(next) : null,
     heroMaker: { shopSlug: 'blue-ridge-clayworks', photo: '/images/hero/winter-makers-bazaar.webp', alt: 'A lantern-lit indoor winter makers market: booths of spices, textiles, ceramics and prints under a glass roof, with shoppers browsing' },
     liveBooths: [
       { shopSlug: 'blue-ridge-clayworks', activity: 'Throwing mugs' },
