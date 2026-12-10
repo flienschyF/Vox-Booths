@@ -74,7 +74,9 @@ tables of their migration and delete the `schema_migrations` row.
   deterministic two-session race on the last place and a 9-session stress claim, five rounds), checks that the reverse scripts
   refuse while data exists, runs them (**reverse**) and compares the catalog fingerprint with the 0014 state, applies 0015-0016
   again (**forward**), compares with the first forward, and repeats the 60 checks. It prints the server version first.
-- Evidence output: `docs/database/proposals/bazaar-day/verification-output.txt`.
+- Evidence output: `docs/database/proposals/bazaar-day/verification-output.txt`: **PostgreSQL 17.11** (Docker image `postgres:17.11`, started by the
+  script with `VBX_PG_IMAGE=postgres:17.11`), 60/60 checks in both passes, reverse restores the exact 0014 catalog state, second forward equals the first.
+  The same run on PostgreSQL 16.15 also passed 60/60 twice.
 
 ## 5. Rollout
 

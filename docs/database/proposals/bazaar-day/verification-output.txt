@@ -1,15 +1,18 @@
-# Output of docs/database/audit/tools/verify-bazaar-day.sh on a disposable PostgreSQL 16.15 cluster (Ubuntu 24.04 package).
-# NOT PostgreSQL 17.11: that server could not be installed in this sandbox. Re-run the script on 17.11 before this PR leaves draft.
-commit: working tree on top of 604f6f8 (see the PR for the commit)
+# Output of docs/database/audit/tools/verify-bazaar-day.sh against PostgreSQL 17.11 (2026-12-09).
+# Server: Docker image postgres:17.11 (digest sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f), started by the script
+# itself (VBX_PG_IMAGE=postgres:17.11); clients: host psql 16 and Bun. Commit under test: 96decfd plus the typed test file
+# (apps/api/test/bazaar-day.integration.ts) of the commit that adds this file. Disposable cluster, nothing else was contacted.
+# Command: VBX_PG_IMAGE=postgres:17.11 PGBIN=<psql 16 bin dir> bash docs/database/audit/tools/verify-bazaar-day.sh
+commit 96decfd4e26c706d450ee38262d237b03fca707e  (test file: working tree)
 == step 1: build 0001-0014, fingerprint (state before Bazaar Day)
 applied 0014 0014_audit_log_email_privacy.sql
-fingerprint at 0014: 9ef7b3f09581318a25862ab791ff457e (274 catalog entries)
+fingerprint at 0014: 714ff96b278bc3ac70b4308043f96261 (274 catalog entries)
 == step 2: FORWARD, apply 0015-0016
 applied 0015 0015_bazaar_events.sql
 applied 0016 0016_event_booths_and_claims.sql
-fingerprint at 0016: c5c966d96e69e8d25f383d4c65a540f8 (321 catalog entries)
+fingerprint at 0016: 7ae2dbdd25da8ffba2bd44213a79cfda (321 catalog entries)
 == step 3: integration checks, first pass
-server_version_num 160015 :: PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+server_version_num 170011 :: PostgreSQL 17.11 (Debian 17.11-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
 PASS organizer and tenant-application tables and functions do not exist; the four Bazaar Day tables do
 PASS insert without an actor is refused
 PASS a seller cannot create a Bazaar Day (guard trigger, before the policy)
@@ -78,15 +81,15 @@ PASS 0016 reversed
 PASS 0015 reverse refused while Bazaar Days exist
 PASS 0015 reversed
 migrations left: 0003,0004,0005,0006,0007,0008,0009,0010,0011,0012,0013,0014
-fingerprint after reverse: 9ef7b3f09581318a25862ab791ff457e (274 catalog entries)
+fingerprint after reverse: 714ff96b278bc3ac70b4308043f96261 (274 catalog entries)
 PASS reverse restored the exact 0014 catalog state
 == step 5: FORWARD AGAIN
 applied 0015 0015_bazaar_events.sql
 applied 0016 0016_event_booths_and_claims.sql
-fingerprint at 0016 again: c5c966d96e69e8d25f383d4c65a540f8 (321 catalog entries)
+fingerprint at 0016 again: 7ae2dbdd25da8ffba2bd44213a79cfda (321 catalog entries)
 PASS second forward reproduces the first forward exactly
 == step 6: integration checks, second pass (after reverse and forward again)
-server_version_num 160015 :: PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+server_version_num 170011 :: PostgreSQL 17.11 (Debian 17.11-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
 PASS organizer and tenant-application tables and functions do not exist; the four Bazaar Day tables do
 PASS insert without an actor is refused
 PASS a seller cannot create a Bazaar Day (guard trigger, before the policy)
