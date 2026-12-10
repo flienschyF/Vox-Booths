@@ -345,4 +345,6 @@ Errors (claim and withdraw codes as agreed with the web on 2026-12-08):
 Known gaps against the Marketplace Admin screen (#130), which need a migration after 0016:
 `description` and `cancelReason` have no column (always `''` and `null`; the cancel reason is in the audit log), and
 staff cannot remove a seller's booth (only the seller can withdraw it). A seller's own `withdrawnAt` is `null` because
-the booth history is readable by staff only.
+the booth history is readable by staff only. The web follows these gaps: the Marketplace Admin form has no description
+field, the booths tab offers no "Remove booth" action, and a cancelled Bazaar Day points staff to the Audit log for
+its reason. A `claimClosesAt` equal to `startsAt` means "claims stay open until the start"; the form shows it as empty.

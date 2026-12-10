@@ -1,0 +1,41 @@
+{
+  "description": "Bazaar Day routes (apps/api/src/routes/bazaar-days.ts, schema 0015-0016). The web reaches them only through src/lib/bazaarDays.ts. PATCH \u2026/booths/:boothId always answers 409 NOT_SUPPORTED until the schema lets staff remove a booth; the web does not call it.",
+  "routes": [
+    "GET /api/bazaar-days",
+    "GET /api/bazaar-days/next",
+    "GET /api/bazaar-days/:idOrSlug",
+    "POST /api/bazaar-days/:id/booths",
+    "DELETE /api/bazaar-days/:id/booths/mine",
+    "GET /api/me/bazaar-booths",
+    "GET /api/admin/bazaar-days",
+    "POST /api/admin/bazaar-days",
+    "GET /api/admin/bazaar-days/:id",
+    "PUT /api/admin/bazaar-days/:id",
+    "PATCH /api/admin/bazaar-days/:id",
+    "GET /api/admin/bazaar-days/:id/booths",
+    "PATCH /api/admin/bazaar-days/:id/booths/:boothId"
+  ],
+  "errorCodes": {
+    "BAZAAR_FULL": [
+      409
+    ],
+    "BOOTH_ALREADY_CLAIMED": [
+      409
+    ],
+    "CLAIMING_CLOSED": [
+      409
+    ],
+    "BAZAAR_STARTED": [
+      409
+    ],
+    "BAZAAR_NOT_PUBLISHED": [
+      409
+    ],
+    "SHOP_NOT_APPROVED": [
+      403
+    ],
+    "NOT_SUPPORTED": [
+      409
+    ]
+  }
+}
