@@ -6,7 +6,7 @@
 | --- | --- |
 | Approver | `flienschyF` (GitHub), the only login the validator accepts |
 | Approved at | `2026-12-10T15:30:00Z` (renewal; first approval 2026-11-06T13:47:30Z, expired 2026-12-06T13:47:30Z) |
-| Expires at | `2027-01-09T15:30:00Z` (30 days) |
+| Expires at | `2027-01-14T15:30:00Z` (35 days: rollout 2027-01-07 + 7 days) |
 | Scope | Development project `voxbazaar-development-us-east-1` only; never production |
 
 The 30-day window counts from the approval time above, not from the merge. If this change merges later, fewer days remain. After expiry, `apps/api/db/apply-hosted.ts` refuses again on its own.

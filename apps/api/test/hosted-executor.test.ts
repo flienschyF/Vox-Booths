@@ -53,8 +53,8 @@ async function refusal(fn: () => Promise<unknown>) {
 }
 
 describe('committed development-only trust policy record (owner renewal, 2026-12-10)', () => {
-  const APPROVED_AT = '2026-12-10T15:30:00Z', EXPIRES_AT = '2027-01-09T15:30:00Z'
-  test('is exactly the owner-approved development record: protected fields unchanged, 30-day window', async () => {
+  const APPROVED_AT = '2026-12-10T15:30:00Z', EXPIRES_AT = '2027-01-14T15:30:00Z'
+  test('is exactly the owner-approved development record: protected fields unchanged, 35-day window (rollout 2027-01-07 + 7 days)', async () => {
     const record: any = await readTrustPolicyRecord()
     expect(record).toMatchObject({
       format: 'voxbazaar-dev-admin-temp-acceptance-v1', status: 'APPROVED', scope: 'development', productionExcluded: true,
@@ -65,7 +65,7 @@ describe('committed development-only trust policy record (owner renewal, 2026-12
     })
     expect(Object.keys(record).sort()).toEqual(['accepted','approvedAt','approvedBy','bootstrapSuperuser','expiresAt','format','notes',
       'operatorRole','productionExcluded','projectName','projectRefSha256','scope','status'])
-    expect(Date.parse(EXPIRES_AT) - Date.parse(APPROVED_AT)).toBe(30 * 86400_000)
+    expect(Date.parse(EXPIRES_AT) - Date.parse(APPROVED_AT)).toBe(35 * 86400_000)
   })
   test('is active only inside its window and only for the pinned project', async () => {
     const record: any = await readTrustPolicyRecord(), at = (iso: string) => new Date(iso)

@@ -13,6 +13,6 @@
   },
   "approvedBy": "flienschyF",
   "approvedAt": "2026-12-10T15:30:00Z",
-  "expiresAt": "2027-01-09T15:30:00Z",
+  "expiresAt": "2027-01-14T15:30:00Z",
   "notes": "APPROVED by the project owner for the pinned development project only, within the recorded approval window and effective only once merged to main. Never valid for production. This risk acceptance does not authorize any hosted execution or setting change; each hosted step still requires separate owner approval. See ACTIVATION.md."
 }
