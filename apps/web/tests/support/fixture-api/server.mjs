@@ -459,7 +459,7 @@ export function startFixtureApi({ port = 4000 } = {}) {
   let listeningPort = port
   const listening = Promise.all((port === 0 ? ['127.0.0.1'] : ['127.0.0.1', '::1']).map((host) => new Promise((resolve, reject) => {
     const s = http.createServer(handler)
-    s.once('error', (e) => (host === '::1' && e.code === 'EADDRNOTAVAIL' ? resolve() : reject(e)))
+    s.once('error', (e) => (host === '::1' && (e.code === 'EADDRNOTAVAIL' || e.code === 'EAFNOSUPPORT') ? resolve() : reject(e)))
     s.listen(port, host, () => { listeningPort = s.address().port; servers.push(s); resolve() })
   })))
 

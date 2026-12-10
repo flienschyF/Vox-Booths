@@ -12,9 +12,9 @@ import { ThemeToggle } from './ThemeToggle'
 
 interface Category { slug: string; name: string }
 
-// No /bazaar-days route exists yet: these point at the homepage sections.
-// Switch BAZAAR_DAYS_PATH to '/bazaar-days' (and LIVE_PATH to the Live page) when the buyer pages land.
-export const BAZAAR_DAYS_PATH = '/#bazaar-days'
+// /bazaar-days is the public Bazaar Day calendar.
+// Switch LIVE_PATH to the Live page when it lands.
+export const BAZAAR_DAYS_PATH = '/bazaar-days'
 export const LIVE_PATH = '/#open-now'
 
 // Official UI terms (PDF §8 / brief §4): Shop All, Bazaar Days, Meet the Makers, Shop Local Makers.
