@@ -52,8 +52,8 @@ async function refusal(fn: () => Promise<unknown>) {
   throw new Error('Expected a hosted refusal')
 }
 
-describe('committed development-only trust policy record (owner approval, 2026-11-06)', () => {
-  const APPROVED_AT = '2026-11-06T13:47:30Z', EXPIRES_AT = '2026-12-06T13:47:30Z'
+describe('committed development-only trust policy record (owner renewal, 2026-12-10)', () => {
+  const APPROVED_AT = '2026-12-10T15:30:00Z', EXPIRES_AT = '2027-01-09T15:30:00Z'
   test('is exactly the owner-approved development record: protected fields unchanged, 30-day window', async () => {
     const record: any = await readTrustPolicyRecord()
     expect(record).toMatchObject({
@@ -69,13 +69,13 @@ describe('committed development-only trust policy record (owner approval, 2026-1
   })
   test('is active only inside its window and only for the pinned project', async () => {
     const record: any = await readTrustPolicyRecord(), at = (iso: string) => new Date(iso)
-    expect(assertActiveTrustPolicy(record, HOSTED_IDENTITY_PIN, at('2026-11-20T00:00:00Z'))).toEqual({ projectName: HOSTED_IDENTITY_PIN.projectName,
+    expect(assertActiveTrustPolicy(record, HOSTED_IDENTITY_PIN, at('2026-12-20T00:00:00Z'))).toEqual({ projectName: HOSTED_IDENTITY_PIN.projectName,
       projectRefSha256: HOSTED_IDENTITY_PIN.projectRefSha256, operatorRole: 'postgres', bootstrapSuperuser: 'supabase_admin', expiresAt: EXPIRES_AT })
     expect(() => assertActiveTrustPolicy(record, HOSTED_IDENTITY_PIN, at(APPROVED_AT))).not.toThrow()
-    expect(() => assertActiveTrustPolicy(record, HOSTED_IDENTITY_PIN, at('2026-11-06T13:47:29Z'))).toThrow('approval window not current')
+    expect(() => assertActiveTrustPolicy(record, HOSTED_IDENTITY_PIN, at('2026-12-10T15:29:59Z'))).toThrow('approval window not current')
     expect(() => assertActiveTrustPolicy(record, HOSTED_IDENTITY_PIN, at(EXPIRES_AT))).toThrow('approval window not current')
-    expect(() => assertActiveTrustPolicy(record, HOSTED_IDENTITY_PIN, at('2027-01-01T00:00:00Z'))).toThrow('approval window not current')
-    expect(() => assertActiveTrustPolicy(record, pin, at('2026-11-20T00:00:00Z'))).toThrow('project mismatch')
+    expect(() => assertActiveTrustPolicy(record, HOSTED_IDENTITY_PIN, at('2027-02-01T00:00:00Z'))).toThrow('approval window not current')
+    expect(() => assertActiveTrustPolicy(record, pin, at('2026-12-20T00:00:00Z'))).toThrow('project mismatch')
   })
   test('a complete, current, development-only approval for the exact project is accepted', () => {
     expect(policy).toMatchObject({ operatorRole: 'postgres', bootstrapSuperuser: 'supabase_admin', expiresAt: approved.expiresAt })
