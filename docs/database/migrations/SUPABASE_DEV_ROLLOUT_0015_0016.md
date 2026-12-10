@@ -1,4 +1,25 @@
-# Supabase development rollout: Bazaar Day migrations 0015–0016 (plan only)
+# Supabase development rollout: Bazaar Day migrations 0015–0016 (applied 2026-12-10)
+
+> [!IMPORTANT]
+> **Applied on 2026-12-10, outside this plan (owner decision).** 0015 and 0016 were applied to the development project
+> (`projectRefSha256` `7762fd6c…596b`, matched before any write) through the Supabase Management API with a short-lived,
+> project-scoped token (Database read-write only), revoked by the owner afterwards.
+> - SQL: the files of commit `c5e4aaf` (#115), checksums equal to `manifest.json`. Each migration ran in one transaction with
+>   the wrapper of `build-local-replica.sh` (`SET LOCAL ROLE vb_owner`, pinned `search_path`, `lock_timeout` 5s,
+>   `statement_timeout` 60s, row in `schema_migrations`). The API session is `postgres`, which holds ADMIN on `vb_owner` without
+>   SET, so each transaction first ran `GRANT vb_owner TO postgres WITH INHERIT FALSE, SET TRUE` and ended with `RESET ROLE;
+>   REVOKE vb_owner FROM postgres` before `COMMIT`. Afterwards `postgres` has no SET membership on `vb_owner` (checked).
+> - Rehearsed first on a disposable PostgreSQL 17.11 replica with the same role memberships: catalog fingerprint
+>   `7ae2dbdd25da8ffba2bd44213a79cfda` (321 entries), equal to `verify-bazaar-day.sh`.
+> - Checks after 0016 on the development project: 16 migrations (last 0016), 31 `voxbazaar` tables, 4 Bazaar tables with RLS,
+>   5 triggers, 6 policies, tables and the 5 SECURITY DEFINER functions owned by `vb_owner`, 0 functions executable by
+>   PUBLIC, `vb_app` may execute `claim_bazaar_booth` but may not insert booths or delete events, `anon`/`authenticated`
+>   have no schema usage.
+> - Not done: the encrypted backup of §2 and the executor's digest approval (P5). `applied_by` is `postgres` for 0015 and
+>   0016 (the API session), not `vb_migrator`.
+> - #134 and #135 were merged to `main` after this, so the API never ran without the tables.
+>
+> The rest of this document is kept as the original plan.
 
 **Status:** plan, reviewed by the owner on 2026-12-04 (decisions recorded below); **updated for Bazaar Day** (the migrations of #115 were reworked from
 Event Bazaar: staff create Bazaar Days, approved sellers claim a booth; no organizers or applications). Nothing here has been executed. Target window:
