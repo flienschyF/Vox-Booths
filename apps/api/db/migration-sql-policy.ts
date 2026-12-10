@@ -100,10 +100,11 @@ function inspect(tokens: Token[], body = false) {
   }
 }
 // Top-level statement allow-list (first words). Anything else (SET, RESET, ALTER ROLE/ROUTINE/DATABASE, MERGE, COPY,
-// COMMENT, SECURITY LABEL, CREATE ROLE/SCHEMA/EXTENSION/VIEW/RULE/POLICY, ...) is refused.
+// COMMENT, SECURITY LABEL, CREATE ROLE/SCHEMA/EXTENSION/VIEW/RULE, ...) is refused. CREATE POLICY is allowed only in the
+// shape checked below (policy v5, Bazaar Day migrations 0015-0016).
 function statementAllowed(w: string[]) {
   const [a, b, c] = w
-  if (a === 'create') return ['table', 'index', 'trigger'].includes(b || '') || (b === 'unique' && c === 'index') || (b === 'constraint' && c === 'trigger')
+  if (a === 'create') return ['table', 'index', 'trigger', 'policy'].includes(b || '') || (b === 'unique' && c === 'index') || (b === 'constraint' && c === 'trigger')
   if (a === 'alter') return b === 'table' || (b === 'default' && c === 'privileges')
   if (a === 'grant' || a === 'revoke') return w.includes('on')   // object privileges only, never role membership
   return ['insert', 'update', 'select'].includes(a || '')
@@ -117,6 +118,8 @@ function statementAllowed(w: string[]) {
 //   on the schema itself only USAGE.
 //   REVOKE stays broad (it only removes privileges).
 // - ALTER DEFAULT PRIVILEGES: REVOKE only.
+// - CREATE POLICY (v5): the table is voxbazaar or unqualified, and the policy names exactly one role, vb_app (TO vb_app before
+//   USING / WITH CHECK): never the default PUBLIC, never another role. The expressions pass the same keyword scan as any statement.
 function depthZeroParts(tokens: Token[], from: number) {
   const parts: Token[][] = [[]]; let depth = 0
   for (let i = from; i < tokens.length; i++) {
@@ -158,6 +161,16 @@ function statementShape(st: Token[], w: string[]) {
     if (w[1] === 'table') { let i = 2; if (is(i, 'if')) i += 3; if (ownName(st, i) < 0) bad() }
     if (trigger || index) { if (onAt < 0) bad(); let i = onAt + 1; if (is(i, 'only')) i++; if (ownName(st, i) < 0) bad() }
     if (trigger) { const f = st.findIndex((t, j) => t.kind === 'word' && t.value === 'function' && is(j - 1, 'execute')); if (f < 0 || ownName(st, f + 1) < 0) bad() }
+  }
+  if (w[0] === 'create' && w[1] === 'policy') {
+    const onAt = st.findIndex(t => t.kind === 'word' && t.value === 'on')
+    if (onAt < 0 || ownName(st, onAt + 1) < 0) bad()
+    const clause = st.findIndex((t, j) => j > onAt && t.kind === 'word' && (t.value === 'using' || t.value === 'with'))
+    const toAt = st.findIndex((t, j) => j > onAt && t.kind === 'word' && t.value === 'to')
+    if (toAt < 0 || (clause >= 0 && toAt > clause) || !is(toAt + 1, 'vb_app')) bad()
+    const next = st[toAt + 2]
+    if (next && !(next.kind === 'word' && (next.value === 'using' || next.value === 'with'))) bad()   // exactly one role
+    if (w.includes('public') || w.includes('current_user') || w.includes('session_user')) bad()
   }
   if (w[0] === 'grant') {
     if (w.includes('option') || w.includes('public')) bad()

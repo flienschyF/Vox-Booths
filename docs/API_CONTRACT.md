@@ -293,3 +293,56 @@ authorize another account creation. Multi-instance/global rate limits remain an 
 ### Connect dispatch and manual review invariants
 
 The claim timestamp is not the dispatch timestamp. An explicitly recorded never-dispatched operation may make its first account request using its original frozen parameters and key after a long preflight outage. Immediately before account POST, a committed restricted-role transaction records dispatch intent using the database clock. A crash after that boundary is uncertain even if fetch did not run. The 23-hour replay window never resets; absent or legacy telemetry cannot prove no dispatch. A review retry policy is sticky and requires separately owner-authorized recovery, including when the account is already bound. Ordinary retries cannot clear it.
+
+## Bazaar Days (migrations 0015-0016)
+
+Marketplace Admin schedules Bazaar Days; approved sellers claim one booth per day for their own shop until the claim
+deadline and until the capacity is full. Code: `apps/api/src/routes/bazaar-days.ts`, `src/lib/bazaar-days.ts`,
+`src/lib/bazaar-store.ts`. Real-database check: `docs/database/audit/tools/verify-bazaar-day-api.sh`.
+
+Every database call runs in one transaction with `vbx.actor` / `vbx.actor_type` set (transaction-local) from the
+session: `staff` for Marketplace Admin, `seller` for a seller, nothing for public reads. Row level security then shows
+drafts and booth history to staff only, and a seller's withdrawn booths to that seller only. Times are ISO 8601 UTC;
+`?month=YYYY-MM` means a month in America/New_York. `phase` (`upcoming` / `live` / `ended`) is derived from the clock.
+A booth's `id` is its shop id (the database key is Bazaar Day + shop). No field is a money field.
+
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/bazaar-days?month=YYYY-MM` | public | Published and cancelled days starting in that month (default: this month). `meta: { month, total }` |
+| GET | `/api/bazaar-days/next` | public | First published day that has not ended; 404 when none |
+| GET | `/api/bazaar-days/:idOrSlug` | public | One day with `booths: [{ shopName, shopSlug, city, state, logo }]` (claimed only); drafts 404 |
+| POST | `/api/bazaar-days/:id/booths` | seller | Claim a booth for the caller's own shop. Returns the booth (`MyBooth`) |
+| DELETE | `/api/bazaar-days/:id/booths/mine` | seller | Withdraw the caller's own booth, before the day starts. 404 when there is none |
+| GET | `/api/me/bazaar-booths` | seller | The caller's booths, claimed and withdrawn, each with a `bazaarDay` summary |
+| GET | `/api/admin/bazaar-days?month=&status=` | `settings:manage` | Includes drafts; `status` filters |
+| POST | `/api/admin/bazaar-days` | `settings:manage` | Creates a draft. Body below |
+| GET | `/api/admin/bazaar-days/:id` | `settings:manage` | |
+| PUT | `/api/admin/bazaar-days/:id` | `settings:manage` | Same body. The slug is locked once published; capacity never below the claimed booths |
+| PATCH | `/api/admin/bazaar-days/:id` | `settings:manage` | `{ status: 'published' }` or `{ status: 'cancelled', reason }`. Only draft → published, draft/published → cancelled |
+| GET | `/api/admin/bazaar-days/:id/booths` | `settings:manage` | Every booth with public shop info and `withdrawnAt` |
+| PATCH | `/api/admin/bazaar-days/:id/booths/:boothId` | `settings:manage` | Always `409 NOT_SUPPORTED` for now (see gaps) |
+
+Body of POST/PUT: `{ name (2–80), slug (3–60, a-z0-9 and single hyphens), theme (≤60, optional), startsAt, endsAt,
+timeZone (IANA, default America/New_York), capacity (1–500), claimClosesAt (optional; empty = until the start) }`.
+`description` is accepted and ignored. Create, edit, publish and cancel are written to the audit log; the cancel reason is
+kept there.
+
+Errors (claim and withdraw codes as agreed with the web on 2026-12-08):
+
+| Status | Code | When |
+| --- | --- | --- |
+| 409 | `BAZAAR_FULL` | Every booth is claimed (decided under the event row lock) |
+| 409 | `BOOTH_ALREADY_CLAIMED` | The shop already has a booth on that day |
+| 409 | `CLAIMING_CLOSED` | After `claimClosesAt` |
+| 409 | `BAZAAR_STARTED` | Withdrawing after the start |
+| 409 | `BAZAAR_NOT_PUBLISHED` | The day is cancelled |
+| 403 | `SHOP_NOT_APPROVED` | The caller's shop is not approved |
+| 403 | `FORBIDDEN` | Not a seller (seller routes) or no `settings:manage` (admin routes) |
+| 409 | `CONFLICT` | Status change not allowed, already in that status, or editing a cancelled day |
+| 422 | `VALIDATION_ERROR` | Field errors, including a taken or locked `slug`, an unknown `timeZone`, `capacity` below claimed booths |
+| 409 | `NOT_SUPPORTED` | Booth removal by Marketplace Admin |
+
+Known gaps against the Marketplace Admin screen (#130), which need a migration after 0016:
+`description` and `cancelReason` have no column (always `''` and `null`; the cancel reason is in the audit log), and
+staff cannot remove a seller's booth (only the seller can withdraw it). A seller's own `withdrawnAt` is `null` because
+the booth history is readable by staff only.

@@ -7,6 +7,7 @@ import { orderRoutes } from './routes/orders'
 import { sellerRoutes } from './routes/seller'
 import { adminRoutes } from './routes/admin'
 import { miscRoutes } from './routes/misc'
+import { bazaarDayRoutes } from './routes/bazaar-days'
 import { siteImageRoutes } from './routes/site-images'
 import { logUnhandledError } from './lib/error-log'
 import { clientIp } from './lib/client-ip'
@@ -14,7 +15,7 @@ import { sharedDatabaseError } from './lib/database-errors'
 import { listenPlan, startApi } from './lib/listen'
 
 export const router = new Router()
-for (const register of [authRoutes, catalogRoutes, orderRoutes, sellerRoutes, adminRoutes, siteImageRoutes, miscRoutes]) register(router)
+for (const register of [authRoutes, catalogRoutes, orderRoutes, sellerRoutes, adminRoutes, siteImageRoutes, bazaarDayRoutes, miscRoutes]) register(router)
 
 export async function handle(req: Request, server?: { requestIP(r: Request): { address: string } | null }): Promise<Response> {
   const url = new URL(req.url)

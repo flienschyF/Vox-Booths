@@ -1,0 +1,25 @@
+-- Reverse of 0016. OPERATOR SCRIPT (DROP is forbidden in forward migrations); run as vb_migrator with SET LOCAL ROLE
+-- vb_owner, like the other reverse drafts. Removes the booths, their history, the claim and withdraw functions, the
+-- capacity trigger on bazaar_events and the policies of those tables. DATA LOSS: every booth row is deleted with the
+-- table; refused while any exist. bazaar_events (0015) is not touched.
+DO $pre$
+BEGIN
+  IF (SELECT max(id) FROM voxbazaar.schema_migrations) <> '0016' THEN
+    RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: 0016 is not the latest applied migration';
+  END IF;
+  IF EXISTS (SELECT 1 FROM voxbazaar.event_booths) THEN
+    RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: booths exist; export them first';
+  END IF;
+END
+$pre$;
+DROP FUNCTION voxbazaar.withdraw_bazaar_booth(text, text);
+DROP FUNCTION voxbazaar.claim_bazaar_booth(text, text);
+DROP TRIGGER bazaar_events_guard_capacity ON voxbazaar.bazaar_events;
+DROP FUNCTION voxbazaar.bazaar_events_guard_capacity();
+DROP POLICY event_booth_status_history_select ON voxbazaar.event_booth_status_history;
+DROP POLICY event_booths_select ON voxbazaar.event_booths;
+DROP TABLE voxbazaar.event_booth_status_history;
+DROP TABLE voxbazaar.event_booths;
+DROP FUNCTION voxbazaar.event_booths_record_status();
+DROP FUNCTION voxbazaar.event_booths_guard();
+DELETE FROM voxbazaar.schema_migrations WHERE id = '0016';
