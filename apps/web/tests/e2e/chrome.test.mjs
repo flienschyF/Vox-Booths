@@ -16,7 +16,7 @@ describe('storefront chrome (mock-backed)', { skip: suite.skip }, () => {
     const { page, errors } = await open('/', { width: 1440, height: 900 })
     const main = page.locator('header nav[aria-label="Main"]')
     assert.deepEqual(await main.locator('a').allTextContents(), ['Shop All', 'Bazaar Days', 'Meet the Makers', 'Shop Local Makers'])
-    assert.equal(await main.locator('a:has-text("Bazaar Days")').getAttribute('href'), '/#bazaar-days')
+    assert.equal(await main.locator('a:has-text("Bazaar Days")').getAttribute('href'), '/bazaar-days')
     assert.ok(await page.locator('header #header-search').isVisible(), 'search field visible at 1440')
     assert.ok(await page.locator('header a[href="/account/saved"]').isVisible())
     assert.ok(await page.locator('header a[href="/cart"]').isVisible())
@@ -117,7 +117,7 @@ describe('storefront chrome (mock-backed)', { skip: suite.skip }, () => {
     const footer = page.locator('footer')
     assert.equal(await footer.evaluate((f) => getComputedStyle(f).backgroundColor), 'rgb(11, 26, 48)')
     assert.deepEqual(await footer.locator('h2').allTextContents(), ['Shop', 'Sell', 'Help', 'Account'])
-    for (const path of ['/products', '/#bazaar-days', '/makers', '/local', '/sell', '/sell#founding', '/help/seller-policy', '/studio', '/help/buyer-promise', '/help/shipping-returns',
+    for (const path of ['/products', '/bazaar-days', '/makers', '/local', '/sell', '/sell#founding', '/help/seller-policy', '/studio', '/help/buyer-promise', '/help/shipping-returns',
       '/help/prohibited-items', '/help/report', '/help/contact', '/help/terms', '/help/privacy', '/help/about', '/login', '/register', '/account'])
       assert.ok(await footer.locator(`a[href="${path}"]`).count(), `footer links to ${path}`)
     assert.deepEqual(await footer.locator('ul[aria-label="Payment methods"] li').allTextContents(), ['Visa', 'Mastercard', 'Amex', 'Apple Pay', 'Google Pay'])
