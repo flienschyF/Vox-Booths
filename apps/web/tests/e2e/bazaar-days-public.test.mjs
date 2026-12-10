@@ -31,12 +31,12 @@ describe('Public Bazaar Days', { skip: suite.skip }, () => {
     assert.deepEqual(errors, [])
   })
 
-  test('an unknown Bazaar Day says it was not found', async () => {
-    // The server-side 404 needs the real API (the fixture is not reachable from the web server here); the page then
-    // loads in the browser and shows the not-found state.
+  test('an unknown Bazaar Day is not found', async () => {
+    // With the API reachable from the web server the site's not-found page is served (status 404, or 200 when Next.js
+    // has already streamed the shell); without it the page shows its own not-found state in the browser.
     const { page } = await open('/bazaar-days/no-such-day')
-    await until(async () => /not found/i.test(await text(page.locator('main'))))
-    assert.match(await text(page.locator('main')), /Bazaar Day not found|not found/i)
-    assert.equal(await page.getByRole('link', { name: 'All Bazaar Days' }).getAttribute('href'), '/bazaar-days')
+    await until(async () => /couldn.t find that page|not found/i.test(await text(page.locator('body'))))
+    assert.match(await text(page.locator('body')), /couldn.t find that page|not found/i)
+    assert.doesNotMatch(await text(page.locator('body')), /Meet the Makers at this Bazaar Day/)
   })
 })
