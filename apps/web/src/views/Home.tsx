@@ -23,7 +23,7 @@ import { NewsletterBand } from '../home/NewsletterBand'
 import { EmptyNote, HomeHeading, HomeSection, ScrollRow } from '../home/ui'
 
 // Section order follows docs/DESIGN_BRIEF.md (Voxlumedia plan). Catalog data comes from the existing
-// /api endpoints; Bazaar Day, live status and store hours come from getHomepageBazaarData() (mock until #118).
+// /api endpoints; Bazaar Days come from the API via getHomepageBazaarData(); live status and store hours are still mocked there.
 
 function Skeletons({ count, className = '' }: { count: number; className?: string }) {
   return <div aria-hidden="true" className={'grid grid-cols-2 gap-4 ' + className}>{Array.from({ length: count }, (_, i) => <div key={i}><div className="aspect-square animate-pulse rounded-2xl bg-line-warm motion-reduce:animate-none" /><div className="mt-3 h-3 w-4/5 rounded bg-line-warm" /></div>)}</div>
