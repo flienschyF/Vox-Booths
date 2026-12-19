@@ -1,0 +1,23 @@
+-- Reverse of 0018. OPERATOR SCRIPT (DROP is forbidden in forward migrations); run as vb_migrator with SET LOCAL ROLE
+-- vb_owner, like the other reverse drafts. Revokes the vb_app grants of shop_follows and bazaar_reminders, drops their
+-- indexes (with the tables) and the tables. DATA LOSS: every follow and every reminder is deleted with the tables; refused
+-- while any exist. Nothing else is touched.
+DO $pre$
+BEGIN
+  IF (SELECT max(id) FROM voxbazaar.schema_migrations) <> '0018' THEN
+    RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: 0018 is not the latest applied migration';
+  END IF;
+  IF EXISTS (SELECT 1 FROM voxbazaar.shop_follows) THEN
+    RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: follows exist; export them first';
+  END IF;
+  IF EXISTS (SELECT 1 FROM voxbazaar.bazaar_reminders) THEN
+    RAISE EXCEPTION 'VBX_ROLLBACK_REFUSED: reminders exist; export them first';
+  END IF;
+END
+$pre$;
+REVOKE ALL ON TABLE voxbazaar.shop_follows, voxbazaar.bazaar_reminders FROM vb_app;
+DROP INDEX voxbazaar.bazaar_reminders_pending_idx;
+DROP INDEX voxbazaar.shop_follows_shop_idx;
+DROP TABLE voxbazaar.bazaar_reminders;
+DROP TABLE voxbazaar.shop_follows;
+DELETE FROM voxbazaar.schema_migrations WHERE id = '0018';
