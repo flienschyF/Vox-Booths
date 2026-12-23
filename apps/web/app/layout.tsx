@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import './globals.css'
 import { Providers } from '../src/components/Providers'
 import { themeInitScript } from '../src/lib/themeScript'
+import { headCleanupScript } from '../src/lib/headCleanupScript'
 import { SPLASH_DEVICES, splashFile, splashMedia } from '../src/lib/splashScreens.mjs'
 import { getLocale } from '../src/i18n/server'
 import { dirOf } from '../src/i18n/config'
@@ -33,8 +34,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const locale = await getLocale()
   return <html lang={locale} dir={dirOf(locale)} suppressHydrationWarning>
     <head>
-      {/* Sets data-theme before the first paint (src/lib/theme.ts). */}
-      <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      {/* Removes what the host inserts into <head> before React hydrates (src/lib/headCleanupScript.ts), then sets
+          data-theme before the first paint (src/lib/theme.ts). */}
+      <script dangerouslySetInnerHTML={{ __html: `${headCleanupScript};${themeInitScript}` }} />
       {/* Fonts are self-hosted (src/fonts.css): nothing render-blocking from another site. The Latin files of the body
           and heading fonts are fetched early; Arabic (IBM Plex Sans Arabic) loads by itself when Arabic letters show. */}
       <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossOrigin="" />

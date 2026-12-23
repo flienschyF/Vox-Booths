@@ -57,6 +57,8 @@ Nothing blocks you. The CA is supplied as a base64 variable, `DATABASE_SSL_CA_B6
 4. **Deploy**, then copy the site URL (`https://<site>.netlify.app`).
 5. **Go back to Railway** and set the two variables that need the Netlify origin — `CORS_ORIGINS` and `PUBLIC_API_URL`, plus `WEB_URL` — then redeploy the API. This ordering is unavoidable: each side needs the other's URL.
 
+> **Netlify edits the HTML it serves.** On the free plan it inserts a promotional comment ("This site is hosted on Netlify…") into `<head>` and a badge script after `</html>`. The comment made React throw away every page and rebuild it in the browser (React error #418), which visitors saw as a flash. `apps/web/src/lib/headCleanupScript.ts` removes it before React starts, and `tests/e2e/netlify-head-comment.test.mjs` serves pages the same way. Netlify has no setting for the comment; the badge script is harmless. When checking the live site, compare its HTML with `next start`, not only the build.
+
 ---
 
 ## 3. Railway variables: what you must provide
